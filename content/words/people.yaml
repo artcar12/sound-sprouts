@@ -1,0 +1,80 @@
+# Seed word bank: people (SPEC.md 5.4). The file name is each word's first category.
+# ipa: syllables of phoneme ids from content/phonemes.yaml. Transcribed by hand from
+# CMUdict (ARPAbet in the comment; AH0 -> ax, ER0 -> axr) and hand-checked, not pulled
+# programmatically; TASK-3's cmudict mapping should verify them.
+
+- id: baby
+  word: baby
+  ipa: [[b, ey], [b, iy]]   # B EY1 B IY0
+  picture_key: "emoji:👶"
+  source: seed
+- id: mom
+  word: mom
+  ipa: [[m, aa, m]]   # M AA1 M
+  picture_key: "emoji:👩"
+  source: seed
+- id: dad
+  word: dad
+  ipa: [[d, ae, d]]   # D AE1 D
+  picture_key: "emoji:👨"
+  source: seed
+- id: boy
+  word: boy
+  ipa: [[b, oy]]   # B OY1
+  picture_key: "emoji:👦"
+  source: seed
+- id: girl
+  word: girl
+  ipa: [[g, er, l]]   # G ER1 L
+  picture_key: "emoji:👧"
+  source: seed
+- id: king
+  word: king
+  ipa: [[k, ih, ng]]   # K IH1 NG
+  picture_key: "emoji:🤴"
+  source: seed
+- id: queen
+  word: queen
+  ipa: [[k, w, iy, n]]   # K W IY1 N
+  picture_key: "emoji:👸"
+  source: seed
+- id: clown
+  word: clown
+  ipa: [[k, l, aw, n]]   # K L AW1 N
+  picture_key: "emoji:🤡"
+  source: seed
+- id: doctor
+  word: doctor
+  ipa: [[d, aa, k], [t, axr]]   # D AA1 K T ER0
+  picture_key: "emoji:🧑‍⚕️"
+  source: seed
+- id: teacher
+  word: teacher
+  ipa: [[t, iy], [ch, axr]]   # T IY1 CH ER0
+  picture_key: "emoji:🧑‍🏫"
+  source: seed
+- id: farmer
+  word: farmer
+  ipa: [[f, aa, r], [m, axr]]   # F AA1 R M ER0
+  picture_key: "emoji:🧑‍🌾"
+  source: seed
+- id: pirate
+  word: pirate
+  ipa: [[p, ay], [r, ax, t]]   # P AY1 R AH0 T
+  picture_key: "emoji:🏴‍☠️"
+  source: seed
+- id: ghost
+  word: ghost
+  ipa: [[g, ow, s, t]]   # G OW1 S T
+  picture_key: "emoji:👻"
+  source: seed
+- id: fairy
+  word: fairy
+  ipa: [[f, eh], [r, iy]]   # F EH1 R IY0
+  picture_key: "emoji:🧚"
+  source: seed
+- id: wizard
+  word: wizard
+  ipa: [[w, ih], [z, axr, d]]   # W IH1 Z ER0 D
+  picture_key: "emoji:🧙"
+  source: seed

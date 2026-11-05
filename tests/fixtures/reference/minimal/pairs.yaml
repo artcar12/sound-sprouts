@@ -1,0 +1,8 @@
+# FAKE TEST FIXTURE.
+- id: fakekee_faketee
+  word_a: fakekee
+  word_b: faketee
+  contrast: { from: k, to: t }
+  position: initial
+  process_id: fake_fronting
+  source: manual

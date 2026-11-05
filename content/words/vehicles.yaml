@@ -1,0 +1,95 @@
+# Seed word bank: vehicles (SPEC.md 5.4). The file name is each word's first category.
+# ipa: syllables of phoneme ids from content/phonemes.yaml. Transcribed by hand from
+# CMUdict (ARPAbet in the comment; AH0 -> ax, ER0 -> axr) and hand-checked, not pulled
+# programmatically; TASK-3's cmudict mapping should verify them.
+
+- id: car
+  word: car
+  ipa: [[k, aa, r]]   # K AA1 R
+  picture_key: "emoji:🚗"
+  source: seed
+- id: bus
+  word: bus
+  ipa: [[b, ah, s]]   # B AH1 S
+  picture_key: "emoji:🚌"
+  source: seed
+- id: truck
+  word: truck
+  ipa: [[t, r, ah, k]]   # T R AH1 K
+  picture_key: "emoji:🚚"
+  source: seed
+- id: train
+  word: train
+  ipa: [[t, r, ey, n]]   # T R EY1 N
+  picture_key: "emoji:🚂"
+  source: seed
+- id: boat
+  word: boat
+  ipa: [[b, ow, t]]   # B OW1 T
+  picture_key: "emoji:⛵"
+  source: seed
+- id: ship
+  word: ship
+  ipa: [[sh, ih, p]]   # SH IH1 P
+  picture_key: "emoji:🚢"
+  source: seed
+- id: plane
+  word: plane
+  ipa: [[p, l, ey, n]]   # P L EY1 N
+  picture_key: "emoji:✈️"
+  source: seed
+- id: bike
+  word: bike
+  ipa: [[b, ay, k]]   # B AY1 K
+  picture_key: "emoji:🚲"
+  source: seed
+- id: taxi
+  word: taxi
+  ipa: [[t, ae, k], [s, iy]]   # T AE1 K S IY0
+  picture_key: "emoji:🚕"
+  source: seed
+- id: van
+  word: van
+  ipa: [[v, ae, n]]   # V AE1 N
+  picture_key: "emoji:🚐"
+  source: seed
+- id: rocket
+  word: rocket
+  ipa: [[r, aa], [k, ax, t]]   # R AA1 K AH0 T
+  picture_key: "emoji:🚀"
+  source: seed
+- id: helicopter
+  word: helicopter
+  ipa: [[h, eh], [l, ax], [k, aa, p], [t, axr]]   # HH EH1 L AH0 K AA2 P T ER0
+  picture_key: "emoji:🚁"
+  source: seed
+- id: tractor
+  word: tractor
+  ipa: [[t, r, ae, k], [t, axr]]   # T R AE1 K T ER0
+  picture_key: "emoji:🚜"
+  source: seed
+- id: jeep
+  word: jeep
+  ipa: [[jh, iy, p]]   # JH IY1 P
+  picture_key: "emoji:🚙"
+  source: seed
+- id: sled
+  word: sled
+  ipa: [[s, l, eh, d]]   # S L EH1 D
+  picture_key: "emoji:🛷"
+  source: seed
+- id: scooter
+  word: scooter
+  ipa: [[s, k, uw], [t, axr]]   # S K UW1 T ER0
+  picture_key: "emoji:🛴"
+  source: seed
+- id: canoe
+  word: canoe
+  ipa: [[k, ax], [n, uw]]   # K AH0 N UW1
+  picture_key: "emoji:🛶"
+  source: seed
+- id: ambulance
+  word: ambulance
+  ipa: [[ae, m], [b, y, ax], [l, ax, n, s]]   # AE1 M B Y AH0 L AH0 N S
+  picture_key: "emoji:🚑"
+  source: seed

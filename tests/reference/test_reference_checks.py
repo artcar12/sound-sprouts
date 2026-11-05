@@ -1,0 +1,290 @@
+"""Reference cross-checks against obviously fake fixtures (SPEC.md sections 5 and 20, TASK-2).
+
+Each broken case copies the valid fake fixture in tests/fixtures/reference/minimal into a temp
+dir, breaks exactly one thing, and asserts that loading fails with a message naming the file and
+the entry.
+"""
+
+import shutil
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+from app.reference import ReferenceDataError, load_reference
+
+MINIMAL = Path(__file__).resolve().parent.parent / "fixtures" / "reference" / "minimal"
+
+Entries = list[dict[str, Any]]
+
+
+@pytest.fixture
+def content(tmp_path: Path) -> Path:
+    target = tmp_path / "content"
+    shutil.copytree(MINIMAL, target)
+    return target
+
+
+def edit(content: Path, rel: str, change: Callable[[Entries], None]) -> None:
+    path = content / rel
+    entries = yaml.safe_load(path.read_text(encoding="utf-8"))
+    change(entries)
+    path.write_text(yaml.safe_dump(entries, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def by_id(entries: Entries, entry_id: str) -> dict[str, Any]:
+    return next(e for e in entries if e.get("id") == entry_id)
+
+
+def test_minimal_fixture_loads(content: Path) -> None:
+    ref = load_reference(content)
+    assert set(ref.phonemes) == {"k", "t", "s", "iy"}
+    assert set(ref.words) == {"fakekee", "faketee"}
+    # The file stem is the word's first category.
+    assert ref.words["faketee"].categories == ("fakethings", "fakeextra")
+    assert ref.class_members("velar") == frozenset({"k"})
+    assert ref.carriers["fake_sentence"].phonemes == frozenset({"k", "iy", "s"})
+    assert ref.approaches["fake_cycles"].scheduler.id == "time_based"
+
+
+def _set(entry_id: str, field: str, value: Any) -> Callable[[Entries], None]:
+    def change(entries: Entries) -> None:
+        by_id(entries, entry_id)[field] = value
+
+    return change
+
+
+def _drop(entry_id: str, field: str) -> Callable[[Entries], None]:
+    def change(entries: Entries) -> None:
+        del by_id(entries, entry_id)[field]
+
+    return change
+
+
+def _set_sub(entry_id: str, index: int, field: str, value: Any) -> Callable[[Entries], None]:
+    def change(entries: Entries) -> None:
+        by_id(entries, entry_id)["substitutions"][index][field] = value
+
+    return change
+
+
+# (case id, file, change, substrings the error must contain)
+BROKEN_CASES: list[tuple[str, str, Callable[[Entries], None], list[str]]] = [
+    (
+        "unknown phoneme in word",
+        "words/fakethings.yaml",
+        _set("fakekee", "ipa", [["k", "zz_fake"]]),
+        ["words/fakethings.yaml", "fakekee", "zz_fake"],
+    ),
+    (
+        "unknown phoneme in substitution",
+        "processes.yaml",
+        _set_sub("fake_fronting", 0, "to", "zz_fake"),
+        ["processes.yaml", "fake_fronting", "zz_fake"],
+    ),
+    (
+        "unknown class in substitution",
+        "processes.yaml",
+        _set_sub("fake_fronting", 0, "from", "zz_fake_class"),
+        ["processes.yaml", "fake_fronting", "zz_fake_class"],
+    ),
+    (
+        "unknown phoneme in pair contrast",
+        "pairs.yaml",
+        _set("fakekee_faketee", "contrast", {"from": "zz_fake", "to": "t"}),
+        ["pairs.yaml", "fakekee_faketee", "zz_fake"],
+    ),
+    (
+        "unknown word in pair",
+        "pairs.yaml",
+        _set("fakekee_faketee", "word_b", "zz_fake_word"),
+        ["pairs.yaml", "fakekee_faketee", "zz_fake_word"],
+    ),
+    (
+        "unknown process in pair",
+        "pairs.yaml",
+        _set("fakekee_faketee", "process_id", "zz_fake_process"),
+        ["pairs.yaml", "fakekee_faketee", "zz_fake_process"],
+    ),
+    (
+        "unknown phoneme in carrier",
+        "carriers.yaml",
+        _set("fake_phrase", "ipa", [["zz_fake"]]),
+        ["carriers.yaml", "fake_phrase", "zz_fake"],
+    ),
+    (
+        "unknown activity id",
+        "approaches.yaml",
+        _set("fake_traditional", "activities", ["say_it", "zz_fake_activity"]),
+        ["approaches.yaml", "fake_traditional", "zz_fake_activity"],
+    ),
+    (
+        "session template activity not allowed by approach",
+        "approaches.yaml",
+        _set("fake_traditional", "session_template", ["minimal_pairs"]),
+        ["approaches.yaml", "fake_traditional", "minimal_pairs"],
+    ),
+    (
+        "unknown scheduler id",
+        "approaches.yaml",
+        _set("fake_traditional", "scheduler", {"id": "zz_fake_scheduler", "config": {}}),
+        ["approaches.yaml", "fake_traditional", "zz_fake_scheduler"],
+    ),
+    (
+        "invalid scheduler config",
+        "approaches.yaml",
+        _set(
+            "fake_cycles",
+            "scheduler",
+            {"id": "time_based", "config": {"rotate_every_sessions": 0, "probe_attempts": 5}},
+        ),
+        ["approaches.yaml", "fake_cycles", "time_based", "rotate_every_sessions"],
+    ),
+    (
+        "accuracy config for a time-based scheduler",
+        "approaches.yaml",
+        _set(
+            "fake_cycles",
+            "scheduler",
+            {"id": "time_based", "config": {"threshold": 0.8}},
+        ),
+        ["approaches.yaml", "fake_cycles", "threshold"],
+    ),
+    (
+        "missing review block on a phoneme",
+        "phonemes.yaml",
+        _drop("k", "review"),
+        ["phonemes.yaml", "'k'", "review"],
+    ),
+    (
+        "missing review block on a process",
+        "processes.yaml",
+        _drop("fake_fronting", "review"),
+        ["processes.yaml", "fake_fronting", "review"],
+    ),
+    (
+        "missing review block on an approach",
+        "approaches.yaml",
+        _drop("fake_cycles", "review"),
+        ["approaches.yaml", "fake_cycles", "review"],
+    ),
+    (
+        "missing source on a phoneme",
+        "phonemes.yaml",
+        _drop("t", "source"),
+        ["phonemes.yaml", "'t'", "source"],
+    ),
+    (
+        "process without an elimination age",
+        "processes.yaml",
+        _drop("fake_fronting", "elimination_age_months"),
+        ["processes.yaml", "fake_fronting", "elimination_age_months"],
+    ),
+    (
+        "null mastery age without a review note",
+        "phonemes.yaml",
+        _set("s", "review", {"status": "unreviewed"}),
+        ["phonemes.yaml", "'s'", "note"],
+    ),
+    (
+        "vowel with a norm",
+        "phonemes.yaml",
+        _set("iy", "mastery_age_months", 30),
+        ["phonemes.yaml", "'iy'", "vowel"],
+    ),
+    (
+        "unknown review status",
+        "processes.yaml",
+        _set("fake_fronting", "review", {"status": "zz_fake_status"}),
+        ["processes.yaml", "fake_fronting", "status"],
+    ),
+    (
+        "duplicate word id",
+        "words/fakethings.yaml",
+        _set("faketee", "id", "fakekee"),
+        ["words/fakethings.yaml", "fakekee", "duplicate"],
+    ),
+    (
+        "carrier without a blank",
+        "carriers.yaml",
+        _set("fake_phrase", "template", "tee"),
+        ["carriers.yaml", "fake_phrase", "___"],
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("rel", "change", "expected"),
+    [pytest.param(rel, change, expected, id=case) for case, rel, change, expected in BROKEN_CASES],
+)
+def test_broken_fixture_fails_naming_file_and_entry(
+    content: Path, rel: str, change: Callable[[Entries], None], expected: list[str]
+) -> None:
+    edit(content, rel, change)
+    with pytest.raises(ReferenceDataError) as excinfo:
+        load_reference(content)
+    message = str(excinfo.value)
+    for part in expected:
+        assert part in message, f"{part!r} missing from:\n{message}"
+
+
+def test_age_default_bands_must_end_with_open_band(content: Path) -> None:
+    edit(content, "age_defaults.yaml", _drop_last)
+    with pytest.raises(ReferenceDataError, match=r"age_defaults\.yaml.*max_age_months"):
+        load_reference(content)
+
+
+def _drop_last(entries: Entries) -> None:
+    entries.pop()
+
+
+def test_invalid_yaml_names_the_file(content: Path) -> None:
+    (content / "carriers.yaml").write_text("- id: [unclosed\n", encoding="utf-8")
+    with pytest.raises(ReferenceDataError, match=r"carriers\.yaml"):
+        load_reference(content)
+
+
+def test_missing_file_names_the_file(content: Path) -> None:
+    (content / "processes.yaml").unlink()
+    with pytest.raises(ReferenceDataError, match=r"processes\.yaml"):
+        load_reference(content)
+
+
+def test_reports_every_error_not_just_the_first(content: Path) -> None:
+    edit(content, "words/fakethings.yaml", _set("fakekee", "ipa", [["zz_one"]]))
+    edit(content, "processes.yaml", _set_sub("fake_fronting", 0, "to", "zz_two"))
+    with pytest.raises(ReferenceDataError) as excinfo:
+        load_reference(content)
+    assert "zz_one" in str(excinfo.value)
+    assert "zz_two" in str(excinfo.value)
+
+
+def test_app_refuses_to_start_on_broken_content(content: Path, tmp_path: Path) -> None:
+    edit(content, "words/fakethings.yaml", _set("fakekee", "ipa", [["zz_fake"]]))
+    settings = Settings(_env_file=None, content_dir=content, web_dist_dir=tmp_path / "no-dist")
+    with pytest.raises(ReferenceDataError, match="zz_fake"):
+        create_app(settings)
+
+
+def test_app_exposes_reference_to_routes(content: Path, tmp_path: Path) -> None:
+    settings = Settings(_env_file=None, content_dir=content, web_dist_dir=tmp_path / "no-dist")
+    app = create_app(settings)
+    assert set(app.state.reference.phonemes) == {"k", "t", "s", "iy"}
+    with TestClient(app) as client:
+        assert client.get("/api/health").status_code == 200
+
+
+def test_get_reference_dependency_returns_app_state(content: Path, tmp_path: Path) -> None:
+    from starlette.requests import Request
+
+    from app.api.deps import get_reference
+
+    settings = Settings(_env_file=None, content_dir=content, web_dist_dir=tmp_path / "no-dist")
+    app = create_app(settings)
+    request = Request({"type": "http", "app": app})
+    assert get_reference(request) is app.state.reference

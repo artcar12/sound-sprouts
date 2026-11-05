@@ -1,0 +1,292 @@
+"""Load and cross-check the reference YAML in content/ (SPEC.md section 5).
+
+`load_reference(content_dir)` validates every file, then runs the cross-file checks, and raises
+one `ReferenceDataError` listing every problem as `<file>: <entry>: <message>`. The app factory
+calls it, so the app refuses to start on bad content.
+
+Loaded files: phonemes.yaml, processes.yaml, approaches.yaml, carriers.yaml, age_defaults.yaml,
+pairs.yaml and words/*.yaml (each file stem is its words' first category). Anything else under
+content/, such as content/pending/, is not loaded.
+"""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from types import MappingProxyType
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, ValidationError
+
+from app.reference.models import (
+    MANNERS,
+    PLACES,
+    AgeDefaultBand,
+    Approach,
+    Carrier,
+    PairSet,
+    Phoneme,
+    Process,
+    Word,
+)
+from app.reference.scheduler_configs import KNOWN_ACTIVITIES, SCHEDULER_CONFIGS
+
+FILES = {
+    "phonemes": "phonemes.yaml",
+    "processes": "processes.yaml",
+    "approaches": "approaches.yaml",
+    "carriers": "carriers.yaml",
+    "age_defaults": "age_defaults.yaml",
+    "pairs": "pairs.yaml",
+}
+WORDS_DIR = "words"
+
+
+class ReferenceDataError(Exception):
+    """Invalid reference data. The message lists every problem found, one per line."""
+
+    def __init__(self, problems: list[str]) -> None:
+        self.problems = problems
+        lines = "\n".join(f"  - {p}" for p in problems)
+        super().__init__(f"Invalid reference data ({len(problems)} problem(s)):\n{lines}")
+
+
+@dataclass(frozen=True)
+class Reference:
+    """All reference data, loaded once at startup. Immutable."""
+
+    phonemes: Mapping[str, Phoneme]
+    processes: Mapping[str, Process]
+    approaches: Mapping[str, Approach]
+    carriers: Mapping[str, Carrier]
+    age_defaults: tuple[AgeDefaultBand, ...]
+    words: Mapping[str, Word]
+    pairs: Mapping[str, PairSet]
+
+    def is_class(self, name: str) -> bool:
+        return name in PLACES or name in MANNERS
+
+    def class_members(self, name: str) -> frozenset[str]:
+        """Phoneme ids with this place or manner ("velar" -> k, g, ng)."""
+        return frozenset(p.id for p in self.phonemes.values() if name in (p.place, p.manner))
+
+
+@dataclass
+class _Entry:
+    file: str
+    label: str
+    model: Any
+
+
+class _Loader:
+    def __init__(self, content_dir: Path) -> None:
+        self.root = content_dir
+        self.problems: list[str] = []
+
+    def rel(self, path: Path) -> str:
+        return path.relative_to(self.root.parent).as_posix()
+
+    def problem(self, file: str, label: str | None, message: str) -> None:
+        self.problems.append(f"{file}: {label}: {message}" if label else f"{file}: {message}")
+
+    def read_list(self, path: Path) -> list[Any] | None:
+        file = self.rel(path)
+        if not path.is_file():
+            self.problem(file, None, "file is missing")
+            return None
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except yaml.YAMLError as exc:
+            self.problem(file, None, f"invalid YAML: {exc}")
+            return None
+        if data is None:
+            return []
+        if not isinstance(data, list):
+            self.problem(file, None, "top level must be a list of entries")
+            return None
+        return data
+
+    def validate(
+        self, path: Path, model: type[BaseModel], label_key: str | None = "id"
+    ) -> list[_Entry]:
+        file = self.rel(path)
+        raw = self.read_list(path)
+        if raw is None:
+            return []
+        entries: list[_Entry] = []
+        for index, item in enumerate(raw):
+            label = _label(item, index, label_key)
+            try:
+                entries.append(_Entry(file, label, model.model_validate(item)))
+            except ValidationError as exc:
+                for err in exc.errors():
+                    loc = ".".join(str(part) for part in err["loc"])
+                    where = f"{loc}: " if loc else ""
+                    self.problem(file, label, f"{where}{err['msg']}")
+        return entries
+
+    def index(self, entries: Iterable[_Entry]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for entry in entries:
+            if entry.model.id in out:
+                self.problem(entry.file, entry.label, f"duplicate id {entry.model.id!r}")
+                continue
+            out[entry.model.id] = entry.model
+        return out
+
+
+def _label(item: Any, index: int, label_key: str | None) -> str:
+    if label_key and isinstance(item, dict) and isinstance(item.get(label_key), str):
+        return f"{label_key} {item[label_key]!r}"
+    return f"entry {index + 1}"
+
+
+def load_reference(content_dir: Path) -> Reference:
+    content_dir = Path(content_dir).resolve()
+    ld = _Loader(content_dir)
+
+    phoneme_entries = ld.validate(content_dir / FILES["phonemes"], Phoneme)
+    process_entries = ld.validate(content_dir / FILES["processes"], Process)
+    approach_entries = ld.validate(content_dir / FILES["approaches"], Approach)
+    carrier_entries = ld.validate(content_dir / FILES["carriers"], Carrier)
+    band_entries = ld.validate(content_dir / FILES["age_defaults"], AgeDefaultBand, None)
+    pair_entries = ld.validate(content_dir / FILES["pairs"], PairSet)
+
+    word_entries: list[_Entry] = []
+    word_files = sorted((content_dir / WORDS_DIR).glob("*.yaml"))
+    if not word_files:
+        ld.problem(ld.rel(content_dir / WORDS_DIR), None, "no word files (*.yaml)")
+    for path in word_files:
+        for entry in ld.validate(path, Word):
+            word: Word = entry.model
+            categories = (path.stem, *(c for c in word.categories if c != path.stem))
+            entry.model = word.model_copy(update={"categories": categories})
+            word_entries.append(entry)
+
+    phonemes = ld.index(phoneme_entries)
+    processes = ld.index(process_entries)
+    approaches = ld.index(approach_entries)
+    carriers = ld.index(carrier_entries)
+    words = ld.index(word_entries)
+    pairs = ld.index(pair_entries)
+
+    ref = Reference(
+        phonemes=MappingProxyType(phonemes),
+        processes=MappingProxyType(processes),
+        approaches=MappingProxyType(approaches),
+        carriers=MappingProxyType(carriers),
+        age_defaults=tuple(e.model for e in band_entries),
+        words=MappingProxyType(words),
+        pairs=MappingProxyType(pairs),
+    )
+
+    _check_classes_dont_shadow_phonemes(ld, phoneme_entries)
+    _check_words(ld, ref, word_entries)
+    _check_carriers(ld, ref, carrier_entries)
+    _check_processes(ld, ref, process_entries)
+    _check_approaches(ld, approach_entries)
+    _check_pairs(ld, ref, pair_entries)
+    _check_age_bands(ld, band_entries, content_dir / FILES["age_defaults"])
+
+    if ld.problems:
+        raise ReferenceDataError(ld.problems)
+    return ref
+
+
+def _check_classes_dont_shadow_phonemes(ld: _Loader, entries: list[_Entry]) -> None:
+    for e in entries:
+        if e.model.id in PLACES or e.model.id in MANNERS:
+            ld.problem(e.file, e.label, "phoneme id clashes with a place or manner class name")
+
+
+def _unknown_phonemes(ref: Reference, ids: Iterable[str]) -> list[str]:
+    return sorted({p for p in ids if p not in ref.phonemes})
+
+
+def _check_words(ld: _Loader, ref: Reference, entries: list[_Entry]) -> None:
+    for e in entries:
+        if missing := _unknown_phonemes(ref, e.model.phonemes):
+            ld.problem(e.file, e.label, f"unknown phoneme id(s) in ipa: {', '.join(missing)}")
+
+
+def _check_carriers(ld: _Loader, ref: Reference, entries: list[_Entry]) -> None:
+    for e in entries:
+        if missing := _unknown_phonemes(ref, e.model.phonemes):
+            ld.problem(e.file, e.label, f"unknown phoneme id(s) in ipa: {', '.join(missing)}")
+
+
+def _check_processes(ld: _Loader, ref: Reference, entries: list[_Entry]) -> None:
+    for e in entries:
+        for i, sub in enumerate(e.model.substitutions, start=1):
+            where = f"substitution {i}"
+            if sub.from_ not in ref.phonemes and not ref.is_class(sub.from_):
+                ld.problem(
+                    e.file,
+                    e.label,
+                    f"{where}: from {sub.from_!r} is not a phoneme id or a place/manner class",
+                )
+            elif ref.is_class(sub.from_) and not ref.class_members(sub.from_):
+                ld.problem(e.file, e.label, f"{where}: class {sub.from_!r} has no phonemes")
+            if sub.to is not None and sub.to not in ref.phonemes:
+                ld.problem(e.file, e.label, f"{where}: to {sub.to!r} is not a phoneme id")
+
+
+def _check_approaches(ld: _Loader, entries: list[_Entry]) -> None:
+    known = ", ".join(sorted(KNOWN_ACTIVITIES))
+    for e in entries:
+        approach: Approach = e.model
+        for activity in approach.activities:
+            if activity not in KNOWN_ACTIVITIES:
+                ld.problem(e.file, e.label, f"unknown activity id {activity!r} (known: {known})")
+        for activity in approach.session_template:
+            if activity not in approach.activities:
+                ld.problem(
+                    e.file,
+                    e.label,
+                    f"session_template uses {activity!r}, which is not in this approach's "
+                    "activities",
+                )
+        sched = approach.scheduler
+        config_model = SCHEDULER_CONFIGS.get(sched.id)
+        if config_model is None:
+            names = ", ".join(sorted(SCHEDULER_CONFIGS))
+            ld.problem(e.file, e.label, f"unknown scheduler id {sched.id!r} (known: {names})")
+            continue
+        try:
+            config_model.model_validate(sched.config)
+        except ValidationError as exc:
+            for err in exc.errors():
+                loc = ".".join(str(part) for part in err["loc"]) or "config"
+                ld.problem(e.file, e.label, f"scheduler {sched.id!r} config: {loc}: {err['msg']}")
+
+
+def _check_pairs(ld: _Loader, ref: Reference, entries: list[_Entry]) -> None:
+    for e in entries:
+        pair: PairSet = e.model
+        for side in ("word_a", "word_b"):
+            word_id = getattr(pair, side)
+            # Household words ("hw:<id>") live in the database, not in content/.
+            if not word_id.startswith("hw:") and word_id not in ref.words:
+                ld.problem(e.file, e.label, f"{side} {word_id!r} is not a word id")
+        contrast_ids = [pair.contrast.from_] + ([pair.contrast.to] if pair.contrast.to else [])
+        if missing := _unknown_phonemes(ref, contrast_ids):
+            ld.problem(e.file, e.label, f"unknown phoneme id(s) in contrast: {', '.join(missing)}")
+        if pair.process_id is not None and pair.process_id not in ref.processes:
+            ld.problem(e.file, e.label, f"process_id {pair.process_id!r} is not a process id")
+
+
+def _check_age_bands(ld: _Loader, entries: list[_Entry], path: Path) -> None:
+    file = ld.rel(path)
+    if not entries:
+        # Skip when the file already failed to read or validate; otherwise it is empty.
+        if not any(p.startswith(f"{file}:") for p in ld.problems):
+            ld.problem(file, None, "needs at least one age band")
+        return
+    bounds = [e.model.max_age_months for e in entries]
+    if bounds[-1] is not None:
+        ld.problem(file, entries[-1].label, "last band must have max_age_months: null")
+    closed = bounds[:-1]
+    if None in closed:
+        ld.problem(file, None, "only the last band may have max_age_months: null")
+    elif closed != sorted(set(closed)) or len(closed) != len(set(closed)):
+        ld.problem(file, None, "max_age_months must strictly increase from band to band")

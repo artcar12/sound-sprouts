@@ -1,0 +1,100 @@
+# Seed word bank: clothing (SPEC.md 5.4). The file name is each word's first category.
+# ipa: syllables of phoneme ids from content/phonemes.yaml. Transcribed by hand from
+# CMUdict (ARPAbet in the comment; AH0 -> ax, ER0 -> axr) and hand-checked, not pulled
+# programmatically; TASK-3's cmudict mapping should verify them.
+
+- id: hat
+  word: hat
+  ipa: [[h, ae, t]]   # HH AE1 T
+  picture_key: "emoji:🎩"
+  source: seed
+- id: cap
+  word: cap
+  ipa: [[k, ae, p]]   # K AE1 P
+  picture_key: "emoji:🧢"
+  source: seed
+- id: shoe
+  word: shoe
+  ipa: [[sh, uw]]   # SH UW1
+  picture_key: "emoji:👟"
+  source: seed
+- id: sock
+  word: sock
+  ipa: [[s, aa, k]]   # S AA1 K
+  picture_key: "emoji:🧦"
+  source: seed
+- id: shirt
+  word: shirt
+  ipa: [[sh, er, t]]   # SH ER1 T
+  picture_key: "emoji:👕"
+  source: seed
+- id: coat
+  word: coat
+  ipa: [[k, ow, t]]   # K OW1 T
+  picture_key: "emoji:🧥"
+  source: seed
+- id: dress
+  word: dress
+  ipa: [[d, r, eh, s]]   # D R EH1 S
+  picture_key: "emoji:👗"
+  source: seed
+- id: boot
+  word: boot
+  ipa: [[b, uw, t]]   # B UW1 T
+  picture_key: "emoji:👢"
+  source: seed
+- id: glove
+  word: glove
+  ipa: [[g, l, ah, v]]   # G L AH1 V
+  picture_key: "emoji:🧤"
+  source: seed
+- id: scarf
+  word: scarf
+  ipa: [[s, k, aa, r, f]]   # S K AA1 R F
+  picture_key: "emoji:🧣"
+  source: seed
+- id: pants
+  word: pants
+  ipa: [[p, ae, n, t, s]]   # P AE1 N T S
+  picture_key: "emoji:👖"
+  source: seed
+- id: tie
+  word: tie
+  ipa: [[t, ay]]   # T AY1
+  picture_key: "emoji:👔"
+  source: seed
+- id: crown
+  word: crown
+  ipa: [[k, r, aw, n]]   # K R AW1 N
+  picture_key: "emoji:👑"
+  source: seed
+- id: ring
+  word: ring
+  ipa: [[r, ih, ng]]   # R IH1 NG
+  picture_key: "emoji:💍"
+  source: seed
+- id: watch
+  word: watch
+  ipa: [[w, aa, ch]]   # W AA1 CH
+  picture_key: "emoji:⌚"
+  source: seed
+- id: glasses
+  word: glasses
+  ipa: [[g, l, ae], [s, ax, z]]   # G L AE1 S AH0 Z
+  picture_key: "emoji:👓"
+  source: seed
+- id: bow
+  word: bow
+  ipa: [[b, ow]]   # B OW1
+  picture_key: "emoji:🎀"
+  source: seed
+- id: bag
+  word: bag
+  ipa: [[b, ae, g]]   # B AE1 G
+  picture_key: "emoji:👜"
+  source: seed
+- id: backpack
+  word: backpack
+  ipa: [[b, ae, k], [p, ae, k]]   # B AE1 K P AE2 K
+  picture_key: "emoji:🎒"
+  source: seed

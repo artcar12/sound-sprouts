@@ -1,0 +1,185 @@
+# Seed word bank: home (SPEC.md 5.4). The file name is each word's first category.
+# ipa: syllables of phoneme ids from content/phonemes.yaml. Transcribed by hand from
+# CMUdict (ARPAbet in the comment; AH0 -> ax, ER0 -> axr) and hand-checked, not pulled
+# programmatically; TASK-3's cmudict mapping should verify them.
+
+- id: bed
+  word: bed
+  ipa: [[b, eh, d]]   # B EH1 D
+  picture_key: "emoji:🛏️"
+  source: seed
+- id: chair
+  word: chair
+  ipa: [[ch, eh, r]]   # CH EH1 R
+  picture_key: "emoji:🪑"
+  source: seed
+- id: door
+  word: door
+  ipa: [[d, ao, r]]   # D AO1 R
+  picture_key: "emoji:🚪"
+  source: seed
+- id: key
+  word: key
+  ipa: [[k, iy]]   # K IY1
+  picture_key: "emoji:🔑"
+  source: seed
+- id: lock
+  word: lock
+  ipa: [[l, aa, k]]   # L AA1 K
+  picture_key: "emoji:🔒"
+  source: seed
+- id: clock
+  word: clock
+  ipa: [[k, l, aa, k]]   # K L AA1 K
+  picture_key: "emoji:⏰"
+  source: seed
+- id: couch
+  word: couch
+  ipa: [[k, aw, ch]]   # K AW1 CH
+  picture_key: "emoji:🛋️"
+  source: seed
+- id: phone
+  word: phone
+  ipa: [[f, ow, n]]   # F OW1 N
+  picture_key: "emoji:📱"
+  source: seed
+- id: book
+  word: book
+  ipa: [[b, uh, k]]   # B UH1 K
+  picture_key: "emoji:📖"
+  source: seed
+- id: spoon
+  word: spoon
+  ipa: [[s, p, uw, n]]   # S P UW1 N
+  picture_key: "emoji:🥄"
+  source: seed
+- id: fork
+  word: fork
+  ipa: [[f, ao, r, k]]   # F AO1 R K
+  picture_key: "emoji:🍴"
+  source: seed
+- id: plate
+  word: plate
+  ipa: [[p, l, ey, t]]   # P L EY1 T
+  picture_key: "emoji:🍽️"
+  source: seed
+- id: bowl
+  word: bowl
+  ipa: [[b, ow, l]]   # B OW1 L
+  picture_key: "emoji:🥣"
+  source: seed
+- id: pan
+  word: pan
+  ipa: [[p, ae, n]]   # P AE1 N
+  picture_key: "emoji:🍳"
+  source: seed
+- id: fan
+  word: fan
+  ipa: [[f, ae, n]]   # F AE1 N
+  picture_key: "emoji:🪭"
+  source: seed
+- id: broom
+  word: broom
+  ipa: [[b, r, uw, m]]   # B R UW1 M
+  picture_key: "emoji:🧹"
+  source: seed
+- id: soap
+  word: soap
+  ipa: [[s, ow, p]]   # S OW1 P
+  picture_key: "emoji:🧼"
+  source: seed
+- id: bath
+  word: bath
+  ipa: [[b, ae, th_voiceless]]   # B AE1 TH
+  picture_key: "emoji:🛁"
+  source: seed
+- id: toilet
+  word: toilet
+  ipa: [[t, oy], [l, ax, t]]   # T OY1 L AH0 T
+  picture_key: "emoji:🚽"
+  source: seed
+- id: toothbrush
+  word: toothbrush
+  ipa: [[t, uw, th_voiceless], [b, r, ah, sh]]   # T UW1 TH B R AH2 SH
+  picture_key: "emoji:🪥"
+  source: seed
+- id: comb
+  word: comb
+  ipa: [[k, ow, m]]   # K OW1 M
+  picture_key: "emoji:🪮"
+  source: seed
+- id: box
+  word: box
+  ipa: [[b, aa, k, s]]   # B AA1 K S
+  picture_key: "emoji:📦"
+  source: seed
+- id: bell
+  word: bell
+  ipa: [[b, eh, l]]   # B EH1 L
+  picture_key: "emoji:🔔"
+  source: seed
+- id: candle
+  word: candle
+  ipa: [[k, ae, n], [d, ax, l]]   # K AE1 N D AH0 L
+  picture_key: "emoji:🕯️"
+  source: seed
+- id: light
+  word: light
+  ipa: [[l, ay, t]]   # L AY1 T
+  picture_key: "emoji:💡"
+  source: seed
+- id: house
+  word: house
+  ipa: [[h, aw, s]]   # HH AW1 S
+  picture_key: "emoji:🏠"
+  source: seed
+- id: window
+  word: window
+  ipa: [[w, ih, n], [d, ow]]   # W IH1 N D OW0
+  picture_key: "emoji:🪟"
+  source: seed
+- id: basket
+  word: basket
+  ipa: [[b, ae], [s, k, ax, t]]   # B AE1 S K AH0 T
+  picture_key: "emoji:🧺"
+  source: seed
+- id: scissors
+  word: scissors
+  ipa: [[s, ih], [z, axr, z]]   # S IH1 Z ER0 Z
+  picture_key: "emoji:✂️"
+  source: seed
+- id: pencil
+  word: pencil
+  ipa: [[p, eh, n], [s, ax, l]]   # P EH1 N S AH0 L
+  picture_key: "emoji:✏️"
+  source: seed
+- id: crayon
+  word: crayon
+  ipa: [[k, r, ey], [aa, n]]   # K R EY1 AA0 N
+  picture_key: "emoji:🖍️"
+  source: seed
+- id: computer
+  word: computer
+  ipa: [[k, ax, m], [p, y, uw], [t, axr]]   # K AH0 M P Y UW1 T ER0
+  picture_key: "emoji:💻"
+  source: seed
+- id: telephone
+  word: telephone
+  ipa: [[t, eh], [l, ax], [f, ow, n]]   # T EH1 L AH0 F OW2 N
+  picture_key: "emoji:☎️"
+  source: seed
+- id: umbrella
+  word: umbrella
+  ipa: [[ax, m], [b, r, eh], [l, ax]]   # AH0 M B R EH1 L AH0
+  picture_key: "emoji:☂️"
+  source: seed
+- id: bottle
+  word: bottle
+  ipa: [[b, aa], [t, ax, l]]   # B AA1 T AH0 L
+  picture_key: "emoji:🍼"
+  source: seed
+- id: sponge
+  word: sponge
+  ipa: [[s, p, ah, n, jh]]   # S P AH1 N JH
+  picture_key: "emoji:🧽"
+  source: seed

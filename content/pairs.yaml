@@ -1,0 +1,12 @@
+# Hand-authored minimal pairs (SPEC.md 5.5). They override or add to pairs the engine derives
+# from the word bank. Empty for now. Entry shape:
+#
+# - id: key_tea
+#   word_a: key
+#   word_b: tea
+#   contrast: { from: k, to: t }   # to: null for a deletion pair
+#   position: initial
+#   in_cluster: false
+#   process_id: fronting
+#   source: manual
+[]

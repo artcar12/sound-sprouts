@@ -1,0 +1,198 @@
+"""Pydantic models for the reference data in content/ (SPEC.md section 5).
+
+Models are frozen and reject unknown fields. Lists from the spec are tuples here so a loaded
+Reference can't be mutated; they validate from YAML lists and serialize as JSON arrays.
+"""
+
+from datetime import date as Date
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+Place = Literal[
+    "bilabial",
+    "labiodental",
+    "dental",
+    "alveolar",
+    "postalveolar",
+    "palatal",
+    "labiovelar",
+    "velar",
+    "glottal",
+]
+Manner = Literal["stop", "fricative", "affricate", "nasal", "liquid", "glide"]
+Position = Literal["initial", "medial", "final"]
+TargetKind = Literal["pattern", "sound", "sound_position"]
+Level = Literal["isolation", "syllable", "word", "phrase", "sentence"]
+ReviewStatus = Literal["unreviewed", "reviewed", "changed"]
+
+PLACES: frozenset[str] = frozenset(Place.__args__)
+MANNERS: frozenset[str] = frozenset(Manner.__args__)
+
+PositiveInt = Annotated[int, Field(gt=0)]
+NonEmptyStr = Annotated[str, Field(min_length=1)]
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
+
+
+class Review(_Frozen):
+    status: ReviewStatus
+    reviewer: str | None = None  # a role, never a personal name (e.g. "child's SLP")
+    date: Date | None = None
+    note: str | None = None
+
+
+class Phoneme(_Frozen):
+    id: NonEmptyStr
+    ipa: NonEmptyStr
+    kind: Literal["consonant", "vowel"]
+    place: Place | None
+    manner: Manner | None
+    voiced: bool
+    shriberg: Literal["early", "middle", "late"] | None
+    mastery_age_months: PositiveInt | None
+    source: NonEmptyStr
+    review: Review
+
+    @model_validator(mode="after")
+    def _kind_fields(self) -> "Phoneme":
+        if self.kind == "consonant":
+            if self.place is None or self.manner is None:
+                raise ValueError("a consonant needs place and manner")
+            if self.mastery_age_months is None and not self.review.note:
+                raise ValueError(
+                    "mastery_age_months is null: say why in review.note (never invent an age)"
+                )
+        else:
+            if self.place or self.manner or self.shriberg or self.mastery_age_months:
+                raise ValueError(
+                    "a vowel carries no place, manner, shriberg group or mastery age "
+                    "(SPEC 5.1: vowels have no norms)"
+                )
+        return self
+
+
+class Example(_Frozen):
+    target: NonEmptyStr
+    produced: NonEmptyStr
+
+
+class Substitution(_Frozen):
+    from_: NonEmptyStr = Field(alias="from")  # phoneme id, or a place/manner class like "velar"
+    to: str | None  # phoneme id; None = deletion
+    positions: tuple[Position, ...] | None = None  # None = any position
+    # True: only inside a consonant cluster (cluster reduction). False: only singletons.
+    # None: either. Added in SPEC 1.4.
+    in_cluster: bool | None = None
+
+
+class Process(_Frozen):
+    id: NonEmptyStr
+    name: NonEmptyStr
+    description: NonEmptyStr
+    examples: tuple[Example, ...] = Field(min_length=1)
+    elimination_age_months: PositiveInt
+    substitutions: tuple[Substitution, ...]
+    source: NonEmptyStr
+    review: Review
+
+
+class SchedulerRef(_Frozen):
+    id: NonEmptyStr
+    config: dict[str, Any] = Field(default_factory=dict)  # validated by the scheduler's Config
+
+
+class Approach(_Frozen):
+    id: NonEmptyStr
+    name: NonEmptyStr
+    description: NonEmptyStr
+    activities: tuple[NonEmptyStr, ...] = Field(min_length=1)
+    session_template: tuple[NonEmptyStr, ...] = Field(min_length=1)
+    target_kinds: tuple[TargetKind, ...] = Field(min_length=1)
+    scheduler: SchedulerRef
+    source: NonEmptyStr
+    review: Review
+
+
+Syllable = Annotated[tuple[NonEmptyStr, ...], Field(min_length=1)]
+
+
+class Word(_Frozen):
+    id: NonEmptyStr
+    word: NonEmptyStr
+    ipa: tuple[Syllable, ...] = Field(min_length=1)  # syllables of phoneme ids
+    picture_key: NonEmptyStr
+    audio_key: str | None = None
+    min_age_months: PositiveInt | None = None
+    categories: tuple[NonEmptyStr, ...] = ()
+    source: Literal["seed", "household"]
+
+    @property
+    def phonemes(self) -> tuple[str, ...]:
+        return tuple(p for syllable in self.ipa for p in syllable)
+
+
+class Contrast(_Frozen):
+    from_: NonEmptyStr = Field(alias="from")
+    to: str | None  # None = deletion pair
+
+
+class PairSet(_Frozen):
+    id: NonEmptyStr
+    word_a: NonEmptyStr
+    word_b: NonEmptyStr
+    contrast: Contrast
+    position: Position
+    in_cluster: bool = False
+    process_id: str | None
+    source: Literal["derived", "manual"]
+
+
+CARRIER_BLANK = "___"
+
+
+class Carrier(_Frozen):
+    """A phrase or sentence template (SPEC 5.4) with the target word at the blank.
+
+    `ipa` transcribes the carrier's own words (the blank excluded), one list of phoneme ids per
+    word, so the engine can skip carriers containing sounds that compete with the target.
+    """
+
+    id: NonEmptyStr
+    level: Literal["phrase", "sentence"]
+    template: NonEmptyStr
+    ipa: tuple[Syllable, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _one_blank(self) -> "Carrier":
+        if self.template.count(CARRIER_BLANK) != 1:
+            raise ValueError(f"template must contain exactly one {CARRIER_BLANK!r}")
+        return self
+
+    @property
+    def phonemes(self) -> frozenset[str]:
+        return frozenset(p for word in self.ipa for p in word)
+
+
+IntRange = tuple[PositiveInt, PositiveInt]
+
+
+class AgeDefaultBand(_Frozen):
+    """One age band of child setting defaults (SPEC 5.6). A product setting: no review block."""
+
+    max_age_months: PositiveInt | None  # None = this age and up (the last band)
+    session_minutes: IntRange
+    attempt_goal: IntRange
+    show_text: bool | Literal["optional"]
+    reward_every: PositiveInt
+    visual_complexity: Literal["simple", "game"]
+
+    @model_validator(mode="after")
+    def _ranges_ordered(self) -> "AgeDefaultBand":
+        for name in ("session_minutes", "attempt_goal"):
+            low, high = getattr(self, name)
+            if low > high:
+                raise ValueError(f"{name} must be [low, high]")
+        return self

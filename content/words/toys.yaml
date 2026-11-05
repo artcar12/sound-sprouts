@@ -1,0 +1,100 @@
+# Seed word bank: toys (SPEC.md 5.4). The file name is each word's first category.
+# ipa: syllables of phoneme ids from content/phonemes.yaml. Transcribed by hand from
+# CMUdict (ARPAbet in the comment; AH0 -> ax, ER0 -> axr) and hand-checked, not pulled
+# programmatically; TASK-3's cmudict mapping should verify them.
+
+- id: ball
+  word: ball
+  ipa: [[b, ao, l]]   # B AO1 L
+  picture_key: "emoji:⚽"
+  source: seed
+- id: kite
+  word: kite
+  ipa: [[k, ay, t]]   # K AY1 T
+  picture_key: "emoji:🪁"
+  source: seed
+- id: drum
+  word: drum
+  ipa: [[d, r, ah, m]]   # D R AH1 M
+  picture_key: "emoji:🥁"
+  source: seed
+- id: doll
+  word: doll
+  ipa: [[d, aa, l]]   # D AA1 L
+  picture_key: "emoji:🪆"
+  source: seed
+- id: balloon
+  word: balloon
+  ipa: [[b, ax], [l, uw, n]]   # B AH0 L UW1 N
+  picture_key: "emoji:🎈"
+  source: seed
+- id: yoyo
+  word: yoyo
+  ipa: [[y, ow], [y, ow]]   # Y OW1 Y OW0
+  picture_key: "emoji:🪀"
+  source: seed
+- id: puzzle
+  word: puzzle
+  ipa: [[p, ah], [z, ax, l]]   # P AH1 Z AH0 L
+  picture_key: "emoji:🧩"
+  source: seed
+- id: robot
+  word: robot
+  ipa: [[r, ow], [b, aa, t]]   # R OW1 B AA2 T
+  picture_key: "emoji:🤖"
+  source: seed
+- id: game
+  word: game
+  ipa: [[g, ey, m]]   # G EY1 M
+  picture_key: "emoji:🎮"
+  source: seed
+- id: dice
+  word: dice
+  ipa: [[d, ay, s]]   # D AY1 S
+  picture_key: "emoji:🎲"
+  source: seed
+- id: guitar
+  word: guitar
+  ipa: [[g, ih], [t, aa, r]]   # G IH0 T AA1 R
+  picture_key: "emoji:🎸"
+  source: seed
+- id: piano
+  word: piano
+  ipa: [[p, iy], [ae], [n, ow]]   # P IY0 AE1 N OW0
+  picture_key: "emoji:🎹"
+  source: seed
+- id: trumpet
+  word: trumpet
+  ipa: [[t, r, ah, m], [p, ax, t]]   # T R AH1 M P AH0 T
+  picture_key: "emoji:🎺"
+  source: seed
+- id: bubbles
+  word: bubbles
+  ipa: [[b, ah], [b, ax, l, z]]   # B AH1 B AH0 L Z
+  picture_key: "emoji:🫧"
+  source: seed
+- id: slide
+  word: slide
+  ipa: [[s, l, ay, d]]   # S L AY1 D
+  picture_key: "emoji:🛝"
+  source: seed
+- id: gift
+  word: gift
+  ipa: [[g, ih, f, t]]   # G IH1 F T
+  picture_key: "emoji:🎁"
+  source: seed
+- id: ticket
+  word: ticket
+  ipa: [[t, ih], [k, ax, t]]   # T IH1 K AH0 T
+  picture_key: "emoji:🎟️"
+  source: seed
+- id: tent
+  word: tent
+  ipa: [[t, eh, n, t]]   # T EH1 N T
+  picture_key: "emoji:⛺"
+  source: seed
+- id: flag
+  word: flag
+  ipa: [[f, l, ae, g]]   # F L AE1 G
+  picture_key: "emoji:🚩"
+  source: seed

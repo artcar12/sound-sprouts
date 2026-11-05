@@ -1,0 +1,19 @@
+# FAKE TEST FIXTURE. Not clinical data.
+- id: fake_traditional
+  name: Fake traditional
+  description: Fake description for tests.
+  activities: [say_it, listening]
+  session_template: [say_it]
+  target_kinds: [sound]
+  scheduler: { id: accuracy, config: { threshold: 0.8, window_attempts: 20, step_back_threshold: 0.3, close_weight: 0.5 } }
+  source: "FAKE fixture source, tests only"
+  review: { status: unreviewed }
+- id: fake_cycles
+  name: Fake cycles
+  description: Fake description for tests.
+  activities: [listening, say_it]
+  session_template: [listening, say_it, listening]
+  target_kinds: [pattern]
+  scheduler: { id: time_based, config: { rotate_every_sessions: 3, probe_attempts: 5, resolved_threshold: 0.8 } }
+  source: "FAKE fixture source, tests only"
+  review: { status: unreviewed }

@@ -1,0 +1,40 @@
+# Seed word bank: numbers (SPEC.md 5.4). The file name is each word's first category.
+# ipa: syllables of phoneme ids from content/phonemes.yaml. Transcribed by hand from
+# CMUdict (ARPAbet in the comment; AH0 -> ax, ER0 -> axr) and hand-checked, not pulled
+# programmatically; TASK-3's cmudict mapping should verify them.
+
+- id: one
+  word: one
+  ipa: [[w, ah, n]]   # W AH1 N
+  picture_key: "emoji:1️⃣"
+  source: seed
+- id: two
+  word: two
+  ipa: [[t, uw]]   # T UW1
+  picture_key: "emoji:2️⃣"
+  source: seed
+- id: three
+  word: three
+  ipa: [[th_voiceless, r, iy]]   # TH R IY1
+  picture_key: "emoji:3️⃣"
+  source: seed
+- id: four
+  word: four
+  ipa: [[f, ao, r]]   # F AO1 R
+  picture_key: "emoji:4️⃣"
+  source: seed
+- id: five
+  word: five
+  ipa: [[f, ay, v]]   # F AY1 V
+  picture_key: "emoji:5️⃣"
+  source: seed
+- id: six
+  word: six
+  ipa: [[s, ih, k, s]]   # S IH1 K S
+  picture_key: "emoji:6️⃣"
+  source: seed
+- id: ten
+  word: ten
+  ipa: [[t, eh, n]]   # T EH1 N
+  picture_key: "emoji:🔟"
+  source: seed

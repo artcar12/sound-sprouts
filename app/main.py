@@ -10,14 +10,20 @@ from fastapi.responses import FileResponse
 
 from app.api import api_router
 from app.config import Settings, get_settings
+from app.reference import load_reference
 
 ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    # Loaded here rather than in a lifespan hook so bad content stops `uvicorn --factory`
+    # before it serves anything, and every app instance (tests, OpenAPI export) has it.
+    # Raises ReferenceDataError naming each bad file and entry.
+    reference = load_reference(settings.content_dir)
     app = FastAPI(title="Sound Sprouts", version="0.1.0", docs_url="/api/docs", redoc_url=None)
     app.state.settings = settings
+    app.state.reference = reference
     app.include_router(api_router)
 
     # Registered after the real routers, so it only catches unknown /api paths and keeps

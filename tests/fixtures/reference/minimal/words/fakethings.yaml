@@ -1,0 +1,12 @@
+# FAKE TEST FIXTURE. Made-up words.
+- id: fakekee
+  word: fakekee
+  ipa: [[k, iy]]
+  picture_key: "emoji:🧪"
+  source: seed
+- id: faketee
+  word: faketee
+  ipa: [[t, iy]]
+  picture_key: "emoji:🧫"
+  categories: [fakeextra]
+  source: seed

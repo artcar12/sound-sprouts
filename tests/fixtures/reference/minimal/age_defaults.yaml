@@ -1,0 +1,13 @@
+# FAKE TEST FIXTURE.
+- max_age_months: 47
+  session_minutes: [1, 2]
+  attempt_goal: [3, 4]
+  show_text: false
+  reward_every: 3
+  visual_complexity: simple
+- max_age_months: null
+  session_minutes: [5, 6]
+  attempt_goal: [7, 8]
+  show_text: optional
+  reward_every: 9
+  visual_complexity: game

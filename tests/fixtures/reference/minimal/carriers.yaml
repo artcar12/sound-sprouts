@@ -1,0 +1,9 @@
+# FAKE TEST FIXTURE.
+- id: fake_phrase
+  level: phrase
+  template: "tee ___"
+  ipa: [[t, iy]]
+- id: fake_sentence
+  level: sentence
+  template: "Kee see ___."
+  ipa: [[k, iy], [s, iy]]

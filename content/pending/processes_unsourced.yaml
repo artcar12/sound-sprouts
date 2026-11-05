@@ -1,0 +1,61 @@
+# NOT LOADED. Processes from SPEC.md 5.2 whose typical elimination age we could not take from a
+# source we can cite. Process.elimination_age_months is required and must never be invented, so
+# these wait here, reported to the coordinator (TASK-2) for the SLP or a citable source to settle.
+# Once an age and source are agreed, move the entry into content/processes.yaml, add
+# elimination_age_months, source and review, and drop it from UNSOURCED_PROCESSES in
+# tests/reference/test_shipped_content.py (its expected-failure test then has to pass).
+#
+# initial_consonant_deletion and backing are usually described as atypical (not part of typical
+# development), so a normative "elimination age" may not exist for them at all; that may need a
+# spec change (e.g. an "atypical" marker) rather than a number.
+
+- id: initial_consonant_deletion
+  name: Initial consonant deletion
+  description: >-
+    Leaving off the first sound of a word, so "hat" sounds like "at" and "sun" like "un".
+  examples:
+    - { target: hat, produced: at }
+    - { target: sun, produced: un }
+  substitutions:
+    - { from: stop, to: null, positions: [initial] }
+    - { from: fricative, to: null, positions: [initial] }
+    - { from: affricate, to: null, positions: [initial] }
+    - { from: nasal, to: null, positions: [initial] }
+    - { from: liquid, to: null, positions: [initial] }
+    - { from: glide, to: null, positions: [initial] }
+
+- id: backing
+  name: Backing
+  description: >-
+    Saying front sounds (t, d) at the back of the mouth (k, g), so "tea" sounds like "key" and
+    "door" like "gore".
+  examples:
+    - { target: tea, produced: key }
+    - { target: door, produced: gore }
+  substitutions:
+    - { from: t, to: k }
+    - { from: d, to: g }
+
+- id: deaffrication
+  name: Deaffrication
+  description: >-
+    Saying "sh" for "ch" (and the "zh" sound for "j"), so "chair" sounds like "share" and
+    "watch" like "wash".
+  examples:
+    - { target: chair, produced: share }
+    - { target: watch, produced: wash }
+  substitutions:
+    - { from: ch, to: sh }
+    - { from: jh, to: zh }
+
+- id: vocalization
+  name: Vocalization
+  description: >-
+    Saying a vowel for "l" or "r" after a vowel, so "bottle" sounds like "botto" and "car" like
+    "cah".
+  examples:
+    - { target: bottle, produced: botto }
+    - { target: car, produced: cah }
+  substitutions:
+    - { from: l, to: ow, positions: [final] }
+    - { from: r, to: ax, positions: [final] }

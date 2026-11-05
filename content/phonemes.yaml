@@ -1,0 +1,544 @@
+# US English phonemes (SPEC.md 5.1). Every word and carrier transcription resolves to these ids.
+#
+# Consonants: mastery_age_months is the start of the age band (in months) by which Crowe &
+# McLeod (2020) report most US children had acquired the consonant at a 90% criterion
+# (2;0-2;11 -> 24, 3;0-3;11 -> 36, 4;0-4;11 -> 48, 5;0-5;11 -> 60, 6;0-6;11 -> 72). The band is
+# repeated in each review note. Shriberg groups are the Early, Middle and Late 8 (Shriberg 1993).
+# Vowels follow the CMUdict ARPAbet set and carry no norms (never stage 1 targets).
+#
+# Clinical data: unreviewed until the child's SLP checks it (SPEC section 2).
+
+# --- Consonants ---
+- id: p
+  ipa: "p"
+  kind: consonant
+  place: bilabial
+  manner: stop
+  voiced: false
+  shriberg: early
+  mastery_age_months: 24
+  source: &crowe_shriberg "Crowe, K., & McLeod, S. (2020). Children's English consonant acquisition in the United States: A review. American Journal of Speech-Language Pathology, 29(4), 2155-2169. https://doi.org/10.1044/2020_AJSLP-19-00168 (age of acquisition, 90% criterion); Shriberg, L. D. (1993). Four new speech and prosody-voice measures for genetics research and other studies in developmental phonological disorders. Journal of Speech and Hearing Research, 36(1), 105-140 (Early, Middle and Late 8)"
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+
+- id: b
+  ipa: "b"
+  kind: consonant
+  place: bilabial
+  manner: stop
+  voiced: true
+  shriberg: early
+  mastery_age_months: 24
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+
+- id: m
+  ipa: "m"
+  kind: consonant
+  place: bilabial
+  manner: nasal
+  voiced: true
+  shriberg: early
+  mastery_age_months: 24
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+
+- id: w
+  ipa: "w"
+  kind: consonant
+  place: labiovelar
+  manner: glide
+  voiced: true
+  shriberg: early
+  mastery_age_months: 24
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+
+- id: n
+  ipa: "n"
+  kind: consonant
+  place: alveolar
+  manner: nasal
+  voiced: true
+  shriberg: early
+  mastery_age_months: 24
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+
+- id: d
+  ipa: "d"
+  kind: consonant
+  place: alveolar
+  manner: stop
+  voiced: true
+  shriberg: early
+  mastery_age_months: 24
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+
+- id: h
+  ipa: "h"
+  kind: consonant
+  place: glottal
+  manner: fricative
+  voiced: false
+  shriberg: early
+  mastery_age_months: 24
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+
+- id: y
+  ipa: "j"
+  kind: consonant
+  place: palatal
+  manner: glide
+  voiced: true
+  shriberg: early
+  mastery_age_months: 36
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the band start."
+
+- id: t
+  ipa: "t"
+  kind: consonant
+  place: alveolar
+  manner: stop
+  voiced: false
+  shriberg: middle
+  mastery_age_months: 36
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the band start."
+
+- id: k
+  ipa: "k"
+  kind: consonant
+  place: velar
+  manner: stop
+  voiced: false
+  shriberg: middle
+  mastery_age_months: 36
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the band start."
+
+- id: g
+  ipa: "ɡ"
+  kind: consonant
+  place: velar
+  manner: stop
+  voiced: true
+  shriberg: middle
+  mastery_age_months: 36
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the band start."
+
+- id: ng
+  ipa: "ŋ"
+  kind: consonant
+  place: velar
+  manner: nasal
+  voiced: true
+  shriberg: middle
+  mastery_age_months: 36
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the band start."
+
+- id: f
+  ipa: "f"
+  kind: consonant
+  place: labiodental
+  manner: fricative
+  voiced: false
+  shriberg: middle
+  mastery_age_months: 36
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the band start."
+
+- id: v
+  ipa: "v"
+  kind: consonant
+  place: labiodental
+  manner: fricative
+  voiced: true
+  shriberg: middle
+  mastery_age_months: 48
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+
+- id: ch
+  ipa: "tʃ"
+  kind: consonant
+  place: postalveolar
+  manner: affricate
+  voiced: false
+  shriberg: middle
+  mastery_age_months: 48
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+
+- id: jh
+  ipa: "dʒ"
+  kind: consonant
+  place: postalveolar
+  manner: affricate
+  voiced: true
+  shriberg: middle
+  mastery_age_months: 48
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+
+- id: s
+  ipa: "s"
+  kind: consonant
+  place: alveolar
+  manner: fricative
+  voiced: false
+  shriberg: late
+  mastery_age_months: 48
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+
+- id: z
+  ipa: "z"
+  kind: consonant
+  place: alveolar
+  manner: fricative
+  voiced: true
+  shriberg: late
+  mastery_age_months: 48
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+
+- id: sh
+  ipa: "ʃ"
+  kind: consonant
+  place: postalveolar
+  manner: fricative
+  voiced: false
+  shriberg: late
+  mastery_age_months: 48
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+
+- id: l
+  ipa: "l"
+  kind: consonant
+  place: alveolar
+  manner: liquid
+  voiced: true
+  shriberg: late
+  mastery_age_months: 48
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+
+- id: r
+  ipa: "ɹ"
+  kind: consonant
+  place: alveolar
+  manner: liquid
+  voiced: true
+  shriberg: late
+  mastery_age_months: 60
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 5;0-5;11; stored as the band start."
+
+- id: th_voiced
+  ipa: "ð"
+  kind: consonant
+  place: dental
+  manner: fricative
+  voiced: true
+  shriberg: late
+  mastery_age_months: 60
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 5;0-5;11; stored as the band start."
+
+- id: zh
+  ipa: "ʒ"
+  kind: consonant
+  place: postalveolar
+  manner: fricative
+  voiced: true
+  shriberg: late
+  mastery_age_months: 60
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 5;0-5;11; stored as the band start."
+
+- id: th_voiceless
+  ipa: "θ"
+  kind: consonant
+  place: dental
+  manner: fricative
+  voiced: false
+  shriberg: late
+  mastery_age_months: 72
+  source: *crowe_shriberg
+  review:
+    status: unreviewed
+    note: "Crowe & McLeod (2020) band 6;0-6;11; stored as the band start."
+
+# --- Vowels (no norms) ---
+- id: iy
+  ipa: "i"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: &cmudict_vowels "Carnegie Mellon University Pronouncing Dictionary (CMUdict), ARPAbet vowel set; no developmental norm (SPEC 5.1)"
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict IY); vowels carry no norm by design (SPEC 5.1)."
+
+- id: ih
+  ipa: "ɪ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict IH); vowels carry no norm by design (SPEC 5.1)."
+
+- id: ey
+  ipa: "eɪ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict EY); vowels carry no norm by design (SPEC 5.1)."
+
+- id: eh
+  ipa: "ɛ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict EH); vowels carry no norm by design (SPEC 5.1)."
+
+- id: ae
+  ipa: "æ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict AE); vowels carry no norm by design (SPEC 5.1)."
+
+- id: aa
+  ipa: "ɑ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict AA); vowels carry no norm by design (SPEC 5.1)."
+
+- id: ao
+  ipa: "ɔ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict AO); vowels carry no norm by design (SPEC 5.1)."
+
+- id: ow
+  ipa: "oʊ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict OW); vowels carry no norm by design (SPEC 5.1)."
+
+- id: uh
+  ipa: "ʊ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict UH); vowels carry no norm by design (SPEC 5.1)."
+
+- id: uw
+  ipa: "u"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict UW); vowels carry no norm by design (SPEC 5.1)."
+
+- id: ah
+  ipa: "ʌ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict AH1/AH2 (stressed)); vowels carry no norm by design (SPEC 5.1)."
+
+- id: ax
+  ipa: "ə"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict AH0 (unstressed schwa)); vowels carry no norm by design (SPEC 5.1)."
+
+- id: er
+  ipa: "ɝ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict ER1/ER2 (stressed)); vowels carry no norm by design (SPEC 5.1)."
+
+- id: axr
+  ipa: "ɚ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict ER0 (unstressed)); vowels carry no norm by design (SPEC 5.1)."
+
+- id: ay
+  ipa: "aɪ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict AY); vowels carry no norm by design (SPEC 5.1)."
+
+- id: aw
+  ipa: "aʊ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict AW); vowels carry no norm by design (SPEC 5.1)."
+
+- id: oy
+  ipa: "ɔɪ"
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *cmudict_vowels
+  review:
+    status: unreviewed
+    note: "Vowel (CMUdict OY); vowels carry no norm by design (SPEC 5.1)."

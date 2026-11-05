@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.2, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.4, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -206,6 +206,7 @@ class Substitution(BaseModel):
     from_: str = Field(alias="from")       # phoneme id, or a class like "velar"
     to: str | None                         # None = deletion
     positions: list[Position] | None = None
+    in_cluster: bool | None = None         # True: only in clusters (cluster reduction); None: either
 
 class Process(BaseModel):
     id: str                                # "fronting"
@@ -840,3 +841,4 @@ flowchart LR
 - 1.1 (2026-11-05): review fixes. Parent recordings and household-owned media get their own table and a guarded media endpoint; `Position` drops `cluster` for an `in_cluster` flag; vowels join `phonemes.yaml`; attempts carry client UUIDs and stale sessions auto-close; the accuracy scheduler windows by attempts per target and shows "needs N more"; Cycles keeps rotation state on the child and defines its probe; pair derivation covers deletions and phoneme classes; age-norm flags are never stored; approach switching and unsupported levels are defined; redaction is parent-reviewed and the privacy claim narrowed; parent picture uploads, say-it, parent recordings, the LLM eval harness and a restore test move into stage 1; listening exposures don't count toward goals; rater ratings store per-item results; suggestions get timestamps; audio plays on tap for iOS.
 - 1.2 (2026-11-05): Approach gets source and review so the SLP's review of approach defaults is recorded; age_defaults is a product setting and carries no review block.
 - 1.3 (2026-11-05): frontend toolchain needs Node 22.12+ (Vitest 5 chosen in TASK-1); section 20 updated from 20.19+.
+- 1.4 (2026-11-05): `Substitution` gets an optional `in_cluster` flag so cluster reduction's deletions (snow/so) apply only inside clusters and don't also derive singleton pairs (sun/un); version line at the top brought up to date (it still read 1.2 after 1.3).

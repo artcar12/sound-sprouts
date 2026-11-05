@@ -1,0 +1,125 @@
+# Seed word bank: nature (SPEC.md 5.4). The file name is each word's first category.
+# ipa: syllables of phoneme ids from content/phonemes.yaml. Transcribed by hand from
+# CMUdict (ARPAbet in the comment; AH0 -> ax, ER0 -> axr) and hand-checked, not pulled
+# programmatically; TASK-3's cmudict mapping should verify them.
+
+- id: sun
+  word: sun
+  ipa: [[s, ah, n]]   # S AH1 N
+  picture_key: "emoji:☀️"
+  source: seed
+- id: moon
+  word: moon
+  ipa: [[m, uw, n]]   # M UW1 N
+  picture_key: "emoji:🌙"
+  source: seed
+- id: star
+  word: star
+  ipa: [[s, t, aa, r]]   # S T AA1 R
+  picture_key: "emoji:⭐"
+  source: seed
+- id: rain
+  word: rain
+  ipa: [[r, ey, n]]   # R EY1 N
+  picture_key: "emoji:🌧️"
+  source: seed
+- id: snow
+  word: snow
+  ipa: [[s, n, ow]]   # S N OW1
+  picture_key: "emoji:❄️"
+  source: seed
+- id: tree
+  word: tree
+  ipa: [[t, r, iy]]   # T R IY1
+  picture_key: "emoji:🌳"
+  source: seed
+- id: leaf
+  word: leaf
+  ipa: [[l, iy, f]]   # L IY1 F
+  picture_key: "emoji:🍃"
+  source: seed
+- id: flower
+  word: flower
+  ipa: [[f, l, aw], [axr]]   # F L AW1 ER0
+  picture_key: "emoji:🌸"
+  source: seed
+- id: rose
+  word: rose
+  ipa: [[r, ow, z]]   # R OW1 Z
+  picture_key: "emoji:🌹"
+  source: seed
+- id: rock
+  word: rock
+  ipa: [[r, aa, k]]   # R AA1 K
+  picture_key: "emoji:🪨"
+  source: seed
+- id: sea
+  word: sea
+  ipa: [[s, iy]]   # S IY1
+  picture_key: "emoji:🌊"
+  source: seed
+- id: water
+  word: water
+  ipa: [[w, ao], [t, axr]]   # W AO1 T ER0
+  picture_key: "emoji:💧"
+  source: seed
+- id: fire
+  word: fire
+  ipa: [[f, ay], [axr]]   # F AY1 ER0
+  picture_key: "emoji:🔥"
+  source: seed
+- id: cloud
+  word: cloud
+  ipa: [[k, l, aw, d]]   # K L AW1 D
+  picture_key: "emoji:☁️"
+  source: seed
+- id: rainbow
+  word: rainbow
+  ipa: [[r, ey, n], [b, ow]]   # R EY1 N B OW2
+  picture_key: "emoji:🌈"
+  source: seed
+- id: mountain
+  word: mountain
+  ipa: [[m, aw, n], [t, ax, n]]   # M AW1 N T AH0 N
+  picture_key: "emoji:⛰️"
+  source: seed
+- id: shell
+  word: shell
+  ipa: [[sh, eh, l]]   # SH EH1 L
+  picture_key: "emoji:🐚"
+  source: seed
+- id: web
+  word: web
+  ipa: [[w, eh, b]]   # W EH1 B
+  picture_key: "emoji:🕸️"
+  source: seed
+- id: mushroom
+  word: mushroom
+  ipa: [[m, ah], [sh, r, uw, m]]   # M AH1 SH R UW2 M
+  picture_key: "emoji:🍄"
+  source: seed
+- id: cactus
+  word: cactus
+  ipa: [[k, ae, k], [t, ax, s]]   # K AE1 K T AH0 S
+  picture_key: "emoji:🌵"
+  source: seed
+- id: feather
+  word: feather
+  ipa: [[f, eh], [th_voiced, axr]]   # F EH1 DH ER0
+  picture_key: "emoji:🪶"
+  source: seed
+- id: nest
+  word: nest
+  ipa: [[n, eh, s, t]]   # N EH1 S T
+  picture_key: "emoji:🪹"
+  source: seed
+- id: volcano
+  word: volcano
+  ipa: [[v, aa, l], [k, ey], [n, ow]]   # V AA0 L K EY1 N OW2
+  picture_key: "emoji:🌋"
+  source: seed
+- id: fog
+  word: fog
+  ipa: [[f, aa, g]]   # F AA1 G
+  picture_key: "emoji:🌫️"
+  source: seed

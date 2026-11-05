@@ -1,0 +1,270 @@
+# Seed word bank: animals (SPEC.md 5.4). The file name is each word's first category.
+# ipa: syllables of phoneme ids from content/phonemes.yaml. Transcribed by hand from
+# CMUdict (ARPAbet in the comment; AH0 -> ax, ER0 -> axr) and hand-checked, not pulled
+# programmatically; TASK-3's cmudict mapping should verify them.
+
+- id: cat
+  word: cat
+  ipa: [[k, ae, t]]   # K AE1 T
+  picture_key: "emoji:🐱"
+  source: seed
+- id: dog
+  word: dog
+  ipa: [[d, ao, g]]   # D AO1 G
+  picture_key: "emoji:🐕"
+  source: seed
+- id: puppy
+  word: puppy
+  ipa: [[p, ah], [p, iy]]   # P AH1 P IY0
+  picture_key: "emoji:🐶"
+  source: seed
+- id: cow
+  word: cow
+  ipa: [[k, aw]]   # K AW1
+  picture_key: "emoji:🐄"
+  source: seed
+- id: pig
+  word: pig
+  ipa: [[p, ih, g]]   # P IH1 G
+  picture_key: "emoji:🐷"
+  source: seed
+- id: duck
+  word: duck
+  ipa: [[d, ah, k]]   # D AH1 K
+  picture_key: "emoji:🦆"
+  source: seed
+- id: goat
+  word: goat
+  ipa: [[g, ow, t]]   # G OW1 T
+  picture_key: "emoji:🐐"
+  source: seed
+- id: sheep
+  word: sheep
+  ipa: [[sh, iy, p]]   # SH IY1 P
+  picture_key: "emoji:🐑"
+  source: seed
+- id: horse
+  word: horse
+  ipa: [[h, ao, r, s]]   # HH AO1 R S
+  picture_key: "emoji:🐴"
+  source: seed
+- id: bee
+  word: bee
+  ipa: [[b, iy]]   # B IY1
+  picture_key: "emoji:🐝"
+  source: seed
+- id: bear
+  word: bear
+  ipa: [[b, eh, r]]   # B EH1 R
+  picture_key: "emoji:🐻"
+  source: seed
+- id: fish
+  word: fish
+  ipa: [[f, ih, sh]]   # F IH1 SH
+  picture_key: "emoji:🐟"
+  source: seed
+- id: frog
+  word: frog
+  ipa: [[f, r, aa, g]]   # F R AA1 G
+  picture_key: "emoji:🐸"
+  source: seed
+- id: bird
+  word: bird
+  ipa: [[b, er, d]]   # B ER1 D
+  picture_key: "emoji:🐦"
+  source: seed
+- id: mouse
+  word: mouse
+  ipa: [[m, aw, s]]   # M AW1 S
+  picture_key: "emoji:🐭"
+  source: seed
+- id: lion
+  word: lion
+  ipa: [[l, ay], [ax, n]]   # L AY1 AH0 N
+  picture_key: "emoji:🦁"
+  source: seed
+- id: tiger
+  word: tiger
+  ipa: [[t, ay], [g, axr]]   # T AY1 G ER0
+  picture_key: "emoji:🐯"
+  source: seed
+- id: monkey
+  word: monkey
+  ipa: [[m, ah, ng], [k, iy]]   # M AH1 NG K IY0
+  picture_key: "emoji:🐵"
+  source: seed
+- id: snake
+  word: snake
+  ipa: [[s, n, ey, k]]   # S N EY1 K
+  picture_key: "emoji:🐍"
+  source: seed
+- id: snail
+  word: snail
+  ipa: [[s, n, ey, l]]   # S N EY1 L
+  picture_key: "emoji:🐌"
+  source: seed
+- id: crab
+  word: crab
+  ipa: [[k, r, ae, b]]   # K R AE1 B
+  picture_key: "emoji:🦀"
+  source: seed
+- id: seal
+  word: seal
+  ipa: [[s, iy, l]]   # S IY1 L
+  picture_key: "emoji:🦭"
+  source: seed
+- id: owl
+  word: owl
+  ipa: [[aw, l]]   # AW1 L
+  picture_key: "emoji:🦉"
+  source: seed
+- id: bunny
+  word: bunny
+  ipa: [[b, ah], [n, iy]]   # B AH1 N IY0
+  picture_key: "emoji:🐰"
+  source: seed
+- id: rabbit
+  word: rabbit
+  ipa: [[r, ae], [b, ax, t]]   # R AE1 B AH0 T
+  picture_key: "emoji:🐇"
+  source: seed
+- id: turtle
+  word: turtle
+  ipa: [[t, er], [t, ax, l]]   # T ER1 T AH0 L
+  picture_key: "emoji:🐢"
+  source: seed
+- id: elephant
+  word: elephant
+  ipa: [[eh], [l, ax], [f, ax, n, t]]   # EH1 L AH0 F AH0 N T
+  picture_key: "emoji:🐘"
+  source: seed
+- id: giraffe
+  word: giraffe
+  ipa: [[jh, axr], [ae, f]]   # JH ER0 AE1 F
+  picture_key: "emoji:🦒"
+  source: seed
+- id: zebra
+  word: zebra
+  ipa: [[z, iy], [b, r, ax]]   # Z IY1 B R AH0
+  picture_key: "emoji:🦓"
+  source: seed
+- id: kangaroo
+  word: kangaroo
+  ipa: [[k, ae, ng], [g, axr], [uw]]   # K AE2 NG G ER0 UW1
+  picture_key: "emoji:🦘"
+  source: seed
+- id: octopus
+  word: octopus
+  ipa: [[aa, k], [t, ax], [p, ax, s]]   # AA1 K T AH0 P AH0 S
+  picture_key: "emoji:🐙"
+  source: seed
+- id: butterfly
+  word: butterfly
+  ipa: [[b, ah], [t, axr], [f, l, ay]]   # B AH1 T ER0 F L AY2
+  picture_key: "emoji:🦋"
+  source: seed
+- id: spider
+  word: spider
+  ipa: [[s, p, ay], [d, axr]]   # S P AY1 D ER0
+  picture_key: "emoji:🕷️"
+  source: seed
+- id: dinosaur
+  word: dinosaur
+  ipa: [[d, ay], [n, ax], [s, ao, r]]   # D AY1 N AH0 S AO2 R
+  picture_key: "emoji:🦕"
+  source: seed
+- id: whale
+  word: whale
+  ipa: [[w, ey, l]]   # W EY1 L
+  picture_key: "emoji:🐳"
+  source: seed
+- id: shark
+  word: shark
+  ipa: [[sh, aa, r, k]]   # SH AA1 R K
+  picture_key: "emoji:🦈"
+  source: seed
+- id: chick
+  word: chick
+  ipa: [[ch, ih, k]]   # CH IH1 K
+  picture_key: "emoji:🐤"
+  source: seed
+- id: deer
+  word: deer
+  ipa: [[d, ih, r]]   # D IH1 R
+  picture_key: "emoji:🦌"
+  source: seed
+- id: fox
+  word: fox
+  ipa: [[f, aa, k, s]]   # F AA1 K S
+  picture_key: "emoji:🦊"
+  source: seed
+- id: wolf
+  word: wolf
+  ipa: [[w, uh, l, f]]   # W UH1 L F
+  picture_key: "emoji:🐺"
+  source: seed
+- id: ant
+  word: ant
+  ipa: [[ae, n, t]]   # AE1 N T
+  picture_key: "emoji:🐜"
+  source: seed
+- id: bug
+  word: bug
+  ipa: [[b, ah, g]]   # B AH1 G
+  picture_key: "emoji:🐛"
+  source: seed
+- id: worm
+  word: worm
+  ipa: [[w, er, m]]   # W ER1 M
+  picture_key: "emoji:🪱"
+  source: seed
+- id: bat
+  word: bat
+  ipa: [[b, ae, t]]   # B AE1 T
+  picture_key: "emoji:🦇"
+  source: seed
+- id: chicken
+  word: chicken
+  ipa: [[ch, ih], [k, ax, n]]   # CH IH1 K AH0 N
+  picture_key: "emoji:🐔"
+  source: seed
+- id: penguin
+  word: penguin
+  ipa: [[p, eh, ng], [g, w, ax, n]]   # P EH1 NG G W AH0 N
+  picture_key: "emoji:🐧"
+  source: seed
+- id: koala
+  word: koala
+  ipa: [[k, ow], [aa], [l, ax]]   # K OW0 AA1 L AH0
+  picture_key: "emoji:🐨"
+  source: seed
+- id: camel
+  word: camel
+  ipa: [[k, ae], [m, ax, l]]   # K AE1 M AH0 L
+  picture_key: "emoji:🐫"
+  source: seed
+- id: donkey
+  word: donkey
+  ipa: [[d, aa, ng], [k, iy]]   # D AA1 NG K IY0
+  picture_key: "emoji:🫏"
+  source: seed
+- id: moose
+  word: moose
+  ipa: [[m, uw, s]]   # M UW1 S
+  picture_key: "emoji:🫎"
+  source: seed
+- id: goose
+  word: goose
+  ipa: [[g, uw, s]]   # G UW1 S
+  picture_key: "emoji:🪿"
+  source: seed
+- id: swan
+  word: swan
+  ipa: [[s, w, aa, n]]   # S W AA1 N
+  picture_key: "emoji:🦢"
+  source: seed
+- id: ladybug
+  word: ladybug
+  ipa: [[l, ey], [d, iy], [b, ah, g]]   # L EY1 D IY0 B AH2 G
+  picture_key: "emoji:🐞"
+  source: seed

@@ -1,0 +1,20 @@
+# Per-age-band child settings (SPEC.md 5.6). A product setting, not clinical data: no source or
+# review block. Copied into a child's settings at creation; editable per child.
+- max_age_months: 47        # under 4
+  session_minutes: [3, 5]
+  attempt_goal: [10, 20]
+  show_text: false
+  reward_every: 3
+  visual_complexity: simple
+- max_age_months: 59        # 4 to 5
+  session_minutes: [5, 10]
+  attempt_goal: [20, 40]
+  show_text: false
+  reward_every: 5
+  visual_complexity: game
+- max_age_months: null      # 5 and up
+  session_minutes: [10, 15]
+  attempt_goal: [30, 50]
+  show_text: optional
+  reward_every: 8
+  visual_complexity: game

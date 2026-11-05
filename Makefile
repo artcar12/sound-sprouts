@@ -26,7 +26,7 @@ help:
 	@echo "make types-check       fail if $(SCHEMA_TS) is out of date (CI)"
 	@echo "make build             vite build -> web/dist"
 	@echo "make llm-eval          LLM eval harness (TASK-5)"
-	@echo "make export-reference  printable reference data export (TASK-2)"
+	@echo "make export-reference  Markdown tables of norms, processes and approaches for the SLP"
 
 install:
 	uv sync --locked
@@ -77,5 +77,4 @@ llm-eval:
 	@exit 2
 
 export-reference:
-	@echo "make export-reference is not implemented until TASK-2 (reference data)." >&2
-	@exit 2
+	@uv run python scripts/export_reference.py

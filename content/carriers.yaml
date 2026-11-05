@@ -1,0 +1,81 @@
+# Phrase and sentence carriers (SPEC.md 5.4). The target word goes at "___".
+#
+# `ipa` transcribes the carrier's own words (blank excluded), one list of phoneme ids per word,
+# from CMUdict and hand-checked, so the engine can skip carriers with sounds that compete with
+# the target. Carriers avoid "a"/"an" so they read right before any word.
+
+# --- Phrase level ---
+- id: my
+  level: phrase
+  template: "my ___"
+  ipa: [[m, ay]]
+- id: the
+  level: phrase
+  template: "the ___"
+  ipa: [[th_voiced, ax]]
+- id: "no"
+  level: phrase
+  template: "no ___"
+  ipa: [[n, ow]]
+- id: one
+  level: phrase
+  template: "one ___"
+  ipa: [[w, ah, n]]
+- id: big
+  level: phrase
+  template: "big ___"
+  ipa: [[b, ih, g]]
+- id: more
+  level: phrase
+  template: "more ___"
+  ipa: [[m, ao, r]]
+- id: hi
+  level: phrase
+  template: "hi, ___"
+  ipa: [[h, ay]]
+- id: bye_bye
+  level: phrase
+  template: "bye-bye, ___"
+  ipa: [[b, ay], [b, ay]]
+
+# --- Sentence level ---
+- id: i_see_the
+  level: sentence
+  template: "I see the ___."
+  ipa: [[ay], [s, iy], [th_voiced, ax]]
+- id: my_is_big
+  level: sentence
+  template: "My ___ is big."
+  ipa: [[m, ay], [ih, z], [b, ih, g]]
+- id: where_is_my
+  level: sentence
+  template: "Where is my ___?"
+  ipa: [[w, eh, r], [ih, z], [m, ay]]
+- id: i_have_the
+  level: sentence
+  template: "I have the ___."
+  ipa: [[ay], [h, ae, v], [th_voiced, ax]]
+- id: i_want_my
+  level: sentence
+  template: "I want my ___."
+  ipa: [[ay], [w, aa, n, t], [m, ay]]
+- id: look_at_my
+  level: sentence
+  template: "Look at my ___!"
+  ipa: [[l, uh, k], [ae, t], [m, ay]]
+- id: this_is_my
+  level: sentence
+  template: "This is my ___."
+  ipa: [[th_voiced, ih, s], [ih, z], [m, ay]]
+- id: here_is_the
+  level: sentence
+  template: "Here is the ___."
+  ipa: [[h, iy, r], [ih, z], [th_voiced, ax]]
+- id: i_like_my
+  level: sentence
+  template: "I like my ___."
+  ipa: [[ay], [l, ay, k], [m, ay]]
+- id: no_more
+  level: sentence
+  template: "No more ___!"
+  ipa: [[n, ow], [m, ao, r]]

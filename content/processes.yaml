@@ -1,0 +1,180 @@
+# Phonological processes (SPEC.md 5.2). Clinical data: unreviewed until the child's SLP checks it.
+#
+# elimination_age_months: the age by which the pattern is typically gone, from Bowen (2011),
+# converted from years;months. Four processes from the SPEC list have no elimination age in a
+# source we could cite (initial consonant deletion, backing, deaffrication, vocalization). They
+# are NOT here, because an age is required and is never invented; their text waits in
+# content/pending/processes_unsourced.yaml (not loaded) until a source is agreed.
+#
+# substitutions drive pair derivation (SPEC 5.5): `from` is a phoneme id or a place/manner class,
+# `to: null` is a deletion, `positions` limits where it applies (omitted = anywhere), and
+# `in_cluster` limits it to clusters (true) or singletons (false).
+
+- id: final_consonant_deletion
+  name: Final consonant deletion
+  description: >-
+    Leaving off the last sound of a word, so "boat" sounds like "bow" and "cat" like "ca".
+  examples:
+    - { target: boat, produced: bow }
+    - { target: cat, produced: ca }
+    - { target: bus, produced: bu }
+  elimination_age_months: 39   # 3;3
+  substitutions:
+    - { from: stop, to: null, positions: [final] }
+    - { from: fricative, to: null, positions: [final] }
+    - { from: affricate, to: null, positions: [final] }
+    - { from: nasal, to: null, positions: [final] }
+    - { from: liquid, to: null, positions: [final] }
+  source: &bowen "Bowen, C. (2011). Elimination of phonological patterns [table]. speech-language-therapy.com"
+  review: { status: unreviewed }
+
+- id: fronting
+  name: Velar fronting
+  description: >-
+    Saying sounds made at the back of the mouth (k, g, ng) at the front instead (t, d, n), so
+    "key" sounds like "tea" and "go" like "doe".
+  examples:
+    - { target: key, produced: tea }
+    - { target: go, produced: doe }
+    - { target: book, produced: boot }
+  elimination_age_months: 42   # 3;6
+  substitutions:
+    - { from: k, to: t }
+    - { from: g, to: d }
+    - { from: ng, to: n }
+  source: *bowen
+  review: { status: unreviewed }
+
+- id: stopping
+  name: Stopping
+  description: >-
+    Replacing long, airy sounds (s, f, sh, th, v, z) and "ch"/"j" with short, popping sounds
+    (t, d, p, b), so "sun" sounds like "tun" and "shoe" like "two".
+  examples:
+    - { target: sun, produced: tun }
+    - { target: fan, produced: pan }
+    - { target: shoe, produced: two }
+  elimination_age_months: 60   # 5;0, the latest sound-specific age in the source
+  substitutions:
+    - { from: f, to: p }
+    - { from: s, to: t }
+    - { from: v, to: b }
+    - { from: z, to: d }
+    - { from: sh, to: t }
+    - { from: ch, to: t }
+    - { from: jh, to: d }
+    - { from: th_voiceless, to: t }
+    - { from: th_voiced, to: d }
+  source: *bowen
+  review:
+    status: unreviewed
+    note: >-
+      The source gives ages per sound: /f/ and /s/ 3;0, /v/ and /z/ 3;6, /ʃ/, /tʃ/ and /dʒ/
+      4;6, /θ/ and /ð/ 5;0. The process value is the latest of these.
+
+- id: cluster_reduction
+  name: Cluster reduction
+  description: >-
+    Dropping one sound when two consonants come together, so "spoon" sounds like "poon",
+    "snow" like "no" and "frog" like "fog".
+  examples:
+    - { target: spoon, produced: poon }
+    - { target: snow, produced: "no" }
+    - { target: frog, produced: fog }
+  elimination_age_months: 48   # 4;0
+  substitutions:
+    - { from: s, to: null, in_cluster: true }
+    - { from: l, to: null, in_cluster: true }
+    - { from: r, to: null, in_cluster: true }
+    - { from: w, to: null, in_cluster: true }
+  source: *bowen
+  review: { status: unreviewed }
+
+- id: gliding
+  name: Gliding of liquids
+  description: >-
+    Saying "w" or "y" for "r" and "l", so "rabbit" sounds like "wabbit" and "leg" like "weg".
+  examples:
+    - { target: rabbit, produced: wabbit }
+    - { target: leg, produced: weg }
+    - { target: lion, produced: yion }
+  elimination_age_months: 60   # 5;0
+  substitutions:
+    - { from: r, to: w }
+    - { from: l, to: w }
+    - { from: l, to: y }
+  source: *bowen
+  review: { status: unreviewed }
+
+- id: weak_syllable_deletion
+  name: Weak syllable deletion
+  description: >-
+    Leaving out the quiet part of a longer word, so "banana" sounds like "nana" and "potato"
+    like "tato".
+  examples:
+    - { target: banana, produced: nana }
+    - { target: potato, produced: tato }
+    - { target: elephant, produced: efant }
+  elimination_age_months: 48   # 4;0
+  # A whole unstressed syllable is dropped, which a one-phoneme substitution can't express;
+  # the engine detects it from syllable structure instead (TASK-3).
+  substitutions: []
+  source: *bowen
+  review: { status: unreviewed }
+
+- id: consonant_harmony
+  name: Consonant harmony (assimilation)
+  description: >-
+    Changing one sound to match another sound in the same word, so "dog" sounds like "gog" and
+    "top" like "pop".
+  examples:
+    - { target: dog, produced: gog }
+    - { target: top, produced: pop }
+    - { target: cup, produced: pup }
+  elimination_age_months: 45   # 3;9
+  # Context-dependent: only applies when the word already contains the sound it changes to.
+  substitutions:
+    - { from: d, to: g }
+    - { from: t, to: k }
+    - { from: t, to: p }
+    - { from: k, to: p }
+  source: *bowen
+  review: { status: unreviewed }
+
+- id: prevocalic_voicing
+  name: Prevocalic voicing
+  description: >-
+    Using a "buzzy" (voiced) sound instead of a quiet one at the start of a word, so "pig"
+    sounds like "big" and "two" like "do".
+  examples:
+    - { target: pig, produced: big }
+    - { target: two, produced: do }
+    - { target: coat, produced: goat }
+  elimination_age_months: 36   # 3;0 (listed as context-sensitive voicing)
+  substitutions:
+    - { from: p, to: b, positions: [initial] }
+    - { from: t, to: d, positions: [initial] }
+    - { from: k, to: g, positions: [initial] }
+    - { from: f, to: v, positions: [initial] }
+    - { from: s, to: z, positions: [initial] }
+  source: *bowen
+  review: { status: unreviewed }
+
+- id: devoicing
+  name: Final devoicing
+  description: >-
+    Using a quiet (voiceless) sound instead of a "buzzy" one at the end of a word, so "bag"
+    sounds like "back" and "pig" like "pick".
+  examples:
+    - { target: bag, produced: back }
+    - { target: pig, produced: pick }
+    - { target: nose, produced: noce }
+  elimination_age_months: 36   # 3;0 (listed as word-final devoicing)
+  substitutions:
+    - { from: b, to: p, positions: [final] }
+    - { from: d, to: t, positions: [final] }
+    - { from: g, to: k, positions: [final] }
+    - { from: v, to: f, positions: [final] }
+    - { from: z, to: s, positions: [final] }
+  source: *bowen
+  review: { status: unreviewed }

@@ -1,0 +1,235 @@
+# Seed word bank: food (SPEC.md 5.4). The file name is each word's first category.
+# ipa: syllables of phoneme ids from content/phonemes.yaml. Transcribed by hand from
+# CMUdict (ARPAbet in the comment; AH0 -> ax, ER0 -> axr) and hand-checked, not pulled
+# programmatically; TASK-3's cmudict mapping should verify them.
+
+- id: apple
+  word: apple
+  ipa: [[ae], [p, ax, l]]   # AE1 P AH0 L
+  picture_key: "emoji:🍎"
+  source: seed
+- id: banana
+  word: banana
+  ipa: [[b, ax], [n, ae], [n, ax]]   # B AH0 N AE1 N AH0
+  picture_key: "emoji:🍌"
+  source: seed
+- id: grapes
+  word: grapes
+  ipa: [[g, r, ey, p, s]]   # G R EY1 P S
+  picture_key: "emoji:🍇"
+  source: seed
+- id: pear
+  word: pear
+  ipa: [[p, eh, r]]   # P EH1 R
+  picture_key: "emoji:🍐"
+  source: seed
+- id: peach
+  word: peach
+  ipa: [[p, iy, ch]]   # P IY1 CH
+  picture_key: "emoji:🍑"
+  source: seed
+- id: cherry
+  word: cherry
+  ipa: [[ch, eh], [r, iy]]   # CH EH1 R IY0
+  picture_key: "emoji:🍒"
+  source: seed
+- id: lemon
+  word: lemon
+  ipa: [[l, eh], [m, ax, n]]   # L EH1 M AH0 N
+  picture_key: "emoji:🍋"
+  source: seed
+- id: orange
+  word: orange
+  ipa: [[ao], [r, ax, n, jh]]   # AO1 R AH0 N JH
+  picture_key: "emoji:🍊"
+  source: seed
+- id: corn
+  word: corn
+  ipa: [[k, ao, r, n]]   # K AO1 R N
+  picture_key: "emoji:🌽"
+  source: seed
+- id: carrot
+  word: carrot
+  ipa: [[k, ae], [r, ax, t]]   # K AE1 R AH0 T
+  picture_key: "emoji:🥕"
+  source: seed
+- id: potato
+  word: potato
+  ipa: [[p, ax], [t, ey], [t, ow]]   # P AH0 T EY1 T OW2
+  picture_key: "emoji:🥔"
+  source: seed
+- id: tomato
+  word: tomato
+  ipa: [[t, ax], [m, ey], [t, ow]]   # T AH0 M EY1 T OW2
+  picture_key: "emoji:🍅"
+  source: seed
+- id: pea
+  word: pea
+  ipa: [[p, iy]]   # P IY1
+  picture_key: "emoji:🫛"
+  source: seed
+- id: cheese
+  word: cheese
+  ipa: [[ch, iy, z]]   # CH IY1 Z
+  picture_key: "emoji:🧀"
+  source: seed
+- id: egg
+  word: egg
+  ipa: [[eh, g]]   # EH1 G
+  picture_key: "emoji:🥚"
+  source: seed
+- id: bread
+  word: bread
+  ipa: [[b, r, eh, d]]   # B R EH1 D
+  picture_key: "emoji:🍞"
+  source: seed
+- id: cake
+  word: cake
+  ipa: [[k, ey, k]]   # K EY1 K
+  picture_key: "emoji:🎂"
+  source: seed
+- id: cookie
+  word: cookie
+  ipa: [[k, uh], [k, iy]]   # K UH1 K IY0
+  picture_key: "emoji:🍪"
+  source: seed
+- id: pie
+  word: pie
+  ipa: [[p, ay]]   # P AY1
+  picture_key: "emoji:🥧"
+  source: seed
+- id: pizza
+  word: pizza
+  ipa: [[p, iy, t], [s, ax]]   # P IY1 T S AH0
+  picture_key: "emoji:🍕"
+  source: seed
+- id: soup
+  word: soup
+  ipa: [[s, uw, p]]   # S UW1 P
+  picture_key: "emoji:🍲"
+  source: seed
+- id: rice
+  word: rice
+  ipa: [[r, ay, s]]   # R AY1 S
+  picture_key: "emoji:🍚"
+  source: seed
+- id: ice
+  word: ice
+  ipa: [[ay, s]]   # AY1 S
+  picture_key: "emoji:🧊"
+  source: seed
+- id: milk
+  word: milk
+  ipa: [[m, ih, l, k]]   # M IH1 L K
+  picture_key: "emoji:🥛"
+  source: seed
+- id: juice
+  word: juice
+  ipa: [[jh, uw, s]]   # JH UW1 S
+  picture_key: "emoji:🧃"
+  source: seed
+- id: tea
+  word: tea
+  ipa: [[t, iy]]   # T IY1
+  picture_key: "emoji:🍵"
+  source: seed
+- id: cup
+  word: cup
+  ipa: [[k, ah, p]]   # K AH1 P
+  picture_key: "emoji:🥤"
+  source: seed
+- id: honey
+  word: honey
+  ipa: [[h, ah], [n, iy]]   # HH AH1 N IY0
+  picture_key: "emoji:🍯"
+  source: seed
+- id: candy
+  word: candy
+  ipa: [[k, ae, n], [d, iy]]   # K AE1 N D IY0
+  picture_key: "emoji:🍬"
+  source: seed
+- id: donut
+  word: donut
+  ipa: [[d, ow], [n, ah, t]]   # D OW1 N AH2 T
+  picture_key: "emoji:🍩"
+  source: seed
+- id: popcorn
+  word: popcorn
+  ipa: [[p, aa, p], [k, ao, r, n]]   # P AA1 P K AO2 R N
+  picture_key: "emoji:🍿"
+  source: seed
+- id: fries
+  word: fries
+  ipa: [[f, r, ay, z]]   # F R AY1 Z
+  picture_key: "emoji:🍟"
+  source: seed
+- id: spaghetti
+  word: spaghetti
+  ipa: [[s, p, ax], [g, eh], [t, iy]]   # S P AH0 G EH1 T IY0
+  picture_key: "emoji:🍝"
+  source: seed
+- id: sandwich
+  word: sandwich
+  ipa: [[s, ae, n], [d, w, ih, ch]]   # S AE1 N D W IH0 CH
+  picture_key: "emoji:🥪"
+  source: seed
+- id: taco
+  word: taco
+  ipa: [[t, aa], [k, ow]]   # T AA1 K OW0
+  picture_key: "emoji:🌮"
+  source: seed
+- id: hamburger
+  word: hamburger
+  ipa: [[h, ae, m], [b, axr], [g, axr]]   # HH AE1 M B ER0 G ER0
+  picture_key: "emoji:🍔"
+  source: seed
+- id: strawberry
+  word: strawberry
+  ipa: [[s, t, r, ao], [b, eh], [r, iy]]   # S T R AO1 B EH2 R IY0
+  picture_key: "emoji:🍓"
+  source: seed
+- id: watermelon
+  word: watermelon
+  ipa: [[w, ao], [t, axr], [m, eh], [l, ax, n]]   # W AO1 T ER0 M EH2 L AH0 N
+  picture_key: "emoji:🍉"
+  source: seed
+- id: coconut
+  word: coconut
+  ipa: [[k, ow], [k, ax], [n, ah, t]]   # K OW1 K AH0 N AH2 T
+  picture_key: "emoji:🥥"
+  source: seed
+- id: broccoli
+  word: broccoli
+  ipa: [[b, r, aa], [k, ax], [l, iy]]   # B R AA1 K AH0 L IY0
+  picture_key: "emoji:🥦"
+  source: seed
+- id: pepper
+  word: pepper
+  ipa: [[p, eh], [p, axr]]   # P EH1 P ER0
+  picture_key: "emoji:🫑"
+  source: seed
+- id: butter
+  word: butter
+  ipa: [[b, ah], [t, axr]]   # B AH1 T ER0
+  picture_key: "emoji:🧈"
+  source: seed
+- id: pancake
+  word: pancake
+  ipa: [[p, ae, n], [k, ey, k]]   # P AE1 N K EY2 K
+  picture_key: "emoji:🥞"
+  source: seed
+- id: bacon
+  word: bacon
+  ipa: [[b, ey], [k, ax, n]]   # B EY1 K AH0 N
+  picture_key: "emoji:🥓"
+  source: seed
+- id: salt
+  word: salt
+  ipa: [[s, ao, l, t]]   # S AO1 L T
+  picture_key: "emoji:🧂"
+  source: seed
+- id: lollipop
+  word: lollipop
+  ipa: [[l, aa], [l, iy], [p, aa, p]]   # L AA1 L IY0 P AA2 P
+  picture_key: "emoji:🍭"
+  source: seed

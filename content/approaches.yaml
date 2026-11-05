@@ -1,0 +1,57 @@
+# Treatment approaches (SPEC.md 5.3). Clinical data: unreviewed until the child's SLP checks it.
+#
+# `source` cites where the approach itself comes from. The scheduler config values are the app's
+# starting defaults from SPEC 5.3, not taken from that source, and are for the SLP to confirm.
+# target_kinds were not set by the spec; see the TASK-2 implementation notes.
+
+- id: traditional
+  name: Traditional articulation
+  description: >-
+    Practice one sound at a time, saying it in words, then phrases, then sentences, moving up a
+    level once it is said correctly most of the time.
+  activities: [say_it, listening]
+  session_template: [say_it]
+  target_kinds: [sound, sound_position]
+  scheduler:
+    id: accuracy
+    config: { threshold: 0.8, window_attempts: 20, step_back_threshold: 0.3, close_weight: 0.5 }
+  source: "Van Riper, C. (1939). Speech correction: Principles and methods. Prentice-Hall."
+  review:
+    status: unreviewed
+    note: Scheduler config values are app starting defaults (SPEC 5.3), not from the source.
+
+- id: minimal_pairs
+  name: Minimal pairs
+  description: >-
+    Practice with two pictures whose words differ by one sound (key and tea), so the child hears
+    and feels that saying the wrong sound changes the meaning.
+  activities: [minimal_pairs, listening]
+  session_template: [listening, minimal_pairs]
+  target_kinds: [pattern, sound, sound_position]
+  scheduler:
+    id: accuracy
+    config: { threshold: 0.8, window_attempts: 20, step_back_threshold: 0.3, close_weight: 0.5 }
+  source: >-
+    Weiner, F. (1981). Treatment of phonological disability using the method of meaningful
+    minimal contrast: Two case studies. Journal of Speech and Hearing Disorders, 46(1), 97-103.
+  review:
+    status: unreviewed
+    note: Scheduler config values are app starting defaults (SPEC 5.3), not from the source.
+
+- id: cycles
+  name: Cycles
+  description: >-
+    Work on each sound pattern for a short time, then move to the next one on a schedule,
+    starting and ending each session with listening to many target words.
+  activities: [listening, say_it]
+  session_template: [listening, say_it, listening]
+  target_kinds: [pattern]
+  scheduler:
+    id: time_based
+    config: { rotate_every_sessions: 3, probe_attempts: 5, resolved_threshold: 0.8 }
+  source: >-
+    Hodson, B. W., & Paden, E. P. (1991). Targeting intelligible speech: A phonological approach
+    to remediation (2nd ed.). Pro-Ed.
+  review:
+    status: unreviewed
+    note: Scheduler config values are app starting defaults (SPEC 5.3), not from the source.

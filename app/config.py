@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     # Uploads and recordings (gitignored, never served directly; section 18).
     media_dir: Path = REPO_ROOT / "media"
 
+    # Reference YAML (section 5), loaded and cross-checked at startup.
+    content_dir: Path = REPO_ROOT / "content"
+
     # Built frontend served by FastAPI with an SPA fallback.
     web_dist_dir: Path = REPO_ROOT / "web" / "dist"
 

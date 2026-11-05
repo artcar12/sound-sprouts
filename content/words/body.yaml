@@ -1,0 +1,75 @@
+# Seed word bank: body (SPEC.md 5.4). The file name is each word's first category.
+# ipa: syllables of phoneme ids from content/phonemes.yaml. Transcribed by hand from
+# CMUdict (ARPAbet in the comment; AH0 -> ax, ER0 -> axr) and hand-checked, not pulled
+# programmatically; TASK-3's cmudict mapping should verify them.
+
+- id: nose
+  word: nose
+  ipa: [[n, ow, z]]   # N OW1 Z
+  picture_key: "emoji:👃"
+  source: seed
+- id: eye
+  word: eye
+  ipa: [[ay]]   # AY1
+  picture_key: "emoji:👁️"
+  source: seed
+- id: ear
+  word: ear
+  ipa: [[ih, r]]   # IH1 R
+  picture_key: "emoji:👂"
+  source: seed
+- id: mouth
+  word: mouth
+  ipa: [[m, aw, th_voiceless]]   # M AW1 TH
+  picture_key: "emoji:👄"
+  source: seed
+- id: tooth
+  word: tooth
+  ipa: [[t, uw, th_voiceless]]   # T UW1 TH
+  picture_key: "emoji:🦷"
+  source: seed
+- id: hand
+  word: hand
+  ipa: [[h, ae, n, d]]   # HH AE1 N D
+  picture_key: "emoji:✋"
+  source: seed
+- id: foot
+  word: foot
+  ipa: [[f, uh, t]]   # F UH1 T
+  picture_key: "emoji:🦶"
+  source: seed
+- id: leg
+  word: leg
+  ipa: [[l, eh, g]]   # L EH1 G
+  picture_key: "emoji:🦵"
+  source: seed
+- id: arm
+  word: arm
+  ipa: [[aa, r, m]]   # AA1 R M
+  picture_key: "emoji:💪"
+  source: seed
+- id: tongue
+  word: tongue
+  ipa: [[t, ah, ng]]   # T AH1 NG
+  picture_key: "emoji:👅"
+  source: seed
+- id: thumb
+  word: thumb
+  ipa: [[th_voiceless, ah, m]]   # TH AH1 M
+  picture_key: "emoji:👍"
+  source: seed
+- id: brain
+  word: brain
+  ipa: [[b, r, ey, n]]   # B R EY1 N
+  picture_key: "emoji:🧠"
+  source: seed
+- id: bone
+  word: bone
+  ipa: [[b, ow, n]]   # B OW1 N
+  picture_key: "emoji:🦴"
+  source: seed
+- id: heart
+  word: heart
+  ipa: [[h, aa, r, t]]   # HH AA1 R T
+  picture_key: "emoji:❤️"
+  source: seed

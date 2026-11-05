@@ -1,0 +1,12 @@
+# FAKE TEST FIXTURE. Not clinical data.
+- id: fake_fronting
+  name: Fake fronting
+  description: Fake description for tests.
+  examples:
+    - { target: fakekee, produced: faketee }
+  elimination_age_months: 13
+  substitutions:
+    - { from: velar, to: t }
+    - { from: k, to: null, positions: [final] }
+  source: "FAKE fixture source, tests only"
+  review: { status: unreviewed }

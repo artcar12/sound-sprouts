@@ -1,0 +1,42 @@
+# FAKE TEST FIXTURE. Not clinical data: ids are real symbols so cross-checks work, but every
+# source, age and note here is made up for tests.
+- id: k
+  ipa: k
+  kind: consonant
+  place: velar
+  manner: stop
+  voiced: false
+  shriberg: middle
+  mastery_age_months: 11
+  source: &fake "FAKE fixture source, tests only"
+  review: { status: unreviewed }
+- id: t
+  ipa: t
+  kind: consonant
+  place: alveolar
+  manner: stop
+  voiced: false
+  shriberg: middle
+  mastery_age_months: 12
+  source: *fake
+  review: { status: unreviewed }
+- id: s
+  ipa: s
+  kind: consonant
+  place: alveolar
+  manner: fricative
+  voiced: false
+  shriberg: late
+  mastery_age_months: null
+  source: *fake
+  review: { status: unreviewed, note: "fake fixture: no age on purpose" }
+- id: iy
+  ipa: i
+  kind: vowel
+  place: null
+  manner: null
+  voiced: true
+  shriberg: null
+  mastery_age_months: null
+  source: *fake
+  review: { status: unreviewed, note: "fake fixture vowel" }
