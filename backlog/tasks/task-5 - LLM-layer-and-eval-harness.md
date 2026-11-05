@@ -4,6 +4,7 @@ title: LLM layer and eval harness
 status: To Do
 assignee: []
 created_date: '2026-11-05 19:29'
+updated_date: '2026-11-05 19:38'
 labels: []
 milestone: m-0
 dependencies:
@@ -27,4 +28,6 @@ Lets a parent paste SLP goal text and get a draft goal mapped onto reference IDs
 - [ ] #4 Paste-SLP-goals proposal endpoint returns a draft goal with targets, word lists from the bank, pair sets, age-norm flags and unmapped items, and returns a clear error when the LLM is unavailable while pick-from-lists keeps working
 - [ ] #5 make llm-eval MODEL=... runs a fixture set of sample SLP goal texts and confusion entries and reports precision and recall per model
 - [ ] #6 LLM output validation tests use recorded fixtures with no live calls in CI (section 20)
+- [ ] #7 Regenerate makes a new draft goal from new or edited input and archives the old draft (SPEC.md section 8)
+- [ ] #8 API lets the parent view and edit the per-household redaction list (SLP name, clinic, school, siblings) that the redactor uses
 <!-- AC:END -->

@@ -5,9 +5,11 @@ status: To Do
 assignee:
   - '@arthur'
 created_date: '2026-11-05 19:30'
+updated_date: '2026-11-05 19:38'
 labels:
   - open-item
-dependencies: []
+dependencies:
+  - TASK-6
 references:
   - docs/SPEC.md
 ordinal: 24000

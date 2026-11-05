@@ -4,6 +4,7 @@ title: Repo scaffold and CI
 status: To Do
 assignee: []
 created_date: '2026-11-05 19:27'
+updated_date: '2026-11-05 19:38'
 labels: []
 milestone: m-0
 dependencies: []
@@ -30,4 +31,5 @@ Scope: uv-managed Python 3.12 project with ruff and pytest; Vite + React + TS (s
 - [ ] #6 make types regenerates web/src/api/schema.d.ts from /openapi.json, and CI fails if the committed file is out of date
 - [ ] #7 GitHub Actions CI runs ruff + pytest, tsc + vitest, the OpenAPI types check, and vite build on push and pull request, with no deploy job
 - [ ] #8 .env.example documents the settings from section 16 (LLM_MODEL, LLM_API_KEY, LLM_API_BASE, LLM_MODEL_GOALS, LLM_MODEL_ANALYSIS) and the media path; .gitignore covers media/, .env and web/dist
+- [ ] #9 app/main.py is an app factory that mounts /api and serves web/dist as static files with an SPA fallback (unknown non-/api paths return index.html), so one FastAPI process serves the built frontend and the API (SPEC.md sections 2 and 3)
 <!-- AC:END -->
