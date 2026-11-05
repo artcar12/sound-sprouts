@@ -1,0 +1,171 @@
+"""Goals (SPEC 8): pick-from-lists drafts, review, edit, approve; flags never stored; review
+status exposed (AC7)."""
+
+from datetime import timedelta
+
+from fastapi.testclient import TestClient
+from sqlmodel import Session, select
+
+from app.models import Goal, Target, TargetWord
+from tests.api.conftest import NOW, FakeClock, create_child, login
+
+S_PICK = {"kind": "sound", "phoneme_id": "s"}  # /s/ mastery norm is 60 months in the seed
+
+
+def _draft(c: TestClient, child_id: int, *picks: dict) -> dict:
+    r = c.post(f"/api/children/{child_id}/goals/from-lists", json={"picks": list(picks)})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_draft_from_lists(signed_in) -> None:
+    c, _ = signed_in()
+    child = create_child(c)
+    goal = _draft(c, child["id"], {"kind": "pattern", "process_id": "fronting"})
+    assert goal["status"] == "draft"
+    assert goal["source"] == "lists"
+    target = goal["targets"][0]
+    assert target["process"]["id"] == "fronting"
+    assert target["process"]["review_status"] == "unreviewed"
+    assert target["words"]
+    assert {p["id"] for p in target["pair_sets"]} == {"derived:fronting:key:tea"}
+    assert goal["approach"] == {
+        "id": "traditional",
+        "name": "Traditional articulation",
+        "review_status": "unreviewed",
+    }
+
+
+def test_flags_never_stored_and_follow_age(signed_in, db: Session, clock: FakeClock) -> None:
+    c, _ = signed_in()
+    child = create_child(c)  # 52 months
+    goal = _draft(c, child["id"], S_PICK)
+    flags = goal["targets"][0]["flags"]
+    assert [(f["kind"], f["child_age_months"]) for f in flags] == [("typical_for_age", 52)]
+    assert flags[0]["review_status"] == "unreviewed"
+
+    stored = db.get(Goal, goal["id"])
+    assert "flag" not in str(stored.proposal)
+    assert "typical_for_age" not in str(stored.proposal)
+    assert "child_age_months" not in str(stored.proposal)
+
+    clock.current = NOW + timedelta(days=365)
+    login(c, "solo@example.test")  # the login session has expired by then
+    again = c.get(f"/api/goals/{goal['id']}").json()
+    assert [(f["kind"], f["child_age_months"]) for f in again["targets"][0]["flags"]] == [
+        ("beyond_typical", 64)
+    ]
+
+
+def test_bad_picks_refused(signed_in) -> None:
+    c, _ = signed_in()
+    child = create_child(c)
+    for pick in (
+        {"kind": "pattern", "process_id": "nope"},
+        {"kind": "sound", "phoneme_id": "iy"},  # a vowel
+        {"kind": "sound_position", "phoneme_id": "k"},  # no position
+    ):
+        r = c.post(f"/api/children/{child['id']}/goals/from-lists", json={"picks": [pick]})
+        assert r.status_code == 422, pick
+    r = c.post(f"/api/children/{child['id']}/goals/from-lists", json={"picks": []})
+    assert r.status_code == 422
+
+
+def test_edit_then_approve_creates_targets(signed_in, db: Session) -> None:
+    c, _ = signed_in()
+    child = create_child(c)
+    goal = _draft(
+        c, child["id"], {"kind": "sound_position", "phoneme_id": "k", "position": "initial"}
+    )
+    target = goal["targets"][0]
+    words = [w for w in target["words"] if w["role"] == "target"][:3]
+    edited = {
+        "targets": [
+            {
+                "kind": target["kind"],
+                "phoneme_id": "k",
+                "position": "initial",
+                "in_cluster": None,
+                "level": "phrase",
+                "words": words,
+            }
+        ]
+    }
+    r = c.put(f"/api/goals/{goal['id']}/targets", json=edited)
+    assert r.status_code == 200, r.text
+    assert r.json()["targets"][0]["level"] == "phrase"
+    assert len(r.json()["targets"][0]["words"]) == 3
+    assert r.json()["targets"][0]["flags"]  # recomputed on every read
+
+    r = c.post(f"/api/goals/{goal['id']}/approve")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "approved"
+    assert body["approved_at"]
+    [tid] = body["target_ids"]
+    row = db.get(Target, tid)
+    assert (row.kind, row.phoneme_id, row.position, row.in_cluster, row.level, row.status) == (
+        "sound_position",
+        "k",
+        "initial",
+        None,
+        "phrase",
+        "active",
+    )
+    stored = db.exec(select(TargetWord).where(TargetWord.target_id == tid)).all()
+    assert [w.word_id for w in stored] == [w["word_id"] for w in words]
+
+    # Approved goals can't be edited or approved again.
+    assert c.put(f"/api/goals/{goal['id']}/targets", json=edited).status_code == 409
+    assert c.post(f"/api/goals/{goal['id']}/approve").status_code == 409
+
+
+def test_edit_refuses_unknown_words_and_unsupported_levels(signed_in) -> None:
+    c, _ = signed_in()
+    child = create_child(c, approach_id="minimal_pairs")
+    goal = _draft(c, child["id"], {"kind": "pattern", "process_id": "fronting"})
+    base = {"kind": "pattern", "process_id": "fronting", "level": "word"}
+    bad_word = base | {"words": [{"word_id": "not-a-word", "role": "target"}]}
+    r = c.put(f"/api/goals/{goal['id']}/targets", json={"targets": [bad_word]})
+    assert r.status_code == 422
+    bad_pair = base | {
+        "words": [{"word_id": "tea", "role": "contrast", "pair_set_id": "derived:x:y:z"}]
+    }
+    r = c.put(f"/api/goals/{goal['id']}/targets", json={"targets": [bad_pair]})
+    assert r.status_code == 422
+    bad_level = base | {"level": "sentence", "words": []}
+    r = c.put(f"/api/goals/{goal['id']}/targets", json={"targets": [bad_level]})
+    assert r.status_code == 422
+
+
+def test_regenerate_archives_old_draft(signed_in) -> None:
+    c, _ = signed_in()
+    child = create_child(c)
+    first = _draft(c, child["id"], S_PICK)
+    r = c.post(
+        f"/api/children/{child['id']}/goals/from-lists",
+        json={"picks": [{"kind": "sound", "phoneme_id": "k"}], "replaces_goal_id": first["id"]},
+    )
+    assert r.status_code == 201
+    assert c.get(f"/api/goals/{first['id']}").json()["status"] == "archived"
+    goals = c.get(f"/api/children/{child['id']}/goals").json()
+    assert [g["status"] for g in goals] == ["archived", "draft"]
+
+
+def test_archive_goal(signed_in) -> None:
+    c, _ = signed_in()
+    child = create_child(c)
+    goal = _draft(c, child["id"], S_PICK)
+    r = c.post(f"/api/goals/{goal['id']}/archive")
+    assert r.json()["status"] == "archived"
+    assert c.post(f"/api/goals/{goal['id']}/approve").status_code == 409
+
+
+def test_reference_exposes_review_status(client: TestClient, signed_in) -> None:
+    c, _ = signed_in()
+    ref = c.get("/api/reference").json()
+    assert ref["phonemes"]["k"]["review"]["status"] == "unreviewed"
+    assert ref["processes"]["fronting"]["review"]["status"] == "unreviewed"
+    assert ref["approaches"]["cycles"]["review"]["status"] == "unreviewed"
+    assert ref["activities"]["minimal_pairs"]["levels"] == ["word"]
+    assert ref["age_defaults"][0]["max_age_months"] == 47

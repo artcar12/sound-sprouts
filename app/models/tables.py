@@ -1,0 +1,293 @@
+"""SQLModel tables: every entity of SPEC.md section 6, plus three support tables.
+
+Support tables the ER diagram leaves implicit (SPEC 1.9): `auth_session` (server-side login
+sessions, SPEC 18), `media_file` (every stored file and its owning household; the media
+endpoint serves only keys listed here) and `picture_upload` (a household's picture for a word).
+
+Reference ids (phoneme, process, word, approach, activity) are plain strings into the YAML; the
+startup check in `app.models.integrity` reports rows whose ids no longer resolve. Nothing here
+stores an age or an age-norm flag: ages come from `Child.dob`, flags are recomputed on display.
+Stage 2 to 4 tables (confusion, probes, ratings, suggestions) exist with no routes yet.
+"""
+
+import uuid
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy import Column, Text, UniqueConstraint
+from sqlmodel import Field, SQLModel
+
+from app.models.types import (
+    AttemptResult,
+    AttemptScorer,
+    GoalSource,
+    GoalStatus,
+    LevelChangeReason,
+    MediaKind,
+    MembershipRole,
+    ProbeKind,
+    SettingsSource,
+    SuggestionKind,
+    SuggestionStatus,
+    TargetStatus,
+    WordRole,
+    enum_field,
+    json_field,
+    time_field,
+)
+from app.reference.models import Level, Position, TargetKind
+
+# --- Households, users, auth ------------------------------------------------------------------
+
+
+class Household(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    settings: dict[str, Any] = json_field()
+
+
+class User(SQLModel, table=True):
+    __tablename__ = "user"
+
+    id: int | None = Field(default=None, primary_key=True)
+    email: str = Field(unique=True, index=True)  # stored lower-cased
+    password_hash: str
+
+
+class Membership(SQLModel, table=True):
+    user_id: int = Field(foreign_key="user.id", primary_key=True, ondelete="CASCADE")
+    household_id: int = Field(
+        foreign_key="household.id", primary_key=True, ondelete="CASCADE", index=True
+    )
+    role: MembershipRole = enum_field(MembershipRole)
+
+
+class AuthSession(SQLModel, table=True):
+    """A login. The cookie carries a random token; only its SHA-256 is stored here."""
+
+    __tablename__ = "auth_session"
+
+    id: str = Field(primary_key=True)  # sha256 hex of the cookie token
+    user_id: int = Field(foreign_key="user.id", index=True, ondelete="CASCADE")
+    created_at: datetime = time_field()
+    expires_at: datetime = time_field()
+
+
+# --- Children and household content -----------------------------------------------------------
+
+
+class Child(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    household_id: int = Field(foreign_key="household.id", index=True, ondelete="CASCADE")
+    name: str
+    dob: date
+    interests: list[str] = json_field(default_factory=list)
+    approach_id: str
+    settings: dict[str, Any] = json_field()  # ChildSettings
+    settings_source: SettingsSource = enum_field(SettingsSource)
+    # The age band (`band_key`) the settings were last copied from or offered for. When the
+    # child's current band differs, the API offers the new defaults (SPEC 7). A band label,
+    # not an age.
+    settings_band: str
+    scheduler_state: dict[str, Any] = json_field()
+
+
+class HouseholdWord(SQLModel, table=True):
+    """A word a household adds (Stage 2 UI); `hw:<id>` in word ids."""
+
+    __tablename__ = "household_word"
+
+    id: int | None = Field(default=None, primary_key=True)
+    household_id: int = Field(foreign_key="household.id", index=True, ondelete="CASCADE")
+    word: str
+    ipa: list[list[str]] = json_field(default_factory=list)
+    picture_key: str
+    categories: list[str] = json_field(default_factory=list)
+    min_age_months: int | None = None
+
+
+class MediaFile(SQLModel, table=True):
+    """Every stored file. Files live at MEDIA_DIR/<household_id>/<key>; the key is random."""
+
+    __tablename__ = "media_file"
+
+    key: str = Field(primary_key=True)
+    household_id: int = Field(foreign_key="household.id", index=True, ondelete="CASCADE")
+    kind: MediaKind = enum_field(MediaKind)
+    content_type: str
+    size: int
+    created_at: datetime = time_field()
+
+
+class WordRecording(SQLModel, table=True):
+    """A parent's recorded model for a word, or an isolation/syllable model
+    (`word_id` = `model:<level>:<phoneme_id>:<label>`)."""
+
+    __tablename__ = "word_recording"
+
+    id: int | None = Field(default=None, primary_key=True)
+    household_id: int = Field(foreign_key="household.id", index=True, ondelete="CASCADE")
+    word_id: str = Field(index=True)
+    recording_key: str = Field(foreign_key="media_file.key", ondelete="CASCADE")
+    created_at: datetime = time_field()
+
+
+class PictureUpload(SQLModel, table=True):
+    """A household's picture for a word; resolves before the word's own picture key."""
+
+    __tablename__ = "picture_upload"
+    __table_args__ = (UniqueConstraint("household_id", "word_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    household_id: int = Field(foreign_key="household.id", index=True, ondelete="CASCADE")
+    word_id: str
+    media_key: str = Field(foreign_key="media_file.key", ondelete="CASCADE")
+    created_at: datetime = time_field()
+
+
+# --- Goals and targets -------------------------------------------------------------------------
+
+
+class Goal(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    child_id: int = Field(foreign_key="child.id", index=True, ondelete="CASCADE")
+    source: GoalSource = enum_field(GoalSource)
+    input_text: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    # The draft as reviewed: targets and word lists, never age-norm flags (SPEC 8).
+    proposal: dict[str, Any] = json_field()
+    status: GoalStatus = enum_field(GoalStatus)
+    created_at: datetime = time_field()
+    approved_at: datetime | None = time_field(nullable=True)
+
+
+class Target(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    child_id: int = Field(foreign_key="child.id", index=True, ondelete="CASCADE")
+    goal_id: int | None = Field(default=None, foreign_key="goal.id", ondelete="SET NULL")
+    kind: TargetKind = enum_field(TargetKind)
+    process_id: str | None = None
+    phoneme_id: str | None = None
+    position: Position | None = enum_field(Position, nullable=True, default=None)
+    in_cluster: bool | None = None  # true clusters only, false singletons only, null either
+    level: Level = enum_field(Level)
+    status: TargetStatus = enum_field(TargetStatus)
+    scheduler_state: dict[str, Any] = json_field()
+
+
+class TargetWord(SQLModel, table=True):
+    __tablename__ = "target_word"
+
+    id: int | None = Field(default=None, primary_key=True)
+    target_id: int = Field(foreign_key="target.id", index=True, ondelete="CASCADE")
+    word_id: str
+    role: WordRole = enum_field(WordRole)
+    pair_set_id: str | None = None
+
+
+class LevelChange(SQLModel, table=True):
+    """A level or status change. `from_status`/`to_status` are set when the status changed."""
+
+    __tablename__ = "level_change"
+
+    id: int | None = Field(default=None, primary_key=True)
+    target_id: int = Field(foreign_key="target.id", index=True, ondelete="CASCADE")
+    from_level: Level = enum_field(Level)
+    to_level: Level = enum_field(Level)
+    from_status: TargetStatus | None = enum_field(TargetStatus, nullable=True, default=None)
+    to_status: TargetStatus | None = enum_field(TargetStatus, nullable=True, default=None)
+    reason: LevelChangeReason = enum_field(LevelChangeReason)
+    at: datetime = time_field()
+
+
+# --- Sessions and attempts ---------------------------------------------------------------------
+
+
+class PracticeSession(SQLModel, table=True):
+    __tablename__ = "session"
+
+    id: int | None = Field(default=None, primary_key=True)
+    child_id: int = Field(foreign_key="child.id", index=True, ondelete="CASCADE")
+    started_at: datetime = time_field()
+    ended_at: datetime | None = time_field(nullable=True)
+    plan: dict[str, Any] = json_field()  # SessionPlan plus the rounds served
+
+
+class Attempt(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    client_id: uuid.UUID = Field(unique=True)  # generated on the client; retries never double-log
+    session_id: int = Field(foreign_key="session.id", index=True, ondelete="CASCADE")
+    target_id: int | None = Field(
+        default=None, foreign_key="target.id", index=True, ondelete="SET NULL"
+    )
+    word_id: str
+    activity_id: str
+    level: Level | None = enum_field(Level, nullable=True, default=None)
+    heard_word_id: str | None = None
+    result: AttemptResult | None = enum_field(AttemptResult, nullable=True, default=None)
+    error_process_id: str | None = None  # a process id, "distortion" or "other"
+    scorer: AttemptScorer | None = enum_field(AttemptScorer, nullable=True, default=None)
+    auto_suggestion: dict[str, Any] | None = json_field(default_factory=None, nullable=True)
+    recording_key: str | None = None
+    created_at: datetime = time_field(index=True)
+
+
+# --- Stage 2 to 4 (tables only) ----------------------------------------------------------------
+
+
+class ConfusionEntry(SQLModel, table=True):
+    __tablename__ = "confusion_entry"
+
+    id: int | None = Field(default=None, primary_key=True)
+    child_id: int = Field(foreign_key="child.id", index=True, ondelete="CASCADE")
+    meant: str
+    heard: str
+    audio_key: str | None = None
+    created_at: datetime = time_field()
+
+
+class ConfusionAnalysis(SQLModel, table=True):
+    __tablename__ = "confusion_analysis"
+
+    id: int | None = Field(default=None, primary_key=True)
+    child_id: int = Field(foreign_key="child.id", index=True, ondelete="CASCADE")
+    entry_ids: list[int] = json_field(default_factory=list)
+    result: dict[str, Any] = json_field()
+    created_at: datetime = time_field()
+
+
+class IntelligibilityProbe(SQLModel, table=True):
+    __tablename__ = "intelligibility_probe"
+
+    id: int | None = Field(default=None, primary_key=True)
+    child_id: int = Field(foreign_key="child.id", index=True, ondelete="CASCADE")
+    kind: ProbeKind = enum_field(ProbeKind)
+    recording_key: str | None = None
+    items: list[Any] = json_field(default_factory=list)
+    rater_token: str | None = Field(default=None, unique=True)
+    rater_token_expires: datetime | None = time_field(nullable=True)
+    recorded_at: datetime = time_field()
+
+
+class ProbeRating(SQLModel, table=True):
+    __tablename__ = "probe_rating"
+
+    id: int | None = Field(default=None, primary_key=True)
+    probe_id: int = Field(foreign_key="intelligibility_probe.id", index=True, ondelete="CASCADE")
+    rater_relation: str
+    words_total: int
+    words_understood: int
+    items: list[Any] = json_field(default_factory=list)
+    rated_at: datetime = time_field()
+
+
+class Suggestion(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    child_id: int = Field(foreign_key="child.id", index=True, ondelete="CASCADE")
+    target_id: int | None = Field(
+        default=None, foreign_key="target.id", index=True, ondelete="CASCADE"
+    )
+    kind: SuggestionKind = enum_field(SuggestionKind)
+    detail: dict[str, Any] = json_field()
+    status: SuggestionStatus = enum_field(SuggestionStatus)
+    created_at: datetime = time_field()
+    resolved_at: datetime | None = time_field(nullable=True)

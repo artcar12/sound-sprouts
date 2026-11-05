@@ -1,8 +1,15 @@
-"""API routers. Every router is included under /api by `api_router`."""
+"""API routers. Every router is included under /api by `api_router`.
 
-from fastapi import APIRouter
+Every /api request passes `require_csrf_header` (state-changing methods need X-Requested-With,
+SPEC 18). Routes that read or change household data take a membership dependency from
+`app.api.deps`; tests/api/test_isolation.py sweeps the route table to check it.
+"""
 
-from app.api import health
+from fastapi import APIRouter, Depends
 
-api_router = APIRouter(prefix="/api")
-api_router.include_router(health.router)
+from app.api import auth, children, goals, health, households, media, reference, sessions, targets
+from app.api.deps import require_csrf_header
+
+api_router = APIRouter(prefix="/api", dependencies=[Depends(require_csrf_header)])
+for module in (health, auth, reference, households, children, goals, targets, sessions, media):
+    api_router.include_router(module.router)

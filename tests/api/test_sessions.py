@@ -1,0 +1,198 @@
+"""Sessions and attempts (SPEC 10, 20): plan and rounds, lifecycle, idempotent attempt batches."""
+
+import uuid
+from datetime import timedelta
+
+from fastapi.testclient import TestClient
+from sqlmodel import Session, select
+
+from app.models import Attempt, PracticeSession
+from tests.api.conftest import NOW, FakeClock, World, approve_k_goal, attempt_body, create_child
+
+
+def _start(c: TestClient, child_id: int) -> dict:
+    r = c.post(f"/api/children/{child_id}/sessions")
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _post(c: TestClient, session_id: int, *attempts: dict):
+    return c.post(f"/api/sessions/{session_id}/attempts", json={"attempts": list(attempts)})
+
+
+def test_start_returns_plan_and_tagged_rounds(signed_in) -> None:
+    c, _ = signed_in()
+    child = create_child(c, approach_id="minimal_pairs")
+    approve_k_goal(
+        c, child["id"], kind="pattern", process_id="fronting", phoneme_id=None, position=None
+    )
+    s = _start(c, child["id"])
+    assert s["plan"]["approach_id"] == "minimal_pairs"
+    assert s["plan"]["attempt_goal"] == 40
+    assert any(x["activity_id"] == "listening" for x in s["plan"]["skipped"])
+    assert [r["activity_id"] for r in s["rounds"]] == ["minimal_pairs"]
+    assert s["rounds"][0]["items"][0]["pair_set_id"] == "derived:fronting:key:tea"
+    assert s["ended_at"] is None
+
+
+def test_empty_plan_refused_with_reasons(signed_in) -> None:
+    c, _ = signed_in()
+    child = create_child(c)
+    r = c.post(f"/api/children/{child['id']}/sessions")
+    assert r.status_code == 409
+    assert "no active targets" in str(r.json()["detail"])
+
+
+def test_openapi_round_union_is_discriminated(client: TestClient) -> None:
+    schema = client.get("/openapi.json").json()
+    start = schema["components"]["schemas"]["SessionStart"]["properties"]["rounds"]["items"]
+    assert start["discriminator"]["propertyName"] == "activity_id"
+    assert set(start["discriminator"]["mapping"]) == {"say_it", "minimal_pairs"}
+
+
+def test_start_closes_stale_session_at_last_attempt(
+    world_a: World, clock: FakeClock, db: Session
+) -> None:
+    c = world_a.client
+    clock.current = NOW + timedelta(minutes=7)
+    last = str(uuid.uuid4())
+    _post(c, world_a.session_id, attempt_body(last, world_a.target_id))
+    clock.current = NOW + timedelta(hours=5)
+    new = _start(c, world_a.child_id)
+    db.expire_all()
+    old = db.get(PracticeSession, world_a.session_id)
+    assert old.ended_at == NOW + timedelta(minutes=7)
+    assert db.get(PracticeSession, new["id"]).ended_at is None
+
+
+def test_start_closes_session_without_attempts_at_its_start(
+    signed_in, clock: FakeClock, db: Session
+) -> None:
+    c, _ = signed_in()
+    child = create_child(c)
+    approve_k_goal(c, child["id"])
+    first = _start(c, child["id"])
+    clock.current = NOW + timedelta(days=1)
+    _start(c, child["id"])
+    db.expire_all()
+    assert db.get(PracticeSession, first["id"]).ended_at == NOW
+
+
+def test_end_is_idempotent(world_a: World, clock: FakeClock) -> None:
+    c = world_a.client
+    clock.current = NOW + timedelta(minutes=3)
+    first = c.post(f"/api/sessions/{world_a.session_id}/end")
+    assert first.status_code == 200
+    clock.current = NOW + timedelta(minutes=30)
+    second = c.post(f"/api/sessions/{world_a.session_id}/end")
+    assert second.status_code == 200
+    assert first.json() == second.json()
+    assert first.json()["ended_at"] is not None
+    assert first.json()["attempt_count"] == 1
+    assert first.json()["scored"] == {"correct": 1, "close": 0, "not_yet": 0}
+    assert first.json()["suggestions"] == []
+
+
+def test_end_uses_last_attempt_time(world_a: World, clock: FakeClock) -> None:
+    clock.current = NOW + timedelta(hours=3)
+    r = world_a.client.post(f"/api/sessions/{world_a.session_id}/end")
+    # The world's one attempt was logged at NOW.
+    assert r.json()["ended_at"].startswith("2026-11-05T12:00:00")
+
+
+def test_same_batch_twice_logs_once(world_a: World, db: Session) -> None:
+    c = world_a.client
+    batch = [attempt_body(str(uuid.uuid4()), world_a.target_id) for _ in range(3)]
+    first = _post(c, world_a.session_id, *batch).json()
+    second = _post(c, world_a.session_id, *batch).json()
+    ids = [a["client_id"] for a in batch]
+    assert first == {"accepted": ids, "duplicates": []}
+    assert second == {"accepted": [], "duplicates": ids}
+    assert len(db.exec(select(Attempt)).all()) == 4  # 3 + the world's own
+
+
+def test_partial_overlap_logs_only_new(world_a: World, db: Session) -> None:
+    c = world_a.client
+    a, b, n = (str(uuid.uuid4()) for _ in range(3))
+    _post(
+        c,
+        world_a.session_id,
+        attempt_body(a, world_a.target_id),
+        attempt_body(b, world_a.target_id),
+    )
+    r = _post(
+        c,
+        world_a.session_id,
+        attempt_body(b, world_a.target_id),
+        attempt_body(n, world_a.target_id),
+    ).json()
+    assert r == {"accepted": [n], "duplicates": [b]}
+    assert len(db.exec(select(Attempt)).all()) == 4
+
+
+def test_duplicate_within_one_batch(world_a: World) -> None:
+    a = str(uuid.uuid4())
+    r = _post(
+        world_a.client,
+        world_a.session_id,
+        attempt_body(a, world_a.target_id),
+        attempt_body(a, world_a.target_id),
+    ).json()
+    assert r == {"accepted": [a], "duplicates": [a]}
+
+
+def test_attempt_validation(world_a: World) -> None:
+    c = world_a.client
+    for bad in (
+        {"activity_id": "nope"},
+        {"result": "wrong"},
+        {"client_id": "not-a-uuid"},
+        {"error_process_id": "nope"},
+        {"level": "paragraph"},
+    ):
+        body = attempt_body(str(uuid.uuid4()), world_a.target_id) | bad
+        assert _post(c, world_a.session_id, body).status_code == 422, bad
+    ok = attempt_body(
+        str(uuid.uuid4()), world_a.target_id, result="not_yet", error_process_id="distortion"
+    )
+    assert _post(c, world_a.session_id, ok).status_code == 200
+
+
+def test_attempt_time_from_client_is_clamped(world_a: World, clock: FakeClock, db: Session) -> None:
+    clock.current = NOW + timedelta(minutes=10)
+    early, future, ok = (str(uuid.uuid4()) for _ in range(3))
+    _post(
+        world_a.client,
+        world_a.session_id,
+        attempt_body(early, world_a.target_id, created_at="2020-01-01T00:00:00Z"),
+        attempt_body(future, world_a.target_id, created_at="2030-01-01T00:00:00Z"),
+        attempt_body(ok, world_a.target_id, created_at="2026-11-05T12:04:00"),
+    )
+    times = {str(a.client_id): a.created_at for a in db.exec(select(Attempt)).all()}
+    assert times[early] == NOW
+    assert times[future] == NOW + timedelta(minutes=10)
+    assert times[ok] == NOW + timedelta(minutes=4)
+
+
+def test_late_attempts_after_end_are_kept(world_a: World, clock: FakeClock) -> None:
+    """An offline batch that arrives after the session closed is still logged (once)."""
+    c = world_a.client
+    c.post(f"/api/sessions/{world_a.session_id}/end")
+    late = str(uuid.uuid4())
+    r = _post(c, world_a.session_id, attempt_body(late, world_a.target_id)).json()
+    assert r["accepted"] == [late]
+
+
+def test_list_sessions_and_attempts(world_a: World) -> None:
+    c = world_a.client
+    sessions = c.get(f"/api/children/{world_a.child_id}/sessions").json()
+    assert [s["id"] for s in sessions] == [world_a.session_id]
+    attempts = c.get(f"/api/sessions/{world_a.session_id}/attempts").json()
+    assert [a["client_id"] for a in attempts] == [world_a.attempt_client_id]
+
+
+def test_recent_attempts_feed_selection(world_a: World) -> None:
+    """The word attempted last comes after fresh words in the next session."""
+    s = _start(world_a.client, world_a.child_id)
+    first_items = [i["word_id"] for i in s["rounds"][0]["items"]]
+    assert first_items[0] != "key"

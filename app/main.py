@@ -3,14 +3,19 @@
 Run with `uvicorn app.main:create_app --factory`.
 """
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
+from sqlmodel import Session
 
 from app.api import api_router
 from app.config import Settings, get_settings
+from app.db import Clock, make_engine
 from app.engine.activities import check_activity_ids
+from app.models.integrity import report_dangling_ids
 from app.reference import load_reference
 
 ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
@@ -25,9 +30,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Every activity id in approaches.yaml has a round builder or is on the Stage 1
     # not-yet-implemented list (listening); raises ActivityRegistryError otherwise.
     check_activity_ids(reference)
-    app = FastAPI(title="Sound Sprouts", version="0.1.0", docs_url="/api/docs", redoc_url=None)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # AC10: log rows whose reference ids are gone from the YAML. Not in create_app, so the
+        # OpenAPI export never touches a database.
+        with Session(app.state.engine) as db:
+            app.state.dangling_ids = report_dangling_ids(db, app.state.reference)
+        yield
+
+    app = FastAPI(
+        title="Sound Sprouts",
+        version="0.1.0",
+        docs_url="/api/docs",
+        redoc_url=None,
+        lifespan=lifespan,
+    )
     app.state.settings = settings
     app.state.reference = reference
+    app.state.engine = make_engine(settings.database_url)  # connects lazily
+    app.state.clock = Clock()
+    app.state.dangling_ids = []
     app.include_router(api_router)
 
     # Registered after the real routers, so it only catches unknown /api paths and keeps

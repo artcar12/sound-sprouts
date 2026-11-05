@@ -4,6 +4,305 @@
  */
 
 export interface paths {
+    "/api/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Children */
+        get: operations["listChildren"];
+        put?: never;
+        /** Create Child */
+        post: operations["createChild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/children/{child_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Child */
+        get: operations["getChild"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Child
+         * @description Deletes the child and everything recorded for them (goals, targets, sessions, attempts
+         *     and attempt recordings). Household recordings and pictures stay.
+         */
+        delete: operations["deleteChild"];
+        options?: never;
+        head?: never;
+        /** Update Child */
+        patch: operations["updateChild"];
+        trace?: never;
+    };
+    "/api/children/{child_id}/age-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Age Defaults
+         * @description Apply the current age band's defaults, or dismiss the offer and keep custom settings.
+         */
+        post: operations["answerAgeDefaults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/children/{child_id}/approach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Approach
+         * @description SPEC 7: keep targets the new approach supports at their level, reset their scheduler
+         *     state and log LevelChange(approach_change); archive the others once confirmed.
+         */
+        post: operations["changeApproach"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/children/{child_id}/approach-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Approach Change */
+        get: operations["previewApproachChange"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/children/{child_id}/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Goals */
+        get: operations["listGoals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/children/{child_id}/goals/from-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create From Lists
+         * @description Source 1, pick from lists: the engine builds word lists and pair sets, no LLM.
+         */
+        post: operations["createGoalFromLists"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/children/{child_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sessions */
+        get: operations["listSessions"];
+        put?: never;
+        /** Start Session */
+        post: operations["startSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/children/{child_id}/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Targets */
+        get: operations["listTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/{goal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Goal */
+        get: operations["getGoal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/{goal_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Goal
+         * @description Create a target (with its word list) per draft target; the goal becomes approved.
+         */
+        post: operations["approveGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/{goal_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive Goal
+         * @description Archive a goal. Targets already created from it are left as they are.
+         */
+        post: operations["archiveGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/{goal_id}/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Goal
+         * @description Replace the draft's targets with the parent's edits (levels, words, removed targets).
+         */
+        put: operations["editGoalTargets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -21,10 +320,670 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Households */
+        get: operations["listHouseholds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/pictures/{word_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload Picture
+         * @description Set the household's picture for a word. It resolves before the word's own picture.
+         */
+        put: operations["uploadPicture"];
+        post?: never;
+        /** Delete Picture */
+        delete: operations["deletePicture"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Recordings */
+        get: operations["listRecordings"];
+        put?: never;
+        /**
+         * Upload Recording
+         * @description A parent's model for a word (recordings take priority over TTS), or an isolation or
+         *     syllable model with word_id `model:<level>:<phoneme_id>:<label>` (SPEC 6, 9.2).
+         */
+        post: operations["uploadRecording"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/recordings/{recording_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Recording */
+        delete: operations["deleteRecording"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Words */
+        get: operations["listWords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/words/unpicturable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Unpicturable
+         * @description Words with no picture: the parent UI lists these so a picture can be uploaded.
+         */
+        get: operations["listUnpicturableWords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/media/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Media */
+        get: operations["getMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Reference */
+        get: operations["getReference"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["getSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Attempts */
+        get: operations["listAttempts"];
+        put?: never;
+        /** Log Attempts */
+        post: operations["logAttempts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Session
+         * @description Idempotent: ending an ended session returns the same summary.
+         */
+        post: operations["endSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/targets/{target_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Target */
+        get: operations["getTarget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Target
+         * @description Manual override: any level an activity in the child's approach supports, any status.
+         *     Logged as a LevelChange with reason `manual`.
+         */
+        patch: operations["updateTarget"];
+        trace?: never;
+    };
+    "/api/targets/{target_id}/level-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Level Changes */
+        get: operations["listLevelChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityInfo */
+        ActivityInfo: {
+            /** Id */
+            id: string;
+            /** Levels */
+            levels: ("isolation" | "syllable" | "word" | "phrase" | "sentence")[];
+            /** Scored */
+            scored: boolean;
+        };
+        /**
+         * AgeDefaultBand
+         * @description One age band of child setting defaults (SPEC 5.6). A product setting: no review block.
+         */
+        AgeDefaultBand: {
+            /** Attempt Goal */
+            attempt_goal: [
+                number,
+                number
+            ];
+            /** Max Age Months */
+            max_age_months: number | null;
+            /** Reward Every */
+            reward_every: number;
+            /** Session Minutes */
+            session_minutes: [
+                number,
+                number
+            ];
+            /** Show Text */
+            show_text: boolean | "optional";
+            /**
+             * Visual Complexity
+             * @enum {string}
+             */
+            visual_complexity: "simple" | "game";
+        };
+        /** AgeDefaultsIn */
+        AgeDefaultsIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "apply" | "dismiss";
+        };
+        /** AgeNormFlag */
+        AgeNormFlag: {
+            /** Child Age Months */
+            child_age_months: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "typical_for_age" | "beyond_typical";
+            /**
+             * Norm
+             * @enum {string}
+             */
+            norm: "mastery" | "elimination";
+            /** Norm Age Months */
+            norm_age_months: number;
+            /** Review Note */
+            review_note?: string | null;
+            /**
+             * Review Status
+             * @enum {string}
+             */
+            review_status: "unreviewed" | "reviewed" | "changed";
+            /** Source Id */
+            source_id: string;
+        };
+        /** Approach */
+        Approach: {
+            /** Activities */
+            activities: string[];
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            review: components["schemas"]["Review"];
+            scheduler: components["schemas"]["SchedulerRef"];
+            /** Session Template */
+            session_template: string[];
+            /** Source */
+            source: string;
+            /** Target Kinds */
+            target_kinds: ("pattern" | "sound" | "sound_position")[];
+        };
+        /** ApproachChangeIn */
+        ApproachChangeIn: {
+            /** Approach Id */
+            approach_id: string;
+            /**
+             * Archive Unsupported
+             * @default false
+             */
+            archive_unsupported: boolean;
+        };
+        /** ApproachChangePreview */
+        ApproachChangePreview: {
+            approach: components["schemas"]["ReviewRef"];
+            /** Kept */
+            kept: components["schemas"]["TargetOut"][];
+            /** Unsupported */
+            unsupported: components["schemas"]["TargetOut"][];
+        };
+        /** AttemptBatch */
+        AttemptBatch: {
+            /** Attempts */
+            attempts: components["schemas"]["AttemptIn"][];
+        };
+        /** AttemptBatchResult */
+        AttemptBatchResult: {
+            /** Accepted */
+            accepted: string[];
+            /** Duplicates */
+            duplicates: string[];
+        };
+        /** AttemptIn */
+        AttemptIn: {
+            /** Activity Id */
+            activity_id: string;
+            /**
+             * Client Id
+             * Format: uuid
+             */
+            client_id: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Error Process Id */
+            error_process_id?: string | null;
+            /** Heard Word Id */
+            heard_word_id?: string | null;
+            /** Level */
+            level?: ("isolation" | "syllable" | "word" | "phrase" | "sentence") | null;
+            /** Recording Key */
+            recording_key?: string | null;
+            /** Result */
+            result?: ("correct" | "close" | "not_yet") | null;
+            /**
+             * Scorer
+             * @default parent
+             */
+            scorer: ("parent" | "auto") | null;
+            /** Target Id */
+            target_id?: number | null;
+            /** Word Id */
+            word_id: string;
+        };
+        /** AttemptOut */
+        AttemptOut: {
+            /** Activity Id */
+            activity_id: string;
+            /**
+             * Client Id
+             * Format: uuid
+             */
+            client_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Process Id */
+            error_process_id: string | null;
+            /** Heard Word Id */
+            heard_word_id: string | null;
+            /** Id */
+            id: number;
+            /** Level */
+            level: ("isolation" | "syllable" | "word" | "phrase" | "sentence") | null;
+            /** Recording Key */
+            recording_key: string | null;
+            /** Result */
+            result: ("correct" | "close" | "not_yet") | null;
+            /** Scorer */
+            scorer: ("parent" | "auto") | null;
+            /** Session Id */
+            session_id: number;
+            /** Target Id */
+            target_id: number | null;
+            /** Word Id */
+            word_id: string;
+        };
+        /** Body_uploadPicture */
+        Body_uploadPicture: {
+            /** File */
+            file: string;
+        };
+        /** Body_uploadRecording */
+        Body_uploadRecording: {
+            /** File */
+            file: string;
+            /** Word Id */
+            word_id: string;
+        };
+        /**
+         * Carrier
+         * @description A phrase or sentence template (SPEC 5.4) with the target word at the blank.
+         *
+         *     `ipa` transcribes the carrier's own words (the blank excluded), one list of phoneme ids per
+         *     word, so the engine can skip carriers containing sounds that compete with the target.
+         */
+        Carrier: {
+            /** Id */
+            id: string;
+            /** Ipa */
+            ipa: string[][];
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "phrase" | "sentence";
+            /** Template */
+            template: string;
+        };
+        /** ChildIn */
+        ChildIn: {
+            /** Approach Id */
+            approach_id: string;
+            /**
+             * Dob
+             * Format: date
+             */
+            dob: string;
+            /** Household Id */
+            household_id?: number | null;
+            /**
+             * Interests
+             * @default []
+             */
+            interests: string[];
+            /** Name */
+            name: string;
+        };
+        /** ChildOut */
+        ChildOut: {
+            /** Age Months */
+            age_months: number;
+            approach: components["schemas"]["ReviewRef"];
+            band_offer: components["schemas"]["ChildSettings"] | null;
+            /**
+             * Dob
+             * Format: date
+             */
+            dob: string;
+            /** Household Id */
+            household_id: number;
+            /** Id */
+            id: number;
+            /** Interests */
+            interests: string[];
+            /** Name */
+            name: string;
+            settings: components["schemas"]["ChildSettings"];
+            /**
+             * Settings Source
+             * @enum {string}
+             */
+            settings_source: "age_default" | "custom";
+        };
+        /** ChildPatch */
+        ChildPatch: {
+            /** Dob */
+            dob?: string | null;
+            /** Interests */
+            interests?: string[] | null;
+            /** Name */
+            name?: string | null;
+            settings?: components["schemas"]["ChildSettings"] | null;
+        };
+        /**
+         * ChildSettings
+         * @description A child's practice settings (SPEC 5.6). Ranges as in age_defaults.yaml.
+         */
+        ChildSettings: {
+            /** Attempt Goal */
+            attempt_goal: [
+                number,
+                number
+            ];
+            /** Reward Every */
+            reward_every: number;
+            /** Session Minutes */
+            session_minutes: [
+                number,
+                number
+            ];
+            /** Show Text */
+            show_text: boolean | "optional";
+            /**
+             * Visual Complexity
+             * @enum {string}
+             */
+            visual_complexity: "simple" | "game";
+        };
+        /** Contrast */
+        Contrast: {
+            /** From */
+            from: string;
+            /** To */
+            to: string | null;
+        };
+        /** Example */
+        Example: {
+            /** Produced */
+            produced: string;
+            /** Target */
+            target: string;
+        };
+        /** FromListsIn */
+        FromListsIn: {
+            /** Picks */
+            picks: components["schemas"]["GoalPick"][];
+            /** Replaces Goal Id */
+            replaces_goal_id?: number | null;
+        };
+        /** GoalOut */
+        GoalOut: {
+            approach: components["schemas"]["ReviewRef"];
+            /** Approved At */
+            approved_at: string | null;
+            /** Child Id */
+            child_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Input Text */
+            input_text: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "lists" | "slp_text" | "confusion" | "intelligibility";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "approved" | "archived";
+            /** Target Ids */
+            target_ids: number[];
+            /** Targets */
+            targets: components["schemas"]["GoalTargetOut"][];
+            /** Unmapped */
+            unmapped: string[];
+            /** Unpicturable Words */
+            unpicturable_words: string[];
+        };
+        /**
+         * GoalPick
+         * @description One pick from the lists: a process, a sound, or a sound at a position.
+         */
+        GoalPick: {
+            /** In Cluster */
+            in_cluster?: boolean | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pattern" | "sound" | "sound_position";
+            /**
+             * Level
+             * @default word
+             * @enum {string}
+             */
+            level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** Phoneme Id */
+            phoneme_id?: string | null;
+            /** Position */
+            position?: ("initial" | "medial" | "final") | null;
+            /** Process Id */
+            process_id?: string | null;
+        };
+        /** GoalTargetOut */
+        GoalTargetOut: {
+            /** Flags */
+            flags: components["schemas"]["AgeNormFlag"][];
+            /** In Cluster */
+            in_cluster?: boolean | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pattern" | "sound" | "sound_position";
+            /**
+             * Level
+             * @default word
+             * @enum {string}
+             */
+            level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** Pair Sets */
+            pair_sets: components["schemas"]["PairSet"][];
+            /** Pairs Needing Picture */
+            pairs_needing_picture: components["schemas"]["PairSet"][];
+            phoneme: components["schemas"]["ReviewRef"] | null;
+            /** Phoneme Id */
+            phoneme_id?: string | null;
+            /** Position */
+            position?: ("initial" | "medial" | "final") | null;
+            process: components["schemas"]["ReviewRef"] | null;
+            /** Process Id */
+            process_id?: string | null;
+            /**
+             * Words
+             * @default []
+             */
+            words: components["schemas"]["TargetWord"][];
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** Health */
         Health: {
             /**
@@ -32,6 +991,580 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** HouseholdOut */
+        HouseholdOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "member";
+        };
+        /** LevelChangeOut */
+        LevelChangeOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * From Level
+             * @enum {string}
+             */
+            from_level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** From Status */
+            from_status: ("active" | "mastered" | "archived") | null;
+            /** Id */
+            id: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "manual" | "approach_change" | "scheduler";
+            /** Target Id */
+            target_id: number;
+            /**
+             * To Level
+             * @enum {string}
+             */
+            to_level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** To Status */
+            to_status: ("active" | "mastered" | "archived") | null;
+        };
+        /** LoginIn */
+        LoginIn: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
+        /** Me */
+        Me: {
+            /** Email */
+            email: string;
+            /** Households */
+            households: components["schemas"]["HouseholdOut"][];
+            /** Id */
+            id: number;
+        };
+        /** MinimalPairsItem */
+        MinimalPairsItem: {
+            contrast: components["schemas"]["Contrast"];
+            /** In Cluster */
+            in_cluster: boolean;
+            /** Intended Word Id */
+            intended_word_id: string;
+            /** Pair Set Id */
+            pair_set_id: string;
+            /**
+             * Position
+             * @enum {string}
+             */
+            position: "initial" | "medial" | "final";
+            /** Process Id */
+            process_id: string | null;
+            /** Words */
+            words: [
+                components["schemas"]["PairWord"],
+                components["schemas"]["PairWord"]
+            ];
+        };
+        /** MinimalPairsRound */
+        MinimalPairsRound: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            activity_id: "minimal_pairs";
+            /** Items */
+            items: components["schemas"]["MinimalPairsItem"][];
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** Target Id */
+            target_id: string;
+        };
+        /** PairSet */
+        PairSet: {
+            contrast: components["schemas"]["Contrast"];
+            /** Id */
+            id: string;
+            /**
+             * In Cluster
+             * @default false
+             */
+            in_cluster: boolean;
+            /**
+             * Position
+             * @enum {string}
+             */
+            position: "initial" | "medial" | "final";
+            /** Process Id */
+            process_id: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "derived" | "manual";
+            /** Word A */
+            word_a: string;
+            /** Word B */
+            word_b: string;
+        };
+        /** PairWord */
+        PairWord: {
+            /** Model Recording Key */
+            model_recording_key?: string | null;
+            picture: components["schemas"]["Picture"];
+            /** Word */
+            word: string;
+            /** Word Id */
+            word_id: string;
+        };
+        /** Phoneme */
+        Phoneme: {
+            /** Id */
+            id: string;
+            /** Ipa */
+            ipa: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "consonant" | "vowel";
+            /** Manner */
+            manner: ("stop" | "fricative" | "affricate" | "nasal" | "liquid" | "glide") | null;
+            /** Mastery Age Months */
+            mastery_age_months: number | null;
+            /** Place */
+            place: ("bilabial" | "labiodental" | "dental" | "alveolar" | "postalveolar" | "palatal" | "labiovelar" | "velar" | "glottal") | null;
+            review: components["schemas"]["Review"];
+            /** Shriberg */
+            shriberg: ("early" | "middle" | "late") | null;
+            /** Source */
+            source: string;
+            /** Voiced */
+            voiced: boolean;
+        };
+        /**
+         * Picture
+         * @description A resolved picture. `kind` tells the frontend how to draw `value`.
+         *
+         *     emoji: `value` is the emoji itself. upload: `value` is a media key, served through the
+         *     media endpoint (SPEC 18), never a file path.
+         */
+        Picture: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "emoji" | "upload";
+            /** Value */
+            value: string;
+        };
+        /** PlannedActivity */
+        PlannedActivity: {
+            /** Activity Id */
+            activity_id: string;
+            /** Item Count */
+            item_count: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** Target Id */
+            target_id: string;
+        };
+        /** Process */
+        Process: {
+            /** Description */
+            description: string;
+            /** Elimination Age Months */
+            elimination_age_months: number | null;
+            /** Examples */
+            examples: components["schemas"]["Example"][];
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            review: components["schemas"]["Review"];
+            /** Source */
+            source: string;
+            /** Substitutions */
+            substitutions: components["schemas"]["Substitution"][];
+        };
+        /** ProposalEdit */
+        ProposalEdit: {
+            /** Targets */
+            targets: components["schemas"]["ProposalTarget"][];
+        };
+        /**
+         * ProposalTarget
+         * @description A draft target as stored in GOAL.proposal and as the parent edits it. No flags.
+         */
+        ProposalTarget: {
+            /** In Cluster */
+            in_cluster?: boolean | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pattern" | "sound" | "sound_position";
+            /**
+             * Level
+             * @default word
+             * @enum {string}
+             */
+            level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** Phoneme Id */
+            phoneme_id?: string | null;
+            /** Position */
+            position?: ("initial" | "medial" | "final") | null;
+            /** Process Id */
+            process_id?: string | null;
+            /**
+             * Words
+             * @default []
+             */
+            words: components["schemas"]["TargetWord"][];
+        };
+        /** RecordingOut */
+        RecordingOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Recording Key */
+            recording_key: string;
+            /** Word Id */
+            word_id: string;
+        };
+        /**
+         * ReferenceOut
+         * @description Phonemes, processes and approaches each carry `review` (status, reviewer role, note).
+         */
+        ReferenceOut: {
+            /** Activities */
+            activities: {
+                [key: string]: components["schemas"]["ActivityInfo"];
+            };
+            /** Age Defaults */
+            age_defaults: components["schemas"]["AgeDefaultBand"][];
+            /** Approaches */
+            approaches: {
+                [key: string]: components["schemas"]["Approach"];
+            };
+            /** Carriers */
+            carriers: {
+                [key: string]: components["schemas"]["Carrier"];
+            };
+            /** Phonemes */
+            phonemes: {
+                [key: string]: components["schemas"]["Phoneme"];
+            };
+            /** Processes */
+            processes: {
+                [key: string]: components["schemas"]["Process"];
+            };
+        };
+        /** Review */
+        Review: {
+            /** Date */
+            date?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Reviewer */
+            reviewer?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unreviewed" | "reviewed" | "changed";
+        };
+        /**
+         * ReviewRef
+         * @description A reference entry and its SLP review status, so the UI can label unreviewed entries.
+         */
+        ReviewRef: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Review Status
+             * @enum {string}
+             */
+            review_status: "unreviewed" | "reviewed" | "changed";
+        };
+        /** SayItItem */
+        SayItItem: {
+            /** Carrier Id */
+            carrier_id?: string | null;
+            /** Label */
+            label: string;
+            /** Model Recording Key */
+            model_recording_key?: string | null;
+            picture?: components["schemas"]["Picture"] | null;
+            /** Text */
+            text: string;
+            /** Word Id */
+            word_id: string;
+        };
+        /** SayItRound */
+        SayItRound: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            activity_id: "say_it";
+            /** Items */
+            items: components["schemas"]["SayItItem"][];
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** Target Id */
+            target_id: string;
+        };
+        /** SchedulerRef */
+        SchedulerRef: {
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: string;
+        };
+        /** ScoreCounts */
+        ScoreCounts: {
+            /**
+             * Close
+             * @default 0
+             */
+            close: number;
+            /**
+             * Correct
+             * @default 0
+             */
+            correct: number;
+            /**
+             * Not Yet
+             * @default 0
+             */
+            not_yet: number;
+        };
+        /** SessionDetail */
+        SessionDetail: {
+            /** Child Id */
+            child_id: number;
+            /** Ended At */
+            ended_at: string | null;
+            /** Id */
+            id: number;
+            plan: components["schemas"]["SessionPlan"];
+            /** Rounds */
+            rounds: (components["schemas"]["SayItRound"] | components["schemas"]["MinimalPairsRound"])[];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
+        /** SessionPlan */
+        SessionPlan: {
+            /** Activities */
+            activities: components["schemas"]["PlannedActivity"][];
+            /** Approach Id */
+            approach_id: string;
+            /** Attempt Goal */
+            attempt_goal: number;
+            /**
+             * Skipped
+             * @default []
+             */
+            skipped: components["schemas"]["SkippedEntry"][];
+            /** Time Limit Minutes */
+            time_limit_minutes: number;
+        };
+        /**
+         * SessionStart
+         * @description A new session: the plan and its rounds, tagged by activity_id.
+         */
+        SessionStart: {
+            /** Child Id */
+            child_id: number;
+            /** Ended At */
+            ended_at: string | null;
+            /** Id */
+            id: number;
+            plan: components["schemas"]["SessionPlan"];
+            /** Rounds */
+            rounds: (components["schemas"]["SayItRound"] | components["schemas"]["MinimalPairsRound"])[];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
+        /** SessionSummary */
+        SessionSummary: {
+            /** Attempt Count */
+            attempt_count: number;
+            /** Child Id */
+            child_id: number;
+            /** Ended At */
+            ended_at: string | null;
+            /** Id */
+            id: number;
+            scored: components["schemas"]["ScoreCounts"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["SuggestionOut"][];
+        };
+        /** SkippedEntry */
+        SkippedEntry: {
+            /** Activity Id */
+            activity_id: string;
+            /** Reason */
+            reason: string;
+            /** Target Id */
+            target_id: string | null;
+        };
+        /** Substitution */
+        Substitution: {
+            /** From */
+            from: string;
+            /** In Cluster */
+            in_cluster?: boolean | null;
+            /** Positions */
+            positions?: ("initial" | "medial" | "final")[] | null;
+            /** To */
+            to: string | null;
+        };
+        /**
+         * SuggestionOut
+         * @description Scheduler suggestions (Stage 2, TASK-12/13); always empty in Stage 1.
+         */
+        SuggestionOut: {
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            };
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "level_up" | "step_back" | "resolved" | "mention_to_slp";
+            /** Target Id */
+            target_id: number | null;
+        };
+        /** TargetOut */
+        TargetOut: {
+            /** Child Id */
+            child_id: number;
+            /** Goal Id */
+            goal_id: number | null;
+            /** Id */
+            id: number;
+            /** In Cluster */
+            in_cluster: boolean | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pattern" | "sound" | "sound_position";
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            phoneme: components["schemas"]["ReviewRef"] | null;
+            /** Position */
+            position: ("initial" | "medial" | "final") | null;
+            process: components["schemas"]["ReviewRef"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "mastered" | "archived";
+            /** Words */
+            words: components["schemas"]["TargetWordOut"][];
+        };
+        /** TargetPatch */
+        TargetPatch: {
+            /** Level */
+            level?: ("isolation" | "syllable" | "word" | "phrase" | "sentence") | null;
+            /** Status */
+            status?: ("active" | "mastered" | "archived") | null;
+        };
+        /** TargetWord */
+        TargetWord: {
+            /** Pair Set Id */
+            pair_set_id?: string | null;
+            /**
+             * Role
+             * @default target
+             * @enum {string}
+             */
+            role: "target" | "contrast";
+            /** Word Id */
+            word_id: string;
+        };
+        /** TargetWordOut */
+        TargetWordOut: {
+            /** Pair Set Id */
+            pair_set_id?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "target" | "contrast";
+            /** Word Id */
+            word_id: string;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+        };
+        /** WordOut */
+        WordOut: {
+            /** Categories */
+            categories: string[];
+            /** Id */
+            id: string;
+            /** Ipa */
+            ipa: string[][];
+            /** Min Age Months */
+            min_age_months: number | null;
+            picture: components["schemas"]["Picture"] | null;
+            /** Source */
+            source: string;
+            /** Word */
+            word: string;
         };
     };
     responses: never;
@@ -42,6 +1575,665 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Bad login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listChildren: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createChild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChildIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getChild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteChild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateChild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChildPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answerAgeDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgeDefaultsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeApproach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproachChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildOut"];
+                };
+            };
+            /** @description Unsupported targets need archive_unsupported=true */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewApproachChange: {
+        parameters: {
+            query: {
+                approach_id: string;
+            };
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApproachChangePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listGoals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createGoalFromLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FromListsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    startSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStart"];
+                };
+            };
+            /** @description Nothing to practice; detail lists the reasons */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listTargets: {
+        parameters: {
+            query?: {
+                status?: ("active" | "mastered" | "archived") | null;
+            };
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approveGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archiveGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editGoalTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getHealth: {
         parameters: {
             query?: never;
@@ -58,6 +2250,563 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    listHouseholds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uploadPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                word_id: string;
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_uploadPicture"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordOut"];
+                };
+            };
+            /** @description Unknown word */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an image */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deletePicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                word_id: string;
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listRecordings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uploadRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_uploadRecording"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingOut"];
+                };
+            };
+            /** @description Not an audio recording */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recording_id: number;
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listWords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listUnpicturableWords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttemptBatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptBatchResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    endSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetOut"];
+                };
+            };
+            /** @description Level not supported by the child's approach */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listLevelChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LevelChangeOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -20,6 +20,14 @@ class Settings(BaseSettings):
     llm_model_goals: str | None = None
     llm_model_analysis: str | None = None
 
+    # SQLite database (section 3). Alembic reads the same setting (`make migrate`).
+    database_url: str = f"sqlite:///{REPO_ROOT / 'sound-sprouts.db'}"
+
+    # Login cookie (section 18). Secure is on by default; turn it off only for plain-http
+    # local development (`make dev` on http://localhost).
+    cookie_secure: bool = True
+    session_days: int = 30
+
     # Uploads and recordings (gitignored, never served directly; section 18).
     media_dir: Path = REPO_ROOT / "media"
 

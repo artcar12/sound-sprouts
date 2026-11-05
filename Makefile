@@ -16,11 +16,14 @@ OPENAPI_JSON := build/openapi.json
 SCHEMA_TS := web/src/api/schema.d.ts
 
 .PHONY: help install dev test lint format pytest web-typecheck web-test types types-check \
-	build llm-eval export-reference
+	build llm-eval export-reference migrate migration seed
 
 help:
 	@echo "make install           uv sync + npm ci"
-	@echo "make dev               uvicorn --reload on :$(API_PORT) + Vite dev server proxying /api"
+	@echo "make dev               migrate, then uvicorn --reload on :$(API_PORT) + Vite proxying /api"
+	@echo "make migrate           alembic upgrade head on DATABASE_URL"
+	@echo "make migration MSG=..  autogenerate a migration from the models"
+	@echo "make seed              create a household + login (SEED_EMAIL/SEED_HOUSEHOLD/SEED_PASSWORD or prompts)"
 	@echo "make test              ruff + pytest + tsc + vitest"
 	@echo "make types             regenerate $(SCHEMA_TS) from /openapi.json"
 	@echo "make types-check       fail if $(SCHEMA_TS) is out of date (CI)"
@@ -32,7 +35,7 @@ install:
 	uv sync --locked
 	$(NPM) ci
 
-dev:
+dev: migrate
 	@trap 'kill 0' EXIT INT TERM; \
 	uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT) & \
 	API_PORT=$(API_PORT) $(NPM) run dev & \
@@ -75,6 +78,19 @@ build:
 llm-eval:
 	@echo "make llm-eval is not implemented until TASK-5 (LLM layer and eval harness)." >&2
 	@exit 2
+
+migrate:
+	uv run alembic upgrade head
+
+migration:
+	@if [ -z "$(MSG)" ]; then echo 'usage: make migration MSG="what changed"' >&2; exit 2; fi
+	uv run alembic revision --autogenerate -m "$(MSG)"
+	uv run ruff format migrations
+
+# Credentials are never in the repo: pass EMAIL= and HOUSEHOLD= (or SEED_EMAIL/SEED_HOUSEHOLD in
+# the environment); the password comes from SEED_PASSWORD or an interactive prompt.
+seed: migrate
+	uv run python scripts/seed.py $(if $(HOUSEHOLD),--household "$(HOUSEHOLD)") $(if $(EMAIL),--email "$(EMAIL)")
 
 export-reference:
 	@uv run python scripts/export_reference.py

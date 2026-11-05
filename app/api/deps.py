@@ -1,10 +1,24 @@
-"""Shared FastAPI dependencies."""
+"""Shared FastAPI dependencies: reference data, login, CSRF and household membership.
 
+Every household- or child-scoped route resolves its path ids through the `*Dep` dependencies
+below, which all end in `require_member`: a row in a household the caller doesn't belong to is
+a 404, the same as a row that doesn't exist, so ids of other households can't be probed.
+"""
+
+from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Cookie, Depends, HTTPException, Request
+from sqlmodel import Session, select
 
+from app.auth import COOKIE_NAME, session_user
+from app.config import Settings
+from app.db import ClockDep, DbDep
+from app.models import Child, Goal, Household, Membership, PracticeSession, Target, User
 from app.reference import Reference
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+CSRF_HEADER = "X-Requested-With"
 
 
 def get_reference(request: Request) -> Reference:
@@ -13,3 +27,120 @@ def get_reference(request: Request) -> Reference:
 
 
 ReferenceDep = Annotated[Reference, Depends(get_reference)]
+
+
+def get_app_settings(request: Request) -> Settings:
+    return request.app.state.settings
+
+
+SettingsDep = Annotated[Settings, Depends(get_app_settings)]
+
+
+def require_csrf_header(request: Request) -> None:
+    """State-changing requests must carry `X-Requested-With` (SPEC 18).
+
+    A cross-site form or a simple fetch can't set a custom header without a CORS preflight,
+    which this app never grants, so the header proves the request came from our own pages.
+    Read from the request directly so it doesn't appear as a parameter in the OpenAPI schema.
+    """
+    if request.method not in SAFE_METHODS and not request.headers.get(CSRF_HEADER):
+        raise HTTPException(403, f"missing {CSRF_HEADER} header")
+
+
+def current_user(
+    db: DbDep,
+    clock: ClockDep,
+    token: Annotated[str | None, Cookie(alias=COOKIE_NAME, include_in_schema=False)] = None,
+) -> User:
+    user = session_user(db, token, clock.now()) if token else None
+    if user is None:
+        raise HTTPException(401, "not signed in")
+    return user
+
+
+UserDep = Annotated[User, Depends(current_user)]
+
+
+def member_household_ids(db: Session, user: User) -> list[int]:
+    return list(db.exec(select(Membership.household_id).where(Membership.user_id == user.id)))
+
+
+def require_member(db: Session, user: User, household_id: int) -> None:
+    """404 unless the user belongs to the household."""
+    row = db.get(Membership, (user.id, household_id))
+    if row is None:
+        raise HTTPException(404, "Not Found")
+
+
+def get_household(household_id: int, db: DbDep, user: UserDep) -> Household:
+    require_member(db, user, household_id)
+    household = db.get(Household, household_id)
+    if household is None:  # pragma: no cover - membership implies the household exists
+        raise HTTPException(404, "Not Found")
+    return household
+
+
+HouseholdDep = Annotated[Household, Depends(get_household)]
+
+
+def load_child(db: Session, user: User, child_id: int) -> Child:
+    child = db.get(Child, child_id)
+    if child is None:
+        raise HTTPException(404, "Not Found")
+    require_member(db, user, child.household_id)
+    return child
+
+
+def get_child(child_id: int, db: DbDep, user: UserDep) -> Child:
+    return load_child(db, user, child_id)
+
+
+ChildDep = Annotated[Child, Depends(get_child)]
+
+
+@dataclass
+class GoalCtx:
+    goal: Goal
+    child: Child
+
+
+def get_goal(goal_id: int, db: DbDep, user: UserDep) -> GoalCtx:
+    goal = db.get(Goal, goal_id)
+    if goal is None:
+        raise HTTPException(404, "Not Found")
+    return GoalCtx(goal, load_child(db, user, goal.child_id))
+
+
+GoalDep = Annotated[GoalCtx, Depends(get_goal)]
+
+
+@dataclass
+class TargetCtx:
+    target: Target
+    child: Child
+
+
+def get_target(target_id: int, db: DbDep, user: UserDep) -> TargetCtx:
+    target = db.get(Target, target_id)
+    if target is None:
+        raise HTTPException(404, "Not Found")
+    return TargetCtx(target, load_child(db, user, target.child_id))
+
+
+TargetDep = Annotated[TargetCtx, Depends(get_target)]
+
+
+@dataclass
+class SessionCtx:
+    session: PracticeSession
+    child: Child
+
+
+def get_practice_session(session_id: int, db: DbDep, user: UserDep) -> SessionCtx:
+    session = db.get(PracticeSession, session_id)
+    if session is None:
+        raise HTTPException(404, "Not Found")
+    return SessionCtx(session, load_child(db, user, session.child_id))
+
+
+SessionDep = Annotated[SessionCtx, Depends(get_practice_session)]

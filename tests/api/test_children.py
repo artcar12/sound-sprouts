@@ -1,0 +1,232 @@
+"""Child profiles (SPEC 7): age from DOB, settings from age bands, band crossing, approach
+change; manual level override (SPEC 11)."""
+
+from datetime import timedelta
+
+from fastapi.testclient import TestClient
+from sqlmodel import Session, select
+
+from app.models import Child, LevelChange, Target
+from tests.api.conftest import NOW, FakeClock, approve_k_goal, create_child
+
+BAND_4_TO_5 = {
+    "session_minutes": [5, 10],
+    "attempt_goal": [20, 40],
+    "show_text": False,
+    "reward_every": 5,
+    "visual_complexity": "game",
+}
+BAND_5_UP = {
+    "session_minutes": [10, 15],
+    "attempt_goal": [30, 50],
+    "show_text": "optional",
+    "reward_every": 8,
+    "visual_complexity": "game",
+}
+
+
+def test_create_child_copies_age_band(signed_in) -> None:
+    c, hid = signed_in()
+    child = create_child(c)
+    assert child["household_id"] == hid
+    assert child["age_months"] == 52
+    assert child["settings"] == BAND_4_TO_5
+    assert child["settings_source"] == "age_default"
+    assert child["band_offer"] is None
+    assert child["approach"]["id"] == "traditional"
+    assert child["approach"]["review_status"] == "unreviewed"
+
+
+def test_no_age_is_stored(signed_in, db: Session) -> None:
+    c, _ = signed_in()
+    create_child(c)
+    row = db.exec(select(Child)).one()
+    assert not hasattr(row, "age_months")
+    assert "age" not in str(row.settings)
+
+
+def test_age_follows_the_clock(signed_in, clock: FakeClock) -> None:
+    c, _ = signed_in()
+    child = create_child(c)
+    clock.current = NOW + timedelta(days=28)
+    assert c.get(f"/api/children/{child['id']}").json()["age_months"] == 53
+
+
+def test_editing_settings_makes_them_custom(signed_in) -> None:
+    c, _ = signed_in()
+    child = create_child(c)
+    r = c.patch(
+        f"/api/children/{child['id']}", json={"settings": BAND_4_TO_5 | {"reward_every": 3}}
+    )
+    assert r.status_code == 200
+    assert r.json()["settings_source"] == "custom"
+    assert r.json()["settings"]["reward_every"] == 3
+    # Editing other fields leaves the settings alone.
+    r = c.patch(f"/api/children/{child['id']}", json={"interests": ["animals"]})
+    assert r.json()["settings_source"] == "custom"
+    assert r.json()["interests"] == ["animals"]
+
+
+def test_invalid_settings_refused(signed_in) -> None:
+    c, _ = signed_in()
+    child = create_child(c)
+    bad = BAND_4_TO_5 | {"attempt_goal": [0, 10]}
+    assert c.patch(f"/api/children/{child['id']}", json={"settings": bad}).status_code == 422
+
+
+def test_band_crossing_applies_to_age_default_child(signed_in, clock: FakeClock) -> None:
+    c, _ = signed_in()
+    child = create_child(c, dob="2021-11-20")  # 59 months at NOW, 60 a few weeks later
+    assert child["settings"] == BAND_4_TO_5
+    clock.current = NOW + timedelta(days=20)
+    later = c.get(f"/api/children/{child['id']}").json()
+    assert later["age_months"] == 60
+    assert later["settings"] == BAND_5_UP
+    assert later["settings_source"] == "age_default"
+    assert later["band_offer"] is None
+
+
+def test_band_crossing_only_offers_to_custom_child(signed_in, clock: FakeClock) -> None:
+    c, _ = signed_in()
+    child = create_child(c, dob="2021-11-20")
+    custom = BAND_4_TO_5 | {"reward_every": 4}
+    c.patch(f"/api/children/{child['id']}", json={"settings": custom})
+    clock.current = NOW + timedelta(days=20)
+    later = c.get(f"/api/children/{child['id']}").json()
+    assert later["settings"] == custom  # never applied silently
+    assert later["band_offer"] == BAND_5_UP
+
+    # Dismissing keeps the custom settings and stops offering this band.
+    r = c.post(f"/api/children/{child['id']}/age-defaults", json={"action": "dismiss"})
+    assert r.json()["settings"] == custom
+    assert r.json()["band_offer"] is None
+    assert c.get(f"/api/children/{child['id']}").json()["band_offer"] is None
+
+
+def test_accepting_band_offer(signed_in, clock: FakeClock) -> None:
+    c, _ = signed_in()
+    child = create_child(c, dob="2021-11-20")
+    c.patch(f"/api/children/{child['id']}", json={"settings": BAND_4_TO_5 | {"reward_every": 4}})
+    clock.current = NOW + timedelta(days=20)
+    r = c.post(f"/api/children/{child['id']}/age-defaults", json={"action": "apply"})
+    assert r.json()["settings"] == BAND_5_UP
+    assert r.json()["settings_source"] == "age_default"
+
+
+def test_unknown_approach_refused(signed_in) -> None:
+    c, _ = signed_in()
+    r = c.post(
+        "/api/children",
+        json={"name": "Fakey", "dob": "2022-01-01", "approach_id": "nope"},
+    )
+    assert r.status_code == 422
+
+
+def test_household_required_when_ambiguous(signed_in, db: Session) -> None:
+    from app.models import Household, Membership, User
+
+    c, _hid = signed_in()
+    user = db.exec(select(User)).one()
+    other = Household(name="Second fake household")
+    db.add(other)
+    db.commit()
+    db.add(Membership(user_id=user.id, household_id=other.id, role="member"))
+    db.commit()
+    body = {"name": "Fakey", "dob": "2022-01-01", "approach_id": "traditional"}
+    assert c.post("/api/children", json=body).status_code == 422
+    r = c.post("/api/children", json=body | {"household_id": other.id})
+    assert r.status_code == 201
+    assert r.json()["household_id"] == other.id
+
+
+def test_approach_change(signed_in, db: Session) -> None:
+    """SPEC 7: keep supported targets at their level with reset scheduler state and a
+    LevelChange(approach_change); unsupported ones are shown and archived on confirmation."""
+    c, _ = signed_in()
+    child = create_child(c, approach_id="minimal_pairs")
+    sound = approve_k_goal(c, child["id"])["target_ids"][0]
+    pattern = approve_k_goal(
+        c, child["id"], kind="pattern", process_id="fronting", phoneme_id=None, position=None
+    )["target_ids"][0]
+    t = db.get(Target, sound)
+    t.scheduler_state = {"window": [1, 0, 1]}
+    db.add(t)
+    db.commit()
+
+    preview = c.get(
+        f"/api/children/{child['id']}/approach-change", params={"approach_id": "traditional"}
+    ).json()
+    assert [t["id"] for t in preview["kept"]] == [sound]
+    assert [t["id"] for t in preview["unsupported"]] == [pattern]
+
+    r = c.post(f"/api/children/{child['id']}/approach", json={"approach_id": "traditional"})
+    assert r.status_code == 409  # unsupported targets need confirmation
+    assert c.get(f"/api/children/{child['id']}").json()["approach"]["id"] == "minimal_pairs"
+
+    r = c.post(
+        f"/api/children/{child['id']}/approach",
+        json={"approach_id": "traditional", "archive_unsupported": True},
+    )
+    assert r.status_code == 200
+    assert r.json()["approach"]["id"] == "traditional"
+    db.expire_all()
+    kept, archived = db.get(Target, sound), db.get(Target, pattern)
+    assert kept.status == "active" and kept.level == "word" and kept.scheduler_state == {}
+    assert archived.status == "archived"
+    changes = db.exec(select(LevelChange).where(LevelChange.target_id == sound)).all()
+    assert [(x.reason, x.from_level, x.to_level) for x in changes] == [
+        ("approach_change", "word", "word")
+    ]
+    archived_changes = db.exec(select(LevelChange).where(LevelChange.target_id == pattern)).all()
+    assert [(x.reason, x.to_status) for x in archived_changes] == [("approach_change", "archived")]
+
+
+def test_approach_change_without_unsupported_needs_no_confirmation(signed_in) -> None:
+    c, _ = signed_in()
+    child = create_child(c)
+    approve_k_goal(c, child["id"])
+    r = c.post(f"/api/children/{child['id']}/approach", json={"approach_id": "minimal_pairs"})
+    assert r.status_code == 200
+
+
+def test_manual_level_override(signed_in, db: Session) -> None:
+    c, _ = signed_in()
+    child = create_child(c, approach_id="minimal_pairs")
+    tid = approve_k_goal(c, child["id"])["target_ids"][0]
+    r = c.patch(f"/api/targets/{tid}", json={"level": "phrase"})
+    assert r.status_code == 422
+    assert "minimal_pairs" in r.json()["detail"]
+
+    c.post(f"/api/children/{child['id']}/approach", json={"approach_id": "traditional"})
+    r = c.patch(f"/api/targets/{tid}", json={"level": "phrase"})
+    assert r.status_code == 200
+    assert r.json()["level"] == "phrase"
+    r = c.patch(f"/api/targets/{tid}", json={"status": "mastered"})
+    assert r.json()["status"] == "mastered"
+    history = c.get(f"/api/targets/{tid}/level-changes").json()
+    assert [(h["reason"], h["from_level"], h["to_level"]) for h in history][-2:] == [
+        ("manual", "word", "phrase"),
+        ("manual", "phrase", "phrase"),
+    ]
+    assert history[-1]["to_status"] == "mastered"
+
+
+def test_delete_child_removes_everything(world_a, db: Session) -> None:
+    from app.models import Attempt, Goal, PracticeSession
+
+    r = world_a.client.delete(f"/api/children/{world_a.child_id}")
+    assert r.status_code == 204
+    db.expire_all()
+    for model in (Child, Goal, Target, PracticeSession, Attempt):
+        assert db.exec(select(model)).all() == [], model
+
+
+def test_child_scoped_by_household_list(signed_in) -> None:
+    c, _ = signed_in()
+    create_child(c)
+    create_child(c, name="Fakey Two")
+    assert [x["name"] for x in c.get("/api/children").json()] == ["Testy McTestface", "Fakey Two"]
+
+
+def _unused(_: TestClient) -> None:  # keep the import used for type checkers
+    pass

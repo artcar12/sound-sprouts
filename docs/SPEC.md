@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.8, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.9, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -84,8 +84,8 @@ sound-sprouts/
   app/                      FastAPI package
     main.py                 app factory; mounts /api and web/dist with SPA fallback
     config.py               settings from env (pydantic-settings)
-    api/                    routers: auth, children, goals, targets, sessions,
-                            attempts, confusion, intelligibility, reports, media, rate, reference
+    api/                    routers: auth, households, children, goals, targets,
+                            sessions (+ attempts), confusion, intelligibility, reports, media, rate, reference
     models/                 SQLModel tables
     reference/              Pydantic reference models, YAML loader, cross-file checks
     engine/
@@ -324,6 +324,9 @@ erDiagram
     HOUSEHOLD ||--o{ CHILD : has
     HOUSEHOLD ||--o{ HOUSEHOLD_WORD : owns
     HOUSEHOLD ||--o{ WORD_RECORDING : owns
+    HOUSEHOLD ||--o{ MEDIA_FILE : owns
+    HOUSEHOLD ||--o{ PICTURE_UPLOAD : owns
+    USER ||--o{ AUTH_SESSION : has
     CHILD ||--o{ GOAL : has
     GOAL ||--o{ TARGET : produces
     TARGET ||--o{ TARGET_WORD : uses
@@ -361,6 +364,7 @@ erDiagram
         string approach_id
         json settings
         string settings_source
+        string settings_band
         json scheduler_state
     }
     HOUSEHOLD_WORD {
@@ -386,6 +390,7 @@ erDiagram
         text input_text
         json proposal
         string status
+        datetime created_at
         datetime approved_at
     }
     TARGET {
@@ -435,6 +440,8 @@ erDiagram
         int target_id FK
         string from_level
         string to_level
+        string from_status "nullable"
+        string to_status "nullable"
         string reason
         datetime at
     }
@@ -472,6 +479,27 @@ erDiagram
         json items
         datetime rated_at
     }
+    AUTH_SESSION {
+        string id PK "sha256 of the cookie token"
+        int user_id FK
+        datetime created_at
+        datetime expires_at
+    }
+    MEDIA_FILE {
+        string key PK
+        int household_id FK
+        string kind
+        string content_type
+        int size
+        datetime created_at
+    }
+    PICTURE_UPLOAD {
+        int id PK
+        int household_id FK
+        string word_id
+        string media_key FK
+        datetime created_at
+    }
     SUGGESTION {
         int id PK
         int child_id FK
@@ -490,6 +518,10 @@ Notes:
 - `Attempt.client_id` is a UUID generated on the client and unique, so a batch retried after a timeout never double-logs.
 - Every media row (`WORD_RECORDING`, uploads, attempt recordings, probes) records its owning household and is served only through the media endpoint in section 18, never from a path under `media/`.
 - `Literal` fields use SQLAlchemy `Enum(native_enum=False)` so Alembic handles them.
+- Support tables: `AUTH_SESSION` holds server-side logins (section 18), keyed by the SHA-256 of the random cookie token. `MEDIA_FILE` lists every stored file with its owning household and sniffed content type; the media endpoint serves only keys listed there, from `media/<household_id>/<key>`. `PICTURE_UPLOAD` maps a household's uploaded picture to a word id, so it resolves before the word's own picture key (section 17).
+- `Child.settings_band` names the age band (`to_47`, `to_59`, `open`) the settings were last copied from or offered for; it is a band label, not an age. When the child's current band differs, `age_default` settings move to the new band and `custom` settings get an offer (section 7).
+- `LevelChange.from_status`/`to_status` are set when a manual override or an approach change changes a target's status (mastered, archived); otherwise null.
+- `LevelChange.reason`: `manual`, `approach_change`, `scheduler`.
 - Every child-scoped query goes through a dependency that checks household membership. A test suite asserts no endpoint returns another household's data.
 - Values used in the schemas above:
   - `Level`: `isolation`, `syllable`, `word`, `phrase`, `sentence`
@@ -761,6 +793,8 @@ Analysis:
   LLM_API_BASE=                           # optional
   LLM_MODEL_GOALS=                        # optional per-task overrides
   LLM_MODEL_ANALYSIS=
+  DATABASE_URL=sqlite:///sound-sprouts.db
+  COOKIE_SECURE=true                      # false only for plain-http local dev
   ```
 
   Later: `LLM_MODEL=anthropic/claude-sonnet-5-5` with an Anthropic key.
@@ -780,7 +814,7 @@ Both sit behind provider interfaces so implementations can change without touchi
 
 ## 18. Auth, households and privacy
 
-- **Accounts:** email and password (argon2), server-side sessions in SQLite, `HttpOnly` + `Secure` + `SameSite=Lax` cookie, CSRF protection through a required custom header on state-changing requests.
+- **Accounts:** email and password (argon2), server-side sessions in SQLite, `HttpOnly` + `Secure` + `SameSite=Lax` cookie, CSRF protection through a required custom header (`X-Requested-With`, any value) on state-changing requests. Logins last 30 days (`SESSION_DAYS`).
 - **Households:** users belong to households through `Membership` (`owner`, `member`). Stage 1 seeds one household and one login; signup stays closed until the gate below is passed.
 - **Media access:** every stored file (recordings, uploads, cached TTS) has an owning household. `GET /api/media/{key}` checks the caller's membership in that household and streams the file; nothing under `media/` is served directly. Rater links are the one exception: `GET /api/rate/{token}` and its recording endpoint accept a probe's unexpired token instead of a session and expose only that probe's recording and item list.
 - **Before inviting other families** (release gate):
@@ -852,3 +886,4 @@ flowchart LR
 - 1.6 (2026-11-05): age-norm flags: a null mastery or elimination age gives no flag; cluster-reduction example is snow/no; Substitution.in_cluster false means singletons only; vocalic r (er, axr) counts as the /r/ sound for target word selection and position detection though it carries no norm.
 - 1.7 (2026-11-05): TASK-3 engine decisions: vocalic r position rule (5.1); position and cluster definitions; `Target.in_cluster` nullable (null = either); `TargetWord.role` values and stable derived pair ids; `Target.status` values; isolation and syllable recorded models keyed `model:<level>:<phoneme_id>:<label>` in `WORD_RECORDING`.
 - 1.8 (2026-11-05): PictureProvider.resolve takes an optional word_id so an upload can replace a seed picture (upload:<media_key> keys); WORD_RECORDING.word_id may also be model:<level>:<phoneme_id>:<label> for isolation and syllable models, and the dangling-id startup check must accept hw: and model: ids.
+- 1.9 (2026-11-05): TASK-4 data model decisions: support tables `AUTH_SESSION`, `MEDIA_FILE` and `PICTURE_UPLOAD`; `Child.settings_band` for band-crossing offers; `LevelChange.from_status`/`to_status` and reason values; `GOAL.created_at`; CSRF header named; `DATABASE_URL` and `COOKIE_SECURE` in `.env`; a households router for words, pictures and recordings, and attempts under the sessions router.
