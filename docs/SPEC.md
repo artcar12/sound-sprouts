@@ -809,7 +809,7 @@ flowchart LR
 ## 20. Development workflow
 
 - **Python:** `uv` for environments and the lockfile, `ruff` for lint and format, `pytest`.
-- **Frontend:** Vite, React, TypeScript (strict), Vitest. Needs Node 20.19+; on this machine the default Node is 18, so frontend commands put a newer Node on `PATH` per command.
+- **Frontend:** Vite, React, TypeScript (strict), Vitest. Needs Node 22.12+ (Vitest 5); on this machine the default Node is 18, so frontend commands put a newer Node on `PATH` per command.
 - **Dev loop:** `make dev` runs uvicorn with reload and the Vite dev server, which proxies `/api` to uvicorn.
 - **API types:** `make types` regenerates `web/src/api/schema.d.ts` from `/openapi.json`; CI fails if it's out of date.
 - **Reference data:** `make export-reference` produces a printable table of norms and processes with sources and review status, for the SLP to mark up.
@@ -839,3 +839,4 @@ flowchart LR
 - 1.0 (2026-11-05): initial agreed spec.
 - 1.1 (2026-11-05): review fixes. Parent recordings and household-owned media get their own table and a guarded media endpoint; `Position` drops `cluster` for an `in_cluster` flag; vowels join `phonemes.yaml`; attempts carry client UUIDs and stale sessions auto-close; the accuracy scheduler windows by attempts per target and shows "needs N more"; Cycles keeps rotation state on the child and defines its probe; pair derivation covers deletions and phoneme classes; age-norm flags are never stored; approach switching and unsupported levels are defined; redaction is parent-reviewed and the privacy claim narrowed; parent picture uploads, say-it, parent recordings, the LLM eval harness and a restore test move into stage 1; listening exposures don't count toward goals; rater ratings store per-item results; suggestions get timestamps; audio plays on tap for iOS.
 - 1.2 (2026-11-05): Approach gets source and review so the SLP's review of approach defaults is recorded; age_defaults is a product setting and carries no review block.
+- 1.3 (2026-11-05): frontend toolchain needs Node 22.12+ (Vitest 5 chosen in TASK-1); section 20 updated from 20.19+.
