@@ -1,0 +1,147 @@
+"""Say it (SPEC.md 9.2): a picture and a model, the child says it, the parent scores it.
+
+Word level: the word. Phrase and sentence levels: the word in a carrier from carriers.yaml,
+skipping carriers that contain sounds competing with the target. Isolation and syllable levels
+need a recorded model of the sound (browser TTS can't say an isolated /k/), so they are only
+available when the parent has recorded one for a target sound.
+"""
+
+from typing import Literal
+
+from pydantic import BaseModel
+
+from app.engine.activities.registry import (
+    ActivityError,
+    RoundBuilder,
+    RoundContext,
+    register_activity,
+)
+from app.engine.phonology import competing_sounds, target_sounds
+from app.engine.selection import interest_rank, order_items, take
+from app.pictures import Picture
+from app.reference.models import CARRIER_BLANK, Carrier, Level
+
+SOUND_LEVELS: frozenset[Level] = frozenset({"isolation", "syllable"})
+
+
+class SayItItem(BaseModel):
+    word_id: str  # a word id, or a RecordedModel.model_id at isolation and syllable level
+    label: str  # the word, or what the sound model says ("sss", "see")
+    text: str  # what is shown and spoken: the label, or the label in a carrier
+    carrier_id: str | None = None
+    picture: Picture | None = None
+    model_recording_key: str | None = None  # parent recording; None = use TTS
+
+
+class SayItRound(BaseModel):
+    activity_id: Literal["say_it"] = "say_it"
+    target_id: str
+    level: Level
+    items: list[SayItItem]
+
+
+def carriers_for(ctx: RoundContext, level: Level) -> list[Carrier]:
+    """Carriers of this level without competing sounds.
+
+    If every carrier competes, the ones with the fewest competing sounds are used rather than
+    dropping the level.
+    """
+    compete = competing_sounds(ctx.ref, ctx.target.process_id, ctx.target.phoneme_id)
+    of_level = sorted(
+        (c for c in ctx.ref.carriers.values() if c.level == level), key=lambda c: c.id
+    )
+    if not of_level:
+        return []
+    clashes = {c.id: len(c.phonemes & compete) for c in of_level}
+    best = min(clashes.values())
+    return [c for c in of_level if clashes[c.id] == best]
+
+
+@register_activity
+class SayItBuilder(RoundBuilder):
+    id = "say_it"
+    levels = frozenset({"isolation", "syllable", "word", "phrase", "sentence"})
+    scored = True
+    Round = SayItRound
+
+    def _sound_models(self, ctx: RoundContext, level: Level):
+        sounds = target_sounds(ctx.ref, ctx.target.process_id, ctx.target.phoneme_id)
+        return [
+            m
+            for m in ctx.recorded_models
+            if m.level == level and m.phoneme_id in sounds and m.recording_key
+        ]
+
+    def available_levels(self, ctx: RoundContext) -> frozenset[Level]:
+        return frozenset(
+            lvl for lvl in self.levels if lvl not in SOUND_LEVELS or self._sound_models(ctx, lvl)
+        )
+
+    def why_not(self, ctx: RoundContext) -> str | None:
+        if reason := super().why_not(ctx):
+            return reason
+        if ctx.level not in SOUND_LEVELS and not any(ctx.bank.is_picturable(w) for w in ctx.words):
+            return "no picturable words"
+        return None
+
+    def build(self, ctx: RoundContext) -> SayItRound:
+        if not self.can_build(ctx):
+            raise ActivityError(
+                f"say_it can't run at level {ctx.level!r} for target {ctx.target.id!r}: "
+                "isolation and syllable need a recorded model of the sound"
+            )
+        if ctx.level in SOUND_LEVELS:
+            models = self._sound_models(ctx, ctx.level)
+            ordered = order_items(
+                models,
+                word_ids=lambda m: [m.model_id],
+                in_interests=lambda m: False,
+                recent=ctx.recent_attempts,
+                rng=ctx.rng,
+            )
+            items = [
+                SayItItem(
+                    word_id=m.model_id,
+                    label=m.label or m.phoneme_id or "",
+                    text=m.label or m.phoneme_id or "",
+                    model_recording_key=m.recording_key,
+                )
+                for m in take(ordered, ctx.item_count)
+            ]
+            return SayItRound(target_id=ctx.target.id, level=ctx.level, items=items)
+
+        words = [w for w in ctx.words if ctx.bank.is_picturable(w)]
+        if not words:
+            raise ActivityError(f"target {ctx.target.id!r} has no picturable words")
+        ordered = order_items(
+            words,
+            word_ids=lambda w: [w.id],
+            in_interests=lambda w: interest_rank(w, ctx.interests) == 0,
+            recent=ctx.recent_attempts,
+            rng=ctx.rng,
+        )
+        word_models = {
+            m.word_id: m.recording_key
+            for m in ctx.recorded_models
+            if m.level == "word" and m.word_id
+        }
+        carriers = carriers_for(ctx, ctx.level) if ctx.level in ("phrase", "sentence") else []
+        items: list[SayItItem] = []
+        for i, word in enumerate(take(ordered, ctx.item_count)):
+            carrier = (
+                carriers[(i + ctx.rng.randrange(len(carriers))) % len(carriers)]
+                if (carriers)
+                else None
+            )
+            text = carrier.template.replace(CARRIER_BLANK, word.word) if carrier else word.word
+            items.append(
+                SayItItem(
+                    word_id=word.id,
+                    label=word.word,
+                    text=text,
+                    carrier_id=carrier.id if carrier else None,
+                    picture=ctx.bank.picture(word),
+                    model_recording_key=word_models.get(word.id),
+                )
+            )
+        return SayItRound(target_id=ctx.target.id, level=ctx.level, items=items)

@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.6, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.7, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -197,7 +197,7 @@ class Phoneme(BaseModel):
 
 Vowels are in `phonemes.yaml` too, because word transcriptions are lists of phoneme IDs and the cross-file check must resolve every one. They carry no norms and are never targets in stage 1.
 
-Vocalic r (`er`, `axr`, as in bird and tiger) counts as the /r/ sound for target word selection and position detection, though as a vowel it carries no norm.
+Vocalic r (`er`, `axr`, as in bird and tiger) counts as the /r/ sound for target word selection and position detection, though as a vowel it carries no norm. Its position is taken from the whole word: initial when the word starts with it (earth), final when it ends the word (tiger, her), medial otherwise (bird, turtle); it is never in a cluster.
 
 ### 5.2 Phonological processes
 
@@ -396,7 +396,7 @@ erDiagram
         string process_id
         string phoneme_id
         string position
-        bool in_cluster
+        bool in_cluster "nullable"
         string level
         string status
         json scheduler_state
@@ -493,7 +493,10 @@ Notes:
 - Every child-scoped query goes through a dependency that checks household membership. A test suite asserts no endpoint returns another household's data.
 - Values used in the schemas above:
   - `Level`: `isolation`, `syllable`, `word`, `phrase`, `sentence`
-  - `Position`: `initial`, `medial`, `final`. Cluster membership is a separate `in_cluster` boolean on targets and pair sets, so /s/ in "stop" (initial, in a cluster) and /s/ in "sun" (initial, singleton) are distinct targets.
+  - `Position`: `initial`, `medial`, `final`, by the word's vowels: consonants before the first vowel are initial, after the last vowel final, otherwise medial. Cluster membership is a separate `in_cluster` flag on targets and pair sets (a consonant next to another consonant in the same syllable), so /s/ in "stop" (initial, in a cluster) and /s/ in "sun" (initial, singleton) are distinct targets. On a target, `in_cluster` is nullable: true clusters only, false singletons only, null either (a whole-sound target such as /s/ anywhere).
+  - `TargetWord.role`: `target` (a word to practice) or `contrast` (the other word of a pair set, with `pair_set_id`). Derived pair set ids are `derived:<process_id>:<word_a>:<word_b>`, stable across restarts.
+  - `Target.status`: `active`, `mastered`, `archived`.
+  - Isolation and syllable models (9.2) are `WORD_RECORDING` rows whose `word_id` is `model:<level>:<phoneme_id>:<label>` (e.g. `model:isolation:s:sss`); attempts on them log that id as `word_id`.
   - `TargetKind`: `pattern`, `sound`, `sound_position`
   - `Attempt.result`: `correct`, `close`, `not_yet`, or null for unscored activities
   - `Attempt.scorer`: `parent`, `auto`
@@ -847,3 +850,4 @@ flowchart LR
 - 1.4 (2026-11-05): `Substitution` gets an optional `in_cluster` flag so cluster reduction's deletions (snow/no) apply only inside clusters and don't also derive singleton pairs (sun/un); version line at the top brought up to date (it still read 1.2 after 1.3).
 - 1.5 (2026-11-05): Process.elimination_age_months is nullable so atypical or unsourced processes ship without an invented age; the engine treats a null age as no age-norm flag.
 - 1.6 (2026-11-05): age-norm flags: a null mastery or elimination age gives no flag; cluster-reduction example is snow/no; Substitution.in_cluster false means singletons only; vocalic r (er, axr) counts as the /r/ sound for target word selection and position detection though it carries no norm.
+- 1.7 (2026-11-05): TASK-3 engine decisions: vocalic r position rule (5.1); position and cluster definitions; `Target.in_cluster` nullable (null = either); `TargetWord.role` values and stable derived pair ids; `Target.status` values; isolation and syllable recorded models keyed `model:<level>:<phoneme_id>:<label>` in `WORD_RECORDING`.

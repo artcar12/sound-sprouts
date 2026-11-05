@@ -29,7 +29,7 @@ from app.reference.models import (
     Process,
     Word,
 )
-from app.reference.scheduler_configs import KNOWN_ACTIVITIES, SCHEDULER_CONFIGS
+from app.reference.scheduler_configs import SCHEDULER_CONFIGS
 
 FILES = {
     "phonemes": "phonemes.yaml",
@@ -247,12 +247,10 @@ def _check_processes(ld: _Loader, ref: Reference, entries: list[_Entry]) -> None
 
 
 def _check_approaches(ld: _Loader, entries: list[_Entry]) -> None:
-    known = ", ".join(sorted(KNOWN_ACTIVITIES))
+    # Whether each activity id has a round builder is the engine's startup check
+    # (app.engine.activities.check_activity_ids, run by the app factory).
     for e in entries:
         approach: Approach = e.model
-        for activity in approach.activities:
-            if activity not in KNOWN_ACTIVITIES:
-                ld.problem(e.file, e.label, f"unknown activity id {activity!r} (known: {known})")
         for activity in approach.session_template:
             if activity not in approach.activities:
                 ld.problem(

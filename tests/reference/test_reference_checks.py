@@ -163,12 +163,6 @@ BROKEN_CASES: list[tuple[str, str, Callable[[Entries], None], list[str]]] = [
         ["carriers.yaml", "fake_phrase", "zz_fake"],
     ),
     (
-        "unknown activity id",
-        "approaches.yaml",
-        _set("fake_traditional", "activities", ["say_it", "zz_fake_activity"]),
-        ["approaches.yaml", "fake_traditional", "zz_fake_activity"],
-    ),
-    (
         "session template activity not allowed by approach",
         "approaches.yaml",
         _set("fake_traditional", "session_template", ["minimal_pairs"]),

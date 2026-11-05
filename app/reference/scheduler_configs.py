@@ -2,7 +2,7 @@
 
 Defined here so approach scheduler configs validate at startup now. The scheduler classes and
 their decision logic are Stage 2 (TASK-12), which sets `Config = AccuracyConfig` and so on, and
-TASK-3's scheduler registry replaces the fixed id list below.
+the scheduler registry replaces the fixed id map below.
 """
 
 from typing import Annotated
@@ -43,6 +43,3 @@ SCHEDULER_CONFIGS: dict[str, type[BaseModel]] = {
     "accuracy": AccuracyConfig,
     "time_based": TimeBasedConfig,
 }
-
-# Fixed until TASK-3's activity registry exists (listening is Stage 2, TASK-11).
-KNOWN_ACTIVITIES: frozenset[str] = frozenset({"say_it", "minimal_pairs", "listening"})

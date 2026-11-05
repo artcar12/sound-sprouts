@@ -19,12 +19,14 @@
     - { target: cat, produced: ca }
     - { target: bus, produced: bu }
   elimination_age_months: 39   # 3;3
+  # Singletons only: dropping one consonant of a final cluster (fast -> fas) is cluster
+  # reduction, not final consonant deletion (TASK-3).
   substitutions:
-    - { from: stop, to: null, positions: [final] }
-    - { from: fricative, to: null, positions: [final] }
-    - { from: affricate, to: null, positions: [final] }
-    - { from: nasal, to: null, positions: [final] }
-    - { from: liquid, to: null, positions: [final] }
+    - { from: stop, to: null, positions: [final], in_cluster: false }
+    - { from: fricative, to: null, positions: [final], in_cluster: false }
+    - { from: affricate, to: null, positions: [final], in_cluster: false }
+    - { from: nasal, to: null, positions: [final], in_cluster: false }
+    - { from: liquid, to: null, positions: [final], in_cluster: false }
   source: &bowen "Bowen, C. (2011). Elimination of phonological patterns [table]. speech-language-therapy.com"
   review: { status: unreviewed }
 
@@ -195,13 +197,15 @@
     - { target: hat, produced: at }
     - { target: sun, produced: un }
   elimination_age_months: null   # no sourced age; see review.note
+  # Singletons only: dropping one consonant of an initial cluster (tree -> tea) is cluster
+  # reduction, not initial consonant deletion (TASK-3).
   substitutions:
-    - { from: stop, to: null, positions: [initial] }
-    - { from: fricative, to: null, positions: [initial] }
-    - { from: affricate, to: null, positions: [initial] }
-    - { from: nasal, to: null, positions: [initial] }
-    - { from: liquid, to: null, positions: [initial] }
-    - { from: glide, to: null, positions: [initial] }
+    - { from: stop, to: null, positions: [initial], in_cluster: false }
+    - { from: fricative, to: null, positions: [initial], in_cluster: false }
+    - { from: affricate, to: null, positions: [initial], in_cluster: false }
+    - { from: nasal, to: null, positions: [initial], in_cluster: false }
+    - { from: liquid, to: null, positions: [initial], in_cluster: false }
+    - { from: glide, to: null, positions: [initial], in_cluster: false }
   source: &no_age_source "No citable source found for an elimination age; process listed in SPEC 5.2"
   review:
     status: unreviewed

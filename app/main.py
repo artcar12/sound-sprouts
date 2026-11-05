@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 
 from app.api import api_router
 from app.config import Settings, get_settings
+from app.engine.activities import check_activity_ids
 from app.reference import load_reference
 
 ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
@@ -21,6 +22,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # before it serves anything, and every app instance (tests, OpenAPI export) has it.
     # Raises ReferenceDataError naming each bad file and entry.
     reference = load_reference(settings.content_dir)
+    # Every activity id in approaches.yaml has a round builder or is on the Stage 1
+    # not-yet-implemented list (listening); raises ActivityRegistryError otherwise.
+    check_activity_ids(reference)
     app = FastAPI(title="Sound Sprouts", version="0.1.0", docs_url="/api/docs", redoc_url=None)
     app.state.settings = settings
     app.state.reference = reference
