@@ -20,7 +20,7 @@ SCHEMA_TS := web/src/api/schema.d.ts
 
 help:
 	@echo "make install           uv sync + npm ci"
-	@echo "make dev               migrate, then uvicorn --reload on :$(API_PORT) + Vite proxying /api"
+	@echo "make dev               migrate, then uvicorn --reload on :$(API_PORT) (insecure cookie, local http) + Vite proxying /api"
 	@echo "make migrate           alembic upgrade head on DATABASE_URL"
 	@echo "make migration MSG=..  autogenerate a migration from the models"
 	@echo "make seed              create a household + login (SEED_EMAIL/SEED_HOUSEHOLD/SEED_PASSWORD or prompts)"
@@ -37,7 +37,7 @@ install:
 
 dev: migrate
 	@trap 'kill 0' EXIT INT TERM; \
-	uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT) & \
+	COOKIE_SECURE=false uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT) & \
 	API_PORT=$(API_PORT) $(NPM) run dev & \
 	wait
 

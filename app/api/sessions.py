@@ -38,6 +38,7 @@ from app.household_data import (
     parse_model_id,
     recorded_models,
 )
+from app.media import AUDIO_KINDS
 from app.models import Attempt, Child, HouseholdWord, MediaFile, PracticeSession, Target
 from app.models.integrity import ERROR_TYPES
 from app.models.types import AttemptScorer, SuggestionKind
@@ -185,7 +186,9 @@ def recent_attempts(db: Session, child_id: int) -> list[RecentAttempt]:
         select(Attempt)
         .join(PracticeSession, PracticeSession.id == Attempt.session_id)  # type: ignore[arg-type]
         .where(PracticeSession.child_id == child_id)
-        .order_by(Attempt.created_at.desc(), Attempt.id.desc())  # type: ignore[attr-defined,union-attr]
+        # Arrival order, not created_at: client and server clocks can disagree, and a retried
+        # batch must not jump ahead of newer attempts. created_at is kept for display.
+        .order_by(Attempt.id.desc())  # type: ignore[union-attr]
         .limit(RECENT_ATTEMPTS)
     )
     return [
@@ -307,6 +310,8 @@ def _validate(
         return f"{a.activity_id} attempts need a result"
     if not builder.scored and a.result is not None:
         return f"{a.activity_id} attempts are not scored"
+    if a.level is not None and a.level not in builder.levels:
+        return f"{a.activity_id} doesn't run at level {a.level!r}"
     if a.target_id is not None and a.target_id not in targets:
         return f"target {a.target_id} is not this child's"
     if not words.ok(a.word_id):
@@ -319,7 +324,11 @@ def _validate(
         return f"unknown error type {a.error_process_id!r}"
     if a.recording_key is not None:
         media = db.get(MediaFile, a.recording_key)
-        if media is None or media.household_id != child.household_id:
+        if (
+            media is None
+            or media.household_id != child.household_id
+            or media.kind not in AUDIO_KINDS
+        ):
             return f"unknown recording {a.recording_key!r}"
     return None
 

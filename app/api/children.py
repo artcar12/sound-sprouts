@@ -18,12 +18,15 @@ from app.api.deps import (
 from app.api.schemas import ReviewRef, TargetOut, approach_ref, target_out
 from app.children import (
     apply_band,
+    band_by_key,
     band_key,
     band_offer,
     child_age,
     child_targets,
     current_band,
+    nearest_supported_level,
     refresh_age_defaults,
+    supported_levels,
     target_words,
 )
 from app.db import ClockDep, DbDep
@@ -32,6 +35,7 @@ from app.media import remove_file
 from app.models import Attempt, Child, LevelChange, MediaFile, PracticeSession, Target
 from app.models.types import SettingsSource
 from app.reference import Reference
+from app.reference.models import Level
 
 router = APIRouter(tags=["children"])
 
@@ -51,6 +55,9 @@ class ChildOut(BaseModel):
     settings_source: SettingsSource
     # The new age band's defaults when a custom-settings child has crossed into it (SPEC 7).
     band_offer: ChildSettings | None
+    # Set after age-default settings moved to a new band automatically: the settings before the
+    # move, so the UI can tell the parent. Cleared by POST age-defaults {action: acknowledge}.
+    settings_moved_from: ChildSettings | None
 
 
 class ChildIn(BaseModel):
@@ -69,7 +76,9 @@ class ChildPatch(BaseModel):
 
 
 class AgeDefaultsIn(BaseModel):
-    action: Literal["apply", "dismiss"]
+    # apply: take the current band's defaults; dismiss: keep custom settings and stop offering
+    # this band; acknowledge: the parent has seen an automatic move.
+    action: Literal["apply", "dismiss", "acknowledge"]
 
 
 class ApproachChangeIn(BaseModel):
@@ -77,9 +86,18 @@ class ApproachChangeIn(BaseModel):
     archive_unsupported: bool = False
 
 
+class LevelMove(BaseModel):
+    target_id: int
+    from_level: Level
+    to_level: Level
+
+
 class ApproachChangePreview(BaseModel):
     approach: ReviewRef
-    kept: list[TargetOut]  # kept at their level, scheduler state reset
+    kept: list[TargetOut]  # kept, scheduler state reset
+    # Kept targets whose level no activity in the new approach runs: they move to the nearest
+    # supported level (next lower, else next higher) when the change is applied (SPEC 7).
+    level_moves: list[LevelMove]
     unsupported: list[TargetOut]  # archived when the change is confirmed
 
 
@@ -99,6 +117,9 @@ def child_out(ref: Reference, child: Child, today: date) -> ChildOut:
         settings=ChildSettings.model_validate(child.settings),
         settings_source=child.settings_source,
         band_offer=ChildSettings.from_band(offer) if offer else None,
+        settings_moved_from=ChildSettings.from_band(moved)
+        if (moved := band_by_key(ref, child.settings_moved_from))
+        else None,
     )
 
 
@@ -183,6 +204,7 @@ def update_child(
         child.settings_source = "custom"
         # The offer is relative to the band the parent edited from.
         child.settings_band = band_key(current_band(ref, child, today))
+        child.settings_moved_from = None
     db.add(child)
     db.commit()
     db.refresh(child)
@@ -212,13 +234,14 @@ def delete_child(child: ChildDep, db: DbDep, settings: SettingsDep) -> None:
 def answer_age_defaults(
     child: ChildDep, body: AgeDefaultsIn, db: DbDep, ref: ReferenceDep, clock: ClockDep
 ) -> ChildOut:
-    """Apply the current age band's defaults, or dismiss the offer and keep custom settings."""
+    """Answer a band offer (apply or dismiss) or acknowledge an automatic band move."""
     today = clock.now().date()
     band = current_band(ref, child, today)
     if body.action == "apply":
         apply_band(child, band)
-    else:
+    elif body.action == "dismiss":
         child.settings_band = band_key(band)
+    child.settings_moved_from = None
     db.add(child)
     db.commit()
     db.refresh(child)
@@ -231,6 +254,17 @@ def _split_targets(
     kinds = ref.approaches[approach_id].target_kinds
     live = [t for t in child_targets(db, child.id or 0) if t.status != "archived"]
     return [t for t in live if t.kind in kinds], [t for t in live if t.kind not in kinds]
+
+
+def _level_moves(ref: Reference, approach_id: str, kept: list[Target]) -> list[LevelMove]:
+    supported = supported_levels(ref.approaches[approach_id])
+    moves = []
+    for t in kept:
+        new = nearest_supported_level(t.level, supported)
+        if new is not None and new != t.level:
+            assert t.id is not None
+            moves.append(LevelMove(target_id=t.id, from_level=t.level, to_level=new))
+    return moves
 
 
 def _outs(db: Session, ref: Reference, targets: list[Target]) -> list[TargetOut]:
@@ -250,6 +284,7 @@ def preview_approach_change(
     return ApproachChangePreview(
         approach=approach_ref(ref.approaches[approach_id]),
         kept=_outs(db, ref, kept),
+        level_moves=_level_moves(ref, approach_id, kept),
         unsupported=_outs(db, ref, unsupported),
     )
 
@@ -262,8 +297,9 @@ def preview_approach_change(
 def change_approach(
     child: ChildDep, body: ApproachChangeIn, db: DbDep, ref: ReferenceDep, clock: ClockDep
 ) -> ChildOut:
-    """SPEC 7: keep targets the new approach supports at their level, reset their scheduler
-    state and log LevelChange(approach_change); archive the others once confirmed."""
+    """SPEC 7: keep targets of kinds the new approach takes, reset their scheduler state and
+    log LevelChange(approach_change); a kept target whose level the new approach can't run
+    moves to the nearest supported level; archive the others once confirmed."""
     today = clock.now().date()
     _check_approach(ref, body.approach_id)
     if body.approach_id == child.approach_id:
@@ -276,19 +312,22 @@ def change_approach(
             "preview the change and confirm with archive_unsupported=true",
         )
     now = clock.now()
+    moves = {m.target_id: m.to_level for m in _level_moves(ref, body.approach_id, kept)}
     for t in kept:
         assert t.id is not None
-        t.scheduler_state = {}
-        db.add(t)
+        new_level = moves.get(t.id, t.level)
         db.add(
             LevelChange(
                 target_id=t.id,
                 from_level=t.level,
-                to_level=t.level,
+                to_level=new_level,
                 reason="approach_change",
                 at=now,
             )
         )
+        t.level = new_level
+        t.scheduler_state = {}
+        db.add(t)
     for t in unsupported:
         assert t.id is not None
         db.add(

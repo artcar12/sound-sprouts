@@ -33,6 +33,7 @@ def test_create_child_copies_age_band(signed_in) -> None:
     assert child["settings"] == BAND_4_TO_5
     assert child["settings_source"] == "age_default"
     assert child["band_offer"] is None
+    assert child["settings_moved_from"] is None
     assert child["approach"]["id"] == "traditional"
     assert child["approach"]["review_status"] == "unreviewed"
 
@@ -84,6 +85,13 @@ def test_band_crossing_applies_to_age_default_child(signed_in, clock: FakeClock)
     assert later["settings"] == BAND_5_UP
     assert later["settings_source"] == "age_default"
     assert later["band_offer"] is None
+    # Finding 8: the UI can tell the parent the settings just moved, until acknowledged.
+    assert later["settings_moved_from"] == BAND_4_TO_5
+    assert c.get(f"/api/children/{child['id']}").json()["settings_moved_from"] == BAND_4_TO_5
+    r = c.post(f"/api/children/{child['id']}/age-defaults", json={"action": "acknowledge"})
+    assert r.json()["settings_moved_from"] is None
+    assert r.json()["settings"] == BAND_5_UP
+    assert c.get(f"/api/children/{child['id']}").json()["settings_moved_from"] is None
 
 
 def test_band_crossing_only_offers_to_custom_child(signed_in, clock: FakeClock) -> None:
@@ -230,3 +238,55 @@ def test_child_scoped_by_household_list(signed_in) -> None:
 
 def _unused(_: TestClient) -> None:  # keep the import used for type checkers
     pass
+
+
+def test_approach_change_moves_unsupported_levels(signed_in, db: Session) -> None:
+    """Finding 2 / SPEC 7: a kept target at a level the new approach can't run moves to the
+    nearest supported level (next lower first), and the preview says so."""
+    c, _ = signed_in()
+    child = create_child(c)  # traditional
+    tid = approve_k_goal(c, child["id"])["target_ids"][0]
+    assert c.patch(f"/api/targets/{tid}", json={"level": "phrase"}).status_code == 200
+    preview = c.get(
+        f"/api/children/{child['id']}/approach-change", params={"approach_id": "minimal_pairs"}
+    ).json()
+    assert preview["level_moves"] == [
+        {"target_id": tid, "from_level": "phrase", "to_level": "word"}
+    ]
+    r = c.post(f"/api/children/{child['id']}/approach", json={"approach_id": "minimal_pairs"})
+    assert r.status_code == 200
+    assert c.get(f"/api/targets/{tid}").json()["level"] == "word"
+    last = c.get(f"/api/targets/{tid}/level-changes").json()[-1]
+    assert (last["reason"], last["from_level"], last["to_level"]) == (
+        "approach_change",
+        "phrase",
+        "word",
+    )
+
+
+def test_nearest_supported_level() -> None:
+    from app.children import nearest_supported_level
+
+    assert nearest_supported_level("phrase", frozenset({"word"})) == "word"
+    assert nearest_supported_level("isolation", frozenset({"word", "sentence"})) == "word"
+    assert nearest_supported_level("sentence", frozenset({"syllable", "phrase"})) == "phrase"
+    assert nearest_supported_level("word", frozenset()) is None
+
+
+def test_reactivating_unsupported_kind_refused(signed_in) -> None:
+    """Finding 3: a target archived by an approach change can't be made active again under an
+    approach that can't practise its kind."""
+    c, _ = signed_in()
+    child = create_child(c, approach_id="minimal_pairs")
+    tid = approve_k_goal(
+        c, child["id"], kind="pattern", process_id="fronting", phoneme_id=None, position=None
+    )["target_ids"][0]
+    c.post(
+        f"/api/children/{child['id']}/approach",
+        json={"approach_id": "traditional", "archive_unsupported": True},
+    )
+    r = c.patch(f"/api/targets/{tid}", json={"status": "active"})
+    assert r.status_code == 422
+    assert c.get(f"/api/targets/{tid}").json()["status"] == "archived"
+    c.post(f"/api/children/{child['id']}/approach", json={"approach_id": "minimal_pairs"})
+    assert c.patch(f"/api/targets/{tid}", json={"status": "active"}).status_code == 200

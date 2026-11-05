@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.9, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.10, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -365,6 +365,7 @@ erDiagram
         json settings
         string settings_source
         string settings_band
+        string settings_moved_from "nullable"
         json scheduler_state
     }
     HOUSEHOLD_WORD {
@@ -519,7 +520,7 @@ Notes:
 - Every media row (`WORD_RECORDING`, uploads, attempt recordings, probes) records its owning household and is served only through the media endpoint in section 18, never from a path under `media/`.
 - `Literal` fields use SQLAlchemy `Enum(native_enum=False)` so Alembic handles them.
 - Support tables: `AUTH_SESSION` holds server-side logins (section 18), keyed by the SHA-256 of the random cookie token. `MEDIA_FILE` lists every stored file with its owning household and sniffed content type; the media endpoint serves only keys listed there, from `media/<household_id>/<key>`. `PICTURE_UPLOAD` maps a household's uploaded picture to a word id, so it resolves before the word's own picture key (section 17).
-- `Child.settings_band` names the age band (`to_47`, `to_59`, `open`) the settings were last copied from or offered for; it is a band label, not an age. When the child's current band differs, `age_default` settings move to the new band and `custom` settings get an offer (section 7).
+- `Child.settings_band` names the age band (`to_47`, `to_59`, `open`) the settings were last copied from or offered for; it is a band label, not an age. When the child's current band differs, `age_default` settings move to the new band and `custom` settings get an offer (section 7). `Child.settings_moved_from` holds the band an automatic move came from until the parent acknowledges it, so the UI can say the settings changed.
 - `LevelChange.from_status`/`to_status` are set when a manual override or an approach change changes a target's status (mastered, archived); otherwise null.
 - `LevelChange.reason`: `manual`, `approach_change`, `scheduler`.
 - Every child-scoped query goes through a dependency that checks household membership. A test suite asserts no endpoint returns another household's data.
@@ -540,9 +541,10 @@ Notes:
 - Multiple children per household.
 - Fields: name, date of birth, interests, goals, selected approach, settings.
 - Age is computed from date of birth every time it's needed; nothing stores an age.
-- Settings start from the age band in `age_defaults.yaml` (`settings_source: age_default`). Editing any setting switches the child to `custom`. When a child crosses into a new age band, the app offers the new defaults but never applies them silently to a custom profile.
+- Settings start from the age band in `age_defaults.yaml` (`settings_source: age_default`). Editing any setting switches the child to `custom`. When a child crosses into a new age band, a profile still on age-default settings follows its band automatically, and the app tells the parent the settings moved (shown until acknowledged). A profile with custom settings is offered the new defaults, which are never applied silently; the parent applies or dismisses the offer.
 - Interests drive the theme (colors, reward characters) and word preference within a target (a dinosaur fan gets dinosaur words first when there's a choice).
-- Changing the approach keeps every target whose kind the new approach lists in `target_kinds`, at its current level, and resets its scheduler state. Targets of a kind the new approach doesn't support are shown to the parent and archived on confirmation. Each kept target gets a `LevelChange` with `reason = approach_change` so the history shows the switch.
+- Changing the approach keeps every target whose kind the new approach lists in `target_kinds`, at its current level, and resets its scheduler state. A kept target whose level no activity in the new approach can run moves to the nearest level the new approach supports (the next lower supported level, else the next higher), so no target sits at a level it can't be practised at (section 9); the preview lists those targets with their old and new level. Targets of a kind the new approach doesn't support are shown to the parent and archived on confirmation. Each kept target gets a `LevelChange` with `reason = approach_change` so the history shows the switch.
+- A target's kind must be one the child's approach lists in `target_kinds`: goals can't draft or approve other kinds, and an archived target can't be made active again under an approach that doesn't take its kind.
 
 ## 8. Goals
 
@@ -887,3 +889,4 @@ flowchart LR
 - 1.7 (2026-11-05): TASK-3 engine decisions: vocalic r position rule (5.1); position and cluster definitions; `Target.in_cluster` nullable (null = either); `TargetWord.role` values and stable derived pair ids; `Target.status` values; isolation and syllable recorded models keyed `model:<level>:<phoneme_id>:<label>` in `WORD_RECORDING`.
 - 1.8 (2026-11-05): PictureProvider.resolve takes an optional word_id so an upload can replace a seed picture (upload:<media_key> keys); WORD_RECORDING.word_id may also be model:<level>:<phoneme_id>:<label> for isolation and syllable models, and the dangling-id startup check must accept hw: and model: ids.
 - 1.9 (2026-11-05): TASK-4 data model decisions: support tables `AUTH_SESSION`, `MEDIA_FILE` and `PICTURE_UPLOAD`; `Child.settings_band` for band-crossing offers; `LevelChange.from_status`/`to_status` and reason values; `GOAL.created_at`; CSRF header named; `DATABASE_URL` and `COOKIE_SECURE` in `.env`; a households router for words, pictures and recordings, and attempts under the sessions router.
+- 1.10 (2026-11-05): TASK-4 review: on an approach change a kept target at a level the new approach can't run moves to the nearest supported level (next lower, else next higher), shown in the preview; targets must be of a kind the child's approach takes (drafts, approval, reactivation); a band crossing moves age-default settings automatically and tells the parent (`Child.settings_moved_from`, until acknowledged), while custom settings only get an offer.

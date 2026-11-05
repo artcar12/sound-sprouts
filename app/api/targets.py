@@ -57,21 +57,29 @@ def get_target(ctx: TargetDep, db: DbDep, ref: ReferenceDep) -> TargetOut:
 def update_target(
     ctx: TargetDep, body: TargetPatch, db: DbDep, ref: ReferenceDep, clock: ClockDep
 ) -> TargetOut:
-    """Manual override: any level an activity in the child's approach supports, any status.
-    Logged as a LevelChange with reason `manual`."""
+    """Manual override: any level an activity in the child's approach supports, any status;
+    reactivating needs a kind and level the approach can practise (SPEC 7, 11). Logged as a
+    LevelChange with reason `manual`."""
     target, child = ctx.target, ctx.child
     assert target.id is not None
     new_level = body.level or target.level
     new_status = body.status or target.status
-    if body.level is not None and body.level != target.level:
-        approach = ref.approaches.get(child.approach_id)
-        allowed = supported_levels(approach) if approach else frozenset()
-        if body.level not in allowed:
-            raise HTTPException(
-                422,
-                f"no activity in approach {child.approach_id!r} supports level "
-                f"{body.level!r}; supported: {', '.join(sorted(allowed)) or 'none'}",
-            )
+    approach = ref.approaches.get(child.approach_id)
+    allowed = supported_levels(approach) if approach else frozenset()
+    reactivating = new_status == "active" and target.status != "active"
+    if reactivating and (approach is None or target.kind not in approach.target_kinds):
+        raise HTTPException(
+            422,
+            f"approach {child.approach_id!r} doesn't practise {target.kind!r} targets, "
+            "so this target can't be made active",
+        )
+    level_changes = body.level is not None and body.level != target.level
+    if (level_changes or reactivating) and new_level not in allowed:
+        raise HTTPException(
+            422,
+            f"no activity in approach {child.approach_id!r} supports level "
+            f"{new_level!r}; supported: {', '.join(sorted(allowed)) or 'none'}",
+        )
     if new_level != target.level or new_status != target.status:
         db.add(
             LevelChange(

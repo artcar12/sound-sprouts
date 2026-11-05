@@ -111,6 +111,18 @@ def _check_level(ref: Reference, child: Child, level: Level) -> None:
         )
 
 
+def _check_kind(ref: Reference, child: Child, kind: TargetKind) -> None:
+    """SPEC 7/9: a target must be of a kind the child's approach practises."""
+    approach = ref.approaches.get(child.approach_id)
+    if approach is not None and kind not in approach.target_kinds:
+        takers = sorted(a.id for a in ref.approaches.values() if kind in a.target_kinds)
+        raise HTTPException(
+            422,
+            f"approach {approach.id!r} doesn't practise {kind!r} targets "
+            f"(approaches that do: {', '.join(takers) or 'none'})",
+        )
+
+
 def check_proposal_target(ref: Reference, bank: WordBank, child: Child, t: ProposalTarget) -> None:
     try:
         pick = t.pick()
@@ -120,7 +132,10 @@ def check_proposal_target(ref: Reference, bank: WordBank, child: Child, t: Propo
         check_pick(ref, pick)
     except GoalError as e:
         raise HTTPException(422, str(e)) from None
+    _check_kind(ref, child, t.kind)
     _check_level(ref, child, t.level)
+    if not any(w.role == "target" for w in t.words):
+        raise HTTPException(422, "each target needs at least one word to practise")
     for w in t.words:
         word = bank.get(w.word_id)
         if word is None:
@@ -255,6 +270,7 @@ def create_from_lists(
         if replaces.status != "draft":
             raise HTTPException(409, "only a draft can be replaced")
     for pick in body.picks:
+        _check_kind(ref, child, pick.kind)
         _check_level(ref, child, pick.level)
     bank = build_bank(db, ref, child.household_id)
     try:

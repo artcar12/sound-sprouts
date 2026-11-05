@@ -55,7 +55,8 @@ def test_other_household_ids_are_not_found(
 ) -> None:
     url = _fill(path, world_a.ids())
     r = _call(world_b.client, method, url)
-    assert r.status_code in (403, 404), f"{method} {url} as B: {r.status_code} {r.text[:200]}"
+    # Exactly 404, never 403: a 403 would reveal that the id exists.
+    assert r.status_code == 404, f"{method} {url} as B: {r.status_code} {r.text[:200]}"
     assert "Testy" not in r.text
     # Positive control: the same request is not refused for the owner, so the ids were real.
     owner = _call(world_a.client, method, url)
@@ -125,3 +126,16 @@ def test_media_keys_of_other_household(app: FastAPI, world_a: World, world_b: Wo
     for key in (world_a.recording_key, world_a.picture_key):
         assert world_b.client.get(f"/api/media/{key}").status_code == 404
         assert world_a.client.get(f"/api/media/{key}").status_code == 200
+
+
+UNSAFE = [r for r in ROUTES if r[0] != "GET"]
+
+
+@pytest.mark.parametrize(("method", "path"), UNSAFE, ids=[f"{m} {p}" for m, p in UNSAFE])
+def test_every_state_changing_route_needs_csrf_header(method: str, path: str, app: FastAPI) -> None:
+    ids = {k: 1 for k in ("household_id", "child_id", "goal_id", "target_id", "session_id")}
+    ids |= {"recording_id": 1, "key": "a" * 24, "word_id": "key"}
+    bare = TestClient(app, base_url="https://testserver")
+    r = _call(bare, method, _fill(path, ids))
+    assert r.status_code == 403, f"{method} {path}: {r.status_code}"
+    assert "X-Requested-With" in r.text

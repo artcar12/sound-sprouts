@@ -149,6 +149,8 @@ def test_attempt_validation(world_a: World) -> None:
         {"client_id": "not-a-uuid"},
         {"error_process_id": "nope"},
         {"level": "paragraph"},
+        {"activity_id": "minimal_pairs", "level": "sentence"},
+        {"recording_key": world_a.picture_key},  # a picture, not a recording
     ):
         body = attempt_body(str(uuid.uuid4()), world_a.target_id) | bad
         assert _post(c, world_a.session_id, body).status_code == 422, bad
@@ -196,3 +198,27 @@ def test_recent_attempts_feed_selection(world_a: World) -> None:
     s = _start(world_a.client, world_a.child_id)
     first_items = [i["word_id"] for i in s["rounds"][0]["items"]]
     assert first_items[0] != "key"
+
+
+def test_recent_attempts_are_in_arrival_order(
+    world_a: World, clock: FakeClock, db: Session
+) -> None:
+    """Finding 6: a retried batch with earlier client times doesn't jump ahead of attempts that
+    arrived after it was first sent."""
+    from app.api.sessions import recent_attempts
+
+    clock.current = NOW + timedelta(minutes=10)
+    newer, retried = str(uuid.uuid4()), str(uuid.uuid4())
+    _post(
+        world_a.client,
+        world_a.session_id,
+        attempt_body(newer, world_a.target_id, word_id="cat", created_at="2026-11-05T12:09:00Z"),
+    )
+    # A batch retried after "newer" was logged, stamped earlier by its device clock.
+    _post(
+        world_a.client,
+        world_a.session_id,
+        attempt_body(retried, world_a.target_id, word_id="cup", created_at="2026-11-05T12:05:00Z"),
+    )
+    recent = recent_attempts(db, world_a.child_id)
+    assert [a.word_id for a in recent[:2]] == ["cup", "cat"]

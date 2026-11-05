@@ -20,7 +20,7 @@ def _draft(c: TestClient, child_id: int, *picks: dict) -> dict:
 
 def test_draft_from_lists(signed_in) -> None:
     c, _ = signed_in()
-    child = create_child(c)
+    child = create_child(c, approach_id="minimal_pairs")
     goal = _draft(c, child["id"], {"kind": "pattern", "process_id": "fronting"})
     assert goal["status"] == "draft"
     assert goal["source"] == "lists"
@@ -30,8 +30,8 @@ def test_draft_from_lists(signed_in) -> None:
     assert target["words"]
     assert {p["id"] for p in target["pair_sets"]} == {"derived:fronting:key:tea"}
     assert goal["approach"] == {
-        "id": "traditional",
-        "name": "Traditional articulation",
+        "id": "minimal_pairs",
+        "name": "Minimal pairs",
         "review_status": "unreviewed",
     }
 
@@ -169,3 +169,45 @@ def test_reference_exposes_review_status(client: TestClient, signed_in) -> None:
     assert ref["approaches"]["cycles"]["review"]["status"] == "unreviewed"
     assert ref["activities"]["minimal_pairs"]["levels"] == ["word"]
     assert ref["age_defaults"][0]["max_age_months"] == 47
+
+
+def test_kind_the_approach_does_not_take_is_refused(signed_in) -> None:
+    """Finding 1: a traditional child can't draft or approve a pattern target."""
+    c, _ = signed_in()
+    child = create_child(c)  # traditional: sound and sound_position only
+    pattern = {"kind": "pattern", "process_id": "fronting"}
+    r = c.post(f"/api/children/{child['id']}/goals/from-lists", json={"picks": [pattern]})
+    assert r.status_code == 422
+    assert "minimal_pairs" in r.json()["detail"] and "cycles" in r.json()["detail"]
+
+    goal = _draft(c, child["id"], S_PICK)
+    edit = {
+        "targets": [pattern | {"level": "word", "words": [{"word_id": "key", "role": "target"}]}]
+    }
+    assert c.put(f"/api/goals/{goal['id']}/targets", json=edit).status_code == 422
+
+
+def test_target_needs_a_word(signed_in) -> None:
+    """Finding 5: an empty word list is refused on edit and approve."""
+    c, _ = signed_in()
+    child = create_child(c)
+    goal = _draft(c, child["id"], S_PICK)
+    empty = {"targets": [S_PICK | {"level": "word", "words": []}]}
+    assert c.put(f"/api/goals/{goal['id']}/targets", json=empty).status_code == 422
+    contrast_only = {
+        "targets": [
+            {
+                "kind": "sound_position",
+                "phoneme_id": "k",
+                "position": "initial",
+                "words": [
+                    {
+                        "word_id": "tea",
+                        "role": "contrast",
+                        "pair_set_id": "derived:fronting:key:tea",
+                    }
+                ],
+            }
+        ]
+    }
+    assert c.put(f"/api/goals/{goal['id']}/targets", json=contrast_only).status_code == 422

@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-05 23:08'
+updated_date: '2026-11-05 23:24'
 labels: []
 milestone: m-0
 dependencies:
@@ -86,6 +86,18 @@ Decisions the spec did not settle (SPEC 1.9 records the data-model ones):
 Belongs to other tickets: frontend use of these routes (TASK-6/7), schedulers' evaluate on session close and suggestions (TASK-12/13), household word creation UI and CMUdict path (TASK-15), attempt recordings upload (no route yet; Attempt.recording_key accepts an existing household media key), rater link exception (TASK-16), data export/retention (TASK-22).
 
 Validation: make test (ruff, 567 pytest incl. 140 API tests, tsc, vitest) green; make types regenerated schema.d.ts with SessionStart.rounds as SayItRound | MinimalPairsRound tagged on activity_id; alembic upgrade from empty + compare_metadata empty (test); make migrate + make seed + uvicorn login/child/goal/approve/session by curl; make dev served /api/health through the Vite proxy.
+
+Review round 1 fixes (SPEC 1.10):
+1. Kind check: drafts (from-lists), edits and approval refuse a target kind the child's approach doesn't list in target_kinds (422 naming the approaches that take it).
+2. Approach change: a kept target whose level the new approach can't run moves to the nearest supported level (next lower, else next higher) with LevelChange(approach_change, old -> new); the preview lists these in level_moves {target_id, from_level, to_level}. SPEC 7 states the rule.
+3. PATCH /targets/{id}: reactivating (status -> active) needs a kind the approach takes and a level it supports.
+4. Attempts: level must be one the activity runs; recording_key must be a household media file of an audio kind.
+5. Each draft target needs at least one role=target word on edit and approve (a fresh draft may still have none; approval then refuses it).
+6. Recent attempts for word selection are ordered by arrival (Attempt.id), not created_at; created_at stays the clamped client time for display and for ended_at.
+7. Isolation sweep asserts exactly 404; new CSRF sweep over every non-GET operation in the OpenAPI schema (all 403 without the header).
+8. Band crossing (coordinator confirmed): age-default profiles follow their band automatically, custom ones only get an offer. New nullable Child.settings_moved_from (band label) records the band an automatic move came from; ChildOut.settings_moved_from returns that band's settings until POST age-defaults {action: acknowledge} (apply, dismiss and settings edits also clear it). A run of moves keeps the earliest unacknowledged band. Migration 'child settings_moved_from'.
+9. .env.example ships COOKIE_SECURE=true; make dev runs uvicorn with COOKIE_SECURE=false for local http.
+Validation: make test (592 pytest), make types-check clean after commit.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

@@ -89,6 +89,9 @@ class Child(SQLModel, table=True):
     # child's current band differs, the API offers the new defaults (SPEC 7). A band label,
     # not an age.
     settings_band: str
+    # The band an age_default child's settings were automatically moved from, until the parent
+    # acknowledges the move (SPEC 7). A band label, not an age.
+    settings_moved_from: str | None = None
     scheduler_state: dict[str, Any] = json_field()
 
 

@@ -4,8 +4,9 @@
 - Settings are copied from the child's age band (`settings_source = age_default`). Editing any
   setting makes them `custom`.
 - `settings_band` remembers which band the settings were copied from (or last offered for).
-  When the child's current band differs: an `age_default` child gets the new band's settings
-  applied (nothing was customised, so nothing is lost); a `custom` child is only offered them.
+  When the child's current band differs: an `age_default` child follows its band automatically
+  (nothing was customised, so nothing is lost) and `settings_moved_from` records the old band
+  until the parent acknowledges the move; a `custom` child is only offered the new defaults.
 """
 
 from collections.abc import Iterable
@@ -49,6 +50,10 @@ def apply_band(child: Child, band: AgeDefaultBand) -> None:
     child.settings_band = band_key(band)
 
 
+def band_by_key(ref: Reference, key: str | None) -> AgeDefaultBand | None:
+    return next((b for b in ref.age_defaults if band_key(b) == key), None)
+
+
 def band_offer(ref: Reference, child: Child, today: date) -> AgeDefaultBand | None:
     """The new band's defaults to offer a custom child that has crossed into a new band."""
     band = current_band(ref, child, today)
@@ -61,7 +66,10 @@ def refresh_age_defaults(db: Session, ref: Reference, child: Child, today: date)
     """Move an `age_default` child to its current band's settings. Never touches `custom`."""
     band = current_band(ref, child, today)
     if child.settings_source == "age_default" and band_key(band) != child.settings_band:
+        # Keep the first band of an unacknowledged run of moves, so the notice is accurate.
+        moved_from = child.settings_moved_from or child.settings_band
         apply_band(child, band)
+        child.settings_moved_from = moved_from
         db.add(child)
         db.commit()
         db.refresh(child)
@@ -122,3 +130,18 @@ def supported_levels(approach: Approach) -> frozenset[Level]:
         if builder is not None:
             levels |= builder.levels
     return frozenset(levels)
+
+
+def nearest_supported_level(level: Level, supported: frozenset[Level]) -> Level | None:
+    """The level a target moves to when its approach can't run its level (SPEC 7): the next
+    lower supported level, else the next higher; None if the approach supports no level."""
+    if level in supported:
+        return level
+    i = LEVEL_ORDER.index(level)
+    for lower in reversed(LEVEL_ORDER[:i]):
+        if lower in supported:
+            return lower
+    for higher in LEVEL_ORDER[i + 1 :]:
+        if higher in supported:
+            return higher
+    return None

@@ -107,7 +107,7 @@ export interface paths {
         put?: never;
         /**
          * Answer Age Defaults
-         * @description Apply the current age band's defaults, or dismiss the offer and keep custom settings.
+         * @description Answer a band offer (apply or dismiss) or acknowledge an automatic band move.
          */
         post: operations["answerAgeDefaults"];
         delete?: never;
@@ -127,8 +127,9 @@ export interface paths {
         put?: never;
         /**
          * Change Approach
-         * @description SPEC 7: keep targets the new approach supports at their level, reset their scheduler
-         *     state and log LevelChange(approach_change); archive the others once confirmed.
+         * @description SPEC 7: keep targets of kinds the new approach takes, reset their scheduler state and
+         *     log LevelChange(approach_change); a kept target whose level the new approach can't run
+         *     moves to the nearest supported level; archive the others once confirmed.
          */
         post: operations["changeApproach"];
         delete?: never;
@@ -539,8 +540,9 @@ export interface paths {
         head?: never;
         /**
          * Update Target
-         * @description Manual override: any level an activity in the child's approach supports, any status.
-         *     Logged as a LevelChange with reason `manual`.
+         * @description Manual override: any level an activity in the child's approach supports, any status;
+         *     reactivating needs a kind and level the approach can practise (SPEC 7, 11). Logged as a
+         *     LevelChange with reason `manual`.
          */
         patch: operations["updateTarget"];
         trace?: never;
@@ -608,7 +610,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "apply" | "dismiss";
+            action: "apply" | "dismiss" | "acknowledge";
         };
         /** AgeNormFlag */
         AgeNormFlag: {
@@ -670,6 +672,8 @@ export interface components {
             approach: components["schemas"]["ReviewRef"];
             /** Kept */
             kept: components["schemas"]["TargetOut"][];
+            /** Level Moves */
+            level_moves: components["schemas"]["LevelMove"][];
             /** Unsupported */
             unsupported: components["schemas"]["TargetOut"][];
         };
@@ -822,6 +826,7 @@ export interface components {
             /** Name */
             name: string;
             settings: components["schemas"]["ChildSettings"];
+            settings_moved_from: components["schemas"]["ChildSettings"] | null;
             /**
              * Settings Source
              * @enum {string}
@@ -1034,6 +1039,21 @@ export interface components {
             to_level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
             /** To Status */
             to_status: ("active" | "mastered" | "archived") | null;
+        };
+        /** LevelMove */
+        LevelMove: {
+            /**
+             * From Level
+             * @enum {string}
+             */
+            from_level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** Target Id */
+            target_id: number;
+            /**
+             * To Level
+             * @enum {string}
+             */
+            to_level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
         };
         /** LoginIn */
         LoginIn: {
