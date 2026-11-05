@@ -192,6 +192,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/children/{child_id}/goals/from-slp-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create From Slp Text
+         * @description Step 2 of pasting SLP goals (source 2): the LLM maps the parent-approved, redacted text
+         *     onto reference ids and the engine builds the draft. With `replaces_goal_id` this is
+         *     "regenerate": the old draft is archived once the new one is saved.
+         */
+        post: operations["createGoalFromSlpText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/children/{child_id}/goals/redact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Redaction
+         * @description Step 1 of pasting SLP goals: the redacted text for the parent to check and edit.
+         *     Nothing is sent to the LLM and nothing is stored or logged.
+         */
+        post: operations["previewGoalRedaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/children/{child_id}/sessions": {
         parameters: {
             query?: never;
@@ -393,6 +436,32 @@ export interface paths {
         post?: never;
         /** Delete Recording */
         delete: operations["deleteRecording"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/redaction-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Redaction Terms
+         * @description The household's redaction list: what the redactor removes besides the child's names
+         *     and dates (the SLP's name, the clinic, school, siblings).
+         */
+        get: operations["listRedactionTerms"];
+        /**
+         * Replace Redaction Terms
+         * @description Replace the whole list (the parent edits it as one list). Case-insensitive duplicates
+         *     are dropped, keeping the first.
+         */
+        put: operations["replaceRedactionTerms"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -805,6 +874,11 @@ export interface components {
             interests: string[];
             /** Name */
             name: string;
+            /**
+             * Nicknames
+             * @default []
+             */
+            nicknames: string[];
         };
         /** ChildOut */
         ChildOut: {
@@ -825,6 +899,8 @@ export interface components {
             interests: string[];
             /** Name */
             name: string;
+            /** Nicknames */
+            nicknames: string[];
             settings: components["schemas"]["ChildSettings"];
             settings_moved_from: components["schemas"]["ChildSettings"] | null;
             /**
@@ -841,6 +917,8 @@ export interface components {
             interests?: string[] | null;
             /** Name */
             name?: string | null;
+            /** Nicknames */
+            nicknames?: string[] | null;
             settings?: components["schemas"]["ChildSettings"] | null;
         };
         /**
@@ -889,6 +967,13 @@ export interface components {
             /** Replaces Goal Id */
             replaces_goal_id?: number | null;
         };
+        /** FromSlpTextIn */
+        FromSlpTextIn: {
+            /** Replaces Goal Id */
+            replaces_goal_id?: number | null;
+            /** Text */
+            text: string;
+        };
         /** GoalOut */
         GoalOut: {
             approach: components["schemas"]["ReviewRef"];
@@ -915,12 +1000,13 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "approved" | "archived";
+            suggested_approach: components["schemas"]["ReviewRef"] | null;
             /** Target Ids */
             target_ids: number[];
             /** Targets */
             targets: components["schemas"]["GoalTargetOut"][];
             /** Unmapped */
-            unmapped: string[];
+            unmapped: components["schemas"]["UnmappedItem"][];
             /** Unpicturable Words */
             unpicturable_words: string[];
         };
@@ -1269,6 +1355,44 @@ export interface components {
             /** Word Id */
             word_id: string;
         };
+        /** RedactionListIn */
+        RedactionListIn: {
+            /** Terms */
+            terms: components["schemas"]["RedactionTermIn"][];
+        };
+        /** RedactionPreview */
+        RedactionPreview: {
+            /** Age Months */
+            age_months: number;
+            /** Llm Configured */
+            llm_configured: boolean;
+            /** Replacements */
+            replacements: components["schemas"]["Replacement"][];
+            /** Text */
+            text: string;
+        };
+        /** RedactionTermIn */
+        RedactionTermIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "slp" | "clinic" | "school" | "sibling" | "other";
+            /** Text */
+            text: string;
+        };
+        /** RedactionTermOut */
+        RedactionTermOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "slp" | "clinic" | "school" | "sibling" | "other";
+            /** Text */
+            text: string;
+        };
         /**
          * ReferenceOut
          * @description Phonemes, processes and approaches each carry `review` (status, reviewer role, note).
@@ -1296,6 +1420,13 @@ export interface components {
             processes: {
                 [key: string]: components["schemas"]["Process"];
             };
+        };
+        /** Replacement */
+        Replacement: {
+            /** Count */
+            count: number;
+            /** Label */
+            label: string;
         };
         /** Review */
         Review: {
@@ -1465,6 +1596,11 @@ export interface components {
             /** Target Id */
             target_id: string | null;
         };
+        /** SlpTextIn */
+        SlpTextIn: {
+            /** Text */
+            text: string;
+        };
         /** Substitution */
         Substitution: {
             /** From */
@@ -1556,6 +1692,22 @@ export interface components {
             role: "target" | "contrast";
             /** Word Id */
             word_id: string;
+        };
+        /**
+         * UnmappedItem
+         * @description Part of the input the LLM couldn't map onto reference ids, shown to the parent.
+         */
+        UnmappedItem: {
+            /**
+             * Reason
+             * @description Why it could not be mapped.
+             */
+            reason?: string | null;
+            /**
+             * Text
+             * @description The original wording, copied from the input.
+             */
+            text: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -2024,6 +2176,90 @@ export interface operations {
             };
         };
     };
+    createGoalFromSlpText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FromSlpTextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The LLM's replies didn't validate, retries included */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The LLM is not configured or unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewGoalRedaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlpTextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedactionPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listSessions: {
         parameters: {
             query?: never;
@@ -2474,6 +2710,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listRedactionTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedactionTermOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replaceRedactionTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedactionListIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedactionTermOut"][];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -1,0 +1,7 @@
+{
+  "model": "handwritten",
+  "replies": [
+    "{\"targets\": [{\"kind\": \"pattern\", \"source_text\": \"eliminate fronting\", \"process_id\": \"velar_fronting\"}], \"unmapped\": [{\"text\": \"improve speech intelligibility\", \"reason\": \"general long-term goal\"}], \"suggested_approach_id\": null}",
+    "{\"targets\": [{\"kind\": \"pattern\", \"source_text\": \"eliminate fronting (/k, g/ produced as /t, d/) in single words\", \"process_id\": \"fronting\"}, {\"kind\": \"pattern\", \"source_text\": \"reduce stopping of fricatives in CVC words\", \"process_id\": \"stopping\"}], \"unmapped\": [{\"text\": \"improve speech intelligibility by eliminating phonological processes\", \"reason\": \"long-term goal, covered by the targets\"}], \"suggested_approach_id\": \"minimal_pairs\"}"
+  ]
+}

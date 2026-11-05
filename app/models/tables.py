@@ -14,9 +14,10 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Column, Text, UniqueConstraint
+from sqlalchemy import JSON, Column, Text, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
+from app.llm.redact import RedactionKind
 from app.models.types import (
     AttemptResult,
     AttemptScorer,
@@ -80,6 +81,10 @@ class Child(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     household_id: int = Field(foreign_key="household.id", index=True, ondelete="CASCADE")
     name: str
+    # Other names the child goes by; the redactor strips them with the name (SPEC 16).
+    nicknames: list[str] = Field(
+        default_factory=list, sa_column=Column(JSON, nullable=False, server_default="[]")
+    )
     dob: date
     interests: list[str] = json_field(default_factory=list)
     approach_id: str
@@ -93,6 +98,18 @@ class Child(SQLModel, table=True):
     # acknowledges the move (SPEC 7). A band label, not an age.
     settings_moved_from: str | None = None
     scheduler_state: dict[str, Any] = json_field()
+
+
+class RedactionTerm(SQLModel, table=True):
+    """An entry of the household's redaction list (SLP name, clinic, school, siblings): text
+    the redactor replaces before pasted SLP text goes to the LLM (SPEC 16)."""
+
+    __tablename__ = "redaction_term"
+
+    id: int | None = Field(default=None, primary_key=True)
+    household_id: int = Field(foreign_key="household.id", index=True, ondelete="CASCADE")
+    kind: RedactionKind = enum_field(RedactionKind)
+    text: str
 
 
 class HouseholdWord(SQLModel, table=True):

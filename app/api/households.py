@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
 from sqlmodel import Session, select
 
 from app.api.auth import HouseholdOut
@@ -13,8 +13,16 @@ from app.api.deps import HouseholdDep, ReferenceDep, SettingsDep, UserDep
 from app.db import ClockDep, DbDep
 from app.engine.wordbank import WordBank
 from app.household_data import MODEL_PREFIX, build_bank, parse_model_id
+from app.llm.redact import RedactionKind
 from app.media import remove_file, store_upload
-from app.models import Household, MediaFile, Membership, PictureUpload, WordRecording
+from app.models import (
+    Household,
+    MediaFile,
+    Membership,
+    PictureUpload,
+    RedactionTerm,
+    WordRecording,
+)
 from app.pictures import Picture
 from app.reference import Reference
 from app.reference.models import Word
@@ -226,3 +234,61 @@ def delete_recording(
         db.delete(media)
         remove_file(settings.media_dir, media)
     db.commit()
+
+
+# --- Redaction list (SPEC 16 privacy) ---------------------------------------------------------
+
+RedactionText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)
+]
+
+
+class RedactionTermIn(BaseModel):
+    kind: RedactionKind  # slp, clinic, school, sibling, other
+    text: RedactionText
+
+
+class RedactionTermOut(RedactionTermIn):
+    id: int
+
+
+class RedactionListIn(BaseModel):
+    terms: list[RedactionTermIn] = Field(max_length=200)
+
+
+def redaction_terms(db: Session, household_id: int) -> list[RedactionTerm]:
+    q = select(RedactionTerm).where(RedactionTerm.household_id == household_id)
+    return list(db.exec(q.order_by(RedactionTerm.id)))  # type: ignore[arg-type]
+
+
+def _term_out(t: RedactionTerm) -> RedactionTermOut:
+    assert t.id is not None
+    return RedactionTermOut(id=t.id, kind=t.kind, text=t.text)
+
+
+@router.get("/households/{household_id}/redaction-terms", operation_id="listRedactionTerms")
+def list_redaction_terms(household: HouseholdDep, db: DbDep) -> list[RedactionTermOut]:
+    """The household's redaction list: what the redactor removes besides the child's names
+    and dates (the SLP's name, the clinic, school, siblings)."""
+    assert household.id is not None
+    return [_term_out(t) for t in redaction_terms(db, household.id)]
+
+
+@router.put("/households/{household_id}/redaction-terms", operation_id="replaceRedactionTerms")
+def replace_redaction_terms(
+    household: HouseholdDep, body: RedactionListIn, db: DbDep
+) -> list[RedactionTermOut]:
+    """Replace the whole list (the parent edits it as one list). Case-insensitive duplicates
+    are dropped, keeping the first."""
+    assert household.id is not None
+    for old in redaction_terms(db, household.id):
+        db.delete(old)
+    seen: set[str] = set()
+    for t in body.terms:
+        key = " ".join(t.text.split()).casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        db.add(RedactionTerm(household_id=household.id, kind=t.kind, text=t.text))
+    db.commit()
+    return [_term_out(t) for t in redaction_terms(db, household.id)]

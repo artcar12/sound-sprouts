@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.10, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.11, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -107,6 +107,7 @@ sound-sprouts/
     words/*.yaml            word bank, grouped by category
     pairs.yaml              hand-authored minimal pairs (override derived ones)
   migrations/               Alembic
+  evals/                    LLM eval cases and recorded replies (make llm-eval)
   tests/
   web/                      Vite + React + TS
     src/api/schema.d.ts     generated from /openapi.json
@@ -326,6 +327,7 @@ erDiagram
     HOUSEHOLD ||--o{ WORD_RECORDING : owns
     HOUSEHOLD ||--o{ MEDIA_FILE : owns
     HOUSEHOLD ||--o{ PICTURE_UPLOAD : owns
+    HOUSEHOLD ||--o{ REDACTION_TERM : owns
     USER ||--o{ AUTH_SESSION : has
     CHILD ||--o{ GOAL : has
     GOAL ||--o{ TARGET : produces
@@ -359,6 +361,7 @@ erDiagram
         int id PK
         int household_id FK
         string name
+        json nicknames
         date dob
         json interests
         string approach_id
@@ -501,6 +504,12 @@ erDiagram
         string media_key FK
         datetime created_at
     }
+    REDACTION_TERM {
+        int id PK
+        int household_id FK
+        string kind
+        string text
+    }
     SUGGESTION {
         int id PK
         int child_id FK
@@ -521,6 +530,8 @@ Notes:
 - `Literal` fields use SQLAlchemy `Enum(native_enum=False)` so Alembic handles them.
 - Support tables: `AUTH_SESSION` holds server-side logins (section 18), keyed by the SHA-256 of the random cookie token. `MEDIA_FILE` lists every stored file with its owning household and sniffed content type; the media endpoint serves only keys listed there, from `media/<household_id>/<key>`. `PICTURE_UPLOAD` maps a household's uploaded picture to a word id, so it resolves before the word's own picture key (section 17).
 - `Child.settings_band` names the age band (`to_47`, `to_59`, `open`) the settings were last copied from or offered for; it is a band label, not an age. When the child's current band differs, `age_default` settings move to the new band and `custom` settings get an offer (section 7). `Child.settings_moved_from` holds the band an automatic move came from until the parent acknowledges it, so the UI can say the settings changed.
+- `REDACTION_TERM` is the household's redaction list (section 16): `kind` is `slp`, `clinic`, `school`, `sibling` or `other`. `Child.nicknames` lists other names the child goes by; the redactor strips them with the name.
+- `GOAL.proposal` holds the reviewed targets and word lists, `unmapped` (items the LLM couldn't map, each `{text, reason}`) and `suggested_approach_id` (the LLM's suggestion, never applied by itself); never age-norm flags. `GOAL.input_text` for `slp_text` goals is the redacted text that was sent.
 - `LevelChange.from_status`/`to_status` are set when a manual override or an approach change changes a target's status (mastered, archived); otherwise null.
 - `LevelChange.reason`: `manual`, `approach_change`, `scheduler`.
 - Every child-scoped query goes through a dependency that checks household membership. A test suite asserts no endpoint returns another household's data.
@@ -569,9 +580,13 @@ sequenceDiagram
     participant E as Engine
 
     P->>UI: Paste SLP goal text
-    UI->>API: POST /children/{id}/goals {source: slp_text, text}
+    UI->>API: POST /children/{id}/goals/redact {text}
     API->>R: Strip child's name, DOB, other identifiers
     R-->>API: Redacted text + age in months
+    API-->>UI: Redacted text (nothing sent yet)
+    P->>UI: Check and edit the redacted text
+    UI->>API: POST /children/{id}/goals/from-slp-text {text, replaces_goal_id?}
+    API->>R: Redact again (names typed back in)
     API->>L: Prompt + output schema (enums = reference IDs)
     L-->>API: Proposal JSON
     alt Fails validation
@@ -594,6 +609,8 @@ sequenceDiagram
   - `beyond_typical`: the child is older. Shown as "past the typical age".
   - A null `mastery_age_months` or `elimination_age_months` gives no flag.
   - They are never stored; the engine recomputes them whenever they're displayed, so they change as the child gets older.
+- **Targets fit the child's approach.** A proposed target of a kind the child's approach doesn't practise is listed as not mapped, with the reason and the approaches that take it; a level the approach can't run moves to the nearest supported one (section 7). Duplicate targets are dropped.
+- **Regenerate** (`replaces_goal_id` on either create route) archives the old draft only once the new one is saved; a failed LLM call changes nothing. Each goal keeps its own `source`.
 - **Word lists come from the word bank.** The LLM may suggest words, but only words that exist in the bank (or are accepted as new household words with a CMUdict transcription) are used. That keeps every word picturable and transcribed.
 
 ## 9. Activities
@@ -800,10 +817,11 @@ Analysis:
   ```
 
   Later: `LLM_MODEL=anthropic/claude-sonnet-5-5` with an Anthropic key.
-- **Eval:** `make llm-eval MODEL=...` runs a fixture set of sample SLP goal texts and confusion log entries with expected target IDs and processes, and reports precision and recall per model. A provider change happens only after running it.
-- **Privacy:** the redactor removes the child's name and nicknames (from the profile), dates of birth and other date-like strings, and anything on a per-household redaction list the parent maintains (the SLP's name, clinic, school, siblings). It is a pattern pass and misses identifiers it hasn't been told about, so the parent sees the redacted text and can edit it before anything is sent. The LLM gets age in months, never DOB or name. Prompts and responses are logged locally with the redacted text only.
-- **Supply chain:** LiteLLM and all Python dependencies are pinned exactly in `uv.lock` with hashes; no loose version ranges.
-- **Failure handling:** if the LLM is unavailable, picking goals from lists and all practice still work. Proposal endpoints return a clear error and the parent can retry.
+- **Calls:** instructor's JSON mode (the schema in the prompt, `response_format: json_object`), which most providers support; at most two retries with the validation errors. The reply schemas require `targets` and `unmapped` even when empty, so a reply that skips the input is retried. Provider failures (connection, auth, quota, timeout) are not retried.
+- **Eval:** `make llm-eval MODEL=...` runs a fixture set of sample SLP goal texts and confusion log entries with expected target IDs and processes, and reports precision and recall per model. A provider change happens only after running it. Cases live in `evals/cases/` (goal texts already in redacted form, with expected target keys and unmapped counts; confusion entries with expected process ids); `RECORD=1` saves a live run's replies under `evals/recordings/<model>/`, and `make llm-eval REPLAY=evals/recordings/<name>` scores recorded replies with no network, which is how the test suite runs it.
+- **Privacy:** the redactor removes the child's name and nicknames (from the profile), dates of birth and other date-like strings, email addresses and phone numbers, and anything on a per-household redaction list the parent maintains (the SLP's name, clinic, school, siblings). It is a pattern pass and misses identifiers it hasn't been told about, so the parent sees the redacted text and can edit it before anything is sent: pasting is two calls, a redaction preview that sends nothing, then the proposal with the parent-approved text, which is redacted again. Fractions such as "4/5 trials", percentages and bare years are clinical wording and stay. The LLM gets age in months, never DOB or name. Prompts and responses are logged locally with the redacted text only.
+- **Supply chain:** LiteLLM and all Python dependencies are pinned exactly in `uv.lock` with hashes; no loose version ranges. New LLM dependencies are pinned to releases at least two weeks old, and LiteLLM uses its bundled model cost map, so importing it makes no network call.
+- **Failure handling:** if the LLM is unavailable, picking goals from lists and all practice still work. Proposal endpoints return a clear error and the parent can retry: 503 when the LLM isn't configured (`LLM_MODEL` empty) or the provider fails, 502 when no reply validates after the retries. The redaction preview says whether the LLM is configured.
 
 ## 17. Speech and pictures
 
@@ -890,3 +908,4 @@ flowchart LR
 - 1.8 (2026-11-05): PictureProvider.resolve takes an optional word_id so an upload can replace a seed picture (upload:<media_key> keys); WORD_RECORDING.word_id may also be model:<level>:<phoneme_id>:<label> for isolation and syllable models, and the dangling-id startup check must accept hw: and model: ids.
 - 1.9 (2026-11-05): TASK-4 data model decisions: support tables `AUTH_SESSION`, `MEDIA_FILE` and `PICTURE_UPLOAD`; `Child.settings_band` for band-crossing offers; `LevelChange.from_status`/`to_status` and reason values; `GOAL.created_at`; CSRF header named; `DATABASE_URL` and `COOKIE_SECURE` in `.env`; a households router for words, pictures and recordings, and attempts under the sessions router.
 - 1.10 (2026-11-05): TASK-4 review: on an approach change a kept target at a level the new approach can't run moves to the nearest supported level (next lower, else next higher), shown in the preview; targets must be of a kind the child's approach takes (drafts, approval, reactivation); a band crossing moves age-default settings automatically and tells the parent (`Child.settings_moved_from`, until acknowledged), while custom settings only get an offer.
+- 1.11 (2026-11-05): TASK-5 LLM layer: `Child.nicknames` and a `REDACTION_TERM` table for the household redaction list; pasting SLP goals is two calls (redaction preview, then the proposal with the parent-approved text, redacted again); `GOAL.proposal` gains structured `unmapped` items and `suggested_approach_id`; proposed targets of a kind the approach doesn't take become unmapped with a reason, unsupported levels move to the nearest supported one; instructor JSON mode with required `targets`/`unmapped`; 503/502 errors; eval cases and recordings under `evals/` with a replay mode; the redactor also strips emails and phone numbers and keeps fractions, percentages and bare years.

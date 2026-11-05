@@ -14,6 +14,7 @@ from sqlmodel import Session, select
 from app.auth import COOKIE_NAME, session_user
 from app.config import Settings
 from app.db import ClockDep, DbDep
+from app.llm import LLMClient
 from app.models import Child, Goal, Household, Membership, PracticeSession, Target, User
 from app.reference import Reference
 
@@ -34,6 +35,14 @@ def get_app_settings(request: Request) -> Settings:
 
 
 SettingsDep = Annotated[Settings, Depends(get_app_settings)]
+
+
+def get_llm(request: Request) -> LLMClient:
+    """The LLM client (SPEC 16). Configured from Settings; replaced by a replay in tests."""
+    return request.app.state.llm
+
+
+LLMDep = Annotated[LLMClient, Depends(get_llm)]
 
 
 def require_csrf_header(request: Request) -> None:

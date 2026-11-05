@@ -1,0 +1,6 @@
+{
+  "model": "handwritten",
+  "replies": [
+    "{\"targets\": [{\"kind\": \"sound\", \"source_text\": \"produce s-blends in words\", \"phoneme_id\": \"s\", \"in_cluster\": true}], \"unmapped\": [{\"text\": \"use 4-5 word sentences to request and comment during play\", \"reason\": \"language goal\"}], \"suggested_approach_id\": \"traditional\"}"
+  ]
+}

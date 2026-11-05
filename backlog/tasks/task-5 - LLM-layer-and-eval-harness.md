@@ -1,10 +1,11 @@
 ---
 id: TASK-5
 title: LLM layer and eval harness
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-05 19:38'
+updated_date: '2026-11-05 23:54'
 labels: []
 milestone: m-0
 dependencies:
@@ -22,12 +23,58 @@ Lets a parent paste SLP goal text and get a draft goal mapped onto reference IDs
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 LLM client uses LiteLLM + instructor with LLM_MODEL, LLM_API_KEY, LLM_API_BASE and per-task overrides from .env; the model is configurable without code changes
-- [ ] #2 Output schemas are built at runtime from loaded reference IDs (Literal[*phoneme_ids] etc.); invalid replies are retried with validation errors at most twice; unmappable items are returned as not mapped rather than dropped
-- [ ] #3 Redactor strips the child's name and nicknames, DOB and date-like strings, and the household redaction list; the parent sees and can edit the redacted text before anything is sent; the LLM receives age in months, never name or DOB; prompts and responses are logged with redacted text only
-- [ ] #4 Paste-SLP-goals proposal endpoint returns a draft goal with targets, word lists from the bank, pair sets, age-norm flags and unmapped items, and returns a clear error when the LLM is unavailable while pick-from-lists keeps working
-- [ ] #5 make llm-eval MODEL=... runs a fixture set of sample SLP goal texts and confusion entries and reports precision and recall per model
-- [ ] #6 LLM output validation tests use recorded fixtures with no live calls in CI (section 20)
-- [ ] #7 Regenerate makes a new draft goal from new or edited input and archives the old draft (SPEC.md section 8)
-- [ ] #8 API lets the parent view and edit the per-household redaction list (SLP name, clinic, school, siblings) that the redactor uses
+- [x] #1 LLM client uses LiteLLM + instructor with LLM_MODEL, LLM_API_KEY, LLM_API_BASE and per-task overrides from .env; the model is configurable without code changes
+- [x] #2 Output schemas are built at runtime from loaded reference IDs (Literal[*phoneme_ids] etc.); invalid replies are retried with validation errors at most twice; unmappable items are returned as not mapped rather than dropped
+- [x] #3 Redactor strips the child's name and nicknames, DOB and date-like strings, and the household redaction list; the parent sees and can edit the redacted text before anything is sent; the LLM receives age in months, never name or DOB; prompts and responses are logged with redacted text only
+- [x] #4 Paste-SLP-goals proposal endpoint returns a draft goal with targets, word lists from the bank, pair sets, age-norm flags and unmapped items, and returns a clear error when the LLM is unavailable while pick-from-lists keeps working
+- [x] #5 make llm-eval MODEL=... runs a fixture set of sample SLP goal texts and confusion entries and reports precision and recall per model
+- [x] #6 LLM output validation tests use recorded fixtures with no live calls in CI (section 20)
+- [x] #7 Regenerate makes a new draft goal from new or edited input and archives the old draft (SPEC.md section 8)
+- [x] #8 API lets the parent view and edit the per-household redaction list (SLP name, clinic, school, siblings) that the redactor uses
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Deps: litellm and instructor pinned exactly (releases at least two weeks old) via uv add; litellm imported lazily with the local model cost map (no network at import).
+2. Config: field_validator(mode=before) turning empty strings into None for the optional LLM settings; test.
+3. app/llm: errors (not configured / unavailable / invalid reply), LLMClient over instructor.from_litellm (Mode.JSON) with an injectable completion callable, per-task model (goals, analysis), max_retries=2, logging of redacted prompts and replies; ReplayCompletion for recorded fixtures.
+4. app/llm/schemas.py: GoalProposal and ConfusionLabels models built at runtime from loaded reference ids (Literal of consonant ids, process ids, approach ids, positions, levels), with the GoalPick field rules as validators so invalid replies are retried; unmapped entries keep the original text.
+5. app/llm/redact.py: deterministic redactor (child name, nicknames, DOB and date-like strings, emails, phone numbers, household terms), idempotent on its own placeholders.
+6. Data: Child.nicknames and a redaction_term table (household, kind, text); Alembic migration; SPEC 6 ER update.
+7. API: GET/PUT /households/{id}/redaction-terms; nicknames on child create/patch/out; POST /children/{id}/goals/redact (preview, no LLM) and POST /children/{id}/goals/from-slp-text (parent-approved text, re-redacted, LLM, engine draft, save_draft, replaces_goal_id archives the old draft); 503 when not configured or unavailable, 502 on invalid reply after retries.
+8. Eval harness: scripts/llm_eval.py + make llm-eval MODEL=... (live) or REPLAY=dir (recorded); cases under evals/cases (goals, confusion), recordings under evals/recordings/<name>; precision and recall per model; pytest runs it in replay mode.
+9. Tests first for each slice (schemas, retry, unmapped, redactor, config, endpoints with a fake client, isolation/CSRF sweeps), then make test, make types, SPEC changelog 1.11, finalize task.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+New routes (all under /api, login + household membership; POST/PUT need X-Requested-With):
+- POST /children/{id}/goals/redact {text} -> {text, replacements[{label,count}], age_months, llm_configured}. Step 1: nothing sent, stored or logged.
+- POST /children/{id}/goals/from-slp-text {text, replaces_goal_id?} -> 201 GoalOut (from-lists shape; unmapped now [{text, reason}], plus suggested_approach). Step 2: text re-redacted, LLM goals task, engine draft, save_draft(source=slp_text, input_text=redacted). 503 not configured / provider failure, 502 invalid after 2 retries.
+- GET|PUT /households/{id}/redaction-terms: the redaction list, replaced as a whole ({terms:[{kind,text}]}, kinds slp/clinic/school/sibling/other, 2-100 chars, case-insensitive duplicates dropped, max 200).
+- Child create/patch/out gain nicknames (2-50 chars, max 20); editing them doesn't make settings custom.
+
+Decisions the spec did not settle (SPEC 1.11 records the schema-level ones):
+- Two-step paste flow: preview then propose; the proposal re-runs the redactor on the parent-approved text (idempotent on its own placeholders), so a name typed back in is still stripped. input_text stores the text that was sent.
+- Redactor: placeholders [CHILD] [DATE] [EMAIL] [PHONE] [SLP] [CLINIC] [SCHOOL] [SIBLING] [REDACTED]; whole-word, case-insensitive, flexible whitespace, longest term first; the child's full name and each part of it and of each nickname; terms under 2 chars ignored. Dates: numeric d/m/y with one separator, ISO, mm/yyyy, month-name forms (capitalised month, so 'may say' stays). Kept on purpose: fractions like 4/5 trials, percentages, bare years, ages like 4;4. Emails and phone numbers added (cheap, identifying). The preview returns counts per placeholder, never the removed words.
+- Data: Child.nicknames JSON (server_default []) and table redaction_term (id, household_id FK cascade, kind, text); migration ef2f69dfdd87.
+- LLM client: instructor.from_litellm(Mode.JSON), max_retries=2 (three calls at most, verified with a replay), provider errors (openai.OpenAIError family that LiteLLM raises, ConnectionError, TimeoutError) are LLMUnavailable and not retried; messages name only the exception class. Client is app.state.llm (LLMDep); completion function injectable. litellm imported lazily with LITELLM_LOCAL_MODEL_COST_MAP=True and telemetry off. Logger app.llm logs the redacted request messages and reply text at INFO, never the key.
+- Schemas: GoalProposal with Literal ids built per loaded Reference (consonants only for phoneme_id, processes, approaches); the GoalPick kind rules as a validator so bad combinations are retried; targets and unmapped required even when empty. ConfusionLabels (entry index, substitutions over all phoneme ids, process ids, unmapped note) for the analysis task, built now for the eval; TASK-10 adds counting, ranking and routes.
+- Mapping: a proposed kind the child's approach doesn't take becomes an unmapped item with the reason and the approaches that take it (keeps the TASK-4 rule that drafts only hold kinds the approach takes); unsupported level -> nearest_supported_level; duplicate (kind, ids, position, in_cluster) dropped; words from the engine, with the LLM's suggested words that are in the engine's list first; suggested approach shown, never applied. A reply with no targets still saves a draft (unmapped only); approve refuses it as before.
+- Regenerate: replaces_goal_id on from-slp-text like from-lists (any source can be replaced; must be the child's draft, 404/409 otherwise); the old draft is archived in the same commit as the new one, so a failed LLM call changes nothing.
+- Eval: app/llm/evaluate.py + scripts/llm_eval.py; make llm-eval MODEL="a b" [RECORD=1] live (refuses without LLM_API_KEY), make llm-eval REPLAY=evals/recordings/<name> replay. Cases in evals/cases/{goals,confusion}.yaml (7 goal texts covering sound, sound_position, pattern and unmappable wording; 2 confusion sets of 7 entries), validated against the reference ids. evals/recordings/handwritten holds hand-written replies (README says so: not from any model) with one retry, one miss and one extra so the report shows real numbers. Micro precision/recall, unmapped found/expected, errors count as misses.
+- No live calls: tests/conftest.py autouse fixture makes app.llm.client.litellm_completion raise, so any accidental live path fails the suite. No live call was made while building this.
+- Deps: litellm==1.106.2 (2026-10-21; newer 1.106.x-1.108 were under two weeks old), instructor==1.17.0; pytest ignores LiteLLM's ReadOnly TypedDict UserWarning.
+
+Belongs to other tickets: the review UI, redaction preview editor and redaction-list screen (TASK-6); confusion analysis counting, ranking and routes (TASK-10); accepting LLM-suggested words that aren't in the bank as household words with CMUdict (TASK-15); choosing LLM_MODEL from a live eval (TASK-28, needs the owner's key and the Go plan terms).
+
+Validation: make test green (ruff, 686 pytest in 198 s incl. 94 new: tests/llm/test_redact.py, test_llm_layer.py, test_eval.py, tests/api/test_slp_goals.py; tsc; vitest 2/2). make types regenerated schema.d.ts, tsc clean. Migration: alembic upgrade head from empty + alembic check 'No new upgrade operations detected' + downgrade to 347f5e1ea0c4 on a scratch DB; tests/api/test_migrations.py compare_metadata passes. make llm-eval REPLAY=evals/recordings/handwritten prints goals P 1.00 R 0.89, confusion P 0.93 R 1.00. Isolation and CSRF sweeps (from the OpenAPI schema) cover the four new routes. No live LLM call made.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+LLM layer for paste-SLP-goals: LiteLLM + instructor client configured from .env with per-task models, reference-id schemas with two validation retries and unmapped items kept, a deterministic redactor (name, nicknames, dates, emails, phones, household redaction list), a two-step preview-then-propose flow with re-redaction, regenerate archiving the old draft, redaction-list API, 503/502 errors while from-lists keeps working, and an eval harness (live or replay) with precision/recall per model. Verified with make test (686 passed), make types, alembic upgrade/check, and the replay eval; no live calls.
+<!-- SECTION:FINAL_SUMMARY:END -->

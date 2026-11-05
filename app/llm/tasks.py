@@ -1,0 +1,117 @@
+"""The LLM tasks: map SLP goal text onto reference ids (SPEC 8 source 2, task `goals`) and
+label confusion entries with substitutions and processes (SPEC 12 step 2, task `analysis`).
+
+Inputs are redacted text and an age in months only (SPEC 18). The prompts list the reference
+ids with their names so the model can choose; the schemas (app.llm.schemas) enforce them.
+"""
+
+from collections.abc import Sequence
+from typing import Any
+
+from pydantic import BaseModel
+
+from app.llm.client import LLMClient, Message
+from app.llm.schemas import confusion_labels_model, goal_proposal_model
+from app.reference import Reference
+
+GOALS_SYSTEM = """\
+You help a parent turn a speech-language pathologist's (SLP's) written goals for their child \
+into practice targets. Map the goals onto the reference ids listed below and nothing else.
+
+Target kinds:
+- pattern: a phonological process the child should stop using. Set process_id only.
+- sound: a consonant in any word position. Set phoneme_id only.
+- sound_position: a consonant in one word position (initial, medial or final). Set phoneme_id \
+and position.
+
+Rules:
+- Use only the ids listed below. Never invent an id.
+- Anything you can't map onto these ids (language, grammar, fluency, voice, social or feeding \
+goals, vowels, attendance, anything not listed) goes in `unmapped` with the original wording and \
+a short reason. Never drop part of the input silently.
+- in_cluster: true when the goal is about the sound in consonant clusters (blends, such as \
+"s-blends"), false when it says singletons only, otherwise null.
+- level: the level the goal names (isolation, syllable, word, phrase, sentence); "word" when \
+it names none. Conversation counts as sentence.
+- source_text: copy the words of the goal the target comes from.
+- suggested_words: up to 10 simple words a young child knows that practise the target \
+(optional).
+- suggested_approach_id: the approach that fits the goals best, or null.
+- Placeholders such as [CHILD], [DATE] and [SLP] stand for removed identifiers; ignore them.
+
+Phonological processes (process_id: name: description):
+{processes}
+
+Consonants (phoneme_id: IPA):
+{consonants}
+
+Approaches (approach_id: name: target kinds it practises):
+{approaches}
+"""
+
+ANALYSIS_SYSTEM = """\
+You label a young child's speech errors. Each entry is a word the child meant (with its \
+pronunciation as phoneme ids, syllables separated by " . ") and how it sounded to the parent \
+(a spelling). For each entry, list the phoneme substitutions (from_phoneme -> to_phoneme, \
+to_phoneme null for a deletion) and the ids of the phonological processes that explain them. \
+Use only the ids listed below. If an entry can't be explained by these processes, say so in \
+`unmapped` and leave process_ids empty. Return one item per entry, with its index.
+
+Phonological processes (process_id: name: description):
+{processes}
+
+Phonemes (phoneme_id: IPA):
+{phonemes}
+"""
+
+
+def _processes(ref: Reference) -> str:
+    return "\n".join(f"- {p.id}: {p.name}: {p.description}" for p in ref.processes.values())
+
+
+def goals_messages(ref: Reference, text: str, age_months: int) -> list[Message]:
+    consonants = "\n".join(
+        f"- {p.id}: /{p.ipa}/" for p in ref.phonemes.values() if p.kind == "consonant"
+    )
+    approaches = "\n".join(
+        f"- {a.id}: {a.name}: {', '.join(a.target_kinds)}" for a in ref.approaches.values()
+    )
+    system = GOALS_SYSTEM.format(
+        processes=_processes(ref), consonants=consonants, approaches=approaches
+    )
+    user = f"Child's age: {age_months} months.\n\nSLP goal text:\n<<<\n{text}\n>>>"
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def propose_goals(client: LLMClient, ref: Reference, text: str, age_months: int) -> Any:
+    """The validated `GoalProposal` for redacted SLP text (see app.llm.schemas)."""
+    schema = goal_proposal_model(ref)
+    return client.structured("goals", goals_messages(ref, text, age_months), schema)
+
+
+class ConfusionInput(BaseModel):
+    meant: str
+    meant_ipa: list[list[str]]  # syllables of phoneme ids, from the word bank or CMUdict
+    heard: str
+
+
+def analysis_messages(
+    ref: Reference, entries: Sequence[ConfusionInput], age_months: int
+) -> list[Message]:
+    phonemes = "\n".join(f"- {p.id}: /{p.ipa}/" for p in ref.phonemes.values())
+    system = ANALYSIS_SYSTEM.format(processes=_processes(ref), phonemes=phonemes)
+    lines = [
+        f"{i}. meant {e.meant!r} ({' . '.join(' '.join(s) for s in e.meant_ipa)}), "
+        f"sounded like {e.heard!r}"
+        for i, e in enumerate(entries)
+    ]
+    user = f"Child's age: {age_months} months.\n\nEntries:\n" + "\n".join(lines)
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def label_confusions(
+    client: LLMClient, ref: Reference, entries: Sequence[ConfusionInput], age_months: int
+) -> Any:
+    """The validated `ConfusionLabels` for confusion entries (TASK-10 counts and ranks them)."""
+    schema = confusion_labels_model(ref)
+    return client.structured("analysis", analysis_messages(ref, entries, age_months), schema)

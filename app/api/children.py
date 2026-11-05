@@ -41,12 +41,15 @@ router = APIRouter(tags=["children"])
 
 Name = Annotated[str, Field(min_length=1, max_length=50)]
 Interest = Annotated[str, Field(min_length=1, max_length=40)]
+# Other names the child goes by; the redactor strips them with the name (SPEC 16).
+Nickname = Annotated[str, Field(min_length=2, max_length=50)]
 
 
 class ChildOut(BaseModel):
     id: int
     household_id: int
     name: str
+    nicknames: list[str]
     dob: date
     age_months: int  # computed from dob on every read, never stored
     interests: list[str]
@@ -63,6 +66,7 @@ class ChildOut(BaseModel):
 class ChildIn(BaseModel):
     household_id: int | None = None  # required only when the user belongs to several
     name: Name
+    nicknames: list[Nickname] = Field(default=[], max_length=20)
     dob: date
     interests: list[Interest] = []
     approach_id: str
@@ -70,6 +74,7 @@ class ChildIn(BaseModel):
 
 class ChildPatch(BaseModel):
     name: Name | None = None
+    nicknames: list[Nickname] | None = Field(default=None, max_length=20)
     dob: date | None = None
     interests: list[Interest] | None = None
     settings: ChildSettings | None = None  # any edit makes the settings custom
@@ -108,6 +113,7 @@ def child_out(ref: Reference, child: Child, today: date) -> ChildOut:
         id=child.id,
         household_id=child.household_id,
         name=child.name,
+        nicknames=list(child.nicknames),
         dob=child.dob,
         age_months=child_age(child, today),
         interests=list(child.interests),
@@ -165,6 +171,7 @@ def create_child(
     child = Child(
         household_id=household_id,
         name=body.name,
+        nicknames=body.nicknames,
         dob=body.dob,
         interests=body.interests,
         approach_id=body.approach_id,
@@ -194,6 +201,8 @@ def update_child(
     today = clock.now().date()
     if body.name is not None:
         child.name = body.name
+    if body.nicknames is not None:
+        child.nicknames = body.nicknames
     if body.dob is not None:
         _check_dob(body.dob, today)
         child.dob = body.dob

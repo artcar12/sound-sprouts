@@ -1,0 +1,7 @@
+# Hand-written replies (not from a model)
+
+These replies were written by hand when the harness was built (TASK-5), with no call to any
+provider. They exercise replay mode in `make test` and show the report format: one goals reply
+is invalid on the first try (the retry path), one misses a target, one adds an extra process.
+They say nothing about any real model. Live runs with `RECORD=1` write real recordings to
+`evals/recordings/<model>/`.

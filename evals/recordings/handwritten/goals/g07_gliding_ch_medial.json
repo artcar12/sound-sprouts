@@ -1,0 +1,6 @@
+{
+  "model": "handwritten",
+  "replies": [
+    "{\"targets\": [{\"kind\": \"pattern\", \"source_text\": \"eliminate gliding of liquids\", \"process_id\": \"gliding\", \"level\": \"sentence\"}, {\"kind\": \"sound_position\", \"source_text\": \"produce /t\\u0283/ in the medial position of words\", \"phoneme_id\": \"ch\", \"position\": \"medial\"}], \"unmapped\": [], \"suggested_approach_id\": \"minimal_pairs\"}"
+  ]
+}

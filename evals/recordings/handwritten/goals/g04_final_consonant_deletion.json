@@ -1,0 +1,6 @@
+{
+  "model": "handwritten",
+  "replies": [
+    "{\"targets\": [{\"kind\": \"pattern\", \"source_text\": \"reduce final consonant deletion\", \"process_id\": \"final_consonant_deletion\"}], \"unmapped\": [{\"text\": \"Caregiver will complete home practice 3x weekly\", \"reason\": \"not a speech target\"}], \"suggested_approach_id\": \"minimal_pairs\"}"
+  ]
+}

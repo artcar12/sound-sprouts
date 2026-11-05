@@ -1,0 +1,250 @@
+"""The LLM eval harness (SPEC 16 "Eval"): sample SLP goal texts and confusion entries with
+expected ids, run through the real tasks, scored as precision and recall per model.
+
+Layout (under `evals/`):
+
+- `cases/goals.yaml`: SLP goal texts (invented, already redacted) with the expected targets as
+  keys (`sound:s`, `sound_position:k:initial`, `pattern:fronting`) and how many items should
+  come back unmapped.
+- `cases/confusion.yaml`: sets of confusion entries (meant word, how it sounded) with the
+  expected process ids per entry. The meant word's IPA comes from the word bank, or from the
+  case's `meant_ipa`.
+- `recordings/<name>/<task>/<case id>.json`: recorded replies (`{"model", "replies": [...]}`),
+  in call order, retries included. Replay mode plays them back with no network; `--record` on a
+  live run writes them.
+
+Scoring is micro-averaged: goals over (case, target key), confusion over (case, entry,
+process id). A case that errors counts every expected item as missed.
+"""
+
+import json
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, Field
+
+from app.config import Settings
+from app.llm.client import LLMClient, LLMError, ReplayCompletion, reply_text
+from app.llm.tasks import ConfusionInput, label_confusions, propose_goals
+from app.reference import Reference
+
+TASKS = ("goals", "confusion")
+
+
+class GoalCase(BaseModel):
+    id: str
+    age_months: int
+    text: str
+    targets: list[str]  # expected target keys
+    unmapped: int = 0  # how many items should come back unmapped
+
+
+class ConfusionEntryCase(BaseModel):
+    meant: str
+    heard: str
+    meant_ipa: list[list[str]] | None = None  # when the word isn't in the bank
+    processes: list[str]
+
+
+class ConfusionCase(BaseModel):
+    id: str
+    age_months: int
+    entries: list[ConfusionEntryCase] = Field(min_length=1)
+
+
+def target_key(t: Any) -> str:
+    if t.kind == "pattern":
+        return f"pattern:{t.process_id}"
+    if t.kind == "sound":
+        return f"sound:{t.phoneme_id}"
+    return f"sound_position:{t.phoneme_id}:{t.position}"
+
+
+@dataclass
+class Score:
+    tp: int = 0
+    fp: int = 0
+    fn: int = 0
+    errors: int = 0
+    cases: int = 0
+    unmapped_expected: int = 0
+    unmapped_found: int = 0  # capped at the expected count per case
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def precision(self) -> float | None:
+        return self.tp / (self.tp + self.fp) if self.tp + self.fp else None
+
+    @property
+    def recall(self) -> float | None:
+        return self.tp / (self.tp + self.fn) if self.tp + self.fn else None
+
+    def add(self, case_id: str, expected: Iterable[str], got: Iterable[str]) -> None:
+        exp, out = set(expected), set(got)
+        self.tp += len(exp & out)
+        self.fp += len(out - exp)
+        self.fn += len(exp - out)
+        if exp != out:
+            missed = ", ".join(sorted(exp - out)) or "-"
+            extra = ", ".join(sorted(out - exp)) or "-"
+            self.notes.append(f"{case_id}: missed {missed}; extra {extra}")
+
+
+def load_cases(cases_dir: Path) -> tuple[list[GoalCase], list[ConfusionCase]]:
+    goals = yaml.safe_load((cases_dir / "goals.yaml").read_text())
+    confusion = yaml.safe_load((cases_dir / "confusion.yaml").read_text())
+    return (
+        [GoalCase.model_validate(c) for c in goals],
+        [ConfusionCase.model_validate(c) for c in confusion],
+    )
+
+
+def check_cases(ref: Reference, goals: list[GoalCase], confusion: list[ConfusionCase]) -> None:
+    """Expected ids must exist in the reference data, so a typo can't skew the scores."""
+    problems = []
+    for g in goals:
+        for key in g.targets:
+            kind, ident, *rest = key.split(":")
+            known = ref.processes if kind == "pattern" else ref.phonemes
+            if kind not in ("pattern", "sound", "sound_position") or ident not in known:
+                problems.append(f"goals {g.id}: unknown target {key!r}")
+            if (kind == "sound_position") != bool(rest):
+                problems.append(f"goals {g.id}: {key!r} position mismatch")
+    words = {w.word for w in ref.words.values()}
+    for c in confusion:
+        for e in c.entries:
+            if e.meant_ipa is None and e.meant not in words:
+                problems.append(f"confusion {c.id}: {e.meant!r} not in the bank, give meant_ipa")
+            problems += [
+                f"confusion {c.id}: unknown process {p!r}"
+                for p in e.processes
+                if p not in ref.processes
+            ]
+    if problems:
+        raise ValueError("bad eval cases:\n" + "\n".join(problems))
+
+
+def _meant_ipa(ref: Reference, e: ConfusionEntryCase) -> list[list[str]]:
+    if e.meant_ipa is not None:
+        return e.meant_ipa
+    word = next(w for w in ref.words.values() if w.word == e.meant)
+    return [list(s) for s in word.ipa]
+
+
+ClientFor = Callable[[str, str], tuple[LLMClient, Callable[[], list[str]]]]
+
+
+def replay_clients(recordings: Path) -> ClientFor:
+    """A client per (task, case) that replays `recordings/<task>/<case>.json`."""
+
+    def make(task: str, case_id: str) -> tuple[LLMClient, Callable[[], list[str]]]:
+        path = recordings / task / f"{case_id}.json"
+        replies = json.loads(path.read_text())["replies"] if path.is_file() else []
+        settings = Settings(_env_file=None, llm_model=f"replay/{recordings.name}")  # type: ignore[call-arg]
+        return LLMClient(settings, ReplayCompletion(replies)), list
+
+    return make
+
+
+def live_clients(model: str, record_dir: Path | None, base: Settings) -> ClientFor:
+    """A client on `model` (both tasks; per-task overrides ignored). With `record_dir`, each
+    case's replies are written to `record_dir/<task>/<case>.json`."""
+    settings = base.model_copy(
+        update={"llm_model": model, "llm_model_goals": None, "llm_model_analysis": None}
+    )
+
+    def make(task: str, case_id: str) -> tuple[LLMClient, Callable[[], list[str]]]:
+        from app.llm.client import litellm_completion
+
+        completion = litellm_completion()
+        replies: list[str] = []
+
+        def recording(**kwargs: Any) -> Any:
+            response = completion(**kwargs)
+            replies.append(reply_text(response))
+            return response
+
+        def save() -> list[str]:
+            if record_dir is not None:
+                path = record_dir / task / f"{case_id}.json"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                payload = {"model": model, "replies": replies}
+                path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+            return replies
+
+        return LLMClient(settings, recording), save
+
+    return make
+
+
+def run_eval(
+    ref: Reference,
+    goals: list[GoalCase],
+    confusion: list[ConfusionCase],
+    client_for: ClientFor,
+) -> dict[str, Score]:
+    scores = {task: Score() for task in TASKS}
+    for g in goals:
+        s = scores["goals"]
+        s.cases += 1
+        s.unmapped_expected += g.unmapped
+        client, done = client_for("goals", g.id)
+        try:
+            proposal = propose_goals(client, ref, g.text, g.age_months)
+        except (LLMError, AssertionError) as e:
+            s.errors += 1
+            s.add(g.id, g.targets, [])
+            s.notes.append(f"{g.id}: error {type(e).__name__}: {e}")
+            continue
+        finally:
+            done()
+        s.add(g.id, g.targets, [target_key(t) for t in proposal.targets])
+        s.unmapped_found += min(len(proposal.unmapped), g.unmapped)
+    for c in confusion:
+        s = scores["confusion"]
+        s.cases += 1
+        expected = {f"{i}:{p}" for i, e in enumerate(c.entries) for p in e.processes}
+        entries = [
+            ConfusionInput(meant=e.meant, meant_ipa=_meant_ipa(ref, e), heard=e.heard)
+            for e in c.entries
+        ]
+        client, done = client_for("confusion", c.id)
+        try:
+            labels = label_confusions(client, ref, entries, c.age_months)
+        except (LLMError, AssertionError) as e:
+            s.errors += 1
+            s.add(c.id, expected, [])
+            s.notes.append(f"{c.id}: error {type(e).__name__}: {e}")
+            continue
+        finally:
+            done()
+        got = {f"{lab.entry}:{p}" for lab in labels.entries for p in lab.process_ids}
+        s.add(c.id, expected, got)
+    return scores
+
+
+def _pct(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.2f}"
+
+
+def report(results: dict[str, dict[str, Score]]) -> str:
+    """Markdown: one row per model and task, then the misses."""
+    lines = [
+        "| model | task | cases | precision | recall | tp | fp | fn | errors | unmapped |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for model, scores in results.items():
+        for task, s in scores.items():
+            unmapped = f"{s.unmapped_found}/{s.unmapped_expected}" if task == "goals" else "-"
+            lines.append(
+                f"| {model} | {task} | {s.cases} | {_pct(s.precision)} | {_pct(s.recall)} "
+                f"| {s.tp} | {s.fp} | {s.fn} | {s.errors} | {unmapped} |"
+            )
+    for model, scores in results.items():
+        notes = [f"- {task} {n}" for task, s in scores.items() for n in s.notes]
+        if notes:
+            lines += ["", f"Misses for {model}:", *notes]
+    return "\n".join(lines)

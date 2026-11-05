@@ -2,8 +2,9 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -19,6 +20,16 @@ class Settings(BaseSettings):
     llm_api_base: str | None = None
     llm_model_goals: str | None = None
     llm_model_analysis: str | None = None
+
+    @field_validator(
+        "llm_api_key", "llm_api_base", "llm_model_goals", "llm_model_analysis", mode="before"
+    )
+    @classmethod
+    def _empty_is_unset(cls, value: Any) -> Any:
+        """`LLM_API_BASE=` in `.env` means unset, not an empty URL (or an empty key)."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     # SQLite database (section 3). Alembic reads the same setting (`make migrate`).
     database_url: str = f"sqlite:///{REPO_ROOT / 'sound-sprouts.db'}"

@@ -1,0 +1,6 @@
+{
+  "model": "handwritten",
+  "replies": [
+    "{\"targets\": [{\"kind\": \"sound_position\", \"source_text\": \"produce /k/ in the initial position of words\", \"phoneme_id\": \"k\", \"position\": \"initial\", \"suggested_words\": [\"key\", \"cookie\", \"car\"]}], \"unmapped\": [], \"suggested_approach_id\": \"traditional\"}"
+  ]
+}

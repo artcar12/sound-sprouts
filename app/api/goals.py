@@ -1,9 +1,11 @@
 """Goals (SPEC 8): drafts, review, edit, approve.
 
-Stage 1 goal source here is pick-from-lists (no LLM). TASK-5 adds the paste-SLP-goals route
-next to `create_from_lists`: it validates the LLM proposal into `GoalPick`s, runs them through
-`draft_goal_from_lists` (or `draft_target`) and saves the result with `save_draft(...,
-source="slp_text", input_text=redacted, unmapped=...)`. Review, edit and approve are shared.
+Two goal sources in Stage 1: pick from lists (no LLM) and paste SLP goals. Pasting is two
+steps so the parent sees what leaves the app (SPEC 16): `POST .../goals/redact` returns the
+redacted text for the parent to check and edit (nothing is sent anywhere), then
+`POST .../goals/from-slp-text` takes the parent-approved text, runs the redactor over it again
+(a safety net for names typed back in), asks the LLM to map it onto reference ids, and builds
+the draft with the same engine path as pick-from-lists. Review, edit and approve are shared.
 
 Age-norm flags are never stored (SPEC 8): `GOAL.proposal` holds the reviewed targets and word
 lists only, and every read recomputes flags, pair details and the unpicturable list from the
@@ -14,12 +16,13 @@ from collections.abc import Sequence
 from datetime import date, datetime
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlmodel import Session, select
 
-from app.api.deps import ChildDep, GoalDep, ReferenceDep
+from app.api.deps import ChildDep, GoalDep, LLMDep, ReferenceDep
+from app.api.households import redaction_terms
 from app.api.schemas import ReviewRef, approach_ref, phoneme_ref, process_ref
-from app.children import child_age, supported_levels
+from app.children import LEVEL_ORDER, child_age, nearest_supported_level, supported_levels
 from app.db import ClockDep, DbDep
 from app.engine.goals import (
     AgeNormFlag,
@@ -33,6 +36,11 @@ from app.engine.goals import (
 from app.engine.inputs import TargetWord
 from app.engine.wordbank import WordBank
 from app.household_data import build_bank
+from app.llm import LLMInvalidReply, LLMNotConfigured, LLMUnavailable
+from app.llm.redact import RedactionTerm as Term
+from app.llm.redact import Redactor, Replacement
+from app.llm.schemas import GoalProposalShape, ProposedTargetBase, UnmappedItem
+from app.llm.tasks import propose_goals
 from app.models import Child, Goal, Target
 from app.models import TargetWord as TargetWordRow
 from app.models.types import GoalSource, GoalStatus
@@ -66,7 +74,15 @@ class ProposalTarget(BaseModel):
 
 class StoredProposal(BaseModel):
     targets: list[ProposalTarget]
-    unmapped: list[str] = []  # items the LLM couldn't map (TASK-5)
+    unmapped: list[UnmappedItem] = []  # input the LLM couldn't map, shown to the parent
+    suggested_approach_id: str | None = None  # the LLM's suggestion; never applied by itself
+
+    @field_validator("unmapped", mode="before")
+    @classmethod
+    def _plain_strings(cls, value: object) -> object:
+        if isinstance(value, list):
+            return [{"text": v} if isinstance(v, str) else v for v in value]
+        return value
 
 
 class GoalTargetOut(ProposalTarget):
@@ -88,12 +104,33 @@ class GoalOut(BaseModel):
     approach: ReviewRef
     targets: list[GoalTargetOut]
     unpicturable_words: list[str]
-    unmapped: list[str]
+    unmapped: list[UnmappedItem]
+    # The approach the LLM suggested (SLP-text goals); switching is the parent's call.
+    suggested_approach: ReviewRef | None
     target_ids: list[int]  # targets created on approval
 
 
 class FromListsIn(BaseModel):
     picks: list[GoalPick] = Field(min_length=1)
+    replaces_goal_id: int | None = None  # "regenerate": the old draft is archived
+
+
+SlpText = Field(min_length=1, max_length=20_000)
+
+
+class SlpTextIn(BaseModel):
+    text: str = SlpText  # pasted SLP goal text, as the parent pasted it
+
+
+class RedactionPreview(BaseModel):
+    text: str  # what would be sent; the parent checks and edits it
+    replacements: list[Replacement]  # counts per placeholder, never the removed words
+    age_months: int  # what the LLM gets instead of the date of birth
+    llm_configured: bool  # false: from-slp-text will refuse; pick from lists instead
+
+
+class FromSlpTextIn(BaseModel):
+    text: str = SlpText  # the redacted text as the parent approved it
     replaces_goal_id: int | None = None  # "regenerate": the old draft is archived
 
 
@@ -180,6 +217,11 @@ def goal_out(
         select(Target.id).where(Target.goal_id == goal.id).order_by(Target.id)  # type: ignore[arg-type]
     ).all()
     approach = ref.approaches.get(child.approach_id)
+    suggested = (
+        ref.approaches.get(proposal.suggested_approach_id)
+        if proposal.suggested_approach_id
+        else None
+    )
     return GoalOut(
         id=goal.id,
         child_id=goal.child_id,
@@ -194,6 +236,7 @@ def goal_out(
         targets=targets,
         unpicturable_words=sorted(w.id for w in bank.unpicturable),
         unmapped=proposal.unmapped,
+        suggested_approach=approach_ref(suggested) if suggested else None,
         target_ids=[i for i in target_ids if i is not None],
     )
 
@@ -222,7 +265,8 @@ def save_draft(
     now: datetime,
     *,
     input_text: str | None = None,
-    unmapped: Sequence[str] = (),
+    unmapped: Sequence[UnmappedItem] = (),
+    suggested_approach_id: str | None = None,
     replaces: Goal | None = None,
 ) -> Goal:
     """Store a draft goal (the TASK-5 seam). `targets` must already be flag-free."""
@@ -234,9 +278,11 @@ def save_draft(
         child_id=child.id,
         source=source,
         input_text=input_text,
-        proposal=StoredProposal(targets=list(targets), unmapped=list(unmapped)).model_dump(
-            mode="json"
-        ),
+        proposal=StoredProposal(
+            targets=list(targets),
+            unmapped=list(unmapped),
+            suggested_approach_id=suggested_approach_id,
+        ).model_dump(mode="json"),
         status="draft",
         created_at=now,
     )
@@ -262,13 +308,7 @@ def create_from_lists(
 ) -> GoalOut:
     """Source 1, pick from lists: the engine builds word lists and pair sets, no LLM."""
     now = clock.now()
-    replaces = None
-    if body.replaces_goal_id is not None:
-        replaces = db.get(Goal, body.replaces_goal_id)
-        if replaces is None or replaces.child_id != child.id:
-            raise HTTPException(404, "Not Found")
-        if replaces.status != "draft":
-            raise HTTPException(409, "only a draft can be replaced")
+    replaces = _replaced_draft(db, child, body.replaces_goal_id)
     for pick in body.picks:
         _check_kind(ref, child, pick.kind)
         _check_level(ref, child, pick.level)
@@ -280,6 +320,163 @@ def create_from_lists(
     except GoalError as e:
         raise HTTPException(422, str(e)) from None
     goal = save_draft(db, child, "lists", stored_targets(draft), now, replaces=replaces)
+    return goal_out(db, ref, bank, goal, child, now.date())
+
+
+def _replaced_draft(db: Session, child: Child, goal_id: int | None) -> Goal | None:
+    """The draft a "regenerate" replaces: this child's, and still a draft."""
+    if goal_id is None:
+        return None
+    goal = db.get(Goal, goal_id)
+    if goal is None or goal.child_id != child.id:
+        raise HTTPException(404, "Not Found")
+    if goal.status != "draft":
+        raise HTTPException(409, "only a draft can be replaced")
+    return goal
+
+
+def child_redactor(db: Session, child: Child) -> Redactor:
+    terms = [Term(kind=t.kind, text=t.text) for t in redaction_terms(db, child.household_id)]
+    return Redactor(child_name=child.name, nicknames=child.nicknames, dob=child.dob, terms=terms)
+
+
+@router.post("/children/{child_id}/goals/redact", operation_id="previewGoalRedaction")
+def preview_redaction(
+    child: ChildDep, body: SlpTextIn, db: DbDep, clock: ClockDep, llm: LLMDep
+) -> RedactionPreview:
+    """Step 1 of pasting SLP goals: the redacted text for the parent to check and edit.
+    Nothing is sent to the LLM and nothing is stored or logged."""
+    result = child_redactor(db, child).redact(body.text)
+    return RedactionPreview(
+        text=result.text,
+        replacements=result.replacements,
+        age_months=child_age(child, clock.now().date()),
+        llm_configured=llm.configured,
+    )
+
+
+def _describe(ref: Reference, t: ProposedTargetBase) -> str:
+    pick = t.pick()
+    if pick.process_id:
+        return ref.processes[pick.process_id].name
+    phoneme = ref.phonemes[pick.phoneme_id or ""]
+    where = f" ({pick.position})" if pick.position else ""
+    return f"/{phoneme.ipa}/{where}"
+
+
+def _ordered_words(
+    bank: WordBank, words: Sequence[TargetWord], suggested: list[str]
+) -> list[TargetWord]:
+    """The engine's word list with the LLM's suggestions that are in it first (SPEC 8: only
+    bank words are used, so a suggestion outside the list is ignored)."""
+    rank = {w.casefold(): i for i, w in enumerate(suggested)}
+
+    def key(w: TargetWord) -> tuple[int, int]:
+        word = bank.get(w.word_id)
+        r = rank.get(word.word.casefold(), len(rank)) if word else len(rank)
+        return (0 if w.role == "target" else 1, r)
+
+    return sorted(words, key=key)  # stable: the engine's order among equals
+
+
+def draft_from_proposal(
+    ref: Reference, bank: WordBank, child: Child, proposal: GoalProposalShape, age_months: int
+) -> tuple[list[ProposalTarget], list[UnmappedItem]]:
+    """Turn a validated LLM proposal into flag-free draft targets via the engine.
+
+    Targets of a kind the child's approach doesn't practise become unmapped items that say
+    why (SPEC 7); a level the approach can't run moves to the nearest one it can; duplicates
+    are dropped. Word lists, pair sets and flags come from the engine, never from the LLM.
+    """
+    approach = ref.approaches.get(child.approach_id)
+    supported = supported_levels(approach) if approach else frozenset(LEVEL_ORDER)
+    unmapped = list(proposal.unmapped)
+    targets: list[ProposalTarget] = []
+    seen: set[tuple[object, ...]] = set()
+    for t in proposal.targets:
+        pick = t.pick()
+        if approach is not None and pick.kind not in approach.target_kinds:
+            takers = sorted(a.id for a in ref.approaches.values() if pick.kind in a.target_kinds)
+            unmapped.append(
+                UnmappedItem(
+                    text=t.source_text or _describe(ref, t),
+                    reason=f"maps to {_describe(ref, t)}, a {pick.kind} target, which approach "
+                    f"{approach.id!r} doesn't practise (approaches that do: "
+                    f"{', '.join(takers) or 'none'})",
+                )
+            )
+            continue
+        level = nearest_supported_level(pick.level, supported) or pick.level
+        key = (pick.kind, pick.process_id, pick.phoneme_id, pick.position, pick.in_cluster)
+        if key in seen:
+            continue
+        seen.add(key)
+        pick = GoalPick(**(pick.model_dump() | {"level": level}))
+        draft = draft_target(bank, pick, age_months, child.interests)
+        targets.append(
+            ProposalTarget(
+                kind=draft.kind,
+                process_id=draft.process_id,
+                phoneme_id=draft.phoneme_id,
+                position=draft.position,
+                in_cluster=draft.in_cluster,
+                level=draft.level,
+                words=_ordered_words(bank, draft.words, t.suggested_words),
+            )
+        )
+    return targets, unmapped
+
+
+@router.post(
+    "/children/{child_id}/goals/from-slp-text",
+    operation_id="createGoalFromSlpText",
+    status_code=201,
+    responses={
+        502: {"description": "The LLM's replies didn't validate, retries included"},
+        503: {"description": "The LLM is not configured or unavailable"},
+    },
+)
+def create_from_slp_text(
+    child: ChildDep,
+    body: FromSlpTextIn,
+    db: DbDep,
+    ref: ReferenceDep,
+    clock: ClockDep,
+    llm: LLMDep,
+) -> GoalOut:
+    """Step 2 of pasting SLP goals (source 2): the LLM maps the parent-approved, redacted text
+    onto reference ids and the engine builds the draft. With `replaces_goal_id` this is
+    "regenerate": the old draft is archived once the new one is saved."""
+    now = clock.now()
+    replaces = _replaced_draft(db, child, body.replaces_goal_id)
+    # Again, in case the parent's edits brought a name or date back. Idempotent on placeholders.
+    text = child_redactor(db, child).redact(body.text).text
+    age = child_age(child, now.date())
+    try:
+        proposal = propose_goals(llm, ref, text, age)  # redacted text and age in months only
+    except LLMNotConfigured:
+        raise HTTPException(
+            503, "The LLM is not configured on this server. Pick goals from the lists instead."
+        ) from None
+    except LLMUnavailable as e:
+        raise HTTPException(
+            503, f"{str(e).capitalize()}. Try again later, or pick goals from the lists."
+        ) from None
+    except LLMInvalidReply as e:
+        raise HTTPException(502, f"{str(e).capitalize()}. Try again.") from None
+    bank = build_bank(db, ref, child.household_id)
+    targets, unmapped = draft_from_proposal(ref, bank, child, proposal, age)
+    goal = save_draft(
+        db,
+        child,
+        "slp_text",
+        targets,
+        now,
+        input_text=text,
+        unmapped=unmapped,
+        suggested_approach_id=proposal.suggested_approach_id,
+        replaces=replaces,
+    )
     return goal_out(db, ref, bank, goal, child, now.date())
 
 

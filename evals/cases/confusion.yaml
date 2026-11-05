@@ -1,0 +1,24 @@
+# Confusion log entries for `make llm-eval` (SPEC 12 step 2): what the child meant and how it
+# sounded, with the process ids that explain each entry. Invented examples.
+
+- id: c01_mixed
+  age_months: 48
+  entries:
+    - { meant: cookie, heard: tootie, processes: [fronting] }
+    - { meant: car, heard: tar, processes: [fronting] }
+    - { meant: sun, heard: tun, processes: [stopping] }
+    - { meant: fish, heard: pish, processes: [stopping] }
+    - { meant: bus, heard: bu, processes: [final_consonant_deletion] }
+    - { meant: spoon, heard: poon, processes: [cluster_reduction] }
+    - { meant: rabbit, heard: wabbit, processes: [gliding] }
+
+- id: c02_mixed
+  age_months: 40
+  entries:
+    - { meant: cat, heard: tat, processes: [fronting] }
+    - { meant: banana, heard: nana, processes: [weak_syllable_deletion] }
+    - { meant: leaf, heard: weaf, processes: [gliding] }
+    - { meant: dog, heard: gog, processes: [consonant_harmony] }
+    - { meant: pig, heard: big, processes: [prevocalic_voicing] }
+    - { meant: chair, heard: share, processes: [deaffrication] }
+    - { meant: snake, heard: nake, processes: [cluster_reduction] }

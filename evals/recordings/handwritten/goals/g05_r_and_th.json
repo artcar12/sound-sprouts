@@ -1,0 +1,6 @@
+{
+  "model": "handwritten",
+  "replies": [
+    "{\"targets\": [{\"kind\": \"sound_position\", \"source_text\": \"produce voiceless \\\"th\\\" in the final position of words in sentences\", \"phoneme_id\": \"th_voiceless\", \"position\": \"final\", \"level\": \"sentence\"}], \"unmapped\": [], \"suggested_approach_id\": \"traditional\"}"
+  ]
+}

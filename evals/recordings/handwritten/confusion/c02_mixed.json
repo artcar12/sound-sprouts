@@ -1,0 +1,6 @@
+{
+  "model": "handwritten",
+  "replies": [
+    "{\"entries\": [{\"entry\": 0, \"substitutions\": [{\"from_phoneme\": \"k\", \"to_phoneme\": \"t\"}], \"process_ids\": [\"fronting\"]}, {\"entry\": 1, \"substitutions\": [], \"process_ids\": [\"weak_syllable_deletion\"]}, {\"entry\": 2, \"substitutions\": [{\"from_phoneme\": \"l\", \"to_phoneme\": \"w\"}], \"process_ids\": [\"gliding\"]}, {\"entry\": 3, \"substitutions\": [{\"from_phoneme\": \"d\", \"to_phoneme\": \"g\"}], \"process_ids\": [\"consonant_harmony\", \"backing\"]}, {\"entry\": 4, \"substitutions\": [{\"from_phoneme\": \"p\", \"to_phoneme\": \"b\"}], \"process_ids\": [\"prevocalic_voicing\"]}, {\"entry\": 5, \"substitutions\": [{\"from_phoneme\": \"ch\", \"to_phoneme\": \"sh\"}], \"process_ids\": [\"deaffrication\"]}, {\"entry\": 6, \"substitutions\": [{\"from_phoneme\": \"s\", \"to_phoneme\": null}], \"process_ids\": [\"cluster_reduction\"]}]}"
+  ]
+}

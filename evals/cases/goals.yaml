@@ -1,0 +1,60 @@
+# Sample SLP goal texts for `make llm-eval` (SPEC 16). Invented wording in the style of
+# evaluation reports and plans of care; identifiers already replaced by the redactor's
+# placeholders, as the LLM would see them. Expected targets are keys:
+#   sound:<phoneme>  sound_position:<phoneme>:<position>  pattern:<process>
+# `unmapped`: how many items should come back as not mapped (language, fluency, ...).
+
+- id: g01_k_initial
+  age_months: 52
+  text: >-
+    [CHILD] will produce /k/ in the initial position of words with 80% accuracy in 4/5
+    trials across 3 consecutive sessions.
+  targets: [sound_position:k:initial]
+
+- id: g02_fronting_stopping
+  age_months: 46
+  text: >-
+    LTG: [CHILD] will improve speech intelligibility by eliminating phonological processes.
+    STG 1: [CHILD] will eliminate fronting (/k, g/ produced as /t, d/) in single words with
+    80% accuracy. STG 2: [CHILD] will reduce stopping of fricatives in CVC words given a model.
+  targets: [pattern:fronting, pattern:stopping]
+  unmapped: 1
+
+- id: g03_s_blends_language
+  age_months: 58
+  text: >-
+    Given a visual cue, [CHILD] will produce s-blends in words with 70% accuracy.
+    [CHILD] will use 4-5 word sentences to request and comment during play.
+  targets: [sound:s]
+  unmapped: 1
+
+- id: g04_final_consonant_deletion
+  age_months: 44
+  text: >-
+    Plan of care ([DATE] to [DATE]): reduce final consonant deletion to below 20% occurrence
+    in structured play. Caregiver will complete home practice 3x weekly.
+  targets: [pattern:final_consonant_deletion]
+  unmapped: 1
+
+- id: g05_r_and_th
+  age_months: 66
+  text: >-
+    [CHILD] will produce /r/ in all word positions at the word level with 80% accuracy.
+    [CHILD] will produce voiceless "th" in the final position of words in sentences.
+  targets: [sound:r, sound_position:th_voiceless:final]
+
+- id: g06_nothing_to_map
+  age_months: 50
+  text: >-
+    [CHILD] will follow 2-step directions with 80% accuracy. [CHILD] will answer simple
+    wh- questions about a story. [CHILD] will use smooth speech with fewer than 3
+    disfluencies per minute.
+  targets: []
+  unmapped: 3
+
+- id: g07_gliding_ch_medial
+  age_months: 60
+  text: >-
+    IEP goal: eliminate gliding of liquids (/r/ and /l/ produced as /w/ or /j/) in
+    conversation. [CHILD] will produce /tʃ/ in the medial position of words.
+  targets: [pattern:gliding, sound_position:ch:medial]

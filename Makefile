@@ -28,7 +28,8 @@ help:
 	@echo "make types             regenerate $(SCHEMA_TS) from /openapi.json"
 	@echo "make types-check       fail if $(SCHEMA_TS) is out of date (CI)"
 	@echo "make build             vite build -> web/dist"
-	@echo "make llm-eval          LLM eval harness (TASK-5)"
+	@echo "make llm-eval MODEL=.. LLM eval, live: precision/recall per model (needs LLM_API_KEY)"
+	@echo "make llm-eval REPLAY=.. LLM eval against recorded replies (no network)"
 	@echo "make export-reference  Markdown tables of norms, processes and approaches for the SLP"
 
 install:
@@ -75,9 +76,15 @@ types-check: types
 build:
 	$(NPM) run build
 
+# Live: MODEL="provider/a provider/b" (add RECORD=1 to save replies under evals/recordings).
+# Replay: REPLAY=evals/recordings/<name> (several dirs allowed). See scripts/llm_eval.py.
 llm-eval:
-	@echo "make llm-eval is not implemented until TASK-5 (LLM layer and eval harness)." >&2
-	@exit 2
+	@if [ -z "$(MODEL)$(REPLAY)" ]; then \
+		echo 'usage: make llm-eval MODEL="provider/model ..." [RECORD=1] | REPLAY=evals/recordings/<name>' >&2; \
+		exit 2; \
+	fi
+	uv run python scripts/llm_eval.py $(foreach m,$(MODEL),--model "$(m)") \
+		$(foreach r,$(REPLAY),--replay "$(r)") $(if $(RECORD),--record)
 
 migrate:
 	uv run alembic upgrade head
