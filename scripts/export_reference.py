@@ -89,7 +89,7 @@ def render(ref: Reference) -> str:
                 pr.name,
                 months(pr.elimination_age_months, blank=""),
                 "; ".join(f"{e.target} -> {e.produced}" for e in pr.examples),
-                "; ".join(_substitution(s) for s in pr.substitutions) or "(syllable level)",
+                "; ".join(_substitution(s) for s in pr.substitutions) or "(none listed; see notes)",
                 sources.ref(pr.source),
                 review_cell(pr.review),
                 pr.review.note or "",

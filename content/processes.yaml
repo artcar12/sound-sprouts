@@ -120,7 +120,11 @@
   # the engine detects it from syllable structure instead (TASK-3).
   substitutions: []
   source: *bowen
-  review: { status: unreviewed }
+  review:
+    status: unreviewed
+    note: >-
+      No substitutions listed: a whole unstressed syllable is dropped, which a one-phoneme
+      substitution can't express; the engine detects it from syllable structure (TASK-3).
 
 - id: consonant_harmony
   name: Consonant harmony (assimilation)
