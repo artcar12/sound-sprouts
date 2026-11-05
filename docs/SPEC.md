@@ -1,0 +1,838 @@
+# Sound Sprouts: Product and Technical Spec
+
+Version 1.1, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+
+## 1. What it is
+
+Sound Sprouts is a home speech-practice web app for children under 6 who see a speech-language pathologist (SLP). Parents use it with their child between sessions to get more fun repetitions in and to track progress. It is a practice tool, not a therapy replacement, and it never makes clinical decisions on its own: every target, level change and LLM suggestion is reviewed by a parent, and the SLP stays the authority.
+
+### Core principle
+
+The app is a content-driven practice engine:
+
+- **What** gets practiced comes from clinical reference data (YAML) and each child's profile and goals.
+- **How** it gets practiced comes from a small set of activity plugins and a pluggable progression scheduler, chosen by the child's treatment approach.
+
+Adding a target, changing a child's goals, switching approaches or adding words is a config or UI change, never a code change. New activity types and schedulers are code, but they plug into a registry and nothing else needs to change.
+
+## 2. Decisions
+
+| Area | Decision |
+|---|---|
+| Name | Sound Sprouts (`sound-sprouts`). Check the domain and trademark before going public. |
+| Users | One household (ours) at first. Built multi-household from day one so other families can be added later. |
+| Platform | Responsive website for phone, tablet and desktop. PWA (manifest + service worker) is a later nice-to-have. |
+| Frontend | React + TypeScript, built with Vite into static files. Node is used at build time only. |
+| Backend | FastAPI (Python 3.12). Serves the built frontend, the API, LLM and speech calls, and uploads. One process, one deploy. |
+| Data | SQLite via SQLModel/SQLAlchemy, Alembic migrations. Reference YAML validated with Pydantic. |
+| API types | Generated from FastAPI's OpenAPI schema with `openapi-typescript`; client is `openapi-fetch`. |
+| LLM | Any provider through LiteLLM, with `instructor` for validated structured output. Start on the OpenCode Go plan (DeepSeek or another model picked by the eval). Move to Anthropic (`anthropic/claude-sonnet-5-5`) if other families use it. |
+| Speech | Stage 1: browser `speechSynthesis` for word models plus parent-recorded models. Later: Azure Speech (TTS with IPA SSML, pronunciation assessment for stage 4). No cloud speech account needed yet. |
+| Pictures | Emoji plus parent uploads from stage 1, behind a picture provider interface. A symbol set or AI-generated images are a later addition. Targets and pairs only use words with a resolved picture, so the upload path is what keeps the word bank usable. |
+| Language | US English only. |
+| Hosting | Linode VM, Cloudflare for DNS and TLS, GitHub for the repo and deploy via Actions. |
+| Clinical review | The child's SLP reviews the seed reference data. Unreviewed entries are labeled as such in the app. |
+| First child | Age 4, goal described as "enunciation". Specific targets to be set from word examples or SLP goals. |
+
+## 3. System architecture
+
+```mermaid
+flowchart LR
+    subgraph Client["Browser (phone / iPad / desktop)"]
+        SPA["React SPA<br/>kid mode + parent mode"]
+        BTTS["Browser speechSynthesis"]
+        MIC["MediaRecorder<br/>(parent models, recordings)"]
+    end
+
+    CF["Cloudflare<br/>DNS + TLS proxy"]
+
+    subgraph Linode["Linode VM"]
+        CADDY["Caddy<br/>reverse proxy"]
+        subgraph APP["FastAPI (uvicorn)"]
+            STATIC["Static files<br/>web/dist + SPA fallback"]
+            API["/api routers"]
+            ENGINE["Engine<br/>goals, phonology,<br/>schedulers, activities"]
+            LLM["llm/<br/>LiteLLM + instructor"]
+            SPEECH["speech/<br/>provider interface"]
+        end
+        DB[("SQLite")]
+        MEDIA[("media/<br/>recordings, uploads")]
+        CONTENT[["content/*.yaml<br/>reference data"]]
+    end
+
+    OBJ[("Linode Object Storage<br/>backups")]
+    LLMP["LLM provider<br/>OpenCode Go now,<br/>Anthropic later"]
+    AZ["Azure Speech<br/>(later stages)"]
+
+    SPA --> CF --> CADDY --> APP
+    SPA -.-> BTTS
+    SPA -.-> MIC
+    API --> ENGINE
+    ENGINE --> CONTENT
+    API --> DB
+    API --> MEDIA
+    API --> LLM --> LLMP
+    API --> SPEECH -.-> AZ
+    DB -. litestream .-> OBJ
+    MEDIA -. nightly rclone .-> OBJ
+```
+
+### Repository layout
+
+```
+sound-sprouts/
+  app/                      FastAPI package
+    main.py                 app factory; mounts /api and web/dist with SPA fallback
+    config.py               settings from env (pydantic-settings)
+    api/                    routers: auth, children, goals, targets, sessions,
+                            attempts, confusion, intelligibility, reports, media, rate, reference
+    models/                 SQLModel tables
+    reference/              Pydantic reference models, YAML loader, cross-file checks
+    engine/
+      goals.py              goals → targets → practice plan; age-norm flags
+      phonology.py          IPA queries, positions, minimal-pair derivation
+      cmudict.py            ARPAbet → IPA for new words
+      schedulers/           registry + accuracy.py, time_based.py
+      activities/           registry + minimal_pairs.py, say_it.py, listening.py
+    llm/                    client, prompts, output schemas, redaction, eval
+    speech/                 TTS / STT / pronunciation provider protocol + impls
+    pictures/               picture provider protocol + emoji impl
+    reports/                PDF templates (stage 3)
+  content/
+    phonemes.yaml           norms
+    processes.yaml          phonological processes
+    approaches.yaml         treatment approaches
+    carriers.yaml           phrase/sentence templates per level
+    age_defaults.yaml       per-age-band child settings
+    words/*.yaml            word bank, grouped by category
+    pairs.yaml              hand-authored minimal pairs (override derived ones)
+  migrations/               Alembic
+  tests/
+  web/                      Vite + React + TS
+    src/api/schema.d.ts     generated from /openapi.json
+    src/activities/         React component per activity id
+    src/kid/ src/parent/    the two modes
+  media/                    uploads + recordings (gitignored; path from env)
+  docs/SPEC.md
+  Makefile                  dev, test, types, llm-eval, export-reference, build
+```
+
+## 4. Engine overview
+
+```mermaid
+flowchart TD
+    REF[["Reference data<br/>phonemes, processes,<br/>approaches, words, carriers"]]
+    PROF["Child profile<br/>age, interests, settings,<br/>approach"]
+
+    subgraph GoalSources["Goal sources"]
+        G1["Pick from lists"]
+        G2["Paste SLP goals"]
+        G3["Confusion log"]
+        G4["Intelligibility"]
+    end
+
+    LLMS["LLM proposal<br/>(IDs from reference only)"]
+    REVIEW{"Parent reviews<br/>and approves"}
+    FLAGS["Age-norm flags<br/>(deterministic)"]
+    TGT["Targets<br/>pattern / sound / sound+position<br/>+ level + word list"]
+    SCHED["Scheduler<br/>(chosen by approach)"]
+    PLAN["Session plan<br/>targets, activity mix,<br/>attempt count"]
+    ACT["Activity round builders<br/>minimal_pairs, say_it, listening"]
+    UI["Kid UI + parent scoring"]
+    LOG[("Attempt log")]
+    SUG["Suggestions<br/>level up, rotate, resolved"]
+
+    G1 --> REVIEW
+    G2 --> LLMS
+    G3 --> LLMS
+    G4 --> LLMS
+    REF --> LLMS
+    LLMS --> REVIEW
+    REF --> FLAGS
+    PROF --> FLAGS
+    FLAGS --> REVIEW
+    REVIEW -->|approved| TGT
+    TGT --> SCHED
+    PROF --> SCHED
+    SCHED --> PLAN --> ACT
+    REF --> ACT
+    ACT --> UI --> LOG
+    LOG --> SCHED
+    SCHED --> SUG -->|parent approves| TGT
+```
+
+## 5. Reference data
+
+All reference data lives in `content/` as YAML, is versioned in git, and is validated by Pydantic at startup. Startup fails loudly on any invalid file or broken cross-reference. Per-child changes are stored in the database as overrides; base files are never edited for one child.
+
+Every clinical entry carries a `source` (citation) and a `review` block so the app can show which values the SLP has checked.
+
+```python
+class Review(BaseModel):
+    status: Literal["unreviewed", "reviewed", "changed"]
+    reviewer: str | None = None        # role, not a personal name (e.g. "child's SLP")
+    date: date | None = None
+    note: str | None = None
+```
+
+### 5.1 Phonemes and developmental norms
+
+Ages of mastery are based on published norms (Crowe & McLeod 2020 cross-study summary) and grouped by Shriberg's Early, Middle and Late 8. The numeric ages are filled in from the sources during stage 1 and checked by the SLP; they are not invented.
+
+Shriberg groupings: Early 8 /m b j n w d p h/, Middle 8 /t ŋ k ɡ f v tʃ dʒ/, Late 8 /ʃ θ s z ð l ɹ ʒ/.
+
+```python
+class Phoneme(BaseModel):
+    id: str                    # "k", "sh", "th_voiceless", "iy"
+    ipa: str                   # "k", "ʃ", "θ", "i"
+    kind: Literal["consonant", "vowel"]
+    place: Place | None        # consonants: bilabial, alveolar, velar, ...
+    manner: Manner | None      # consonants: stop, fricative, affricate, nasal, liquid, glide
+    voiced: bool
+    shriberg: Literal["early", "middle", "late"] | None   # consonants only
+    mastery_age_months: int | None                         # consonants only; vowels carry no norm
+    source: str
+    review: Review
+```
+
+Vowels are in `phonemes.yaml` too, because word transcriptions are lists of phoneme IDs and the cross-file check must resolve every one. They carry no norms and are never targets in stage 1.
+
+### 5.2 Phonological processes
+
+Initial list: final consonant deletion, initial consonant deletion, velar fronting, backing, stopping, cluster reduction, gliding, weak syllable deletion, deaffrication, consonant harmony (assimilation), vocalization, prevocalic voicing, devoicing. Each has a typical age of elimination from the cited source.
+
+```python
+class Substitution(BaseModel):
+    from_: str = Field(alias="from")       # phoneme id, or a class like "velar"
+    to: str | None                         # None = deletion
+    positions: list[Position] | None = None
+
+class Process(BaseModel):
+    id: str                                # "fronting"
+    name: str
+    description: str                       # parent-friendly
+    examples: list[Example]                # {target: "key", produced: "tea"}
+    elimination_age_months: int
+    substitutions: list[Substitution]      # drives pair derivation, error typing, log analysis
+    source: str
+    review: Review
+```
+
+### 5.3 Treatment approaches
+
+```python
+class Approach(BaseModel):
+    id: str                                # "traditional", "minimal_pairs", "cycles"
+    name: str
+    description: str
+    activities: list[str]                  # activity ids allowed
+    session_template: list[str]            # ordered activity ids per session
+    target_kinds: list[TargetKind]         # which target kinds it works with
+    scheduler: SchedulerRef                # {id, config}; config validated by Scheduler.Config
+```
+
+```yaml
+- id: traditional
+  activities: [say_it, listening]
+  session_template: [say_it]
+  scheduler: { id: accuracy, config: { threshold: 0.8, window_attempts: 20, step_back_threshold: 0.3, close_weight: 0.5 } }
+
+- id: minimal_pairs
+  activities: [minimal_pairs, listening]
+  session_template: [listening, minimal_pairs]
+  scheduler: { id: accuracy, config: { threshold: 0.8, window_attempts: 20, step_back_threshold: 0.3, close_weight: 0.5 } }
+
+- id: cycles
+  activities: [listening, say_it]
+  session_template: [listening, say_it, listening]   # bombardment at start and end
+  scheduler: { id: time_based, config: { rotate_every_sessions: 3, probe_attempts: 5, resolved_threshold: 0.8 } }
+```
+
+Config values above are starting defaults to confirm with the SLP.
+
+### 5.4 Word bank
+
+Every word carries a syllabified IPA transcription. Targets, positions and minimal pairs are computed from it, so nothing is hand-tagged.
+
+```python
+class Word(BaseModel):
+    id: str                         # "key"
+    word: str
+    ipa: list[list[str]]            # [["k", "i"]]; syllables → phoneme ids
+    picture_key: str                # resolved by the picture provider
+    audio_key: str | None = None    # seed-shipped model, if any; parent recordings live in WORD_RECORDING
+    min_age_months: int | None = None
+    categories: list[str] = []      # "animals", "food", "vehicles": for interest theming
+    source: Literal["seed", "household"]
+```
+
+- **Seed bank:** 150 to 300 picturable words from typical early vocabulary, transcribed from CMUdict (BSD license, US English) and hand-checked.
+- **Household words:** parents can add words in the UI (a pet's name, a favorite toy). IPA comes from CMUdict automatically, with an LLM or manual fallback for words not in the dictionary. Stored in the database, scoped to the household, with the same `categories`, `min_age_months` and `picture_key` as seed words so theming and pair derivation treat both alike.
+- **Carriers:** phrase and sentence levels use templates from `carriers.yaml` ("I see a ___", "My ___ is big"), filtered so the carrier itself doesn't contain sounds that compete with the target.
+
+### 5.5 Minimal pairs
+
+```python
+class PairSet(BaseModel):
+    id: str
+    word_a: str
+    word_b: str
+    contrast: Contrast            # {from: "k", to: "t"}; to = None for a deletion pair
+    position: Position
+    in_cluster: bool = False
+    process_id: str | None
+    source: Literal["derived", "manual"]
+```
+
+Derived pairs: two words whose transcriptions are one edit apart (one substitution, or one insertion or deletion), at a known position, where that edit matches a process substitution. Substitutions give swap pairs (fronting: key/tea, goat/dote); deletions give presence/absence pairs (final consonant deletion: boat/bow; cluster reduction: snow/so). A substitution whose `from` is a class like `velar` is expanded to its member phonemes by place or manner before matching. Hand-authored pairs in `pairs.yaml` override or add to them. Both words must have a resolved picture; a pair whose words lack one is listed in the parent UI as "needs a picture" rather than used.
+
+### 5.6 Age defaults
+
+```yaml
+# content/age_defaults.yaml (editable; copied into the child's settings at creation)
+- max_age_months: 47        # under 4
+  session_minutes: [3, 5]
+  attempt_goal: [10, 20]
+  show_text: false
+  reward_every: 3
+  visual_complexity: simple
+- max_age_months: 59        # 4 to 5
+  session_minutes: [5, 10]
+  attempt_goal: [20, 40]
+  show_text: false
+  reward_every: 5
+  visual_complexity: game
+- max_age_months: null      # 5 and up
+  session_minutes: [10, 15]
+  attempt_goal: [30, 50]
+  show_text: optional
+  reward_every: 8
+  visual_complexity: game
+```
+
+## 6. Data model
+
+```mermaid
+erDiagram
+    HOUSEHOLD ||--o{ MEMBERSHIP : has
+    USER ||--o{ MEMBERSHIP : has
+    HOUSEHOLD ||--o{ CHILD : has
+    HOUSEHOLD ||--o{ HOUSEHOLD_WORD : owns
+    HOUSEHOLD ||--o{ WORD_RECORDING : owns
+    CHILD ||--o{ GOAL : has
+    GOAL ||--o{ TARGET : produces
+    TARGET ||--o{ TARGET_WORD : uses
+    TARGET ||--o{ LEVEL_CHANGE : records
+    CHILD ||--o{ SESSION : has
+    SESSION ||--o{ ATTEMPT : contains
+    TARGET ||--o{ ATTEMPT : scored_for
+    CHILD ||--o{ CONFUSION_ENTRY : logs
+    CHILD ||--o{ CONFUSION_ANALYSIS : has
+    CHILD ||--o{ INTELLIGIBILITY_PROBE : has
+    INTELLIGIBILITY_PROBE ||--o{ PROBE_RATING : rated_by
+    CHILD ||--o{ SUGGESTION : receives
+
+    HOUSEHOLD {
+        int id PK
+        string name
+        json settings
+    }
+    USER {
+        int id PK
+        string email
+        string password_hash
+    }
+    MEMBERSHIP {
+        int user_id FK
+        int household_id FK
+        string role
+    }
+    CHILD {
+        int id PK
+        int household_id FK
+        string name
+        date dob
+        json interests
+        string approach_id
+        json settings
+        string settings_source
+        json scheduler_state
+    }
+    HOUSEHOLD_WORD {
+        int id PK
+        int household_id FK
+        string word
+        json ipa
+        string picture_key
+        json categories
+        int min_age_months
+    }
+    WORD_RECORDING {
+        int id PK
+        int household_id FK
+        string word_id
+        string recording_key
+        datetime created_at
+    }
+    GOAL {
+        int id PK
+        int child_id FK
+        string source
+        text input_text
+        json proposal
+        string status
+        datetime approved_at
+    }
+    TARGET {
+        int id PK
+        int child_id FK
+        int goal_id FK
+        string kind
+        string process_id
+        string phoneme_id
+        string position
+        bool in_cluster
+        string level
+        string status
+        json scheduler_state
+    }
+    TARGET_WORD {
+        int target_id FK
+        string word_id
+        string role
+        string pair_set_id
+    }
+    SESSION {
+        int id PK
+        int child_id FK
+        datetime started_at
+        datetime ended_at
+        json plan
+    }
+    ATTEMPT {
+        int id PK
+        string client_id UK
+        int session_id FK
+        int target_id FK
+        string word_id
+        string activity_id
+        string level
+        string heard_word_id
+        string result
+        string error_process_id
+        string scorer
+        json auto_suggestion
+        string recording_key
+        datetime created_at
+    }
+    LEVEL_CHANGE {
+        int id PK
+        int target_id FK
+        string from_level
+        string to_level
+        string reason
+        datetime at
+    }
+    CONFUSION_ENTRY {
+        int id PK
+        int child_id FK
+        string meant
+        string heard
+        string audio_key
+        datetime created_at
+    }
+    CONFUSION_ANALYSIS {
+        int id PK
+        int child_id FK
+        json entry_ids
+        json result
+        datetime created_at
+    }
+    INTELLIGIBILITY_PROBE {
+        int id PK
+        int child_id FK
+        string kind
+        string recording_key
+        json items
+        string rater_token
+        datetime rater_token_expires
+        datetime recorded_at
+    }
+    PROBE_RATING {
+        int id PK
+        int probe_id FK
+        string rater_relation
+        int words_total
+        int words_understood
+        json items
+        datetime rated_at
+    }
+    SUGGESTION {
+        int id PK
+        int child_id FK
+        int target_id FK
+        string kind
+        json detail
+        string status
+        datetime created_at
+        datetime resolved_at
+    }
+```
+
+Notes:
+
+- Reference IDs (`phoneme_id`, `process_id`, `word_id`, `approach_id`, `activity_id`) are strings pointing into YAML, so they can't be database foreign keys. A startup check reports rows that point at IDs no longer in the reference data. `word_id` can also point at a household word (`hw:<id>`).
+- `Attempt.client_id` is a UUID generated on the client and unique, so a batch retried after a timeout never double-logs.
+- Every media row (`WORD_RECORDING`, uploads, attempt recordings, probes) records its owning household and is served only through the media endpoint in section 18, never from a path under `media/`.
+- `Literal` fields use SQLAlchemy `Enum(native_enum=False)` so Alembic handles them.
+- Every child-scoped query goes through a dependency that checks household membership. A test suite asserts no endpoint returns another household's data.
+- Values used in the schemas above:
+  - `Level`: `isolation`, `syllable`, `word`, `phrase`, `sentence`
+  - `Position`: `initial`, `medial`, `final`. Cluster membership is a separate `in_cluster` boolean on targets and pair sets, so /s/ in "stop" (initial, in a cluster) and /s/ in "sun" (initial, singleton) are distinct targets.
+  - `TargetKind`: `pattern`, `sound`, `sound_position`
+  - `Attempt.result`: `correct`, `close`, `not_yet`, or null for unscored activities
+  - `Attempt.scorer`: `parent`, `auto`
+  - `Goal.status`: `draft`, `approved`, `archived`
+  - `Suggestion.kind`: `level_up`, `step_back`, `resolved`, `mention_to_slp`
+
+## 7. Child profiles
+
+- Multiple children per household.
+- Fields: name, date of birth, interests, goals, selected approach, settings.
+- Age is computed from date of birth every time it's needed; nothing stores an age.
+- Settings start from the age band in `age_defaults.yaml` (`settings_source: age_default`). Editing any setting switches the child to `custom`. When a child crosses into a new age band, the app offers the new defaults but never applies them silently to a custom profile.
+- Interests drive the theme (colors, reward characters) and word preference within a target (a dinosaur fan gets dinosaur words first when there's a choice).
+- Changing the approach keeps every target whose kind the new approach lists in `target_kinds`, at its current level, and resets its scheduler state. Targets of a kind the new approach doesn't support are shown to the parent and archived on confirmation. Each kept target gets a `LevelChange` with `reason = approach_change` so the history shows the switch.
+
+## 8. Goals
+
+A child can have any combination of the four goal sources. Every goal becomes a set of **targets**, each with a level, a word list and (for minimal pairs) pair sets.
+
+1. **Pick from lists:** choose processes, sounds, or sound + position from the reference data. Word lists are built by the engine with no LLM.
+2. **Paste SLP goals:** paste evaluation, plan of care, IEP/IFSP or update text. The LLM maps it onto reference IDs.
+3. **From the confusion log:** the analysis (section 12) proposes targets ranked by how much confusion each pattern causes.
+4. **Intelligibility:** the LLM proposes patterns that merge the most common words for this child, using confusion log data if any.
+
+For sources 2 to 4 the LLM proposes targets, positions, starting level, a suggested approach, and age-appropriate picturable word lists and pair sets. Everything goes into a `draft` goal for the parent to review, edit and approve. "Regenerate" makes a new draft from new or edited input; the old one is archived.
+
+### Proposal flow
+
+```mermaid
+sequenceDiagram
+    actor P as Parent
+    participant UI as React UI
+    participant API as FastAPI
+    participant R as Redactor
+    participant L as LLM (LiteLLM + instructor)
+    participant E as Engine
+
+    P->>UI: Paste SLP goal text
+    UI->>API: POST /children/{id}/goals {source: slp_text, text}
+    API->>R: Strip child's name, DOB, other identifiers
+    R-->>API: Redacted text + age in months
+    API->>L: Prompt + output schema (enums = reference IDs)
+    L-->>API: Proposal JSON
+    alt Fails validation
+        API->>L: Retry with validation errors (max 2)
+    end
+    API->>E: Check IDs, build word lists from word bank,<br/>derive pair sets, compute age-norm flags
+    E-->>API: Draft goal (targets, words, flags, unmapped items)
+    API-->>UI: Draft goal
+    UI->>P: Review screen: targets, levels, words,<br/>flags, items the LLM couldn't map
+    P->>UI: Edit, then Approve
+    UI->>API: POST /goals/{id}/approve
+    API->>E: Create targets + scheduler state
+```
+
+### Rules
+
+- **LLM output is restricted to reference IDs.** The output schema is built at runtime from the loaded reference data (`Literal[*phoneme_ids]` and so on). Anything the LLM can't map is shown to the parent as "not mapped" rather than dropped.
+- **Age-norm flags are deterministic.** The engine compares the child's current age in months with `mastery_age_months` and `elimination_age_months`:
+  - `typical_for_age`: the child is younger than the typical mastery or elimination age. Shown as information ("many 4-year-olds still do this").
+  - `beyond_typical`: the child is older. Shown as "past the typical age".
+  - They are never stored; the engine recomputes them whenever they're displayed, so they change as the child gets older.
+- **Word lists come from the word bank.** The LLM may suggest words, but only words that exist in the bank (or are accepted as new household words with a CMUdict transcription) are used. That keeps every word picturable and transcribed.
+
+## 9. Activities
+
+Each activity is a Python round builder plus a React component, registered under the same id.
+
+```mermaid
+classDiagram
+    class RoundBuilder {
+        <<abstract>>
+        +id: str
+        +levels: frozenset~Level~
+        +scored: bool
+        +Round: type~BaseModel~
+        +build(ctx: RoundContext) BaseModel
+    }
+    class MinimalPairsBuilder
+    class SayItBuilder
+    class ListeningBuilder
+    RoundBuilder <|-- MinimalPairsBuilder
+    RoundBuilder <|-- SayItBuilder
+    RoundBuilder <|-- ListeningBuilder
+
+    class ActivityComponent {
+        <<React>>
+        +round: Round~K~
+        +onAttempt(AttemptEvent)
+        +onDone()
+    }
+    MinimalPairsBuilder ..> ActivityComponent : "minimal_pairs"
+    SayItBuilder ..> ActivityComponent : "say_it"
+    ListeningBuilder ..> ActivityComponent : "listening"
+```
+
+- Builders register with `@register_activity`. The session endpoint returns rounds as a union discriminated on `activity_id`, so the generated TypeScript is a tagged union.
+- The frontend registry is typed as `satisfies { [K in ActivityId]: ActivityComponent<K> }`, so a backend activity with no React component is a compile error.
+- `RoundContext` contains the target, level, the target's word list, pair sets, the child's settings and interests, and recent attempts (to avoid repeating the same word too often).
+- Every activity declares the levels it supports (`levels`). The scheduler only offers level changes to levels that at least one activity in the child's approach supports, and a manual override to an unsupported level is refused with an explanation, so a target can never sit at a level with no way to practice it.
+
+### 9.1 Minimal pairs
+
+Two pictures that differ by one sound (key / tea). The child says one word; the parent taps the picture they **heard**.
+
+```mermaid
+flowchart TD
+    A["Show two pictures<br/>highlight intended word"] --> B["Tap plays the model<br/>(recorded or TTS)"]
+    B --> C["Child says the word"]
+    C --> D{"Parent taps what<br/>they heard"}
+    D -->|"Intended word"| E["Praise + animation<br/>result = correct"]
+    D -->|"Other word"| F["Show the picture the child<br/>'asked for': 'You said tea!'<br/>result = not_yet,<br/>error = pair's process"]
+    D -->|"Neither / unclear"| G["'Let's try again'<br/>result = close or not_yet<br/>(parent's choice)"]
+    F --> H["Neutral encouragement,<br/>model again, retry once"]
+    E --> I{"Reward due?"}
+    G --> I
+    H --> I
+    I -->|yes| J["Reward"] --> K["Next item"]
+    I -->|no| K
+```
+
+The mismatch is the teaching moment: the child sees that the other word means something else. The error type is filled in automatically from the pair set's process.
+
+### 9.2 Say it
+
+A picture and a model pronunciation (recorded or TTS), the child says the word, and the parent scores it. Phrase and sentence levels wrap the word in a carrier template. Isolation and syllable levels need IPA-capable TTS or a parent recording (browser TTS can't say an isolated /k/ correctly), so those levels are only offered when a recorded model exists until Azure is set up.
+
+### 9.3 Listening (auditory bombardment)
+
+A short list of target words with pictures, played one after another. No production and no scoring. It logs one attempt per word with `result = null` so exposure can be counted. Exposures count toward neither the session's attempt goal, `reward_every`, nor any accuracy calculation; the plan gives listening its own item count.
+
+## 10. Sessions and scoring
+
+```mermaid
+sequenceDiagram
+    actor P as Parent
+    actor C as Child
+    participant UI as Kid mode UI
+    participant API as FastAPI
+    participant S as Scheduler
+
+    P->>UI: Pick child, start session (parent mode)
+    UI->>API: POST /children/{id}/sessions
+    API->>S: plan_session(state, config)
+    S-->>API: SessionPlan (targets, activities, attempt goal)
+    API-->>UI: Rounds (tagged by activity_id)
+    UI->>C: Kid mode: big pictures, themed
+    loop Each item
+        C->>UI: Says the word
+        P->>UI: One-tap score (+ optional error type)
+        UI->>API: POST /attempts (batched with client UUIDs,<br/>retried if offline)
+        UI->>C: Praise or neutral encouragement
+    end
+    UI->>C: End-of-session reward
+    UI->>API: POST /sessions/{id}/end
+    API->>S: evaluate(state, recent attempts)
+    S-->>API: Suggestions
+    API-->>UI: Summary + suggestions (shown behind the parent gate)
+```
+
+### Scoring
+
+- **Parent scoring, one-handed:** three large buttons, `correct`, `close`, `not yet`, at the bottom edge of the screen. An optional second tap picks an error type from a short list: the processes relevant to this target first, then `distortion` and `other`.
+- **Child-facing feedback is always praise or neutral encouragement.** Words like "wrong" or "no" never appear, and no sound plays that signals failure. `not yet` gets "Good try! Let's say it again."
+- **Close** counts as `close_weight` (default 0.5) in accuracy calculations.
+
+### Parent gate
+
+Kid mode hides navigation and settings. The parent gate is a 2-second press-and-hold followed by a simple adult question (e.g. "7 + 6"). Scoring buttons are visible during practice without the gate, because the parent sits with the child.
+
+### Rewards
+
+Every `reward_every` attempts there's a small reward (a sticker or animation themed by interests), plus a bigger end-of-session reward. The session ends at the attempt goal or the time limit, whichever comes first.
+
+### Session lifecycle
+
+Tabs get closed mid-session, so the server never relies on the client to end one. Starting a new session for a child closes any session still open, setting `ended_at` to its last attempt time and running `evaluate` then. `POST /sessions/{id}/end` does the same when it does arrive. Both paths are idempotent, and attempt batches are idempotent through `client_id`.
+
+## 11. Progression schedulers
+
+```python
+class Scheduler(ABC):
+    id: ClassVar[str]
+    Config: ClassVar[type[BaseModel]]
+    def plan_session(self, state: ChildPracticeState, cfg) -> SessionPlan: ...
+    def evaluate(self, state: ChildPracticeState, recent: list[Attempt], cfg) -> list[Suggestion]: ...
+```
+
+Schedulers register with `@register_scheduler`. Per-target state is JSON on the target; per-child state (the Cycles rotation position) is JSON on the child.
+
+- **Accuracy-based** (traditional articulation, minimal pairs): suggests moving up a level once weighted accuracy reaches `threshold` (default 0.8) over the target's last `window_attempts` scored attempts at its current level (default 20). The window is counted in attempts per target, not sessions, because a 4-year-old's 20 to 40 attempts per session are shared across every active target and a session-based window might never fill. Until the window is full the dashboard shows "needs N more tries" rather than nothing. It suggests stepping back when windowed accuracy is below `step_back_threshold` (default 0.3). Suggestions are not applied until the parent approves.
+- **Time-based** (Cycles): rotates through the active targets every `rotate_every_sessions` sessions, whatever the accuracy. After the last target it starts a new cycle. Rotation is automatic, because the rotation is the method. Rotation order and current position are child-level and live in `Child.scheduler_state`. The **probe** is the first `probe_attempts` (default 5) scored say-it attempts on a target each time its turn comes around; when probe accuracy reaches `resolved_threshold` (default 0.8) at the start of a new cycle the scheduler suggests "looks resolved".
+- **Manual override:** the parent can set any target's level or status at any time, logged as a `LevelChange` with `reason = manual`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> word : default start
+    [*] --> isolation : when the SLP's goal says so
+    isolation --> syllable
+    syllable --> word
+    word --> phrase
+    phrase --> sentence
+    sentence --> mastered
+    syllable --> isolation : step back
+    word --> syllable : step back
+    phrase --> word : step back
+    sentence --> phrase : step back
+    mastered --> [*]
+
+    note right of word
+        "mastered" is Target.status, not a level.
+        Moves need parent approval
+        (accuracy) or happen by rotation (Cycles).
+        Manual override can jump to any level
+        that an activity in the approach supports.
+    end note
+```
+
+## 12. Confusion log (stage 2)
+
+A phone-first quick-add screen for real-life misunderstandings:
+
+- Two fields, **meant** ("cookie") and **sounded like** ("tootie"), plus an optional hold-to-record button. One tap saves it. It should take a few seconds.
+- The child is preselected; the timestamp is automatic.
+
+Analysis:
+
+1. The engine adds the IPA for the `meant` word (CMUdict).
+2. The LLM gets entries as meant word, meant IPA and heard spelling, and returns for each entry the phoneme substitutions and process IDs (restricted to reference IDs).
+3. **Counting is deterministic.** The engine adds up instances per process and per substitution ("fronting: 14 instances, mostly /k/ → /t/"), ranks patterns by how many entries they explain, and suggests targets in that order.
+4. **Inconsistency check (deterministic):** if the same meant word is logged with different heard forms often enough (threshold in config), the app adds a `mention_to_slp` suggestion: "Some words come out differently each time. Mention this to your SLP: very inconsistent errors can point to a motor-planning difference that needs a different approach."
+
+## 13. Intelligibility tracking (stage 3)
+
+- **Probe:** about once a week, a short recording of the child naming 10 to 20 pictures or talking freely.
+- **Rating:** ideally by someone less familiar with the child. The parent shares a rater link (no account needed): a random token stored on the probe with an expiry (default 14 days) that serves only that probe's recording and item list. The rater listens and marks each word understood or not, or transcribes what they heard; each item's verdict and transcription are stored on the rating (`items`), not just the totals. The rater's relation is recorded ("grandparent", "family friend") but not their name.
+- **Metric:** % of words understood per probe, graphed over time per child, with rater relation shown.
+- The **Intelligibility** goal source uses this data to prioritize patterns.
+
+## 14. Progress and reporting (stage 3)
+
+- Per child: accuracy over time per target and level, error-type trends, practice volume, intelligibility trend.
+- Suggestions appear on the parent dashboard ("/k/ initial looks ready for phrases", "fronting looks resolved") with approve and dismiss buttons.
+- **SLP summary PDF:** one click. The server renders an HTML template with SVG charts to PDF using WeasyPrint. It covers the date range, targets and levels, accuracy per target, error trends, intelligibility, confusion log highlights, any `mention_to_slp` notes, and a line stating that parent scoring at home is not a clinical assessment.
+- Charts in the UI use Recharts.
+
+## 15. Auto-assist scoring (stage 4)
+
+- Optional per child. A cloud pronunciation API (Azure pronunciation assessment) scores the recording and **suggests** a score to the parent. The parent's tap is still the score of record.
+- Auto-assist never gives feedback to the child, so a misrecognized child voice can't produce negative feedback.
+- **Accuracy check per child:** agreement between auto suggestions and parent scores (percent agreement and Cohen's kappa), shown on the parent dashboard so parents can see whether it's useful for their child.
+
+## 16. LLM layer
+
+- **LiteLLM** routes calls to any provider. **instructor** asks for JSON-schema output where the provider supports it, validates every reply against the Pydantic schema, and retries with the validation errors if needed.
+- **Config (`.env`):**
+
+  ```
+  LLM_MODEL=opencode_go/deepseek-v4-pro   # provider prefix confirmed at build time
+  LLM_API_KEY=...
+  LLM_API_BASE=                           # optional
+  LLM_MODEL_GOALS=                        # optional per-task overrides
+  LLM_MODEL_ANALYSIS=
+  ```
+
+  Later: `LLM_MODEL=anthropic/claude-sonnet-5-5` with an Anthropic key.
+- **Eval:** `make llm-eval MODEL=...` runs a fixture set of sample SLP goal texts and confusion log entries with expected target IDs and processes, and reports precision and recall per model. A provider change happens only after running it.
+- **Privacy:** the redactor removes the child's name and nicknames (from the profile), dates of birth and other date-like strings, and anything on a per-household redaction list the parent maintains (the SLP's name, clinic, school, siblings). It is a pattern pass and misses identifiers it hasn't been told about, so the parent sees the redacted text and can edit it before anything is sent. The LLM gets age in months, never DOB or name. Prompts and responses are logged locally with the redacted text only.
+- **Supply chain:** LiteLLM and all Python dependencies are pinned exactly in `uv.lock` with hashes; no loose version ranges.
+- **Failure handling:** if the LLM is unavailable, picking goals from lists and all practice still work. Proposal endpoints return a clear error and the parent can retry.
+
+## 17. Speech and pictures
+
+Both sit behind provider interfaces so implementations can change without touching the rest of the app.
+
+- **TTS, stage 1:** browser `speechSynthesis` for words, phrases and sentences, US English voice. Parents can record their own model per word (stored in `WORD_RECORDING`, scoped to the household), and recordings take priority over TTS. Audio never auto-plays: iOS Safari speaks only after a user gesture and loads voices asynchronously, so the session start tap primes `speechSynthesis` with a silent utterance and each model plays on a tap.
+- **TTS, later:** Azure Speech with SSML `<phoneme alphabet="ipa">` for isolation and syllable models; generated audio is cached in `media/` by text and voice.
+- **Recording:** `MediaRecorder` (works in iOS Safari; mp4/aac there, webm elsewhere). Stored with a retention setting per household (default: keep until deleted).
+- **Pictures:** `PictureProvider.resolve(picture_key)`. Stage 1 chains two providers: parent uploads (per household, in `media/`) then emoji. A word with neither is unpicturable and is left out of pair derivation and word lists until a parent adds a picture; the parent UI lists those words. Later options: a symbol set (Mulberry, CC BY-SA, commercial use OK; ARASAAC is non-commercial only) or AI images generated once per word and cached.
+
+## 18. Auth, households and privacy
+
+- **Accounts:** email and password (argon2), server-side sessions in SQLite, `HttpOnly` + `Secure` + `SameSite=Lax` cookie, CSRF protection through a required custom header on state-changing requests.
+- **Households:** users belong to households through `Membership` (`owner`, `member`). Stage 1 seeds one household and one login; signup stays closed until the gate below is passed.
+- **Media access:** every stored file (recordings, uploads, cached TTS) has an owning household. `GET /api/media/{key}` checks the caller's membership in that household and streams the file; nothing under `media/` is served directly. Rater links are the one exception: `GET /api/rate/{token}` and its recording endpoint accept a probe's unexpired token instead of a session and expose only that probe's recording and item list.
+- **Before inviting other families** (release gate):
+  - data export and delete per household and per child
+  - recording retention controls
+  - a privacy policy and terms
+  - a review of children's-privacy obligations (COPPA treats a child's voice recordings as personal information)
+  - LLM provider switched to Anthropic, or another provider with acceptable data terms
+- **Data minimization:** the only identifiers stored are the child's first name and DOB. The LLM receives redacted text and age in months only, with the parent-checked redaction in section 16; a pasted report still carries the SLP's own wording, so this holds only as well as that review.
+
+## 19. Deployment and operations
+
+```mermaid
+flowchart LR
+    DEV["Developer<br/>push to main"] --> GH["GitHub Actions"]
+    subgraph CI["CI pipeline"]
+        T1["ruff + pytest"]
+        T2["tsc + vitest"]
+        T3["OpenAPI types up to date?"]
+        B["vite build → web/dist"]
+    end
+    GH --> T1 --> T2 --> T3 --> B
+    B -->|"rsync over SSH"| VM["Linode VM"]
+    VM --> MIG["alembic upgrade head"]
+    MIG --> RS["systemctl restart sound-sprouts"]
+    USERS["Users"] --> CFL["Cloudflare<br/>(proxied DNS, Full strict TLS)"] --> CAD["Caddy :443"] --> UV["uvicorn"]
+```
+
+- **VM:** small Linode, Ubuntu LTS. uvicorn runs under systemd, behind Caddy.
+- **Backups:** Litestream replicates SQLite continuously to Linode Object Storage; media is synced nightly with rclone. A restore from Object Storage to a fresh VM is tested in stage 1, before daily use starts, and again before inviting anyone else.
+- **Secrets:** `.env` on the server, readable only by the service user. GitHub Actions holds only the deploy SSH key.
+
+## 20. Development workflow
+
+- **Python:** `uv` for environments and the lockfile, `ruff` for lint and format, `pytest`.
+- **Frontend:** Vite, React, TypeScript (strict), Vitest. Needs Node 20.19+; on this machine the default Node is 18, so frontend commands put a newer Node on `PATH` per command.
+- **Dev loop:** `make dev` runs uvicorn with reload and the Vite dev server, which proxies `/api` to uvicorn.
+- **API types:** `make types` regenerates `web/src/api/schema.d.ts` from `/openapi.json`; CI fails if it's out of date.
+- **Reference data:** `make export-reference` produces a printable table of norms and processes with sources and review status, for the SLP to mark up.
+- **Tests that matter most:** reference cross-checks, pair derivation, position detection, age-norm flags, scheduler decisions, household isolation, media authorization, attempt idempotency, LLM output validation (with recorded fixtures, no live calls in CI).
+
+## 21. Build stages
+
+| Stage | Scope | Done when |
+|---|---|---|
+| 1 | Project scaffold, auth (one household), child profiles with age defaults, reference data + loader + SLP export, word bank seed (CMUdict + emoji + parent picture uploads), parent word recordings, goal setup by picking from lists and pasting SLP goals (LLM via LiteLLM, with the eval harness so the model is chosen on evidence), say-it (word, phrase and sentence levels) and minimal pairs activities, parent scoring, idempotent attempt logging, parent gate, rewards, deploy to Linode with a tested restore | A parent can set up the child, approve targets, and run a say-it or minimal pairs session on a phone or iPad with every attempt logged. |
+| 2 | Confusion log + analysis + inconsistency flag, Listening, accuracy and time-based schedulers, suggestions, approach switching, household words | The three approaches all run end to end; the confusion log produces ranked target suggestions. |
+| 3 | Intelligibility probes and rater links, progress views, SLP PDF export | A one-click PDF covers a date range with charts. |
+| 4 | Azure Speech (IPA TTS, pronunciation assessment), auto-assist scoring with the per-child agreement check | Auto suggestions show to the parent with an agreement score; isolation and syllable levels use IPA TTS. |
+| Later | PWA install and offline practice, release gate for other families, symbol set or AI picture source | |
+
+## 22. Open items
+
+- **Pictures:** decide whether a symbol set or AI images should replace uploads plus emoji, once the upload path shows which words are missing.
+- **First child's targets:** 3 to 5 real examples of words and how they come out, or the SLP's written goals. Until then the seed word bank covers common processes for a 4-year-old. This also decides whether say-it or minimal pairs carries the first sessions: "enunciation" at 4 is often a distortion (/s/, /r/, /l/, "th"), which is say-it territory.
+- **SLP review** of seed norms, processes and approach defaults.
+- **Speech:** create an Azure account before stage 4 (or earlier, if isolation and syllable levels are needed sooner).
+- **LLM model:** pick the starting model on the Go plan from the eval results, after confirming the Go plan's terms allow API calls from LiteLLM outside the opencode CLI.
+- **Name:** domain and trademark check before going public.
+
+## Changelog
+
+- 1.0 (2026-11-05): initial agreed spec.
+- 1.1 (2026-11-05): review fixes. Parent recordings and household-owned media get their own table and a guarded media endpoint; `Position` drops `cluster` for an `in_cluster` flag; vowels join `phonemes.yaml`; attempts carry client UUIDs and stale sessions auto-close; the accuracy scheduler windows by attempts per target and shows "needs N more"; Cycles keeps rotation state on the child and defines its probe; pair derivation covers deletions and phoneme classes; age-norm flags are never stored; approach switching and unsupported levels are defined; redaction is parent-reviewed and the privacy claim narrowed; parent picture uploads, say-it, parent recordings, the LLM eval harness and a restore test move into stage 1; listening exposures don't count toward goals; rater ratings store per-item results; suggestions get timestamps; audio plays on tap for iOS.

@@ -1,0 +1,30 @@
+---
+id: TASK-25
+title: 'Open item: first child''s targets'
+status: To Do
+assignee:
+  - '@arthur'
+created_date: '2026-11-05 19:30'
+updated_date: '2026-11-05 19:30'
+labels:
+  - open-item
+milestone: m-0
+dependencies: []
+references:
+  - docs/SPEC.md
+ordinal: 25000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+SPEC.md section 22: "First child's targets: 3 to 5 real examples of words and how they come out, or the SLP's written goals. Until then the seed word bank covers common processes for a 4-year-old. This also decides whether say-it or minimal pairs carries the first sessions: 'enunciation' at 4 is often a distortion (/s/, /r/, /l/, 'th'), which is say-it territory."
+
+The real examples are entered in the running app, never committed to the repo.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Real word examples or SLP goals gathered and entered in the app (not the repo)
+- [ ] #2 Decision recorded on whether say-it or minimal pairs carries the first sessions
+<!-- AC:END -->
