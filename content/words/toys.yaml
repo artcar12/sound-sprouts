@@ -43,11 +43,6 @@
   ipa: [[r, ow], [b, aa, t]]   # R OW1 B AA2 T
   picture_key: "emoji:🤖"
   source: seed
-- id: game
-  word: game
-  ipa: [[g, ey, m]]   # G EY1 M
-  picture_key: "emoji:🎮"
-  source: seed
 - id: dice
   word: dice
   ipa: [[d, ay, s]]   # D AY1 S

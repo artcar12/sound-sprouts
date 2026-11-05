@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:28'
-updated_date: '2026-11-05 20:12'
+updated_date: '2026-11-05 20:23'
 labels: []
 milestone: m-0
 dependencies:
@@ -50,6 +50,8 @@ Activity and scheduler ids: the activity registry is built in TASK-3 and listeni
 7. make test green, SPEC 1.4 for Substitution.in_cluster, commit with task file.
 
 8. Follow-up (coordinator decision, SPEC 1.5): elimination_age_months nullable with a required review note; the 4 unsourced processes move into processes.yaml with null ages, content/pending removed, xfail tests become passing tests, export shows blank ages with notes.
+
+9. Review fix round 1: band-complete mastery ages, SPEC 1.6 edits, no hw: ids in content pairs, word source and vowel-per-syllable checks in the loader, consonant harmony substitutions emptied, five ambiguous picture words swapped or dropped, broken-fixture cases for every remaining check.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -78,10 +80,21 @@ Decisions the spec did not settle:
 Validation: make test (ruff, 61 pytest passed + 4 xfailed, tsc, vitest); make types-check clean; make export-reference prints the tables; uvicorn starts on shipped content (/api/health ok) and exits with 'content/words/animals.yaml: id cat: unknown phoneme id(s) in ipa: zz_fake' on a broken copy.
 
 Coordinator decision (follow-up commit, SPEC 1.5): Process.elimination_age_months is nullable, same rule as phoneme norms: cite per entry, or null with a review note saying why, never invented. Initial consonant deletion, backing, deaffrication and vocalization moved from content/pending (now deleted) into processes.yaml with elimination_age_months: null; their review notes say no citable elimination age was found, and for ICD and backing that they are usually described as atypical. Their source field reads 'No citable source found for an elimination age; process listed in SPEC 5.2' since source is required. The model rejects a null age without a review note (broken-fixture test); a missing field still fails (null must be explicit). The four xfail tests now pass; all 13 SPEC 5.2 processes ship. make export-reference shows those rows last with a blank age and the note visible. This supersedes the earlier note about content/pending and xfail tests. SPEC 5.2 prose also updated to say 'or null with a review note'. AC1 now says version 1.5, AC5 text and the description updated to match.
+
+Review fix round 1 (step 2 reviewer FAIL, 2 medium + 8 low; coordinator decisions on 1, 3, 4, 5, 6, 10). Supersedes earlier notes where they differ:
+- Mastery ages are now the age by which the Crowe & McLeod band is complete (start of the next band: 2;0-2;11 -> 36, 3;0-3;11 -> 48, 4;0-4;11 -> 60, 5;0-5;11 -> 72, 6;0-6;11 -> 84), band kept in each review note. Coordinator decision: the band start made beyond_typical fire a year before the source supports, and band-complete matches the 'gone by' reading of the Bowen process ages. A test pins one consonant per band.
+- SPEC 1.6: null mastery or elimination age gives no age-norm flag (section 8); cluster reduction example is snow/no (5.5 and changelog 1.4); Substitution.in_cluster true = clusters only, false = singletons only, absent = either (5.2 comment, model unchanged); vocalic r (er, axr) counts as /r/ for target word selection and position detection though it carries no norm (5.1; TASK-3 implements it).
+- pairs.yaml may only name seed words: the hw: exemption is gone (household words are household-scoped DB rows).
+- The loader now requires source: seed for words in content/ and exactly one vowel per syllable, with broken-fixture cases.
+- consonant_harmony ships with substitutions: [] and a review note: its substitutions are context-dependent (the matching sound must be elsewhere in the word) and need a machine-readable context marker before pairs can be derived (its old t->k and d->g duplicated backing's). Examples kept.
+- Words: pirate, fog and game dropped; sea -> wave and bag -> purse (same emoji). Bank is 251 words: animals 53, food 46, home 36, nature 23, clothing 19, toys 18, vehicles 18, body 14, people 14, numbers 7, places 3.
+- Age band errors now name the offending band (entry N).
+- New broken-fixture cases: hw: id in pairs, phoneme id clashing with a class name, class with no members, non-last null band, non-increasing bands, range low > high, consonant without place, vowel-less syllable, household source in content, top level not a list, no word files.
+Validation: make test (79 passed), make types-check, make export-reference.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Reference data layer and seed content. app/reference has the section 5 models, scheduler Config models and a loader that validates content/ and runs the cross-file checks, wired into create_app so bad content stops startup with file and entry named. Seed: 24 consonants (Crowe & McLeod 2020 ages, Shriberg 1993 groups) + 17 vowels, all 13 processes (9 with Bowen 2011 ages, 4 with a null age and a note per SPEC 1.5), 3 approaches, 18 carriers, age defaults, 254 words, empty pairs.yaml. make export-reference prints the SLP table with null ages blank. Verified with make test (67 passed), types-check, export-reference and a real uvicorn start on good and broken content.
+Reference data layer and seed content. app/reference has the section 5 models, scheduler Config models and a loader that validates content/ and runs the cross-file checks, wired into create_app so bad content stops startup with file and entry named. Seed: 24 consonants (Crowe & McLeod 2020 band-complete ages, Shriberg 1993 groups) + 17 vowels, all 13 processes (9 with Bowen 2011 ages, 4 with a null age and a note per SPEC 1.5), 3 approaches, 18 carriers, age defaults, 251 words, empty pairs.yaml. make export-reference prints the SLP table. Review fix round 1 applied (SPEC 1.6). Verified with make test (79 passed), types-check, export-reference and a real uvicorn start on good and broken content.
 <!-- SECTION:FINAL_SUMMARY:END -->

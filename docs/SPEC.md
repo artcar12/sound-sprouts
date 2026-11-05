@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.5, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.6, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -197,6 +197,8 @@ class Phoneme(BaseModel):
 
 Vowels are in `phonemes.yaml` too, because word transcriptions are lists of phoneme IDs and the cross-file check must resolve every one. They carry no norms and are never targets in stage 1.
 
+Vocalic r (`er`, `axr`, as in bird and tiger) counts as the /r/ sound for target word selection and position detection, though as a vowel it carries no norm.
+
 ### 5.2 Phonological processes
 
 Initial list: final consonant deletion, initial consonant deletion, velar fronting, backing, stopping, cluster reduction, gliding, weak syllable deletion, deaffrication, consonant harmony (assimilation), vocalization, prevocalic voicing, devoicing. Each has a typical age of elimination from the cited source, or null with a review note when none can be sourced.
@@ -206,7 +208,7 @@ class Substitution(BaseModel):
     from_: str = Field(alias="from")       # phoneme id, or a class like "velar"
     to: str | None                         # None = deletion
     positions: list[Position] | None = None
-    in_cluster: bool | None = None         # True: only in clusters (cluster reduction); None: either
+    in_cluster: bool | None = None         # True: clusters only; False: singletons only; None (absent): either
 
 class Process(BaseModel):
     id: str                                # "fronting"
@@ -287,7 +289,7 @@ class PairSet(BaseModel):
     source: Literal["derived", "manual"]
 ```
 
-Derived pairs: two words whose transcriptions are one edit apart (one substitution, or one insertion or deletion), at a known position, where that edit matches a process substitution. Substitutions give swap pairs (fronting: key/tea, goat/dote); deletions give presence/absence pairs (final consonant deletion: boat/bow; cluster reduction: snow/so). A substitution whose `from` is a class like `velar` is expanded to its member phonemes by place or manner before matching. Hand-authored pairs in `pairs.yaml` override or add to them. Both words must have a resolved picture; a pair whose words lack one is listed in the parent UI as "needs a picture" rather than used.
+Derived pairs: two words whose transcriptions are one edit apart (one substitution, or one insertion or deletion), at a known position, where that edit matches a process substitution. Substitutions give swap pairs (fronting: key/tea, goat/dote); deletions give presence/absence pairs (final consonant deletion: boat/bow; cluster reduction: snow/no). A substitution whose `from` is a class like `velar` is expanded to its member phonemes by place or manner before matching. Hand-authored pairs in `pairs.yaml` override or add to them. Both words must have a resolved picture; a pair whose words lack one is listed in the parent UI as "needs a picture" rather than used.
 
 ### 5.6 Age defaults
 
@@ -553,6 +555,7 @@ sequenceDiagram
 - **Age-norm flags are deterministic.** The engine compares the child's current age in months with `mastery_age_months` and `elimination_age_months`:
   - `typical_for_age`: the child is younger than the typical mastery or elimination age. Shown as information ("many 4-year-olds still do this").
   - `beyond_typical`: the child is older. Shown as "past the typical age".
+  - A null `mastery_age_months` or `elimination_age_months` gives no flag.
   - They are never stored; the engine recomputes them whenever they're displayed, so they change as the child gets older.
 - **Word lists come from the word bank.** The LLM may suggest words, but only words that exist in the bank (or are accepted as new household words with a CMUdict transcription) are used. That keeps every word picturable and transcribed.
 
@@ -841,5 +844,6 @@ flowchart LR
 - 1.1 (2026-11-05): review fixes. Parent recordings and household-owned media get their own table and a guarded media endpoint; `Position` drops `cluster` for an `in_cluster` flag; vowels join `phonemes.yaml`; attempts carry client UUIDs and stale sessions auto-close; the accuracy scheduler windows by attempts per target and shows "needs N more"; Cycles keeps rotation state on the child and defines its probe; pair derivation covers deletions and phoneme classes; age-norm flags are never stored; approach switching and unsupported levels are defined; redaction is parent-reviewed and the privacy claim narrowed; parent picture uploads, say-it, parent recordings, the LLM eval harness and a restore test move into stage 1; listening exposures don't count toward goals; rater ratings store per-item results; suggestions get timestamps; audio plays on tap for iOS.
 - 1.2 (2026-11-05): Approach gets source and review so the SLP's review of approach defaults is recorded; age_defaults is a product setting and carries no review block.
 - 1.3 (2026-11-05): frontend toolchain needs Node 22.12+ (Vitest 5 chosen in TASK-1); section 20 updated from 20.19+.
-- 1.4 (2026-11-05): `Substitution` gets an optional `in_cluster` flag so cluster reduction's deletions (snow/so) apply only inside clusters and don't also derive singleton pairs (sun/un); version line at the top brought up to date (it still read 1.2 after 1.3).
+- 1.4 (2026-11-05): `Substitution` gets an optional `in_cluster` flag so cluster reduction's deletions (snow/no) apply only inside clusters and don't also derive singleton pairs (sun/un); version line at the top brought up to date (it still read 1.2 after 1.3).
 - 1.5 (2026-11-05): Process.elimination_age_months is nullable so atypical or unsourced processes ship without an invented age; the engine treats a null age as no age-norm flag.
+- 1.6 (2026-11-05): age-norm flags: a null mastery or elimination age gives no flag; cluster-reduction example is snow/no; Substitution.in_cluster false means singletons only; vocalic r (er, axr) counts as the /r/ sound for target word selection and position detection though it carries no norm.

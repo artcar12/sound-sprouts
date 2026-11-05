@@ -53,9 +53,9 @@
   ipa: [[r, aa, k]]   # R AA1 K
   picture_key: "emoji:🪨"
   source: seed
-- id: sea
-  word: sea
-  ipa: [[s, iy]]   # S IY1
+- id: wave
+  word: wave
+  ipa: [[w, ey, v]]   # W EY1 V
   picture_key: "emoji:🌊"
   source: seed
 - id: water
@@ -117,9 +117,4 @@
   word: volcano
   ipa: [[v, aa, l], [k, ey], [n, ow]]   # V AA0 L K EY1 N OW2
   picture_key: "emoji:🌋"
-  source: seed
-- id: fog
-  word: fog
-  ipa: [[f, aa, g]]   # F AA1 G
-  picture_key: "emoji:🌫️"
   source: seed

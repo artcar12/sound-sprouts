@@ -60,6 +60,16 @@ def test_consonants_have_shriberg_groups_and_sourced_ages(ref: Reference) -> Non
         assert p.mastery_age_months is not None or p.review.note, p.id
 
 
+def test_mastery_age_is_when_the_crowe_mcleod_band_is_complete(ref: Reference) -> None:
+    # Band 2;0-2;11 -> 36, 3;0-3;11 -> 48, 4;0-4;11 -> 60, 5;0-5;11 -> 72, 6;0-6;11 -> 84.
+    expected = {"p": 36, "y": 48, "k": 48, "s": 60, "l": 60, "v": 60, "r": 72, "th_voiceless": 84}
+    for pid, months in expected.items():
+        p = ref.phonemes[pid]
+        assert p.mastery_age_months == months, pid
+        start = months // 12 - 1
+        assert f"band {start};0-{start};11" in (p.review.note or ""), pid
+
+
 def test_vowels_carry_no_norms(ref: Reference) -> None:
     vowels = [p for p in ref.phonemes.values() if p.kind == "vowel"]
     assert len(vowels) >= 15
@@ -202,6 +212,7 @@ def test_export_reference_prints_norms_processes_and_approaches(ref: Reference) 
     for heading in ("## Consonant norms", "## Phonological processes", "## Treatment approaches"):
         assert heading in out
     assert "| th_voiceless | /θ/ |" in out
+    assert "| s | /s/ | alveolar | fricative | no | late | 5;0 (60 mo) |" in out
     assert "Velar fronting" in out and "Crowe, K., & McLeod, S. (2020)" in out
     assert "unreviewed" in out
     # Unsourced processes show a blank age and their note, for the SLP to fill in.

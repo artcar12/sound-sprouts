@@ -204,9 +204,24 @@ def _unknown_phonemes(ref: Reference, ids: Iterable[str]) -> list[str]:
 
 
 def _check_words(ld: _Loader, ref: Reference, entries: list[_Entry]) -> None:
+    vowels = {p.id for p in ref.phonemes.values() if p.kind == "vowel"}
     for e in entries:
-        if missing := _unknown_phonemes(ref, e.model.phonemes):
+        word: Word = e.model
+        # content/ is seed content; household words live in the database.
+        if word.source != "seed":
+            ld.problem(e.file, e.label, f"source must be 'seed' in content/ (got {word.source!r})")
+        if missing := _unknown_phonemes(ref, word.phonemes):
             ld.problem(e.file, e.label, f"unknown phoneme id(s) in ipa: {', '.join(missing)}")
+            continue
+        # Pair derivation and position detection rely on one vowel nucleus per syllable.
+        for i, syllable in enumerate(word.ipa, start=1):
+            nuclei = sum(p in vowels for p in syllable)
+            if nuclei != 1:
+                ld.problem(
+                    e.file,
+                    e.label,
+                    f"syllable {i} {list(syllable)} has {nuclei} vowels (needs exactly one)",
+                )
 
 
 def _check_carriers(ld: _Loader, ref: Reference, entries: list[_Entry]) -> None:
@@ -265,9 +280,10 @@ def _check_pairs(ld: _Loader, ref: Reference, entries: list[_Entry]) -> None:
         pair: PairSet = e.model
         for side in ("word_a", "word_b"):
             word_id = getattr(pair, side)
-            # Household words ("hw:<id>") live in the database, not in content/.
-            if not word_id.startswith("hw:") and word_id not in ref.words:
-                ld.problem(e.file, e.label, f"{side} {word_id!r} is not a word id")
+            # pairs.yaml is global seed content: it may only name seed words, never a
+            # household word ("hw:<id>"), which belongs to one household's database rows.
+            if word_id not in ref.words:
+                ld.problem(e.file, e.label, f"{side} {word_id!r} is not a seed word id")
         contrast_ids = [pair.contrast.from_] + ([pair.contrast.to] if pair.contrast.to else [])
         if missing := _unknown_phonemes(ref, contrast_ids):
             ld.problem(e.file, e.label, f"unknown phoneme id(s) in contrast: {', '.join(missing)}")
@@ -282,11 +298,15 @@ def _check_age_bands(ld: _Loader, entries: list[_Entry], path: Path) -> None:
         if not any(p.startswith(f"{file}:") for p in ld.problems):
             ld.problem(file, None, "needs at least one age band")
         return
-    bounds = [e.model.max_age_months for e in entries]
-    if bounds[-1] is not None:
+    if entries[-1].model.max_age_months is not None:
         ld.problem(file, entries[-1].label, "last band must have max_age_months: null")
-    closed = bounds[:-1]
-    if None in closed:
-        ld.problem(file, None, "only the last band may have max_age_months: null")
-    elif closed != sorted(set(closed)) or len(closed) != len(set(closed)):
-        ld.problem(file, None, "max_age_months must strictly increase from band to band")
+    previous: int | None = None
+    for e in entries[:-1]:
+        bound = e.model.max_age_months
+        if bound is None:
+            ld.problem(file, e.label, "only the last band may have max_age_months: null")
+        elif previous is not None and bound <= previous:
+            ld.problem(
+                file, e.label, f"max_age_months {bound} must be greater than the band before"
+            )
+        previous = bound if bound is not None else previous

@@ -8,7 +8,7 @@
 #
 # substitutions drive pair derivation (SPEC 5.5): `from` is a phoneme id or a place/manner class,
 # `to: null` is a deletion, `positions` limits where it applies (omitted = anywhere), and
-# `in_cluster` limits it to clusters (true) or singletons (false).
+# `in_cluster` limits it to clusters only (true) or singletons only (false); absent = either.
 
 - id: final_consonant_deletion
   name: Final consonant deletion
@@ -132,14 +132,16 @@
     - { target: top, produced: pop }
     - { target: cup, produced: pup }
   elimination_age_months: 45   # 3;9
-  # Context-dependent: only applies when the word already contains the sound it changes to.
-  substitutions:
-    - { from: d, to: g }
-    - { from: t, to: k }
-    - { from: t, to: p }
-    - { from: k, to: p }
+  # Context-dependent, so no substitutions yet: see the review note.
+  substitutions: []
   source: *bowen
-  review: { status: unreviewed }
+  review:
+    status: unreviewed
+    note: >-
+      Substitutions are context-dependent: the matching sound must be elsewhere in the word
+      (dog -> gog needs the final /g/). Plain substitutions such as d -> g or t -> k would also
+      match backing pairs (tea/key) and derive pairs with no harmonizing sound, so none are
+      listed until the spec gives a machine-readable context marker.
 
 - id: prevocalic_voicing
   name: Prevocalic voicing

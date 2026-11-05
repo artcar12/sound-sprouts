@@ -83,6 +83,41 @@ def _set_sub(entry_id: str, index: int, field: str, value: Any) -> Callable[[Ent
     return change
 
 
+def _set_band(index: int, field: str, value: Any) -> Callable[[Entries], None]:
+    def change(entries: Entries) -> None:
+        entries[index][field] = value
+
+    return change
+
+
+def _insert_band_before_last(max_age_months: int) -> Callable[[Entries], None]:
+    def change(entries: Entries) -> None:
+        band = dict(entries[0], max_age_months=max_age_months)
+        entries.insert(len(entries) - 1, band)
+
+    return change
+
+
+def _append(entry: dict[str, Any]) -> Callable[[Entries], None]:
+    def change(entries: Entries) -> None:
+        entries.append(entry)
+
+    return change
+
+
+FAKE_VOWEL = {
+    "kind": "vowel",
+    "ipa": "x",
+    "place": None,
+    "manner": None,
+    "voiced": True,
+    "shriberg": None,
+    "mastery_age_months": None,
+    "source": "FAKE fixture source, tests only",
+    "review": {"status": "unreviewed", "note": "fake"},
+}
+
+
 # (case id, file, change, substrings the error must contain)
 BROKEN_CASES: list[tuple[str, str, Callable[[Entries], None], list[str]]] = [
     (
@@ -231,6 +266,60 @@ BROKEN_CASES: list[tuple[str, str, Callable[[Entries], None], list[str]]] = [
         _set("fake_phrase", "template", "tee"),
         ["carriers.yaml", "fake_phrase", "___"],
     ),
+    (
+        "household word in content pairs",
+        "pairs.yaml",
+        _set("fakekee_faketee", "word_b", "hw:zz_fake_household_word"),
+        ["pairs.yaml", "fakekee_faketee", "hw:zz_fake_household_word"],
+    ),
+    (
+        "phoneme id clashes with a class name",
+        "phonemes.yaml",
+        _append({"id": "velar", **FAKE_VOWEL}),
+        ["phonemes.yaml", "'velar'", "clashes"],
+    ),
+    (
+        "class with no member phonemes",
+        "processes.yaml",
+        _set_sub("fake_fronting", 0, "from", "glottal"),
+        ["processes.yaml", "fake_fronting", "'glottal'", "no phonemes"],
+    ),
+    (
+        "null max age on a band that is not last",
+        "age_defaults.yaml",
+        _set_band(0, "max_age_months", None),
+        ["age_defaults.yaml", "entry 1", "only the last band"],
+    ),
+    (
+        "band max ages not increasing",
+        "age_defaults.yaml",
+        _insert_band_before_last(40),
+        ["age_defaults.yaml", "entry 2", "greater than the band before"],
+    ),
+    (
+        "band range low above high",
+        "age_defaults.yaml",
+        _set_band(0, "session_minutes", [5, 1]),
+        ["age_defaults.yaml", "entry 1", "session_minutes"],
+    ),
+    (
+        "consonant without place",
+        "phonemes.yaml",
+        _set("k", "place", None),
+        ["phonemes.yaml", "'k'", "place and manner"],
+    ),
+    (
+        "word syllable without a vowel",
+        "words/fakethings.yaml",
+        _set("fakekee", "ipa", [["k"], ["t", "iy"]]),
+        ["words/fakethings.yaml", "fakekee", "syllable 1", "0 vowels"],
+    ),
+    (
+        "household source on a content word",
+        "words/fakethings.yaml",
+        _set("faketee", "source", "household"),
+        ["words/fakethings.yaml", "faketee", "seed"],
+    ),
 ]
 
 
@@ -262,6 +351,18 @@ def _drop_last(entries: Entries) -> None:
 def test_invalid_yaml_names_the_file(content: Path) -> None:
     (content / "carriers.yaml").write_text("- id: [unclosed\n", encoding="utf-8")
     with pytest.raises(ReferenceDataError, match=r"carriers\.yaml"):
+        load_reference(content)
+
+
+def test_top_level_not_a_list_names_the_file(content: Path) -> None:
+    (content / "approaches.yaml").write_text("id: fake_not_a_list\n", encoding="utf-8")
+    with pytest.raises(ReferenceDataError, match=r"approaches\.yaml.*list"):
+        load_reference(content)
+
+
+def test_no_word_files_fails(content: Path) -> None:
+    (content / "words" / "fakethings.yaml").unlink()
+    with pytest.raises(ReferenceDataError, match=r"words.*no word files"):
         load_reference(content)
 
 

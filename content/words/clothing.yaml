@@ -88,9 +88,9 @@
   ipa: [[b, ow]]   # B OW1
   picture_key: "emoji:🎀"
   source: seed
-- id: bag
-  word: bag
-  ipa: [[b, ae, g]]   # B AE1 G
+- id: purse
+  word: purse
+  ipa: [[p, er, s]]   # P ER1 S
   picture_key: "emoji:👜"
   source: seed
 - id: backpack

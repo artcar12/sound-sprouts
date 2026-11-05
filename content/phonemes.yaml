@@ -1,9 +1,10 @@
 # US English phonemes (SPEC.md 5.1). Every word and carrier transcription resolves to these ids.
 #
-# Consonants: mastery_age_months is the start of the age band (in months) by which Crowe &
-# McLeod (2020) report most US children had acquired the consonant at a 90% criterion
-# (2;0-2;11 -> 24, 3;0-3;11 -> 36, 4;0-4;11 -> 48, 5;0-5;11 -> 60, 6;0-6;11 -> 72). The band is
-# repeated in each review note. Shriberg groups are the Early, Middle and Late 8 (Shriberg 1993).
+# Consonants: mastery_age_months is the age (in months) by which the Crowe & McLeod (2020) age
+# band is complete, i.e. the start of the next band. They report each consonant as acquired by
+# 90% of US children within a one-year band, so the band is complete at its end:
+# 2;0-2;11 -> 36, 3;0-3;11 -> 48, 4;0-4;11 -> 60, 5;0-5;11 -> 72, 6;0-6;11 -> 84. This matches
+# the "gone by" reading of process elimination ages. The band is repeated in each review note. Shriberg groups are the Early, Middle and Late 8 (Shriberg 1993).
 # Vowels follow the CMUdict ARPAbet set and carry no norms (never stage 1 targets).
 #
 # Clinical data: unreviewed until the child's SLP checks it (SPEC section 2).
@@ -16,11 +17,11 @@
   manner: stop
   voiced: false
   shriberg: early
-  mastery_age_months: 24
+  mastery_age_months: 36
   source: &crowe_shriberg "Crowe, K., & McLeod, S. (2020). Children's English consonant acquisition in the United States: A review. American Journal of Speech-Language Pathology, 29(4), 2155-2169. https://doi.org/10.1044/2020_AJSLP-19-00168 (age of acquisition, 90% criterion); Shriberg, L. D. (1993). Four new speech and prosody-voice measures for genetics research and other studies in developmental phonological disorders. Journal of Speech and Hearing Research, 36(1), 105-140 (Early, Middle and Late 8)"
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the age the band is complete."
 
 - id: b
   ipa: "b"
@@ -29,11 +30,11 @@
   manner: stop
   voiced: true
   shriberg: early
-  mastery_age_months: 24
+  mastery_age_months: 36
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the age the band is complete."
 
 - id: m
   ipa: "m"
@@ -42,11 +43,11 @@
   manner: nasal
   voiced: true
   shriberg: early
-  mastery_age_months: 24
+  mastery_age_months: 36
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the age the band is complete."
 
 - id: w
   ipa: "w"
@@ -55,11 +56,11 @@
   manner: glide
   voiced: true
   shriberg: early
-  mastery_age_months: 24
+  mastery_age_months: 36
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the age the band is complete."
 
 - id: n
   ipa: "n"
@@ -68,11 +69,11 @@
   manner: nasal
   voiced: true
   shriberg: early
-  mastery_age_months: 24
+  mastery_age_months: 36
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the age the band is complete."
 
 - id: d
   ipa: "d"
@@ -81,11 +82,11 @@
   manner: stop
   voiced: true
   shriberg: early
-  mastery_age_months: 24
+  mastery_age_months: 36
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the age the band is complete."
 
 - id: h
   ipa: "h"
@@ -94,11 +95,11 @@
   manner: fricative
   voiced: false
   shriberg: early
-  mastery_age_months: 24
+  mastery_age_months: 36
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 2;0-2;11; stored as the age the band is complete."
 
 - id: y
   ipa: "j"
@@ -107,11 +108,11 @@
   manner: glide
   voiced: true
   shriberg: early
-  mastery_age_months: 36
+  mastery_age_months: 48
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the age the band is complete."
 
 - id: t
   ipa: "t"
@@ -120,11 +121,11 @@
   manner: stop
   voiced: false
   shriberg: middle
-  mastery_age_months: 36
+  mastery_age_months: 48
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the age the band is complete."
 
 - id: k
   ipa: "k"
@@ -133,11 +134,11 @@
   manner: stop
   voiced: false
   shriberg: middle
-  mastery_age_months: 36
+  mastery_age_months: 48
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the age the band is complete."
 
 - id: g
   ipa: "ɡ"
@@ -146,11 +147,11 @@
   manner: stop
   voiced: true
   shriberg: middle
-  mastery_age_months: 36
+  mastery_age_months: 48
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the age the band is complete."
 
 - id: ng
   ipa: "ŋ"
@@ -159,11 +160,11 @@
   manner: nasal
   voiced: true
   shriberg: middle
-  mastery_age_months: 36
+  mastery_age_months: 48
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the age the band is complete."
 
 - id: f
   ipa: "f"
@@ -172,11 +173,11 @@
   manner: fricative
   voiced: false
   shriberg: middle
-  mastery_age_months: 36
+  mastery_age_months: 48
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 3;0-3;11; stored as the age the band is complete."
 
 - id: v
   ipa: "v"
@@ -185,11 +186,11 @@
   manner: fricative
   voiced: true
   shriberg: middle
-  mastery_age_months: 48
+  mastery_age_months: 60
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the age the band is complete."
 
 - id: ch
   ipa: "tʃ"
@@ -198,11 +199,11 @@
   manner: affricate
   voiced: false
   shriberg: middle
-  mastery_age_months: 48
+  mastery_age_months: 60
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the age the band is complete."
 
 - id: jh
   ipa: "dʒ"
@@ -211,11 +212,11 @@
   manner: affricate
   voiced: true
   shriberg: middle
-  mastery_age_months: 48
+  mastery_age_months: 60
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the age the band is complete."
 
 - id: s
   ipa: "s"
@@ -224,11 +225,11 @@
   manner: fricative
   voiced: false
   shriberg: late
-  mastery_age_months: 48
+  mastery_age_months: 60
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the age the band is complete."
 
 - id: z
   ipa: "z"
@@ -237,11 +238,11 @@
   manner: fricative
   voiced: true
   shriberg: late
-  mastery_age_months: 48
+  mastery_age_months: 60
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the age the band is complete."
 
 - id: sh
   ipa: "ʃ"
@@ -250,11 +251,11 @@
   manner: fricative
   voiced: false
   shriberg: late
-  mastery_age_months: 48
+  mastery_age_months: 60
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the age the band is complete."
 
 - id: l
   ipa: "l"
@@ -263,11 +264,11 @@
   manner: liquid
   voiced: true
   shriberg: late
-  mastery_age_months: 48
+  mastery_age_months: 60
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 4;0-4;11; stored as the age the band is complete."
 
 - id: r
   ipa: "ɹ"
@@ -276,11 +277,11 @@
   manner: liquid
   voiced: true
   shriberg: late
-  mastery_age_months: 60
+  mastery_age_months: 72
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 5;0-5;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 5;0-5;11; stored as the age the band is complete."
 
 - id: th_voiced
   ipa: "ð"
@@ -289,11 +290,11 @@
   manner: fricative
   voiced: true
   shriberg: late
-  mastery_age_months: 60
+  mastery_age_months: 72
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 5;0-5;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 5;0-5;11; stored as the age the band is complete."
 
 - id: zh
   ipa: "ʒ"
@@ -302,11 +303,11 @@
   manner: fricative
   voiced: true
   shriberg: late
-  mastery_age_months: 60
+  mastery_age_months: 72
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 5;0-5;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 5;0-5;11; stored as the age the band is complete."
 
 - id: th_voiceless
   ipa: "θ"
@@ -315,11 +316,11 @@
   manner: fricative
   voiced: false
   shriberg: late
-  mastery_age_months: 72
+  mastery_age_months: 84
   source: *crowe_shriberg
   review:
     status: unreviewed
-    note: "Crowe & McLeod (2020) band 6;0-6;11; stored as the band start."
+    note: "Crowe & McLeod (2020) band 6;0-6;11; stored as the age the band is complete."
 
 # --- Vowels (no norms) ---
 - id: iy

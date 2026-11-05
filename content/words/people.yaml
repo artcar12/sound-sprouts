@@ -58,11 +58,6 @@
   ipa: [[f, aa, r], [m, axr]]   # F AA1 R M ER0
   picture_key: "emoji:🧑‍🌾"
   source: seed
-- id: pirate
-  word: pirate
-  ipa: [[p, ay], [r, ax, t]]   # P AY1 R AH0 T
-  picture_key: "emoji:🏴‍☠️"
-  source: seed
 - id: ghost
   word: ghost
   ipa: [[g, ow, s, t]]   # G OW1 S T

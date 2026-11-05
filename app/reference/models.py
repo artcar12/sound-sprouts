@@ -83,8 +83,8 @@ class Substitution(_Frozen):
     from_: NonEmptyStr = Field(alias="from")  # phoneme id, or a place/manner class like "velar"
     to: str | None  # phoneme id; None = deletion
     positions: tuple[Position, ...] | None = None  # None = any position
-    # True: only inside a consonant cluster (cluster reduction). False: only singletons.
-    # None: either. Added in SPEC 1.4.
+    # True: clusters only (cluster reduction). False: singletons only. None (absent): either.
+    # SPEC 1.4 / 1.6.
     in_cluster: bool | None = None
 
 
