@@ -1,0 +1,46 @@
+# CI per SPEC.md section 19: lint and tests, OpenAPI types up to date, vite build.
+# No deploy job yet (TASK-8 adds it).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.10"
+          enable-cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: make install
+
+      - name: ruff + pytest
+        run: |
+          make lint
+          make pytest
+
+      - name: tsc + vitest
+        run: |
+          make web-typecheck
+          make web-test
+
+      - name: OpenAPI types up to date
+        run: make types-check
+
+      - name: vite build
+        run: make build
