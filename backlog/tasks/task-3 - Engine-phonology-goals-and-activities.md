@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:28'
-updated_date: '2026-11-05 22:27'
+updated_date: '2026-11-05 22:38'
 labels: []
 milestone: m-0
 dependencies:
@@ -77,10 +77,21 @@ Decisions (SPEC 1.7 records the data-model ones):
 - Planner: attempt goal and time limit are the top of the child's ranges; the goal is split evenly over (activity, target) entries; unregistered template activities (listening) are skipped and reported; targets of a kind the approach doesn't take, or at a level an activity can't run, are skipped with a reason and their level left alone.
 - AC8: the loader no longer holds a fixed activity list; check_activity_ids(ref) in app.engine.activities runs in create_app and raises ActivityRegistryError naming the approach and id. NOT_YET_IMPLEMENTED = {listening}.
 - Verification: all 251 seed transcriptions equal their mapped ARPAbet comments, syllable boundaries included (maximal onset with English legal onsets); no transcription content bugs found.
+
+Review round 1 fixes:
+1. Selection: recency is now a window (RECENT_WINDOW = 10 attempts across the child's targets, app/engine/selection.py). Words outside it count as fresh and are ordered interests first, then least recently used, then random; words inside it come after, longest ago first. Callers pass at least RECENT_WINDOW recent attempts, newest first. Also fixed: never-used words were inside the window when few attempts were passed.
+2. A pairs.yaml override is also indexed under the derived id it replaces, so stored derived:... pair_set_ids keep resolving.
+3. Planner reports entries that get 0 items (attempt goal used up) and 'no active targets'; an empty plan is valid and TASK-4 should refuse to start it and show the reasons.
+4. Content: prevocalic_voicing substitutions are singletons only (in_cluster: false). No current pairs change.
+5. competing_sounds only adds consonant outputs; vocalization's ax/ow no longer drop 'the' or 'no' carriers.
+6. SPEC 1.8: section 17 resolve signature and upload:<media_key> keys; section 6 word_id may be model:<level>:<phoneme_id>:<label>, and the dangling-id check accepts hw: and model: ids.
+Findings 7 to 9 go to the coordinator (TASK-4 brief, content/SLP). Verified with make test (427 pytest).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 Built the Stage 1 engine: app/engine/{cmudict,phonology,wordbank,inputs,goals,selection,planner}.py, app/engine/activities/ (registry, say_it, minimal_pairs, Round union) and app/pictures/ (protocol, emoji, chain with an upload slot). AC8 check runs in create_app. Content: ICD/FCD substitutions now singletons only. SPEC 1.7 records the data-model decisions. Verified with make test (ruff, 421 pytest incl. 343 engine tests, tsc, vitest), make types-check clean, and the app starting on shipped content.
+
+Review round 1: recency window for word selection, override ids stay resolvable, planner reports skipped and empty entries, prevocalic voicing singletons only, vowel outputs don't compete with carriers, SPEC 1.8.
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -159,12 +159,14 @@
     - { target: two, produced: do }
     - { target: coat, produced: goat }
   elimination_age_months: 36   # 3;0 (listed as context-sensitive voicing)
+  # Singletons only: prevocalic means directly before a vowel, so /k/ in crane or /s/ in spoon
+  # is not voiced by this process (TASK-3 review).
   substitutions:
-    - { from: p, to: b, positions: [initial] }
-    - { from: t, to: d, positions: [initial] }
-    - { from: k, to: g, positions: [initial] }
-    - { from: f, to: v, positions: [initial] }
-    - { from: s, to: z, positions: [initial] }
+    - { from: p, to: b, positions: [initial], in_cluster: false }
+    - { from: t, to: d, positions: [initial], in_cluster: false }
+    - { from: k, to: g, positions: [initial], in_cluster: false }
+    - { from: f, to: v, positions: [initial], in_cluster: false }
+    - { from: s, to: z, positions: [initial], in_cluster: false }
   source: *bowen
   review: { status: unreviewed }
 

@@ -161,7 +161,9 @@ def derive_pairs(
     One word pair can be derived for several processes (key/tea is fronting, tea/key backing).
 
     Hand-authored pairs (`manual`, default `ref.pairs`) override a derived pair with the same
-    two words and process, in either order, and are added otherwise.
+    two words and process, in either order, and are added otherwise. An override is also
+    reachable under the derived pair's id, so a stored `derived:...` pair_set_id keeps resolving
+    when a pairs.yaml entry later replaces that pair.
     """
     word_list = list(words)
     by_word = {w.id: w for w in word_list}
@@ -169,8 +171,12 @@ def derive_pairs(
     merged: dict[tuple[frozenset[str], str | None], PairSet] = {
         (frozenset({p.word_a, p.word_b}), p.process_id): p for p in derived
     }
+    aliases: dict[str, PairSet] = {}
     for p in ref.pairs.values() if manual is None else manual:
-        merged[(frozenset({p.word_a, p.word_b}), p.process_id)] = p
+        key = (frozenset({p.word_a, p.word_b}), p.process_id)
+        if (replaced := merged.get(key)) is not None and replaced.source == "derived":
+            aliases[replaced.id] = p
+        merged[key] = p
 
     usable: list[PairSet] = []
     needs: list[PairSet] = []
@@ -183,7 +189,7 @@ def derive_pairs(
     return PairDerivation(
         pairs=tuple(usable),
         needs_picture=tuple(needs),
-        by_id={p.id: p for p in (*usable, *needs)},
+        by_id={**aliases, **{p.id: p for p in (*usable, *needs)}},
     )
 
 
@@ -264,8 +270,12 @@ def competing_sounds(
     )
     for process in processes:
         for sub in process.substitutions:
-            if sub.to is not None and expand(ref, sub.from_) & set(
-                target_sounds(ref, process_id, phoneme_id)
+            # Only consonant outputs compete: a vowel such as vocalization's schwa or /o/ in a
+            # carrier is not a competing sound.
+            if (
+                sub.to is not None
+                and ref.phonemes[sub.to].kind == "consonant"
+                and expand(ref, sub.from_) & set(target_sounds(ref, process_id, phoneme_id))
             ):
                 sounds.add(sub.to)
     if "r" in sounds:

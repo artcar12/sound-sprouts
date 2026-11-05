@@ -1,8 +1,13 @@
 """Choosing which words come next (SPEC 7 and 9).
 
-Order: words not used recently first (and among recently used, the longest ago first), then
-words in the child's interest categories, then a shuffle so sessions vary. When a round needs
-more items than there are words, the order repeats.
+Order: words not used in the last `RECENT_WINDOW` attempts come first, interest words first
+among them, then the least recently used, then a shuffle so sessions vary. Words used inside
+the window come after, the longest ago first. Use older than the window counts as fresh, so a
+dinosaur fan keeps getting dinosaur words first once every word has been used (SPEC 7). When a
+round needs more items than there are words, the order repeats.
+
+Callers pass the child's recent attempts newest first; at least `RECENT_WINDOW` of them, more
+only sharpens the least-recently-used tie-break.
 """
 
 import random
@@ -10,6 +15,9 @@ from collections.abc import Callable, Iterable, Sequence
 
 from app.engine.inputs import RecentAttempt
 from app.reference.models import Word
+
+# Attempts (across the child's targets) inside which a word counts as recently used.
+RECENT_WINDOW = 10
 
 
 def interest_rank(word: Word, interests: Iterable[str]) -> int:
@@ -34,15 +42,16 @@ def order_items[T](
     recent: Sequence[RecentAttempt],
     rng: random.Random,
 ) -> list[T]:
-    """Items ordered for use: not recent, then interests, then random."""
+    """Items ordered for use: fresh, then interests, then least recent, then random."""
     last = recency(recent)
-    big = len(recent) + 1
+    never = max(len(recent), RECENT_WINDOW) + 1  # never used: older than anything in `recent`
 
-    def key(item: T) -> tuple[int, int, float]:
-        ago = min((last.get(w, big) for w in word_ids(item)), default=big)
-        # Never used (ago == big) sorts first; otherwise the longest ago first.
-        recent_rank = 0 if ago == big else big - ago
-        return (recent_rank, 0 if in_interests(item) else 1, rng.random())
+    def key(item: T) -> tuple[int, int, int, int, float]:
+        ago = min((last.get(w, never) for w in word_ids(item)), default=never)
+        if ago < RECENT_WINDOW:
+            # Recently used: after every fresh item, the longest ago first.
+            return (1, -ago, 0, 0, rng.random())
+        return (0, 0, 0 if in_interests(item) else 1, -ago, rng.random())
 
     return sorted(items, key=key)
 

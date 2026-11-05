@@ -87,3 +87,25 @@ def test_build_rounds_follows_the_plan(ref: Reference, bank: WordBank) -> None:
     assert len(rounds) == 1
     assert rounds[0].activity_id == "minimal_pairs"
     assert len(rounds[0].items) == plan.activities[0].item_count
+
+
+def test_entries_beyond_the_attempt_goal_are_reported(ref: Reference, bank: WordBank) -> None:
+    approach = ref.approaches["traditional"]
+    child = fake_child(ref, age_months=40)  # attempt goal 20
+    targets = [spec(bank, f"t{i}", GoalPick(kind="sound", phoneme_id="k")) for i in range(21)]
+    plan = plan_session(child, approach, targets, bank)
+    assert len(plan.activities) == 20
+    assert [(s.target_id, s.activity_id) for s in plan.skipped] == [("t20", "say_it")]
+    assert "attempt goal" in plan.skipped[0].reason
+
+
+def test_empty_plan_says_why(ref: Reference, bank: WordBank) -> None:
+    approach = ref.approaches["traditional"]
+    child = fake_child(ref)
+    plan = plan_session(child, approach, [], bank)
+    assert plan.activities == ()
+    assert [(s.target_id, s.reason) for s in plan.skipped] == [(None, "no active targets")]
+    pattern = spec(bank, "t-pat", GoalPick(kind="pattern", process_id="fronting"))
+    plan = plan_session(child, approach, [pattern], bank)
+    assert plan.activities == ()
+    assert [s.target_id for s in plan.skipped] == ["t-pat"]

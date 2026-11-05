@@ -243,3 +243,40 @@ def test_competing_sounds(ref: Reference) -> None:
     assert {"k", "t", "g"} <= competing_sounds(ref, None, "k")
     assert {"r", "w", "er", "axr"} <= competing_sounds(ref, None, "r")
     assert competing_sounds(ref, "fronting", None) == {"k", "g", "ng", "t", "d", "n"}
+
+
+# --- Review round 1 ----------------------------------------------------------------------------
+
+
+def test_override_keeps_the_derived_id_resolving(ref: Reference) -> None:
+    override = PairSet.model_validate(
+        {
+            "id": "key_tea_manual",
+            "word_a": "tea",  # either order overrides
+            "word_b": "key",
+            "contrast": {"from": "t", "to": "k"},
+            "position": "initial",
+            "process_id": "fronting",
+            "source": "manual",
+        }
+    )
+    result = derive_pairs(ref, ref.words.values(), lambda w: True, manual=[override])
+    assert result.by_id[pair_id("fronting", "key", "tea")] == override
+    assert result.by_id["key_tea_manual"] == override
+    assert pair_id("fronting", "key", "tea") not in {p.id for p in result.pairs}
+
+
+def test_prevocalic_voicing_skips_clusters(ref: Reference, word: Callable[..., Word]) -> None:
+    crane = word("hw:crane", [["k", "r", "ey", "n"]])
+    grain = word("hw:grain", [["g", "r", "ey", "n"]])
+    big = word("hw:big", [["b", "ih", "g"]])
+    found = _pairs(WordBank(ref, [crane, grain, big]))
+    assert ("hw:crane", "hw:grain", "prevocalic_voicing") not in found
+    assert ("pig", "hw:big", "prevocalic_voicing") in found
+
+
+def test_vowel_outputs_do_not_compete(ref: Reference) -> None:
+    # Vocalization turns r into ax and l into ow; those vowels in a carrier don't compete.
+    assert "ax" not in competing_sounds(ref, None, "r")
+    assert "ow" not in competing_sounds(ref, None, "l")
+    assert "axr" in competing_sounds(ref, None, "r")  # vocalic r is still /r/

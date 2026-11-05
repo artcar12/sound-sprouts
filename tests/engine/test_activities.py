@@ -143,7 +143,7 @@ def test_say_it_carriers_for_r_skip_vocalic_r(bank: WordBank, child: ChildProfil
     target = TargetSpec(id="t-r", kind="sound", phoneme_id="r", level="phrase")
     ids = {c.id for c in carriers_for(ctx_for(bank, child, target), "phrase")}
     assert "more" not in ids and "one" not in ids  # r, and w (gliding)
-    assert "my" in ids
+    assert {"my", "the"} <= ids  # the schwa in "the" is not a competing sound
 
 
 def test_isolation_and_syllable_only_with_a_recorded_model(
@@ -206,6 +206,27 @@ def test_recency_beats_interest(ref: Reference, bank: WordBank) -> None:
     fan = fake_child(ref, interests=["vehicles"])
     recent = (RecentAttempt(word_id="car", activity_id="say_it"),)
     ctx = ctx_for(bank, fan, k_target("key", "car"), item_count=1, recent=recent)
+    assert get_activity("say_it").build(ctx).items[0].word_id == "key"
+
+
+def test_interests_still_lead_once_every_word_is_used(ref: Reference, bank: WordBank) -> None:
+    # Review round 1: every word was used, but longer ago than the recency window, so
+    # the interest word comes first rather than plain least-recently-used rotation.
+    from app.engine.selection import RECENT_WINDOW
+
+    fan = fake_child(ref, interests=["vehicles"])
+    filler = tuple(
+        RecentAttempt(word_id="zz-other", activity_id="say_it") for _ in range(RECENT_WINDOW)
+    )
+    used = tuple(
+        RecentAttempt(word_id=w, activity_id="say_it") for w in ("cup", "cat", "car", "key")
+    )
+    for seed in range(20):
+        ctx = ctx_for(bank, fan, k_target("key", "car", "cat", "cup"), item_count=1,
+                      recent=filler + used, seed=seed)  # fmt: skip
+        assert get_activity("say_it").build(ctx).items[0].word_id == "car"
+    # Inside the window the reviewer's example is least recently used first.
+    ctx = ctx_for(bank, fan, k_target("key", "car", "cat", "cup"), item_count=1, recent=used)
     assert get_activity("say_it").build(ctx).items[0].word_id == "key"
 
 

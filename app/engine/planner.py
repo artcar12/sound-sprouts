@@ -10,6 +10,11 @@ A target is left out (with a reason) when the approach doesn't take its kind, or
 activity can't run at its level (minimal pairs above word level, say-it isolation without a
 recorded model). The Stage 2 schedulers (TASK-12) replace this with `Scheduler.plan_session`.
 
+A plan with no activities (no active targets, or every one skipped) is valid: `activities` is
+empty and `skipped` says why for each target; with no active targets at all it holds an entry
+with `target_id=None` and reason "no active targets". The caller (TASK-4) should refuse to start
+such a session and show the reasons.
+
 `build_rounds` turns a plan into rounds for the session endpoint (TASK-4).
 """
 
@@ -121,13 +126,24 @@ def plan_session(
                 continue
             pairs.append((activity_id, target))
 
+    if not any(t.status == "active" for t in targets):
+        skipped.append(SkippedEntry(activity_id="*", target_id=None, reason="no active targets"))
+
     attempt_goal = child.settings.attempt_goal[1]
     planned: list[PlannedActivity] = []
     if pairs:
         base, extra = divmod(attempt_goal, len(pairs))
         for i, (activity_id, target) in enumerate(pairs):
             count = base + (1 if i < extra else 0)
-            if count:
+            if not count:
+                skipped.append(
+                    SkippedEntry(
+                        activity_id=activity_id,
+                        target_id=target.id,
+                        reason=f"attempt goal {attempt_goal} is used up by earlier entries",
+                    )
+                )
+            else:
                 planned.append(
                     PlannedActivity(
                         activity_id=activity_id,

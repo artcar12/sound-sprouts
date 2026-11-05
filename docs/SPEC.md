@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.7, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.8, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -486,7 +486,7 @@ erDiagram
 
 Notes:
 
-- Reference IDs (`phoneme_id`, `process_id`, `word_id`, `approach_id`, `activity_id`) are strings pointing into YAML, so they can't be database foreign keys. A startup check reports rows that point at IDs no longer in the reference data. `word_id` can also point at a household word (`hw:<id>`).
+- Reference IDs (`phoneme_id`, `process_id`, `word_id`, `approach_id`, `activity_id`) are strings pointing into YAML, so they can't be database foreign keys. A startup check reports rows that point at IDs no longer in the reference data. `word_id` can also point at a household word (`hw:<id>`), and `WORD_RECORDING.word_id` (and the `word_id` of attempts on it) at an isolation or syllable model (`model:<level>:<phoneme_id>:<label>`); the startup check accepts both forms, checking `hw:` ids against the household's words and the phoneme in `model:` ids against the reference data.
 - `Attempt.client_id` is a UUID generated on the client and unique, so a batch retried after a timeout never double-logs.
 - Every media row (`WORD_RECORDING`, uploads, attempt recordings, probes) records its owning household and is served only through the media endpoint in section 18, never from a path under `media/`.
 - `Literal` fields use SQLAlchemy `Enum(native_enum=False)` so Alembic handles them.
@@ -776,7 +776,7 @@ Both sit behind provider interfaces so implementations can change without touchi
 - **TTS, stage 1:** browser `speechSynthesis` for words, phrases and sentences, US English voice. Parents can record their own model per word (stored in `WORD_RECORDING`, scoped to the household), and recordings take priority over TTS. Audio never auto-plays: iOS Safari speaks only after a user gesture and loads voices asynchronously, so the session start tap primes `speechSynthesis` with a silent utterance and each model plays on a tap.
 - **TTS, later:** Azure Speech with SSML `<phoneme alphabet="ipa">` for isolation and syllable models; generated audio is cached in `media/` by text and voice.
 - **Recording:** `MediaRecorder` (works in iOS Safari; mp4/aac there, webm elsewhere). Stored with a retention setting per household (default: keep until deleted).
-- **Pictures:** `PictureProvider.resolve(picture_key)`. Stage 1 chains two providers: parent uploads (per household, in `media/`) then emoji. A word with neither is unpicturable and is left out of pair derivation and word lists until a parent adds a picture; the parent UI lists those words. Later options: a symbol set (Mulberry, CC BY-SA, commercial use OK; ARASAAC is non-commercial only) or AI images generated once per word and cached.
+- **Pictures:** `PictureProvider.resolve(picture_key, *, word_id=None)`. Picture keys are `emoji:<emoji>` or `upload:<media_key>`. Stage 1 chains two providers: parent uploads (per household, in `media/`) then emoji; `word_id` lets an upload replace a seed word's picture. A word with neither is unpicturable and is left out of pair derivation and word lists until a parent adds a picture; the parent UI lists those words. Later options: a symbol set (Mulberry, CC BY-SA, commercial use OK; ARASAAC is non-commercial only) or AI images generated once per word and cached.
 
 ## 18. Auth, households and privacy
 
@@ -851,3 +851,4 @@ flowchart LR
 - 1.5 (2026-11-05): Process.elimination_age_months is nullable so atypical or unsourced processes ship without an invented age; the engine treats a null age as no age-norm flag.
 - 1.6 (2026-11-05): age-norm flags: a null mastery or elimination age gives no flag; cluster-reduction example is snow/no; Substitution.in_cluster false means singletons only; vocalic r (er, axr) counts as the /r/ sound for target word selection and position detection though it carries no norm.
 - 1.7 (2026-11-05): TASK-3 engine decisions: vocalic r position rule (5.1); position and cluster definitions; `Target.in_cluster` nullable (null = either); `TargetWord.role` values and stable derived pair ids; `Target.status` values; isolation and syllable recorded models keyed `model:<level>:<phoneme_id>:<label>` in `WORD_RECORDING`.
+- 1.8 (2026-11-05): PictureProvider.resolve takes an optional word_id so an upload can replace a seed picture (upload:<media_key> keys); WORD_RECORDING.word_id may also be model:<level>:<phoneme_id>:<label> for isolation and syllable models, and the dangling-id startup check must accept hw: and model: ids.
