@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.4, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.5, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -199,7 +199,7 @@ Vowels are in `phonemes.yaml` too, because word transcriptions are lists of phon
 
 ### 5.2 Phonological processes
 
-Initial list: final consonant deletion, initial consonant deletion, velar fronting, backing, stopping, cluster reduction, gliding, weak syllable deletion, deaffrication, consonant harmony (assimilation), vocalization, prevocalic voicing, devoicing. Each has a typical age of elimination from the cited source.
+Initial list: final consonant deletion, initial consonant deletion, velar fronting, backing, stopping, cluster reduction, gliding, weak syllable deletion, deaffrication, consonant harmony (assimilation), vocalization, prevocalic voicing, devoicing. Each has a typical age of elimination from the cited source, or null with a review note when none can be sourced.
 
 ```python
 class Substitution(BaseModel):
@@ -213,7 +213,7 @@ class Process(BaseModel):
     name: str
     description: str                       # parent-friendly
     examples: list[Example]                # {target: "key", produced: "tea"}
-    elimination_age_months: int
+    elimination_age_months: int | None     # None = no sourced age (e.g. an atypical process); review.note says why
     substitutions: list[Substitution]      # drives pair derivation, error typing, log analysis
     source: str
     review: Review
@@ -842,3 +842,4 @@ flowchart LR
 - 1.2 (2026-11-05): Approach gets source and review so the SLP's review of approach defaults is recorded; age_defaults is a product setting and carries no review block.
 - 1.3 (2026-11-05): frontend toolchain needs Node 22.12+ (Vitest 5 chosen in TASK-1); section 20 updated from 20.19+.
 - 1.4 (2026-11-05): `Substitution` gets an optional `in_cluster` flag so cluster reduction's deletions (snow/so) apply only inside clusters and don't also derive singleton pairs (sun/un); version line at the top brought up to date (it still read 1.2 after 1.3).
+- 1.5 (2026-11-05): Process.elimination_age_months is nullable so atypical or unsourced processes ship without an invented age; the engine treats a null age as no age-norm flag.

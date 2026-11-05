@@ -30,9 +30,8 @@ SPEC_PROCESSES = [
     "devoicing",
 ]
 
-# Processes with no elimination age from a source we could cite: kept out of processes.yaml
-# (content/pending/processes_unsourced.yaml holds their text) and reported to the coordinator
-# rather than given an invented number. Remove from this set once sourced.
+# Processes with no elimination age from a source we could cite: they ship with a null age and
+# a review note saying why (SPEC 1.5), never an invented number.
 UNSOURCED_PROCESSES = {
     "initial_consonant_deletion",
     "backing",
@@ -75,27 +74,24 @@ def test_every_clinical_entry_is_unreviewed_and_sourced(ref: Reference) -> None:
         assert entry.source.strip(), entry.id
 
 
-@pytest.mark.parametrize(
-    "process_id",
-    [
-        pytest.param(
-            pid,
-            marks=pytest.mark.xfail(
-                strict=True, reason="no citable elimination age; reported to the coordinator"
-            ),
-        )
-        if pid in UNSOURCED_PROCESSES
-        else pid
-        for pid in SPEC_PROCESSES
-    ],
-)
-def test_spec_process_is_present_with_sourced_elimination_age(
+@pytest.mark.parametrize("process_id", SPEC_PROCESSES)
+def test_spec_process_is_present_with_sourced_age_or_noted_null(
     ref: Reference, process_id: str
 ) -> None:
     process = ref.processes[process_id]
-    assert process.elimination_age_months > 0
     assert process.examples
     assert process.source.strip()
+    if process_id in UNSOURCED_PROCESSES:
+        assert process.elimination_age_months is None
+        assert process.review.note and "No citable elimination age" in process.review.note
+    else:
+        assert process.elimination_age_months is not None
+        assert process.elimination_age_months > 0
+        assert "Bowen" in process.source
+
+
+def test_all_spec_processes_ship(ref: Reference) -> None:
+    assert set(ref.processes) == set(SPEC_PROCESSES)
 
 
 def test_no_processes_beyond_the_spec_list(ref: Reference) -> None:
@@ -192,15 +188,6 @@ def test_pairs_file_is_present(ref: Reference) -> None:
     assert len(ref.pairs) == 0  # hand-authored pairs: none yet
 
 
-def test_pending_processes_match_the_unsourced_list() -> None:
-    import yaml
-
-    pending = REPO_ROOT / "content" / "pending" / "processes_unsourced.yaml"
-    entries = yaml.safe_load(pending.read_text(encoding="utf-8"))
-    assert {e["id"] for e in entries} == UNSOURCED_PROCESSES
-    assert all("elimination_age_months" not in e for e in entries)
-
-
 def test_export_reference_prints_norms_processes_and_approaches(ref: Reference) -> None:
     import subprocess
     import sys
@@ -217,4 +204,7 @@ def test_export_reference_prints_norms_processes_and_approaches(ref: Reference) 
     assert "| th_voiceless | /θ/ |" in out
     assert "Velar fronting" in out and "Crowe, K., & McLeod, S. (2020)" in out
     assert "unreviewed" in out
-    assert "Backing" in out  # unsourced processes are listed for the SLP
+    # Unsourced processes show a blank age and their note, for the SLP to fill in.
+    backing = next(line for line in out.splitlines() if line.startswith("| Backing |"))
+    assert backing.startswith("| Backing |  |")
+    assert "No citable elimination age" in backing

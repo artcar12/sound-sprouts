@@ -1,10 +1,10 @@
 # Phonological processes (SPEC.md 5.2). Clinical data: unreviewed until the child's SLP checks it.
 #
 # elimination_age_months: the age by which the pattern is typically gone, from Bowen (2011),
-# converted from years;months. Four processes from the SPEC list have no elimination age in a
-# source we could cite (initial consonant deletion, backing, deaffrication, vocalization). They
-# are NOT here, because an age is required and is never invented; their text waits in
-# content/pending/processes_unsourced.yaml (not loaded) until a source is agreed.
+# converted from years;months. Four processes have no elimination age in a source we could cite
+# (initial consonant deletion, backing, deaffrication, vocalization): they ship with
+# elimination_age_months: null and a review note saying why (SPEC 1.5), never an invented age.
+# The engine treats a null age as no age-norm flag.
 #
 # substitutions drive pair derivation (SPEC 5.5): `from` is a phoneme id or a place/manner class,
 # `to: null` is a deletion, `positions` limits where it applies (omitted = anywhere), and
@@ -178,3 +178,80 @@
     - { from: z, to: s, positions: [final] }
   source: *bowen
   review: { status: unreviewed }
+
+# --- No citable elimination age (null, with a review note) ---
+
+- id: initial_consonant_deletion
+  name: Initial consonant deletion
+  description: >-
+    Leaving off the first sound of a word, so "hat" sounds like "at" and "sun" like "un".
+  examples:
+    - { target: hat, produced: at }
+    - { target: sun, produced: un }
+  elimination_age_months: null   # no sourced age; see review.note
+  substitutions:
+    - { from: stop, to: null, positions: [initial] }
+    - { from: fricative, to: null, positions: [initial] }
+    - { from: affricate, to: null, positions: [initial] }
+    - { from: nasal, to: null, positions: [initial] }
+    - { from: liquid, to: null, positions: [initial] }
+    - { from: glide, to: null, positions: [initial] }
+  source: &no_age_source "No citable source found for an elimination age; process listed in SPEC 5.2"
+  review:
+    status: unreviewed
+    note: >-
+      No citable elimination age was found. Usually described as atypical (not part of typical development), so there may be no normative age at all.
+
+- id: backing
+  name: Backing
+  description: >-
+    Saying front sounds (t, d) at the back of the mouth (k, g), so "tea" sounds like "key" and
+    "door" like "gore".
+  examples:
+    - { target: tea, produced: key }
+    - { target: door, produced: gore }
+  elimination_age_months: null   # no sourced age; see review.note
+  substitutions:
+    - { from: t, to: k }
+    - { from: d, to: g }
+  source: *no_age_source
+  review:
+    status: unreviewed
+    note: >-
+      No citable elimination age was found. Usually described as atypical (not part of typical development), so there may be no normative age at all.
+
+- id: deaffrication
+  name: Deaffrication
+  description: >-
+    Saying "sh" for "ch" (and the "zh" sound for "j"), so "chair" sounds like "share" and
+    "watch" like "wash".
+  examples:
+    - { target: chair, produced: share }
+    - { target: watch, produced: wash }
+  elimination_age_months: null   # no sourced age; see review.note
+  substitutions:
+    - { from: ch, to: sh }
+    - { from: jh, to: zh }
+  source: *no_age_source
+  review:
+    status: unreviewed
+    note: >-
+      No citable elimination age was found.
+
+- id: vocalization
+  name: Vocalization
+  description: >-
+    Saying a vowel for "l" or "r" after a vowel, so "bottle" sounds like "botto" and "car" like
+    "cah".
+  examples:
+    - { target: bottle, produced: botto }
+    - { target: car, produced: cah }
+  elimination_age_months: null   # no sourced age; see review.note
+  substitutions:
+    - { from: l, to: ow, positions: [final] }
+    - { from: r, to: ax, positions: [final] }
+  source: *no_age_source
+  review:
+    status: unreviewed
+    note: >-
+      No citable elimination age was found.

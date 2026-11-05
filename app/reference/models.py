@@ -93,10 +93,20 @@ class Process(_Frozen):
     name: NonEmptyStr
     description: NonEmptyStr
     examples: tuple[Example, ...] = Field(min_length=1)
-    elimination_age_months: PositiveInt
+    # None = no sourced age (e.g. an atypical process); review.note must say why (SPEC 1.5).
+    # The engine treats a null age as no age-norm flag.
+    elimination_age_months: PositiveInt | None
     substitutions: tuple[Substitution, ...]
     source: NonEmptyStr
     review: Review
+
+    @model_validator(mode="after")
+    def _null_age_needs_note(self) -> "Process":
+        if self.elimination_age_months is None and not self.review.note:
+            raise ValueError(
+                "elimination_age_months is null: say why in review.note (never invent an age)"
+            )
+        return self
 
 
 class SchedulerRef(_Frozen):

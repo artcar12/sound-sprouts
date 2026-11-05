@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:28'
-updated_date: '2026-11-05 20:09'
+updated_date: '2026-11-05 20:12'
 labels: []
 milestone: m-0
 dependencies:
@@ -20,18 +20,18 @@ ordinal: 2000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 The app is content-driven: what gets practiced comes from clinical reference YAML in content/, validated at startup. Implements SPEC.md section 5 (Review block, 5.1 phonemes and norms, 5.2 processes, 5.3 approaches, 5.4 word bank and carriers, 5.5 pairs.yaml, 5.6 age defaults) and the section 20 export-reference target.
 
-Clinical honesty rules: every clinical entry (phonemes, processes, approaches) ships with review.status: unreviewed and cites its source; no invented norm or elimination ages. Only Phoneme.mastery_age_months is nullable: a phoneme mastery age that cannot be sourced is left null with a note. Process.elimination_age_months is required, so every process elimination age must be sourced; if one cannot be, report it to the coordinator instead of inventing a value. age_defaults is a product setting and carries no review block. The child's SLP reviews this data later (open item). Vowels go in phonemes.yaml so every word transcription resolves, but carry no norms. Word transcriptions come from CMUdict (BSD, US English) and are hand-checked.
+Clinical honesty rules: every clinical entry (phonemes, processes, approaches) ships with review.status: unreviewed and cites its source; no invented norm or elimination ages. Phoneme.mastery_age_months and Process.elimination_age_months are the only nullable norm values: an age that cannot be sourced (for a process, e.g. one usually described as atypical) is left null with a review note saying why, never invented (SPEC 1.5). age_defaults is a product setting and carries no review block. The child's SLP reviews this data later (open item). Vowels go in phonemes.yaml so every word transcription resolves, but carry no norms. Word transcriptions come from CMUdict (BSD, US English) and are hand-checked.
 
 Activity and scheduler ids: the activity registry is built in TASK-3 and listening plus the scheduler decision logic are Stage 2 (TASK-11, TASK-12). So this task checks approach activity ids and scheduler ids against fixed known-id lists (activities say_it, minimal_pairs, listening; schedulers accuracy, time_based) and defines the Config models for accuracy and time_based so scheduler config validates now. The registry-based check is TASK-3's.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Pydantic models for Review, Phoneme, Substitution, Process, Approach, Word, PairSet, carrier templates and age-default bands match SPEC.md section 5 (version 1.2); Phoneme, Process and Approach each carry source and a Review block; age-default bands carry no review block
+- [x] #1 Pydantic models for Review, Phoneme, Substitution, Process, Approach, Word, PairSet, carrier templates and age-default bands match SPEC.md section 5 (version 1.5); Phoneme, Process and Approach each carry source and a Review block; age-default bands carry no review block
 - [x] #2 YAML loader validates every file in content/ and runs cross-file checks: every phoneme id in word transcriptions, substitutions, pairs and processes resolves; approach activity ids are in the fixed known-activity list (say_it, minimal_pairs, listening) and scheduler ids in the fixed known-scheduler list (accuracy, time_based); each approach's scheduler config validates against the Config model for accuracy or time_based defined in this task (decision logic stays in TASK-12). Any invalid file or broken reference fails startup loudly with a message naming the file and entry
 - [x] #3 Reference cross-check tests (SPEC.md section 20) cover the shipped content and at least one broken-fixture case per check
 - [x] #4 phonemes.yaml covers US English consonants with Shriberg Early/Middle/Late 8 groupings and Crowe & McLeod 2020 mastery ages, plus vowels with no norms; every entry cites its source and is review.status: unreviewed; a mastery age that cannot be sourced is null with a note, never invented
-- [x] #5 processes.yaml covers the 13 processes in section 5.2 with parent-friendly descriptions, examples, substitutions (classes like velar allowed) and an elimination age sourced for every process (any process that cannot be sourced is reported to the coordinator, not invented); all review.status: unreviewed
+- [x] #5 processes.yaml covers the 13 processes in section 5.2 with parent-friendly descriptions, examples, substitutions (classes like velar allowed) and an elimination age sourced per entry; a process whose elimination age cannot be sourced (e.g. an atypical process) ships with elimination_age_months: null and a review note saying why, never an invented value; all review.status: unreviewed
 - [x] #6 approaches.yaml contains traditional, minimal_pairs and cycles with the activities, session templates, target kinds and scheduler configs from section 5.3, each with a source and review.status: unreviewed
 - [x] #7 carriers.yaml provides phrase and sentence templates; age_defaults.yaml matches section 5.6
 - [x] #8 Word bank under content/words/*.yaml has 150 to 300 picturable early-vocabulary words grouped by category, each with syllabified IPA from CMUdict (hand-checked), an emoji picture_key and source: seed; pairs.yaml exists for hand-authored pairs
@@ -48,6 +48,8 @@ Activity and scheduler ids: the activity registry is built in TASK-3 and listeni
 5. Seed content: phonemes (24 consonants + 17 vowels), processes (9 sourced; 4 unsourced in content/pending, not loaded, xfail tests), approaches, carriers, age_defaults, words (254 in 11 files), empty pairs.yaml.
 6. scripts/export_reference.py + make export-reference.
 7. make test green, SPEC 1.4 for Substitution.in_cluster, commit with task file.
+
+8. Follow-up (coordinator decision, SPEC 1.5): elimination_age_months nullable with a required review note; the 4 unsourced processes move into processes.yaml with null ages, content/pending removed, xfail tests become passing tests, export shows blank ages with notes.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -74,10 +76,12 @@ Decisions the spec did not settle:
 - pyyaml==6.0.3 added (already in the lock via uvicorn[standard]).
 
 Validation: make test (ruff, 61 pytest passed + 4 xfailed, tsc, vitest); make types-check clean; make export-reference prints the tables; uvicorn starts on shipped content (/api/health ok) and exits with 'content/words/animals.yaml: id cat: unknown phoneme id(s) in ipa: zz_fake' on a broken copy.
+
+Coordinator decision (follow-up commit, SPEC 1.5): Process.elimination_age_months is nullable, same rule as phoneme norms: cite per entry, or null with a review note saying why, never invented. Initial consonant deletion, backing, deaffrication and vocalization moved from content/pending (now deleted) into processes.yaml with elimination_age_months: null; their review notes say no citable elimination age was found, and for ICD and backing that they are usually described as atypical. Their source field reads 'No citable source found for an elimination age; process listed in SPEC 5.2' since source is required. The model rejects a null age without a review note (broken-fixture test); a missing field still fails (null must be explicit). The four xfail tests now pass; all 13 SPEC 5.2 processes ship. make export-reference shows those rows last with a blank age and the note visible. This supersedes the earlier note about content/pending and xfail tests. SPEC 5.2 prose also updated to say 'or null with a review note'. AC1 now says version 1.5, AC5 text and the description updated to match.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Reference data layer and seed content. app/reference has the section 5 models, scheduler Config models and a loader that validates content/ and runs the cross-file checks, wired into create_app so bad content stops startup with file and entry named. Seed: 24 consonants (Crowe & McLeod 2020 ages, Shriberg 1993 groups) + 17 vowels, 9 sourced processes (Bowen 2011), 3 approaches, 18 carriers, age defaults, 254 words, empty pairs.yaml. make export-reference prints the SLP table. AC5 caveat: initial consonant deletion, backing, deaffrication and vocalization had no citable elimination age; they are held out in content/pending with xfail tests and reported to the coordinator. Verified with make test, types-check, export-reference and a real uvicorn start on good and broken content.
+Reference data layer and seed content. app/reference has the section 5 models, scheduler Config models and a loader that validates content/ and runs the cross-file checks, wired into create_app so bad content stops startup with file and entry named. Seed: 24 consonants (Crowe & McLeod 2020 ages, Shriberg 1993 groups) + 17 vowels, all 13 processes (9 with Bowen 2011 ages, 4 with a null age and a note per SPEC 1.5), 3 approaches, 18 carriers, age defaults, 254 words, empty pairs.yaml. make export-reference prints the SLP table with null ages blank. Verified with make test (67 passed), types-check, export-reference and a real uvicorn start on good and broken content.
 <!-- SECTION:FINAL_SUMMARY:END -->

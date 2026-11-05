@@ -52,6 +52,16 @@ def test_minimal_fixture_loads(content: Path) -> None:
     assert ref.approaches["fake_cycles"].scheduler.id == "time_based"
 
 
+def test_null_elimination_age_with_a_note_loads(content: Path) -> None:
+    def change(entries: Entries) -> None:
+        entry = by_id(entries, "fake_fronting")
+        entry["elimination_age_months"] = None
+        entry["review"] = {"status": "unreviewed", "note": "fake fixture: no sourced age"}
+
+    edit(content, "processes.yaml", change)
+    assert load_reference(content).processes["fake_fronting"].elimination_age_months is None
+
+
 def _set(entry_id: str, field: str, value: Any) -> Callable[[Entries], None]:
     def change(entries: Entries) -> None:
         by_id(entries, entry_id)[field] = value
@@ -184,6 +194,12 @@ BROKEN_CASES: list[tuple[str, str, Callable[[Entries], None], list[str]]] = [
         "processes.yaml",
         _drop("fake_fronting", "elimination_age_months"),
         ["processes.yaml", "fake_fronting", "elimination_age_months"],
+    ),
+    (
+        "null elimination age without a review note",
+        "processes.yaml",
+        _set("fake_fronting", "elimination_age_months", None),
+        ["processes.yaml", "fake_fronting", "elimination_age_months", "note"],
     ),
     (
         "null mastery age without a review note",

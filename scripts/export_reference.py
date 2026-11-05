@@ -11,16 +11,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import yaml
-
 from app.config import REPO_ROOT
 from app.reference import Reference, load_reference
-from app.reference.models import Review, Substitution
+from app.reference.models import Process, Review, Substitution
 
 
-def months(value: int | None) -> str:
+def months(value: int | None, blank: str = "none") -> str:
     if value is None:
-        return "none"
+        return blank
     return f"{value // 12};{value % 12} ({value} mo)"
 
 
@@ -53,8 +51,7 @@ def table(headers: list[str], rows: list[list[object]]) -> list[str]:
     return out
 
 
-def render(ref: Reference, pending: list[dict] | None = None) -> str:
-    pending = pending or []
+def render(ref: Reference) -> str:
     sources = Sources()
     lines = [
         "# Sound Sprouts reference data for SLP review",
@@ -90,24 +87,16 @@ def render(ref: Reference, pending: list[dict] | None = None) -> str:
         [
             [
                 pr.name,
-                months(pr.elimination_age_months),
+                months(pr.elimination_age_months, blank=""),
                 "; ".join(f"{e.target} -> {e.produced}" for e in pr.examples),
                 "; ".join(_substitution(s) for s in pr.substitutions) or "(syllable level)",
                 sources.ref(pr.source),
                 review_cell(pr.review),
                 pr.review.note or "",
             ]
-            for pr in sorted(ref.processes.values(), key=lambda pr: pr.elimination_age_months)
+            for pr in sorted(ref.processes.values(), key=_age_order)
         ],
     )
-    if pending:
-        lines += [
-            "",
-            "Not in the app yet, because no elimination age could be cited (please give an age "
-            "and source, or say the pattern is atypical at any age): "
-            + "; ".join(f"{e['name']} (e.g. {_examples(e)})" for e in pending)
-            + ".",
-        ]
     lines += ["", "## Treatment approaches and defaults", ""]
     lines += table(
         ["Approach", "Activities", "Session", "Target kinds", "Scheduler", "Defaults", "Source",
@@ -125,6 +114,12 @@ def render(ref: Reference, pending: list[dict] | None = None) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _age_order(pr: Process) -> tuple[bool, int, str]:
+    # Sourced ages first, youngest first; null ages last for the SLP to fill in.
+    age = pr.elimination_age_months
+    return (age is None, age or 0, pr.id)
+
+
 def _substitution(s: Substitution) -> str:
     text = f"{s.from_} -> {s.to or 'deleted'}"
     qualifiers = list(s.positions or [])
@@ -133,17 +128,9 @@ def _substitution(s: Substitution) -> str:
     return f"{text} ({', '.join(qualifiers)})" if qualifiers else text
 
 
-def _examples(entry: dict) -> str:
-    return ", ".join(f"{e['target']} -> {e['produced']}" for e in entry.get("examples", []))
-
-
 def main() -> None:
     content_dir = Path(os.environ.get("CONTENT_DIR") or REPO_ROOT / "content")
-    pending_file = content_dir / "pending" / "processes_unsourced.yaml"
-    pending = (
-        yaml.safe_load(pending_file.read_text(encoding="utf-8")) if pending_file.is_file() else []
-    )
-    sys.stdout.write(render(load_reference(content_dir), pending or []))
+    sys.stdout.write(render(load_reference(content_dir)))
 
 
 if __name__ == "__main__":
