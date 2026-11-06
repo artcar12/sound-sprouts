@@ -1,0 +1,28 @@
+# Continuous SQLite replication to Linode Object Storage (SPEC 19). Runs as the service user,
+# which owns the database; the Debian package's own litestream.service (root, /etc/litestream.yml)
+# is masked by deploy/install.sh. Credentials come from backup.env through ${...} expansion in
+# the config, so they never appear on a command line.
+[Unit]
+Description=Sound Sprouts Litestream replication
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=sound-sprouts
+Group=sound-sprouts
+EnvironmentFile=/etc/sound-sprouts/backup.env
+ExecStart=/usr/bin/litestream replicate -config /etc/sound-sprouts/litestream.yml
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/sound-sprouts
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

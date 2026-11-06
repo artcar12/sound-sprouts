@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.14, 2026-11-06. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.15, 2026-11-06. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -868,14 +868,17 @@ flowchart LR
     USERS["Users"] --> CFL["Cloudflare<br/>(proxied DNS, Full strict TLS)"] --> CAD["Caddy :443"] --> UV["uvicorn"]
 ```
 
-- **VM:** small Linode, Ubuntu LTS. uvicorn runs under systemd, behind Caddy.
-- **Backups:** Litestream replicates SQLite continuously to Linode Object Storage; media is synced nightly with rclone. A restore from Object Storage to a fresh VM is tested in stage 1, before daily use starts, and again before inviting anyone else.
-- **Secrets:** `.env` on the server, readable only by the service user. GitHub Actions holds only the deploy SSH key.
+- **VM:** small Linode, Ubuntu 24.04 LTS (its Python is the 3.12 the app pins). uvicorn runs under systemd on loopback, behind Caddy. The `deploy` user owns the code (`/opt/sound-sprouts/releases/<id>`, `current` symlink) and may only start the migration unit and restart the app; the `sound-sprouts` service user owns the data (`/var/lib/sound-sprouts`) and runs the app and the backups.
+- **TLS:** Cloudflare proxies the hostname with SSL mode Full (strict); Caddy serves a Cloudflare Origin CA certificate and requires Cloudflare's client certificate (Authenticated Origin Pulls), so the origin answers only Cloudflare. No ACME on the VM; the firewall allows 22 and 443.
+- **Serving:** the app, not Caddy, owns status codes and cache headers: unknown `/api` paths (bare `/api` included) are JSON 404s, hashed `/assets/*` are cached for a year as immutable, a missing asset or file-like path is a 404 rather than the SPA index, and `index.html` is `no-cache`.
+- **Deploy:** after CI passes on `main`, the deploy job rsyncs the runtime files into a new release directory, then `uv sync`, `alembic upgrade head` and `systemctl restart sound-sprouts`, with a health check and rollback to the previous release on failure. Migrations must stay compatible with the previous release for one deploy.
+- **Backups:** Litestream replicates SQLite continuously to Linode Object Storage (the app runs SQLite in WAL mode with a busy timeout, which Litestream needs); media is synced nightly with rclone, keeping locally deleted files under a dated prefix. A restore from Object Storage to a fresh VM is tested in stage 1, before daily use starts, and again before inviting anyone else; `docs/DEPLOY.md` holds the procedure and the log of restore tests.
+- **Secrets:** `.env` on the server, readable only by the service user; the backup credentials sit in a separate file of the same kind that only the backup jobs load. GitHub Actions holds only the deploy SSH key; host and host key are plain variables. Third-party actions are pinned by commit SHA, and server binaries by version and sha256, under the same two-week rule as the dependencies.
 
 ## 20. Development workflow
 
 - **Python:** `uv` for environments and the lockfile, `ruff` for lint and format, `pytest`.
-- **Frontend:** Vite, React, TypeScript (strict), Vitest. Needs Node 22.12+ (Vitest 5); on this machine the default Node is 18, so frontend commands put a newer Node on `PATH` per command.
+- **Frontend:** Vite, React, TypeScript (strict), Vitest. Needs Node 22.12+ (Vitest 5); on this machine the default Node is 18, so frontend commands put a newer Node on `PATH` per command. npm has no `exclude-newer`, so frontend dependencies are added or refreshed with `npm install --before=<date at least two weeks back>` (`docs/DEPLOY.md`, Dependency updates).
 - **Dev loop:** `make dev` runs uvicorn with reload and the Vite dev server, which proxies `/api` to uvicorn.
 - **API types:** `make types` regenerates `web/src/api/schema.d.ts` from `/openapi.json`; CI fails if it's out of date.
 - **Reference data:** `make export-reference` produces a printable table of norms and processes with sources and review status, for the SLP to mark up.
@@ -917,3 +920,4 @@ flowchart LR
 - 1.12 (2026-11-05): TASK-5 review: the two-week supply-chain rule covers transitive dependencies (`[tool.uv] exclude-newer`); `LLM_TIMEOUT`; `GOAL.proposal.notes` for merged duplicates and moved levels; regenerate re-checks the old draft before archiving it; LLM prompt/reply logging goes to stderr; eval keys carry the cluster limit, with level and extra-unmapped columns; the redactor covers more date forms, the child's own DOB renderings, unseparated phone numbers, and name variants (hyphens, apostrophes, accents).
 - 1.13 (2026-11-06): TASK-7 review: minimal-pairs pictures are a tappable shortcut beside the three-button bar (9.1); a session that reaches its goal on a mismatch ends after the mismatch picture; unsent attempts live in localStorage and are delivered on app start after login (10).
 - 1.14 (2026-11-06): TASK-7 review round 2: replaces 1.13's tappable minimal-pairs pictures; the pictures are not buttons and the mismatch is scored through Not yet's "Heard tea" option (9.1). A reload keeps its tab's lease on unsent attempts, so they are sent at once (10).
+- 1.15 (2026-11-06): TASK-8 deploy: section 19 spells out the server layout (deploy and service users, release directories), TLS through a Cloudflare Origin CA certificate with Authenticated Origin Pulls, the app owning 404s and cache headers for the SPA and assets, the deploy job's health check and rollback, SQLite WAL mode for Litestream, a separate backup credentials file, and SHA-pinned actions; section 20 records how npm dependencies follow the two-week rule.

@@ -1,0 +1,323 @@
+# Deploy and operations runbook
+
+How Sound Sprouts runs in production (SPEC.md section 19): first install, routine deploys,
+secrets, backups and how to verify them, and the restore procedure with the record of the
+restore tests. Everything here is versioned in `deploy/` and `.github/workflows/ci.yml`.
+
+## Layout
+
+```
+Users -> Cloudflare (proxied DNS, SSL Full (strict), Authenticated Origin Pulls)
+      -> Caddy :443 (Cloudflare Origin CA cert, requires Cloudflare's client cert)
+      -> uvicorn 127.0.0.1:8000 (systemd: sound-sprouts.service)
+SQLite  -> Litestream (sound-sprouts-litestream.service) -> Linode Object Storage  litestream/
+media/  -> rclone nightly (sound-sprouts-media-backup.timer) -> Linode Object Storage  media/
+```
+
+The VM is Ubuntu 24.04 LTS on x86_64. 24.04 because its `python3` is 3.12, which the app
+pins (`requires-python = ">=3.12,<3.13"`); the server never downloads an interpreter.
+
+| On the server | What | Owner, mode | Comes from |
+|---|---|---|---|
+| `/opt/sound-sprouts/releases/<id>/` | one uploaded release, with its own `.venv` | deploy, 755 | `deploy/push.sh` (rsync) |
+| `/opt/sound-sprouts/current` | symlink to the live release | deploy | `deploy/release.sh` |
+| `/var/lib/sound-sprouts/sound-sprouts.db` | the SQLite database (WAL mode) | sound-sprouts, 750 dir | alembic, the app |
+| `/var/lib/sound-sprouts/media/` | uploads and recordings | sound-sprouts | the app |
+| `/etc/sound-sprouts/.env` | app secrets and settings | sound-sprouts, 600 | `deploy/env.example`, then edited by hand |
+| `/etc/sound-sprouts/backup.env` | Object Storage bucket and key | sound-sprouts, 600 | `deploy/backup.env.example`, then edited by hand |
+| `/etc/sound-sprouts/litestream.yml` | Litestream config | root, 644 | `deploy/litestream.yml` |
+| `/etc/caddy/Caddyfile` | Caddy config | root, 644 | `deploy/caddy/Caddyfile` (hostname filled in) |
+| `/etc/caddy/certs/` | origin cert and key, Cloudflare's origin-pull CA | root:caddy, 640 | Cloudflare dashboard |
+| `/etc/systemd/system/sound-sprouts*` | units | root | `deploy/systemd/` |
+| `/etc/sudoers.d/sound-sprouts-deploy` | deploy may start the migration unit and restart the app, nothing else | root, 440 | `deploy/sudoers` |
+| `/usr/local/lib/sound-sprouts/media-backup.sh` | the rclone job | root, 755 | `deploy/media-backup.sh` |
+| `/usr/local/sbin/sound-sprouts-{run,restore,backup-check}` | admin helpers | root, 755 | `deploy/*.sh` |
+
+Two users: `sound-sprouts` (system user, no login) owns the data and runs the app, Litestream
+and rclone; `deploy` is the SSH login GitHub Actions uses, owns the code and can do nothing
+else as root. Files that root or the backup units execute are root-owned copies, never files in
+the deploy user's release tree. `install.sh` must be re-run (as root) to change any of them; a
+deploy only changes the release tree.
+
+### What serves what
+
+The app owns every response's status and `Cache-Control`, so the behaviour is the same behind
+Caddy, through Cloudflare, or on a bare uvicorn in development:
+
+- `/api/*`, including a bare `/api` and unknown API paths: the app, JSON. Unknown paths are a
+  JSON 404, never the SPA.
+- `/api/media/{key}`: the app checks household membership; `Cache-Control: private`, so
+  Cloudflare never caches it. Nothing under `media/` is served any other way.
+- `/assets/*` (Vite's hashed bundle): `Cache-Control: public, max-age=31536000, immutable`.
+  A missing asset is a 404, not `index.html`: after a deploy, an old tab asking for the previous
+  bundle gets a clean error instead of HTML under a `.js` URL that Cloudflare would cache.
+- Any other path with a file extension (`/favicon.ico`, `/robots.txt`): the file from `web/dist`
+  if it exists (`no-cache`), else 404.
+- Everything else (SPA routes such as `/parent/children/3`, which never contain a dot):
+  `index.html` with `Cache-Control: no-cache`, so a deploy is picked up on the next load.
+- A path containing a NUL byte: 404.
+
+Caddy only terminates TLS (Cloudflare Origin CA certificate, client certificate required),
+compresses, adds a few security headers (HSTS, nosniff, frame and referrer policy) and proxies
+to `127.0.0.1:8000`. Cloudflare caches `.js` and `.css` by extension and honours the
+immutable header; it does not cache HTML or extensionless paths by default, which is what we
+want, so no Cache Rules are needed.
+
+## Accounts and access (what the owner provides)
+
+Done by the owner in their own accounts; nothing here is created by scripts.
+
+1. **Linode VM:** Ubuntu 24.04 LTS, Shared CPU Nanode or 2 GB, in the region of the bucket.
+   Root login with the owner's SSH key. Optional: a Linode Cloud Firewall allowing only 22 and
+   443 inbound (ufw on the VM does the same).
+2. **Linode Object Storage:** one bucket (for example `sound-sprouts-backups`) and an access key
+   limited to that bucket with read/write. A second key limited to the bucket with read-only is
+   useful for restore drills. Optional: turn on bucket versioning for a second layer under
+   Litestream's own retention.
+3. **Cloudflare**, in the zone that holds the hostname:
+   - DNS: an `A` record (and `AAAA` if the VM has IPv6) for the hostname, pointing at the VM,
+     **Proxied**.
+   - SSL/TLS > Overview: encryption mode **Full (strict)**.
+   - SSL/TLS > Edge Certificates: Always Use HTTPS on, minimum TLS 1.2.
+   - SSL/TLS > Origin Server > Create Certificate: RSA, hostnames `<hostname>` and
+     `*.<zone>` (the wildcard lets a restore drill use a temporary name), 15 years. Save the
+     certificate as `origin.pem` and the private key as `origin.key`.
+   - SSL/TLS > Origin Server: **Authenticated Origin Pulls** on (zone-level). Download
+     Cloudflare's origin-pull CA certificate from the Cloudflare docs page "Authenticated Origin
+     Pulls, zone-level" and save it as `cloudflare-origin-pull-ca.pem`. With this on, Caddy
+     refuses any connection that is not from Cloudflare, so the VM's IP cannot be used to skip
+     Cloudflare. Turn it on **before** Caddy starts with the shipped Caddyfile, or every request
+     fails the handshake.
+4. **GitHub:** a private repository with this code as its remote, then (Settings):
+   - Environments > New environment `production`; deployment branches: `main` only.
+     Environment secret **`DEPLOY_SSH_KEY`**: the private half of the deploy key. This is the
+     only secret Actions holds.
+   - Secrets and variables > Actions > Variables (repository level, not secret):
+     `DEPLOY_HOST` (the VM's IP address: SSH does not go through the Cloudflare proxy),
+     `DEPLOY_KNOWN_HOSTS` (the VM's host key line, see below), optionally `DEPLOY_USER`
+     (defaults to `deploy`). The deploy job is skipped while `DEPLOY_HOST` is unset, so CI stays
+     green before the server exists.
+
+## First install
+
+From a laptop with this repo, as the owner:
+
+```bash
+# 1. Deploy key: generated locally, public half to the server, private half to GitHub only.
+ssh-keygen -t ed25519 -N "" -C "sound-sprouts gha deploy" -f /tmp/sprouts_deploy
+# 2. Copy the deploy folder and the Cloudflare files to the VM.
+rsync -a deploy/ root@<vm-ip>:/root/sound-sprouts-deploy/
+scp origin.pem origin.key cloudflare-origin-pull-ca.pem /tmp/sprouts_deploy.pub root@<vm-ip>:/root/
+ssh root@<vm-ip>
+```
+
+On the VM, as root:
+
+```bash
+install -d -m 750 /etc/caddy/certs
+mv /root/origin.pem /root/origin.key /root/cloudflare-origin-pull-ca.pem /etc/caddy/certs/
+/root/sound-sprouts-deploy/install.sh --hostname <hostname> --deploy-key "$(cat /root/sprouts_deploy.pub)"
+sudo -u sound-sprouts nano /etc/sound-sprouts/.env         # LLM_MODEL, LLM_API_KEY
+sudo -u sound-sprouts nano /etc/sound-sprouts/backup.env   # bucket, endpoint, region, key
+```
+
+`install.sh` installs the pinned Caddy, Litestream, rclone and uv (sha256-checked), creates the
+users, directories, units, sudoers rule and firewall (22 and 443 only), writes the env files
+from the templates if they do not exist, and starts Caddy once the three certificate files are
+present. It does not start the app (no code yet) or the backups.
+
+Back on the laptop:
+
+```bash
+ssh-keyscan -t ed25519 <vm-ip>      # compare with the fingerprint on the VM: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+Put that line in the `DEPLOY_KNOWN_HOSTS` variable, the contents of `/tmp/sprouts_deploy` in
+the `DEPLOY_SSH_KEY` secret, the IP in `DEPLOY_HOST`, then delete `/tmp/sprouts_deploy*`. Push
+`main`: CI runs, then the deploy job uploads the release, runs `alembic upgrade head` (this
+creates the database on the first deploy) and starts the app.
+
+Then on the VM:
+
+```bash
+# The household and login (SPEC 18); the password is prompted for.
+sudo sound-sprouts-run .venv/bin/python scripts/seed.py --household "<name>" --email <email>
+# Backups, production only, once the database exists.
+systemctl enable --now sound-sprouts-litestream.service sound-sprouts-media-backup.timer
+systemctl start sound-sprouts-media-backup.service   # first media sync now rather than tonight
+```
+
+Check: `https://<hostname>` shows the login page; `curl -sk https://<vm-ip>/` fails the TLS
+handshake (no Cloudflare client certificate); `sudo sound-sprouts-backup-check` passes.
+
+Server hardening worth doing once by hand (not scripted, to avoid locking anyone out): in
+`/etc/ssh/sshd_config.d/`, `PasswordAuthentication no` and `PermitRootLogin prohibit-password`.
+Ubuntu's unattended-upgrades applies security updates; the pinned Caddy, Litestream and rclone
+are held and upgraded by editing `install.sh` (below).
+
+## Routine deploy
+
+Push to `main`. The `ci` job lints, tests, checks the OpenAPI types and builds `web/dist`; the
+`deploy` job (`needs: ci`) then runs `deploy/push.sh`:
+
+1. rsync the runtime files (`deploy/rsync-filter`: `app/`, `content/`, `migrations/`,
+   `scripts/`, `deploy/`, `web/dist/`, `alembic.ini`, `pyproject.toml`, `uv.lock`) into a new
+   `/opt/sound-sprouts/releases/<UTC time>-<commit>/`;
+2. over SSH, `deploy/release.sh` in that release: `uv sync --locked --no-dev` into the
+   release's `.venv`, switch `current` to it, `sudo systemctl start sound-sprouts-migrate`
+   (`alembic upgrade head` as the service user), `sudo systemctl restart sound-sprouts`, and
+   wait up to 30 s for `/api/health`.
+
+If the migration or the health check fails, `current` goes back to the previous release and the
+app is restarted on it; the job fails. A migration that already ran is not undone, so a
+migration must keep working with the previous release's code (add columns as nullable or with
+a default; drop things one release later). The last five releases are kept.
+
+Manual deploy or redeploy, from a laptop whose key is in the deploy user's `authorized_keys`:
+
+```bash
+make build
+deploy/push.sh deploy@<vm-ip>
+```
+
+Manual rollback to an older release still on the server (does not undo migrations):
+
+```bash
+ssh deploy@<vm-ip> 'ls -1t /opt/sound-sprouts/releases'
+ssh deploy@<vm-ip> /opt/sound-sprouts/releases/<id>/deploy/release.sh <id>
+```
+
+Logs: `journalctl -u sound-sprouts -f`, `-u sound-sprouts-migrate`, `-u caddy`,
+`-u sound-sprouts-litestream`, `-u sound-sprouts-media-backup`. LLM prompts and replies are
+logged redacted to the app's journal (SPEC 16).
+
+## Secrets
+
+| Secret | Where it lives | Who can read it |
+|---|---|---|
+| `LLM_API_KEY` and app settings | `/etc/sound-sprouts/.env` | the service user (and root) |
+| Object Storage access key | `/etc/sound-sprouts/backup.env` | the service user (and root); loaded only by the Litestream, media-backup, restore and check units, not by the app |
+| Cloudflare origin key | `/etc/caddy/certs/origin.key` | root and the caddy group |
+| Deploy SSH key (private) | GitHub environment `production`, secret `DEPLOY_SSH_KEY` | the deploy job |
+
+Nothing secret is in the repo: `deploy/env.example` and `deploy/backup.env.example` are
+templates with empty values, the Litestream config expands `${BACKUP_*}` from the environment,
+and rclone's remote is built from environment variables inside `media-backup.sh`, so keys never
+appear on a command line or in `ps`. Keep a copy of both env files in the owner's password
+manager: a restore onto a fresh VM needs them.
+
+The app and the backup jobs run as the same user, so code running in the app could read
+`backup.env`. Keeping the files apart stops accidental exposure (an environment dump, a library
+logging its environment), not a compromised app. Use a bucket-limited key so a leak exposes
+only the backups.
+
+Rotation: edit the file (`sudo -u sound-sprouts nano ...`), then `systemctl restart` the units
+that use it. For the deploy key, add the new public key with
+`install.sh --deploy-key`, update the GitHub secret, then remove the old line from
+`/home/deploy/.ssh/authorized_keys`.
+
+## Backups
+
+- **Database:** Litestream streams every committed transaction to
+  `s3://<bucket>/litestream/sound-sprouts.db` within about a second, and takes a full snapshot
+  daily, kept 14 days (`deploy/litestream.yml`). Point-in-time restore reaches back to the
+  oldest snapshot. The app runs SQLite in WAL mode with a 5 s busy timeout, which Litestream
+  needs (`app/db.py`).
+- **Media:** `rclone sync` of `/var/lib/sound-sprouts/media` to `s3://<bucket>/media/` nightly
+  at about 03:30 server time, and at the next boot if the VM was off. Files deleted on the
+  server are moved to `media-deleted/<date>/` in the bucket rather than dropped. Recordings
+  made since the last run are not yet backed up.
+- **Not backed up, by design:** the code (in git), the env files and certificates (in the
+  owner's password manager and Cloudflare).
+
+### Backup verification
+
+Monthly, and after any change to backups or the server:
+
+```bash
+sudo sound-sprouts-backup-check
+```
+
+It checks that Litestream and the media timer are running and the last media sync succeeded,
+restores the latest database replica to a scratch file with a full `integrity_check` and prints
+per-table row counts next to the live ones, and runs `rclone check` of the media folder against
+the bucket. It exits non-zero on any failure. Recordings uploaded since the last nightly sync
+show as differences; run `systemctl start sound-sprouts-media-backup` first for a clean result.
+
+## Restore
+
+`sound-sprouts-restore` (from `deploy/restore.sh`) stops the app and backups, refuses to
+overwrite an existing database or media folder without `--force`, runs `litestream restore`
+(latest, or `--timestamp`) with a full integrity check, copies the media back with rclone,
+prints row counts, and migrates and starts the app if a release is present.
+
+**Never run Litestream or the media backup on a second server pointed at the production
+bucket.** It would write a second history into the same replica. On a drill VM the backups stay
+off (the default); `--enable-backups` is only for a real recovery that replaces production.
+
+### Restore drill (fresh VM)
+
+Before daily use starts and again before inviting anyone else (SPEC 19):
+
+1. On production, write down the row counts and media file count:
+   `sudo sound-sprouts-backup-check` (the "live" column) and
+   `find /var/lib/sound-sprouts/media -type f | wc -l`. Use the fake test household only.
+2. Create a new Linode (Ubuntu 24.04, same region). Copy `deploy/` and the three Cloudflare
+   files to it and run `install.sh --hostname restore-test.<zone>`, as in First install
+   (the wildcard origin certificate covers this name). Do not pass a deploy key unless you
+   want Actions able to reach it.
+3. Fill `/etc/sound-sprouts/.env` (as production; `LLM_API_KEY` can stay empty) and
+   `/etc/sound-sprouts/backup.env` (same bucket, ideally the read-only key).
+4. `sudo sound-sprouts-restore`. It prints the restored row counts and media file count;
+   compare them with step 1.
+5. Put a release on it from the laptop. Let your own key in as the deploy user
+   (`install.sh --hostname restore-test.<zone> --deploy-key "$(head -1 /root/.ssh/authorized_keys)"`
+   on the drill VM), then `make build` and `deploy/push.sh deploy@<drill-ip>`. This migrates
+   and starts the app on the restored data.
+6. Cloudflare DNS: a proxied `A` record `restore-test` to the drill VM. Open
+   `https://restore-test.<zone>`, sign in with the production login, and check the children,
+   goals, a session's attempts, and a parent recording or uploaded picture (media).
+7. Record the result in the log below (date, VM, counts, what was checked, time taken).
+8. Tear down: delete the DNS record and the drill VM; revoke the read-only key if it was made
+   for the drill.
+
+### Real recovery
+
+Production VM lost or broken: steps 2 to 5 above with the production hostname and
+`sudo sound-sprouts-restore --enable-backups` in step 4; install the GitHub deploy key
+(`install.sh --deploy-key`);
+update `DEPLOY_HOST` and `DEPLOY_KNOWN_HOSTS` in GitHub; point the Cloudflare `A` record at the
+new VM; destroy the old VM so it can never resume replicating.
+
+### Restore test log
+
+| Date | Backup age | DB rows restored vs prod | Media files | Checked in the app | Result |
+|---|---|---|---|---|---|
+| (pending: first drill to be run once production is live) | | | | | |
+
+## Dependency updates
+
+The supply-chain rule (SPEC 16): nothing newer than two weeks at the time it is pinned.
+
+- **Python:** `[tool.uv] exclude-newer` in `pyproject.toml` holds the cutoff. To upgrade, move it
+  to a date at least two weeks back, `uv lock --upgrade-package <name>` (or `uv lock --upgrade`),
+  run `make test`, commit `pyproject.toml` and `uv.lock` together.
+- **Frontend (npm):** npm has no setting equivalent to `exclude-newer`, so the date goes on the
+  command each time. Use a date at least two weeks back and the Node 24 from `nvm` (the
+  machine default is 18):
+
+  ```bash
+  PATH="$HOME/.nvm/versions/node/v24.15.0/bin:$PATH" npm --prefix web install --before=<YYYY-MM-DD> <package>@<version>
+  ```
+
+  `npm install --before=<date>` (no package) refreshes the lockfile within the cutoff. CI and
+  the deploy use `npm ci`, which installs exactly what `web/package-lock.json` holds;
+  `web/.npmrc` keeps exact versions (`save-exact`). Record the cutoff date used in the commit
+  message.
+- **Server binaries** (`deploy/install.sh`): Caddy, Litestream, rclone and uv are pinned by
+  version and sha256 (the GitHub release asset digest:
+  `gh api repos/<owner>/<repo>/releases/tags/<tag> --jq '.assets[] | .name + " " + .digest'`).
+  Pick a release at least two weeks old, update both lines, re-run `install.sh` on the server.
+- **GitHub Actions:** pinned by full commit SHA with the version in a comment. To upgrade, pick a
+  tag at least two weeks old, `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`, and update
+  both.

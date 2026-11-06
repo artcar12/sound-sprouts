@@ -1,5 +1,8 @@
-# CI per SPEC.md section 19: lint and tests, OpenAPI types up to date, vite build.
-# No deploy job yet (TASK-8 adds it).
+# CI and deploy per SPEC.md section 19: lint and tests, OpenAPI types up to date, vite build,
+# then (pushes to main only) rsync over SSH to the Linode VM, alembic upgrade head and
+# systemctl restart sound-sprouts (deploy/push.sh, deploy/release.sh, docs/DEPLOY.md).
+#
+# Every third-party action is pinned by full commit SHA, with its version in a comment.
 name: CI
 
 on:
@@ -13,14 +16,14 @@ jobs:
   ci:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           version: "0.12.10"
           enable-cache: true
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "24"
           cache: npm
@@ -44,3 +47,49 @@ jobs:
 
       - name: vite build
         run: make build
+
+      # The deploy job ships exactly this build.
+      - name: Keep the build for deploy
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: web-dist
+          path: web/dist
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    needs: ci
+    # Pushes to main only, and only once the server is set up (repository variable DEPLOY_HOST).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-24.04
+    # The environment holds the one secret, DEPLOY_SSH_KEY, and can be limited to main.
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: web-dist
+          path: web/dist
+
+      - name: SSH key and pinned host key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          test -n "$DEPLOY_KNOWN_HOSTS" || { echo "set the DEPLOY_KNOWN_HOSTS variable"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: rsync, alembic upgrade head, restart
+        env:
+          DEPLOY_TARGET: ${{ vars.DEPLOY_USER || 'deploy' }}@${{ vars.DEPLOY_HOST }}
+        run: |
+          export SSH_OPTS="-i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes"
+          deploy/push.sh "$DEPLOY_TARGET" "$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA::12}"

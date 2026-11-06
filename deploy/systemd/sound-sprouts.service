@@ -1,0 +1,47 @@
+# The app: uvicorn on loopback, behind Caddy (SPEC 19). Installed by deploy/install.sh.
+# /opt/sound-sprouts/current is the release symlink deploy/release.sh switches; the code is
+# owned by the deploy user and read-only to the service user.
+[Unit]
+Description=Sound Sprouts (uvicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=sound-sprouts
+Group=sound-sprouts
+WorkingDirectory=/opt/sound-sprouts/current
+EnvironmentFile=/etc/sound-sprouts/.env
+# One worker: SQLite with one writer, and the app keeps no state worth spreading.
+ExecStart=/opt/sound-sprouts/current/.venv/bin/uvicorn app.main:create_app --factory \
+    --host 127.0.0.1 --port 8000 --workers 1 \
+    --proxy-headers --forwarded-allow-ips 127.0.0.1 \
+    --no-server-header
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+
+# Hardening: the only writable place is the data directory.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/sound-sprouts
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

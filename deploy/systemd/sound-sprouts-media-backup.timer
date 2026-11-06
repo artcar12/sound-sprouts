@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly Sound Sprouts media backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=15m
+# Runs at the next boot if the VM was off at 03:30.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

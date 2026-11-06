@@ -1,0 +1,19 @@
+# What a release contains (rsync filter rules, first match wins; used by deploy/push.sh).
+# Only runtime files: the app, its data and migrations, the lockfile, the built frontend, and
+# the deploy scripts. Tests, evals, the frontend sources and anything local stay behind.
+P /.venv/
+- __pycache__/
+- *.pyc
+- .DS_Store
++ /alembic.ini
++ /pyproject.toml
++ /uv.lock
++ /.python-version
++ /app/***
++ /content/***
++ /migrations/***
++ /scripts/***
++ /deploy/***
++ /web/
++ /web/dist/***
+- *

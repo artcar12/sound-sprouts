@@ -1,0 +1,21 @@
+# `alembic upgrade head` as the service user with the app's environment. Started (and waited
+# for) by deploy/release.sh through sudo; a oneshot fails the start when the migration fails.
+[Unit]
+Description=Sound Sprouts database migrations (alembic upgrade head)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sound-sprouts
+Group=sound-sprouts
+WorkingDirectory=/opt/sound-sprouts/current
+EnvironmentFile=/etc/sound-sprouts/.env
+ExecStart=/opt/sound-sprouts/current/.venv/bin/alembic upgrade head
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/sound-sprouts
+UMask=0027

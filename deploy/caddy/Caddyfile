@@ -1,0 +1,55 @@
+# Caddy in front of uvicorn (SPEC 19). install.sh renders __HOSTNAME__ and installs this as
+# /etc/caddy/Caddyfile.
+#
+# TLS: Cloudflare proxies the hostname with SSL mode Full (strict). The origin certificate is a
+# Cloudflare Origin CA certificate (trusted by Cloudflare only), so Caddy does no ACME at all
+# and ports 80 and 443 never need to be reachable from anywhere but Cloudflare.
+# Authenticated Origin Pulls: Cloudflare presents its client certificate on every request and
+# Caddy refuses connections without it, so nobody can bypass Cloudflare by hitting the VM's IP.
+#
+# Caddy only terminates TLS and proxies. The app owns 404s and Cache-Control for the built
+# frontend (hashed /assets/* immutable, index.html no-cache) and for /api/media (private), so
+# the behaviour is the same with or without Caddy (docs/DEPLOY.md, "What serves what").
+{
+	auto_https off
+	admin localhost:2019
+	servers {
+		# Only Cloudflare can complete a TLS handshake (client certificate below), so every
+		# peer is a Cloudflare edge and its CF-Connecting-IP header names the real client,
+		# for the access log and the X-Forwarded-For that uvicorn sees.
+		trusted_proxies static 0.0.0.0/0 ::/0
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+https://__HOSTNAME__ {
+	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key {
+		protocols tls1.2 tls1.3
+		client_auth {
+			mode require_and_verify
+			trust_pool file /etc/caddy/certs/cloudflare-origin-pull-ca.pem
+		}
+	}
+
+	encode zstd gzip
+
+	# Uploads are capped by the app at 10 MB (audio) and 5 MB (images); this is a backstop.
+	request_body {
+		max_size 20MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		X-Frame-Options "DENY"
+		-Server
+	}
+
+	reverse_proxy 127.0.0.1:8000
+
+	log {
+		output stderr
+		format console
+	}
+}

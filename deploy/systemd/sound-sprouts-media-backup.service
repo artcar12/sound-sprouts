@@ -1,0 +1,22 @@
+# Nightly rclone sync of the media folder to Linode Object Storage (SPEC 19); started by
+# sound-sprouts-media-backup.timer. The script is the root-owned copy install.sh puts in
+# /usr/local/lib/sound-sprouts, not the deploy user's release tree.
+[Unit]
+Description=Sound Sprouts media backup (rclone sync)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=sound-sprouts
+Group=sound-sprouts
+EnvironmentFile=/etc/sound-sprouts/backup.env
+ExecStart=/usr/local/lib/sound-sprouts/media-backup.sh
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+# rclone keeps its cache under $HOME/.cache; the service user's home is the data directory.
+ReadWritePaths=/var/lib/sound-sprouts

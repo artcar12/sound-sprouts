@@ -5,7 +5,7 @@ Run with `uvicorn app.main:create_app --factory`.
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -21,6 +21,14 @@ from app.models.integrity import report_dangling_ids
 from app.reference import load_reference
 
 ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+
+# Vite's build.assetsDir: every file in it has a content hash in its name, so it never changes
+# under the same URL and can be cached for a year. Everything else (index.html, favicons) is
+# revalidated on each load so a deploy shows up at once. The app owns these headers rather
+# than Caddy so they are the same behind Caddy, Cloudflare or a bare uvicorn (docs/DEPLOY.md).
+ASSETS_DIR = "assets"
+CACHE_IMMUTABLE = "public, max-age=31536000, immutable"
+CACHE_REVALIDATE = "no-cache"
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -60,8 +68,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # Registered after the real routers, so it only catches unknown /api paths and keeps
     # them from falling through to the SPA.
+    @app.api_route("/api", methods=ALL_METHODS, include_in_schema=False)
     @app.api_route("/api/{rest:path}", methods=ALL_METHODS, include_in_schema=False)
-    def api_not_found(rest: str) -> None:
+    def api_not_found(rest: str = "") -> None:
         raise HTTPException(status_code=404, detail="Not Found")
 
     dist = settings.web_dist_dir.resolve()
@@ -74,7 +83,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=404,
                 detail=f"Frontend not built: {index} is missing. Run `make build`.",
             )
-        return FileResponse(_static_file(dist, path) or index)
+        if "\x00" in path:
+            raise HTTPException(status_code=404, detail="Not Found")
+        file = _static_file(dist, path)
+        if file is None:
+            # A missing file (a stale hashed asset after a deploy, /favicon.ico) is a 404, not
+            # the SPA index: HTML under a .js URL breaks the page and would get cached.
+            if _is_file_request(path):
+                raise HTTPException(status_code=404, detail="Not Found")
+            file = index
+        immutable = file.is_relative_to(dist / ASSETS_DIR)
+        return FileResponse(
+            file, headers={"Cache-Control": CACHE_IMMUTABLE if immutable else CACHE_REVALIDATE}
+        )
 
     return app
 
@@ -83,7 +104,17 @@ def _static_file(dist: Path, path: str) -> Path | None:
     """The file under dist for this URL path, or None (then the SPA index is served)."""
     if not path:
         return None
-    candidate = (dist / path).resolve()
-    if candidate.is_relative_to(dist) and candidate.is_file():
-        return candidate
+    try:
+        candidate = (dist / path).resolve()
+        if candidate.is_relative_to(dist) and candidate.is_file():
+            return candidate
+    except (OSError, ValueError):  # unrepresentable path (NUL byte, too long)
+        pass
     return None
+
+
+def _is_file_request(path: str) -> bool:
+    """True for URLs that name a file rather than an SPA route: anything under the assets
+    folder, or a last segment with an extension. SPA routes never contain a dot."""
+    first, _, _ = path.partition("/")
+    return first == ASSETS_DIR or bool(PurePosixPath(path).suffix)

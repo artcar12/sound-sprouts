@@ -1,0 +1,191 @@
+"""Static checks on the deploy config in deploy/ and the CI workflow (TASK-8, SPEC 19)."""
+
+import configparser
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+REPO = Path(__file__).resolve().parents[2]
+DEPLOY = REPO / "deploy"
+WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
+SCRIPTS = sorted(DEPLOY.glob("*.sh"))
+
+
+def unit(name: str) -> configparser.ConfigParser:
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    parser.optionxform = str  # keys are case-sensitive in systemd
+    parser.read(DEPLOY / "systemd" / name)
+    return parser
+
+
+def test_every_action_is_pinned_by_commit_sha() -> None:
+    uses = re.findall(r"^\s*-?\s*uses:\s*(.+)$", WORKFLOW.read_text(), re.M)
+    assert uses
+    for line in uses:
+        assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40} # v\d+(\.\d+)*", line.strip()), line
+
+
+def test_deploy_runs_after_ci_on_main_with_only_the_ssh_key() -> None:
+    workflow = yaml.safe_load(WORKFLOW.read_text())
+    deploy = workflow["jobs"]["deploy"]
+    assert deploy["needs"] == "ci"
+    assert "refs/heads/main" in deploy["if"]
+    assert "github.event_name == 'push'" in deploy["if"]
+    secrets = set(re.findall(r"secrets\.(\w+)", WORKFLOW.read_text()))
+    assert secrets == {"DEPLOY_SSH_KEY"}
+    run = "\n".join(step.get("run", "") for step in deploy["steps"])
+    assert "deploy/push.sh" in run
+    assert "StrictHostKeyChecking=yes" in run
+
+
+@pytest.mark.parametrize("script", SCRIPTS, ids=lambda p: p.name)
+def test_shell_scripts_parse_and_are_executable(script: Path) -> None:
+    assert script.stat().st_mode & 0o111, f"{script.name} is not executable"
+    assert script.read_text().startswith("#!/usr/bin/env bash\n")
+    assert "set -euo pipefail" in script.read_text() or script.name == "backup-check.sh"
+    subprocess.run(["bash", "-n", str(script)], check=True)
+
+
+def test_release_runs_migrate_then_restart_named_in_sudoers() -> None:
+    # The order (migrate, then restart) is covered by test_release_script.py.
+    release = (DEPLOY / "release.sh").read_text()
+    sudoers = (DEPLOY / "sudoers").read_text()
+    for unit_name in ("sound-sprouts-migrate.service", "sound-sprouts.service"):
+        assert (DEPLOY / "systemd" / unit_name).is_file()
+    assert "/usr/bin/systemctl start sound-sprouts-migrate.service" in sudoers
+    assert "/usr/bin/systemctl restart sound-sprouts.service" in sudoers
+    assert "MIGRATE=sound-sprouts-migrate.service" in release
+    assert "SERVICE=sound-sprouts.service" in release
+
+
+def test_app_unit_listens_on_loopback_only_with_env_file() -> None:
+    service = unit("sound-sprouts.service")["Service"]
+    assert service["User"] == "sound-sprouts"
+    assert service["EnvironmentFile"] == "/etc/sound-sprouts/.env"
+    assert "--host 127.0.0.1 --port 8000" in service["ExecStart"]
+    assert service["ReadWritePaths"] == "/var/lib/sound-sprouts"
+    assert service["ProtectSystem"] == "strict"
+    caddyfile = (DEPLOY / "caddy" / "Caddyfile").read_text()
+    assert "reverse_proxy 127.0.0.1:8000" in caddyfile
+
+
+def test_backup_units_use_backup_env_and_app_does_not() -> None:
+    for name in ("sound-sprouts-litestream.service", "sound-sprouts-media-backup.service"):
+        service = unit(name)["Service"]
+        assert service["User"] == "sound-sprouts"
+        assert service["EnvironmentFile"] == "/etc/sound-sprouts/backup.env"
+    assert "backup.env" not in (DEPLOY / "systemd" / "sound-sprouts.service").read_text()
+    assert "BACKUP_" not in (DEPLOY / "env.example").read_text().replace("# ", "")
+
+
+def test_media_backup_runs_nightly() -> None:
+    timer = unit("sound-sprouts-media-backup.timer")["Timer"]
+    assert timer["OnCalendar"].startswith("*-*-* ")
+    assert timer["Persistent"] == "true"
+
+
+def test_litestream_replicates_the_database_the_app_uses() -> None:
+    config = yaml.safe_load((DEPLOY / "litestream.yml").read_text())
+    env = (DEPLOY / "env.example").read_text()
+    db_url = re.search(r"^DATABASE_URL=sqlite:///(.+)$", env, re.M)
+    assert db_url
+    (db,) = config["dbs"]
+    assert db["path"] == db_url.group(1)
+    assert db["replica"]["type"] == "s3"
+    # Account details and keys come from backup.env, never from the repo.
+    for value in (
+        config["access-key-id"],
+        config["secret-access-key"],
+        db["replica"]["bucket"],
+        db["replica"]["endpoint"],
+    ):
+        assert re.fullmatch(r"\$\{BACKUP_[A-Z_]+\}", value), value
+
+
+def test_no_secrets_in_env_templates() -> None:
+    for name in ("env.example", "backup.env.example"):
+        for line in (DEPLOY / name).read_text().splitlines():
+            if re.match(r"^[A-Z_]*(KEY|SECRET)[A-Z_]*=", line):
+                assert line.endswith("="), line
+
+
+def test_pinned_downloads_have_sha256() -> None:
+    install = (DEPLOY / "install.sh").read_text()
+    for tool in ("CADDY", "LITESTREAM", "RCLONE", "UV"):
+        assert re.search(rf"^{tool}_VERSION=\d+\.\d+\.\d+$", install, re.M), tool
+        assert re.search(rf"^{tool}_SHA256=[0-9a-f]{{64}}$", install, re.M), tool
+    assert "sha256sum -c" in install
+
+
+@pytest.mark.skipif(shutil.which("rsync") is None, reason="needs rsync")
+def test_rsync_filter_ships_runtime_files_only(tmp_path: Path) -> None:
+    src = tmp_path / "src"
+    files = {
+        # shipped
+        "app/main.py": True,
+        "app/api/__init__.py": True,
+        "content/phonemes.yaml": True,
+        "migrations/env.py": True,
+        "migrations/versions/1_x.py": True,
+        "scripts/seed.py": True,
+        "deploy/release.sh": True,
+        "alembic.ini": True,
+        "pyproject.toml": True,
+        "uv.lock": True,
+        ".python-version": True,
+        "web/dist/index.html": True,
+        "web/dist/assets/index-abc.js": True,
+        # left behind
+        "tests/test_app.py": False,
+        "evals/cases/x.yaml": False,
+        "web/src/main.tsx": False,
+        "web/package.json": False,
+        "web/node_modules/x/index.js": False,
+        ".env": False,
+        "sound-sprouts.db": False,
+        "media/rec.webm": False,
+        ".venv/bin/python": False,
+        "app/__pycache__/main.cpython-312.pyc": False,
+        "docs/SPEC.md": False,
+        "backlog/tasks/x.md": False,
+        ".git/HEAD": False,
+    }
+    for rel in files:
+        (src / rel).parent.mkdir(parents=True, exist_ok=True)
+        (src / rel).write_text("x")
+    dst = tmp_path / "dst"
+    subprocess.run(
+        ["rsync", "-r", f"--filter=merge {DEPLOY / 'rsync-filter'}", f"{src}/", f"{dst}/"],
+        check=True,
+    )
+    for rel, shipped in files.items():
+        assert (dst / rel).exists() == shipped, rel
+
+
+@pytest.mark.skipif(shutil.which("rsync") is None, reason="needs rsync")
+def test_rsync_delete_keeps_the_release_venv(tmp_path: Path) -> None:
+    src = tmp_path / "src"
+    (src / "app").mkdir(parents=True)
+    (src / "app" / "main.py").write_text("x")
+    dst = tmp_path / "dst"
+    (dst / ".venv" / "bin").mkdir(parents=True)
+    (dst / ".venv" / "bin" / "python").write_text("x")
+    (dst / "app").mkdir()
+    (dst / "app" / "stale.py").write_text("x")
+    subprocess.run(
+        [
+            "rsync",
+            "-r",
+            "--delete",
+            f"--filter=merge {DEPLOY / 'rsync-filter'}",
+            f"{src}/",
+            f"{dst}/",
+        ],
+        check=True,
+    )
+    assert (dst / ".venv" / "bin" / "python").exists()
+    assert not (dst / "app" / "stale.py").exists()

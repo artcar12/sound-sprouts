@@ -72,3 +72,60 @@ def test_missing_dist_gives_clear_error(tmp_path: Path) -> None:
     response = client.get("/parent")
     assert response.status_code == 404
     assert "make build" in response.json()["detail"]
+
+
+# Production serving (TASK-8). The app owns 404s and cache headers for the built frontend;
+# Caddy only proxies (docs/DEPLOY.md, "What serves what").
+
+
+@pytest.mark.parametrize("method", ["get", "head", "post"])
+@pytest.mark.parametrize("path", ["/api", "/api/"])
+def test_bare_api_path_is_json_404(dist: Path, method: str, path: str) -> None:
+    response = getattr(make_client(dist), method)(path)
+    assert response.status_code == 404
+    assert response.headers["content-type"] == "application/json"
+    assert "spa-index" not in response.text
+
+
+@pytest.mark.parametrize("path", ["/%00", "/a%00b", "/assets/app.js%00", "/parent/%00/x"])
+def test_nul_byte_in_path_is_404(dist: Path, path: str) -> None:
+    client = TestClient(
+        create_app(Settings(_env_file=None, web_dist_dir=dist)), raise_server_exceptions=False
+    )
+    response = client.get(path)
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("path", ["/assets/index-AbC123.js", "/assets/nested/x.css", "/assets/"])
+def test_missing_asset_is_404_not_index(dist: Path, path: str) -> None:
+    response = make_client(dist).get(path)
+    assert response.status_code == 404
+    assert "spa-index" not in response.text
+
+
+@pytest.mark.parametrize("path", ["/favicon.ico", "/robots.txt", "/parent/thing.png"])
+def test_missing_file_with_extension_is_404(dist: Path, path: str) -> None:
+    response = make_client(dist).get(path)
+    assert response.status_code == 404
+    assert "spa-index" not in response.text
+
+
+def test_hashed_asset_is_cached_immutable(dist: Path) -> None:
+    response = make_client(dist).get("/assets/app.js")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+
+
+@pytest.mark.parametrize("path", ["/", "/index.html", "/parent/children/3", "/kid"])
+def test_index_is_served_no_cache(dist: Path, path: str) -> None:
+    response = make_client(dist).get(path)
+    assert response.status_code == 200
+    assert "spa-index" in response.text
+    assert response.headers["cache-control"] == "no-cache"
+
+
+def test_other_top_level_file_is_served_revalidated(dist: Path) -> None:
+    (dist / "favicon.svg").write_text("<svg/>")
+    response = make_client(dist).get("/favicon.svg")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-cache"

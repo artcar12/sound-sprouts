@@ -1,0 +1,26 @@
+# Litestream 0.5 config (SPEC 19). Installed to /etc/sound-sprouts/litestream.yml by install.sh.
+# ${...} values are expanded from /etc/sound-sprouts/backup.env (the units load it), so no
+# account details or keys live in the repo. Restore: deploy/restore.sh, docs/DEPLOY.md.
+
+access-key-id: ${BACKUP_ACCESS_KEY_ID}
+secret-access-key: ${BACKUP_SECRET_ACCESS_KEY}
+
+# A full snapshot every day, kept for 14 days. Point-in-time restore reaches back as far
+# as the oldest snapshot; between snapshots the compacted levels (defaults: 30s, 5m, 1h)
+# give the granularity.
+snapshot:
+  interval: 24h
+  retention: 336h
+
+logging:
+  level: info
+  stderr: true
+
+dbs:
+  - path: /var/lib/sound-sprouts/sound-sprouts.db
+    replica:
+      type: s3
+      bucket: ${BACKUP_BUCKET}
+      path: litestream/sound-sprouts.db
+      endpoint: ${BACKUP_ENDPOINT}
+      region: ${BACKUP_REGION}
