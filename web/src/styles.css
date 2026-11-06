@@ -1022,13 +1022,3 @@ a.tap-link {
     font-size: 1.2rem;
   }
 }
-.pair-tap {
-  padding: 0;
-  border: none;
-  background: none;
-  border-radius: 24px;
-}
-.pair-tap:disabled {
-  opacity: 1;
-  cursor: default;
-}

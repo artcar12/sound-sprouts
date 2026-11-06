@@ -224,16 +224,25 @@ describe("minimal pairs (SPEC 9.1)", () => {
     ]);
   });
 
-  it("the pictures are a shortcut: tapping the intended one is Correct, the other one is the mismatch", async () => {
+  it("the pictures are not buttons: only the parent scores, and the item ends after the mismatch picture", async () => {
     mockSpeech();
     const events: AttemptEvent[] = [];
     const ends: number[] = [];
     const onItemEnd = () => ends.push(events.length);
     render(<MinimalPairs round={pairs()} env={env} onAttempt={(e) => events.push(e)} onItemEnd={onItemEnd} onDone={() => undefined} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Heard “tea”" }));
-    const shown = screen.getByRole("status");
-    expect(shown.textContent).toMatch(/You said “tea”!/);
+    // A child pointing at (tapping) a picture logs nothing.
+    for (const name of ["key (say this one)", "tea"]) {
+      const picture = screen.getByRole("img", { name });
+      expect(picture.closest("button")).toBeNull();
+      fireEvent.click(picture);
+    }
+    expect(screen.queryByRole("button", { name: /^Heard/ })).toBeNull();
+    expect(events).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+    fireEvent.click(screen.getByRole("button", { name: "Heard “tea” (Velar fronting)" }));
+    expect(screen.getByRole("status").textContent).toMatch(/You said “tea”!/);
     expect(events).toEqual([
       { target_id: 22, word_id: "key", level: "word", heard_word_id: "tea", result: "not_yet", error_process_id: "fronting" },
     ]);
@@ -242,10 +251,7 @@ describe("minimal pairs (SPEC 9.1)", () => {
     await act(() => vi.advanceTimersByTimeAsync(2000));
     expect(ends).toEqual([1]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Heard “key” (say this one)" }));
-    expect(events[1]).toMatchObject({ heard_word_id: "key", result: "correct", error_process_id: null });
-    // Scored: the pictures stop taking taps until the next item.
-    expect((screen.getByRole("button", { name: "Heard “tea”" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Correct" }));
     expect(ends).toEqual([1]);
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(ends).toEqual([1, 2]);

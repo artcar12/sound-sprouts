@@ -177,4 +177,21 @@ describe("attempt queue (SPEC 10)", () => {
     q.close();
     expect(localStorage.getItem("ss:attempts-owner:7")).toBeNull();
   });
+
+  it("keeps the tab id across reloads and lets go of the lease when the page goes away", () => {
+    mockApi({});
+    expect(sessionStorage.getItem("ss:tab-id")).toBe(TAB_ID);
+    const q = new AttemptQueue(9, { flushAfterMs: 60_000 });
+    expect(localStorage.getItem("ss:attempts-owner:9")).not.toBeNull();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(localStorage.getItem("ss:attempts-owner:9")).toBeNull();
+    // Back from the back-forward cache: the lease is taken again.
+    const show = Object.assign(new Event("pageshow"), { persisted: true });
+    window.dispatchEvent(show);
+    expect(JSON.parse(localStorage.getItem("ss:attempts-owner:9") ?? "{}").tab).toBe(TAB_ID);
+    // Another tab's lease is never removed by this one.
+    localStorage.setItem("ss:attempts-owner:9", JSON.stringify({ tab: "other-tab", at: Date.now() }));
+    q.close();
+    expect(localStorage.getItem("ss:attempts-owner:9")).not.toBeNull();
+  });
 });

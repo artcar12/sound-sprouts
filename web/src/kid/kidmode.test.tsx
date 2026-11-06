@@ -9,6 +9,7 @@ import { mockMediaPlay, mockSpeech } from "../test/media";
 import { renderAt, signedInRoutes } from "../test/render";
 import { resetAudioForTests } from "./audio";
 import { FEEDBACK_BANNED } from "./feedback";
+import { LEASE_MS, TAB_ID } from "./attemptQueue";
 import { resetOutboxForTests } from "./outbox";
 
 type Batch = { attempts: AttemptIn[] };
@@ -344,7 +345,7 @@ describe("attempt delivery across sessions and page loads (SPEC 10)", () => {
     expect(await screen.findByRole("button", { name: /let's play/i })).toBeTruthy();
   });
 
-  it("after a reload, sends attempts left in storage and ends their session, skipping ones another tab holds", async () => {
+  it("after a reload, sends this tab's attempts at once despite its old lease; another tab's after the lease expires", async () => {
     mockSpeech();
     const stored: AttemptIn = {
       client_id: "11111111-1111-4111-8111-111111111111",
@@ -356,19 +357,34 @@ describe("attempt delivery across sessions and page loads (SPEC 10)", () => {
       level: "word",
       result: "close",
     };
+    const other = { ...stored, client_id: "22222222-2222-4222-8222-222222222222" };
+    // Left by the page load before the reload: same tab id (sessionStorage survives a reload),
+    // lease still fresh because nothing released it.
     localStorage.setItem("ss:attempts:42", JSON.stringify([stored]));
-    localStorage.setItem("ss:attempts:43", JSON.stringify([{ ...stored, client_id: "22222222-2222-4222-8222-222222222222" }]));
+    localStorage.setItem("ss:attempts-owner:42", JSON.stringify({ tab: TAB_ID, at: Date.now() - 1000 }));
+    // Held by another tab, which then goes away without releasing it.
+    localStorage.setItem("ss:attempts:43", JSON.stringify([other]));
     localStorage.setItem("ss:attempts-owner:43", JSON.stringify({ tab: "another-tab", at: Date.now() }));
+    // An orphaned stale lease with nothing stored.
+    localStorage.setItem("ss:attempts-owner:44", JSON.stringify({ tab: "gone-tab", at: Date.now() - LEASE_MS - 1 }));
+
     const { routes, logged } = kidRoutes([words(2)]);
     const { api } = renderAt("/kid/3", routes);
     expect(await screen.findByRole("button", { name: /let's play/i })).toBeTruthy();
+    const ended = () => api.callsTo("POST /api/sessions/{session_id}/end").map((c) => c.params.session_id);
 
-    await vi.waitFor(() => expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1));
-    expect(api.callsTo("POST /api/sessions/{session_id}/end")[0]!.params.session_id).toBe("42");
+    await vi.waitFor(() => expect(ended()).toEqual(["42"]));
     expect(logged.map((a) => a.client_id)).toEqual([stored.client_id]);
-    expect(api.callsTo("POST /api/sessions/{session_id}/attempts").map((c) => c.params.session_id)).toEqual(["42"]);
+    expect(api.callsTo("POST /api/children/{child_id}/sessions")).toHaveLength(0);
     expect(localStorage.getItem("ss:attempts:42")).toBeNull();
+    expect(localStorage.getItem("ss:attempts-owner:42")).toBeNull();
+    expect(localStorage.getItem("ss:attempts-owner:44")).toBeNull();
     expect(localStorage.getItem("ss:attempts:43")).not.toBeNull();
+
+    await act(() => vi.advanceTimersByTimeAsync(LEASE_MS + 1_000));
+    await vi.waitFor(() => expect(ended()).toEqual(["42", "43"]));
+    expect(logged.map((a) => a.client_id)).toEqual([stored.client_id, other.client_id]);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith("ss:attempts"))).toEqual([]);
   });
 
   it("a mismatch that reaches the goal shows the picture the child asked for before the session ends", async () => {
@@ -376,7 +392,8 @@ describe("attempt delivery across sessions and page loads (SPEC 10)", () => {
     const { routes } = kidRoutes([pairsRound()], { attempt_goal: 1 });
     const { api } = renderAt("/kid/3", routes);
     await startSession();
-    fireEvent.click(screen.getByRole("button", { name: "Heard “tea”" }));
+    fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Heard “tea”/ }));
     expect(screen.getByRole("status").textContent).toMatch(/You said “tea”!/);
     await act(() => vi.advanceTimersByTimeAsync(2000));
     expect(screen.queryByRole("region", { name: "All done" })).toBeNull();

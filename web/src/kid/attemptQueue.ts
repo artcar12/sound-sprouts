@@ -21,15 +21,37 @@ import type { AttemptIn } from "../api/types";
  * - 403/404: the session is not this login's (or is gone); the queue is dropped and counted.
  *
  * Tabs share localStorage, so an open queue holds a lease (`ss:attempts-owner:<id>`, this tab's
- * id and a heartbeat every 5 s). Recovery in another tab skips sessions with a fresh lease.
+ * id and a heartbeat every 5 s), released on close and on `pagehide`. Recovery in another tab
+ * skips sessions with a fresh lease and tries again once it could have expired.
  */
 
 const PREFIX = "ss:attempts:";
 const OWNER = "ss:attempts-owner:";
 export const LEASE_MS = 15_000;
 const HEARTBEAT_MS = 5_000;
-/** Identifies this page load among tabs sharing localStorage. */
-export const TAB_ID = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Math.random());
+const TAB_KEY = "ss:tab-id";
+
+/**
+ * Identifies this tab among tabs sharing localStorage. Kept in sessionStorage, which survives a
+ * reload of the same tab, so a reloaded page recognises its own lease from before the reload
+ * instead of mistaking it for another tab's. (A duplicated tab copies sessionStorage and so the
+ * id; both tabs may then send the same session, which the server dedupes by client_id.)
+ */
+export const TAB_ID = tabId();
+
+function tabId(): string {
+  const fresh = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Math.random()));
+  try {
+    const store = globalThis.sessionStorage;
+    const known = store?.getItem(TAB_KEY);
+    if (known) return known;
+    const id = fresh();
+    store?.setItem(TAB_KEY, id);
+    return id;
+  } catch {
+    return fresh();
+  }
+}
 
 export type QueueOptions = {
   batchSize?: number;
@@ -74,6 +96,29 @@ export function leasedElsewhere(sessionId: number, storage: Storage | null = saf
     return Boolean(lease && lease.tab !== TAB_ID && typeof lease.at === "number" && now - lease.at < LEASE_MS);
   } catch {
     return false;
+  }
+}
+
+/** Session ids that have a lease key, fresh or stale. */
+export function storedLeaseIds(storage: Storage | null = safeStorage()): number[] {
+  if (!storage) return [];
+  const ids: number[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (key?.startsWith(OWNER)) {
+      const id = Number(key.slice(OWNER.length));
+      if (Number.isInteger(id) && id > 0) ids.push(id);
+    }
+  }
+  return ids;
+}
+
+/** Remove a session's lease key (stale, or this tab's with no queue open on it). */
+export function dropLease(sessionId: number, storage: Storage | null = safeStorage()): void {
+  try {
+    storage?.removeItem(OWNER + sessionId);
+  } catch {
+    // ignore
   }
 }
 
@@ -128,6 +173,20 @@ export class AttemptQueue {
     this.failures = 0;
     void this.flush();
   };
+  // The page is going away (reload, tab closed, or into the back-forward cache): let go of the
+  // lease so the next page load or another tab can send what is left at once.
+  private readonly onPageHide = () => {
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    this.heartbeat = null;
+    this.release();
+  };
+  // Back from the back-forward cache: hold the lease again.
+  private readonly onPageShow = (e: Event) => {
+    if (this.closed || !(e as PageTransitionEvent).persisted) return;
+    this.claim();
+    this.heartbeat ??= setInterval(() => this.claim(), HEARTBEAT_MS);
+    void this.flush();
+  };
 
   constructor(sessionId: number, opts: QueueOptions = {}) {
     this.sessionId = sessionId;
@@ -140,6 +199,8 @@ export class AttemptQueue {
     this.claim();
     this.heartbeat = setInterval(() => this.claim(), HEARTBEAT_MS);
     globalThis.addEventListener?.("online", this.onOnline);
+    globalThis.addEventListener?.("pagehide", this.onPageHide);
+    globalThis.addEventListener?.("pageshow", this.onPageShow);
     if (this.items.length) this.schedule(0);
   }
 
@@ -215,12 +276,10 @@ export class AttemptQueue {
     this.clearTimer();
     if (this.heartbeat) clearInterval(this.heartbeat);
     this.heartbeat = null;
-    try {
-      this.storage?.removeItem(OWNER + this.sessionId);
-    } catch {
-      // ignore
-    }
+    this.release();
     globalThis.removeEventListener?.("online", this.onOnline);
+    globalThis.removeEventListener?.("pagehide", this.onPageHide);
+    globalThis.removeEventListener?.("pageshow", this.onPageShow);
     this.listeners.clear();
     [...this.wakers].forEach((w) => w());
   }
@@ -265,6 +324,16 @@ export class AttemptQueue {
       this.storage?.setItem(OWNER + this.sessionId, JSON.stringify({ tab: TAB_ID, at: Date.now() }));
     } catch {
       // storage blocked: no lease, recovery may double-send, which the server dedupes
+    }
+  }
+
+  /** Remove the lease key if it is still this tab's. */
+  private release(): void {
+    try {
+      const lease = JSON.parse(this.storage?.getItem(OWNER + this.sessionId) ?? "null") as { tab?: string } | null;
+      if (lease?.tab === TAB_ID) this.storage?.removeItem(OWNER + this.sessionId);
+    } catch {
+      // ignore
     }
   }
 

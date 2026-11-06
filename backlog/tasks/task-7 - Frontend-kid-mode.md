@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-06 13:29'
+updated_date: '2026-11-06 13:47'
 labels: []
 milestone: m-0
 dependencies:
@@ -76,6 +76,12 @@ Review round 1 fixes (2026-11-06, SPEC 1.13):
 6 (low) storage: unsent attempts in localStorage (attempt fields only), with a per-tab lease (ss:attempts-owner:<id>, 5 s heartbeat, 15 s expiry) so two tabs never send the same session. HouseholdProvider calls recoverStoredAttempts() on login, which finishes every stored session no other tab holds. SPEC 10 session lifecycle updated.
 7 (tests) added: online-event retry, lease, KidMode reload recovery (with a session leased by another tab skipped), finding 1 scenario, finding 2 Back, finding 4 mismatch at goal, picture taps, empty and repeated wrong gate answers, double tap; the registry test now compares with the id = "..." values in app/engine/activities/*.py. A whitespace-only gate answer is blocked by the input's pattern (browser validation), so it is not a test case.
 make test (729 pytest + 71 vitest), make types-check and make build green.
+
+Review round 2 fixes (2026-11-06, SPEC 1.14):
+R1 (medium) reload left attempts unsent: TAB_ID now lives in sessionStorage (ss:tab-id), which survives a reload of the same tab, so a reloaded page treats its old lease as its own and sends at once. Queues also release their lease on pagehide (and take it back on a persisted pageshow). recoverStoredAttempts retries after LEASE_MS + 1 s when it skipped a session another tab held. A duplicated tab copies sessionStorage and so the id; both may then send the same session, which the server dedupes by client_id. Test: kidmode.test leaves this tab's lease from the previous page load (delivered at once, no session started), another tab's fresh lease (delivered after it expires) and an orphan stale lease (removed). Browser: rejected attempt posts, 2 scored in session 4, reload of /kid/1: delivered 0.3 s after load (2 rows, 2 unique), session 4 ended, no session 5.
+R2 (medium) child could score by tapping pictures: picture buttons removed per coordinator decision; the mismatch is Not yet then Heard <word>. SPEC 9.1 reconciliation rewritten, 1.14 changelog line supersedes 1.13's tappable pictures. Test asserts pictures are not buttons and tapping them logs nothing.
+R3 (low) orphan lease keys: released on pagehide; recoverStoredAttempts removes lease keys that are stale (or this tab's with no open queue). Browser: the reviewer's orphan keys for sessions 3 and 5 were gone after login.
+make test (729 pytest + 72 vitest), make types-check and make build green.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

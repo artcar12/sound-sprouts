@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.13, 2026-11-06. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.14, 2026-11-06. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -672,7 +672,7 @@ flowchart TD
 
 The mismatch is the teaching moment: the child sees that the other word means something else. The error type is filled in automatically from the pair set's process.
 
-How "the parent taps what they heard" fits the three-button bar of section 10: the bar stays (Correct, Close, Not yet), and the two pictures are also tappable as a shortcut. Tapping the intended picture is Correct; tapping the other picture is "Heard tea" (the mismatch above). On the bar, Not yet's optional second tap lists "Heard tea (process)" first, which takes the same mismatch path; Close and the other error types log without a heard word. When the attempt that reaches the session goal is a mismatch, the session ends after the "You said tea!" picture has shown, not before.
+How "the parent taps what they heard" fits the three-button bar of section 10: scoring stays with the parent, on the bar (Correct, Close, Not yet). Correct means the intended word was heard. Not yet's optional second tap lists "Heard tea (process)" first, which takes the mismatch path above; Close and the other error types log without a heard word. The pictures are not buttons: they are the child's biggest targets, and a child pointing at them must never log a score. When the attempt that reaches the session goal is a mismatch, the session ends after the "You said tea!" picture has shown, not before.
 
 ### 9.2 Say it
 
@@ -729,7 +729,7 @@ Every `reward_every` attempts there's a small reward (a sticker or animation the
 
 Tabs get closed mid-session, so the server never relies on the client to end one. Starting a new session for a child closes any session still open, setting `ended_at` to its last attempt time and running `evaluate` then. `POST /sessions/{id}/end` does the same when it does arrive. Both paths are idempotent, and attempt batches are idempotent through `client_id`.
 
-Unsent attempts are kept in the browser's localStorage (attempt fields only, never the child's name) until the server accepts them, so a closed tab, a reload or starting the next session loses nothing. Each session's queue keeps sending in the background and posts the session's end once it is empty. On app start, once the parent is logged in, any stored attempts that no other open tab is sending are delivered and their sessions ended.
+Unsent attempts are kept in the browser's localStorage (attempt fields only, never the child's name) until the server accepts them, so a closed tab, a reload or starting the next session loses nothing. Each session's queue keeps sending in the background and posts the session's end once it is empty. On app start, once the parent is logged in, any stored attempts that no other open tab is sending are delivered and their sessions ended. A reload is the same tab, so it sends its own attempts at once; a session another tab holds is tried again once that tab's lease could have expired.
 
 ## 11. Progression schedulers
 
@@ -916,3 +916,4 @@ flowchart LR
 - 1.11 (2026-11-05): TASK-5 LLM layer: `Child.nicknames` and a `REDACTION_TERM` table for the household redaction list; pasting SLP goals is two calls (redaction preview, then the proposal with the parent-approved text, redacted again); `GOAL.proposal` gains structured `unmapped` items and `suggested_approach_id`; proposed targets of a kind the approach doesn't take become unmapped with a reason, unsupported levels move to the nearest supported one; instructor JSON mode with required `targets`/`unmapped`; 503/502 errors; eval cases and recordings under `evals/` with a replay mode; the redactor also strips emails and phone numbers and keeps fractions, percentages and bare years.
 - 1.12 (2026-11-05): TASK-5 review: the two-week supply-chain rule covers transitive dependencies (`[tool.uv] exclude-newer`); `LLM_TIMEOUT`; `GOAL.proposal.notes` for merged duplicates and moved levels; regenerate re-checks the old draft before archiving it; LLM prompt/reply logging goes to stderr; eval keys carry the cluster limit, with level and extra-unmapped columns; the redactor covers more date forms, the child's own DOB renderings, unseparated phone numbers, and name variants (hyphens, apostrophes, accents).
 - 1.13 (2026-11-06): TASK-7 review: minimal-pairs pictures are a tappable shortcut beside the three-button bar (9.1); a session that reaches its goal on a mismatch ends after the mismatch picture; unsent attempts live in localStorage and are delivered on app start after login (10).
+- 1.14 (2026-11-06): TASK-7 review round 2: replaces 1.13's tappable minimal-pairs pictures; the pictures are not buttons and the mismatch is scored through Not yet's "Heard tea" option (9.1). A reload keeps its tab's lease on unsent attempts, so they are sent at once (10).

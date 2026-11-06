@@ -18,8 +18,8 @@ import type { ActivityProps, ErrorChoice } from "./types";
  * Minimal pairs (SPEC 9.1). Both pictures show, the intended one highlighted; the play control
  * says the intended word; the child says it (or points) and the parent scores what they heard.
  *
- * The picture cards are a shortcut for the parent (SPEC 9.1, 1.13): tapping the intended picture
- * is Correct, tapping the other picture is the mismatch path below.
+ * The pictures are not buttons: the child points at them, and only the parent scores (SPEC 9.1,
+ * 10), through the three-button bar.
  *
  * Correct = the intended word. Close or Not yet open the optional second tap. On Not yet its
  * first option is the other word of the pair ("Heard tea"): that is the mismatch path, logged
@@ -141,16 +141,7 @@ export function MinimalPairs({ round, env, onAttempt, onItemEnd, onDone }: Activ
               const isIntended = w.word_id === intended.word_id;
               return (
                 <figure key={w.word_id} className={`pair-card ${isIntended ? "intended" : ""}`}>
-                  {/* SPEC 9.1: the parent taps the picture they heard (a shortcut for the score bar). */}
-                  <button
-                    type="button"
-                    className="pair-tap"
-                    disabled={phase.kind !== "ask"}
-                    aria-label={`Heard “${w.word}”${isIntended ? " (say this one)" : ""}`}
-                    onClick={isIntended ? heardIntended : heardOther}
-                  >
-                    <PictureView picture={w.picture} label={isIntended ? `${w.word} (say this one)` : w.word} size="xl" />
-                  </button>
+                  <PictureView picture={w.picture} label={isIntended ? `${w.word} (say this one)` : w.word} size="xl" />
                   {isIntended && (
                     <span className="intended-mark" aria-hidden="true">
                       ⭐

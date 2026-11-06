@@ -1,6 +1,6 @@
 import { api } from "../api/client";
 import type { SessionSummary } from "../api/types";
-import { AttemptQueue, leasedElsewhere, storedSessionIds } from "./attemptQueue";
+import { AttemptQueue, dropLease, LEASE_MS, leasedElsewhere, storedLeaseIds, storedSessionIds } from "./attemptQueue";
 
 /**
  * Delivery of practice attempts outside any one screen (SPEC 10). One AttemptQueue per session
@@ -13,6 +13,7 @@ import { AttemptQueue, leasedElsewhere, storedSessionIds } from "./attemptQueue"
 
 const queues = new Map<number, AttemptQueue>();
 const finishing = new Map<number, Promise<SessionSummary | null>>();
+let retry: ReturnType<typeof setTimeout> | null = null;
 
 export function queueFor(sessionId: number): AttemptQueue {
   let q = queues.get(sessionId);
@@ -45,16 +46,33 @@ export function finishSession(sessionId: number): Promise<SessionSummary | null>
   return run;
 }
 
-/** On app start: send and end every session left in storage that no open tab is using. */
+/**
+ * On app start: send and end every session left in storage that no open tab is using. A session
+ * another tab holds is tried again once its lease could have expired (that tab may be gone
+ * without having released it). Lease keys no open queue needs any more are removed.
+ */
 export function recoverStoredAttempts(): void {
+  for (const id of storedLeaseIds()) {
+    if (!queues.has(id) && !leasedElsewhere(id)) dropLease(id);
+  }
+  let skipped = false;
   for (const id of storedSessionIds()) {
-    if (queues.has(id) || leasedElsewhere(id)) continue;
-    void finishSession(id);
+    if (queues.has(id)) continue;
+    if (leasedElsewhere(id)) skipped = true;
+    else void finishSession(id);
+  }
+  if (skipped && !retry) {
+    retry = setTimeout(() => {
+      retry = null;
+      recoverStoredAttempts();
+    }, LEASE_MS + 1_000);
   }
 }
 
 /** For tests: stop and forget every queue. Stored attempts stay in storage. */
 export function resetOutboxForTests(): void {
+  if (retry) clearTimeout(retry);
+  retry = null;
   queues.forEach((q) => q.close());
   queues.clear();
   finishing.clear();
