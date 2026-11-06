@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-06 14:16'
+updated_date: '2026-11-06 18:04'
 labels: []
 milestone: m-0
 dependencies:
@@ -60,4 +60,13 @@ Decisions (local build, 2026-11-06):
 - Local tests: tests/deploy (release.sh with stubbed sudo/systemctl/uv/curl via BASH_ENV: switch, order, rollback, prune; config checks: SHA pins, only secret, units, litestream paths, sha256 pins, rsync filter contents). install.sh/restore.sh/backup-check.sh only syntax-checked locally (need a Linux root host); first real run is the live install.
 
 Local work committed. ACs left unchecked: all five need the live VM, Cloudflare, Object Storage and a GitHub remote (AC1 needs a real deploy run, AC2 the running server, AC3 replication running, AC4 the drill, AC5 a phone session on the deployed site). Blocked on owner access; see docs/DEPLOY.md 'Accounts and access'.
+
+Live setup 2026-11-06:
+- VM: new Linode Nanode 1 GB 'sound-sprouts', Ubuntu 24.04.4, Atlanta (us-southeast). Admin access with a dedicated key; no Linode Cloud Firewall (ufw allows 22 and 443 only). The shared Linode was not touched.
+- Object Storage: bucket sound-sprouts-backup in Washington 2 (endpoint us-iad-18.linodeobjects.com). Atlanta has no Object Storage, and a separate region is better for backups anyway; owner approved. Read/write key limited to that bucket, created by the owner, who keeps the secret.
+- Cloudflare zone homelifeintelligence.com runs other sites in Flexible mode, so everything is scoped to sprouts.homelifeintelligence.com: proxied A record, a Configuration Rule for SSL Strict on that host, a Redirect Rule http to https (301, query kept), and an Origin CA certificate for that host only, issued from a CSR made on the VM so the private key never left it. Global Authenticated Origin Pulls is on. DEPLOY.md updated to match (no wildcard cert; the drill VM makes its own).
+- install.sh ran cleanly on the VM (pinned binaries, users, ufw, units); Caddy started once the certificates were in place. Checks: the main site still returns 200; a direct connection to the VM IP fails the TLS handshake.
+- First release deployed by hand with deploy/push.sh (the runbook's alternative to Actions): migrations ran, health ok, WAL on. Live checks: / no-cache, hashed asset immutable, /api returns 404.
+- GitHub: environment production created, limited to main. Setting DEPLOY_SSH_KEY and the DEPLOY_HOST / DEPLOY_KNOWN_HOSTS variables was blocked by the session's permission check; owner action needed.
+- AC4 (restore drill) is deferred by the owner. restore.sh and the runbook section are unchanged apart from the certificate step; TASK-8 stays In Progress until the drill is done.
 <!-- SECTION:NOTES:END -->

@@ -67,27 +67,36 @@ want, so no Cache Rules are needed.
 
 Done by the owner in their own accounts; nothing here is created by scripts.
 
-1. **Linode VM:** Ubuntu 24.04 LTS, Shared CPU Nanode or 2 GB, in the region of the bucket.
-   Root login with the owner's SSH key. Optional: a Linode Cloud Firewall allowing only 22 and
-   443 inbound (ufw on the VM does the same).
-2. **Linode Object Storage:** one bucket (for example `sound-sprouts-backups`) and an access key
-   limited to that bucket with read/write. A second key limited to the bucket with read-only is
-   useful for restore drills. Optional: turn on bucket versioning for a second layer under
-   Litestream's own retention.
-3. **Cloudflare**, in the zone that holds the hostname:
-   - DNS: an `A` record (and `AAAA` if the VM has IPv6) for the hostname, pointing at the VM,
-     **Proxied**.
-   - SSL/TLS > Overview: encryption mode **Full (strict)**.
-   - SSL/TLS > Edge Certificates: Always Use HTTPS on, minimum TLS 1.2.
-   - SSL/TLS > Origin Server > Create Certificate: RSA, hostnames `<hostname>` and
-     `*.<zone>` (the wildcard lets a restore drill use a temporary name), 15 years. Save the
-     certificate as `origin.pem` and the private key as `origin.key`.
-   - SSL/TLS > Origin Server: **Authenticated Origin Pulls** on (zone-level). Download
-     Cloudflare's origin-pull CA certificate from the Cloudflare docs page "Authenticated Origin
-     Pulls, zone-level" and save it as `cloudflare-origin-pull-ca.pem`. With this on, Caddy
-     refuses any connection that is not from Cloudflare, so the VM's IP cannot be used to skip
-     Cloudflare. Turn it on **before** Caddy starts with the shipped Caddyfile, or every request
-     fails the handshake.
+1. **Linode VM:** Ubuntu 24.04 LTS, Shared CPU Nanode or 2 GB. Root login with an SSH key.
+   Ideally in a different region from the bucket, so one outage cannot take both. Optional: a
+   Linode Cloud Firewall allowing only 22 and 443 inbound (ufw on the VM does the same).
+2. **Linode Object Storage:** one bucket and an access key limited to that bucket with
+   read/write. A second key limited to the bucket with read-only is useful for restore drills.
+   Optional: turn on bucket versioning for a second layer under Litestream's own retention.
+3. **Cloudflare**, in the zone that holds the hostname. Everything is scoped to the app's
+   hostname so other sites in the zone keep their own settings (the zone may be on Flexible):
+   - DNS: an `A` record for the hostname, pointing at the VM, **Proxied**.
+   - Rules > Configuration Rules: `(http.host eq "<hostname>")`, SSL **Strict** (Full
+     (strict) for this hostname only). If the whole zone can be Full (strict), set it on
+     SSL/TLS > Overview instead.
+   - Rules > Redirect Rules: `http://<hostname>/*` to `https://<hostname>/${1}`, 301, preserve
+     query string (port 80 is closed on the VM; zone-wide Always Use HTTPS also works if the
+     zone allows it).
+   - SSL/TLS > Origin Server > Create Certificate with **Use my private key and CSR**: make the
+     key and CSR on the VM so the key never leaves it, hostname `<hostname>` only, 15 years:
+     ```bash
+     install -d -m 750 -g caddy /etc/caddy/certs && cd /etc/caddy/certs
+     (umask 077; openssl ecparam -genkey -name prime256v1 -noout -out origin.key)
+     openssl req -new -key origin.key -subj "/CN=<hostname>" \
+       -addext "subjectAltName=DNS:<hostname>" -out /root/origin.csr
+     ```
+     Paste `/root/origin.csr`, save the certificate it returns as `/etc/caddy/certs/origin.pem`.
+   - SSL/TLS > Origin Server > Authenticated Origin Pulls: **Global** on. Origins that do not
+     ask for a client certificate ignore it. On the VM:
+     `curl -fsS https://developers.cloudflare.com/ssl/static/authenticated_origin_pull_ca.pem -o /etc/caddy/certs/cloudflare-origin-pull-ca.pem`.
+     Caddy then refuses any connection that is not from Cloudflare, so the VM's IP cannot be
+     used to skip Cloudflare. Turn it on **before** Caddy starts with the shipped Caddyfile, or
+     every request fails the handshake.
 4. **GitHub:** a private repository with this code as its remote, then (Settings):
    - Environments > New environment `production`; deployment branches: `main` only.
      Environment secret **`DEPLOY_SSH_KEY`**: the private half of the deploy key. This is the
@@ -105,17 +114,16 @@ From a laptop with this repo, as the owner:
 ```bash
 # 1. Deploy key: generated locally, public half to the server, private half to GitHub only.
 ssh-keygen -t ed25519 -N "" -C "sound-sprouts gha deploy" -f /tmp/sprouts_deploy
-# 2. Copy the deploy folder and the Cloudflare files to the VM.
+# 2. Copy the deploy folder and the deploy key's public half to the VM.
 rsync -a deploy/ root@<vm-ip>:/root/sound-sprouts-deploy/
-scp origin.pem origin.key cloudflare-origin-pull-ca.pem /tmp/sprouts_deploy.pub root@<vm-ip>:/root/
+scp /tmp/sprouts_deploy.pub root@<vm-ip>:/root/
 ssh root@<vm-ip>
 ```
 
-On the VM, as root:
+On the VM, as root (the three files in `/etc/caddy/certs/` come from the Cloudflare steps in
+"Accounts and access"; `install.sh` can run before they exist and starts Caddy once they do):
 
 ```bash
-install -d -m 750 /etc/caddy/certs
-mv /root/origin.pem /root/origin.key /root/cloudflare-origin-pull-ca.pem /etc/caddy/certs/
 /root/sound-sprouts-deploy/install.sh --hostname <hostname> --deploy-key "$(cat /root/sprouts_deploy.pub)"
 sudo -u sound-sprouts nano /etc/sound-sprouts/.env         # LLM_MODEL, LLM_API_KEY
 sudo -u sound-sprouts nano /etc/sound-sprouts/backup.env   # bucket, endpoint, region, key
@@ -262,10 +270,12 @@ Before daily use starts and again before inviting anyone else (SPEC 19):
 1. On production, write down the row counts and media file count:
    `sudo sound-sprouts-backup-check` (the "live" column) and
    `find /var/lib/sound-sprouts/media -type f | wc -l`. Use the fake test household only.
-2. Create a new Linode (Ubuntu 24.04, same region). Copy `deploy/` and the three Cloudflare
-   files to it and run `install.sh --hostname restore-test.<zone>`, as in First install
-   (the wildcard origin certificate covers this name). Do not pass a deploy key unless you
-   want Actions able to reach it.
+2. Create a new Linode (Ubuntu 24.04). Copy `deploy/` to it, make its own origin key, CSR
+   and certificate for `restore-test.<zone>` as in "Accounts and access" (the production
+   certificate covers only the production hostname), fetch the origin-pull CA, add
+   `restore-test.<zone>` to the Full (strict) configuration rule, and run
+   `install.sh --hostname restore-test.<zone>`. Do not pass a deploy key unless you want
+   Actions able to reach it.
 3. Fill `/etc/sound-sprouts/.env` (as production; `LLM_API_KEY` can stay empty) and
    `/etc/sound-sprouts/backup.env` (same bucket, ideally the read-only key).
 4. `sudo sound-sprouts-restore`. It prints the restored row counts and media file count;
@@ -278,8 +288,9 @@ Before daily use starts and again before inviting anyone else (SPEC 19):
    `https://restore-test.<zone>`, sign in with the production login, and check the children,
    goals, a session's attempts, and a parent recording or uploaded picture (media).
 7. Record the result in the log below (date, VM, counts, what was checked, time taken).
-8. Tear down: delete the DNS record and the drill VM; revoke the read-only key if it was made
-   for the drill.
+8. Tear down: delete the DNS record, the drill VM and its origin certificate (SSL/TLS > Origin
+   Server, Revoke), take its hostname out of the configuration rule, and revoke the read-only
+   key if it was made for the drill.
 
 ### Real recovery
 
