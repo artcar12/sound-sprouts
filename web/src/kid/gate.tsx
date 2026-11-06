@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { navigate } from "../router";
 
@@ -9,7 +9,14 @@ import { navigate } from "../router";
 
 export const HOLD_MS = 2000;
 
-/** A button that fires only after being held down for `ms`. Letting go early does nothing. */
+/**
+ * A button that fires only after being held down for `ms`. Letting go early does nothing.
+ *
+ * On a phone the press must survive the finger drifting a little (TASK-33): `.hold` sets
+ * `touch-action: none`, so the browser never claims the touch as a pan and sends pointercancel,
+ * and the pointer is captured, so sliding off the button doesn't end the hold either. Only the
+ * pointer that started the hold can end it.
+ */
 export function HoldButton({
   label,
   onHeld,
@@ -23,6 +30,9 @@ export function HoldButton({
 }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [holding, setHolding] = useState(false);
+  // The pointer holding the button, and whether it is captured to it.
+  const pointer = useRef<number | null>(null);
+  const captured = useRef(false);
   const start = () => {
     if (timer.current) return;
     setHolding(true);
@@ -35,9 +45,33 @@ export function HoldButton({
   const stop = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
+    pointer.current = null;
+    captured.current = false;
     setHolding(false);
   };
   useEffect(() => stop, []);
+
+  const ours = (e: PointerEvent) => pointer.current !== null && e.pointerId === pointer.current;
+  const down = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 || timer.current) return; // primary button only; a second finger is ignored
+    pointer.current = e.pointerId;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      captured.current = true;
+    } catch {
+      captured.current = false; // no capture: sliding off the button ends the hold instead
+    }
+    start();
+  };
+  const end = (e: PointerEvent) => {
+    if (ours(e)) stop();
+  };
+  const leave = (e: PointerEvent) => {
+    if (ours(e) && !captured.current) stop();
+  };
+  const lost = (e: PointerEvent) => {
+    if (ours(e)) captured.current = false;
+  };
   const key = (e: KeyboardEvent, down: boolean) => {
     if (e.key !== " " && e.key !== "Enter") return;
     e.preventDefault();
@@ -49,10 +83,11 @@ export function HoldButton({
       type="button"
       className={`hold ${holding ? "holding" : ""} ${className}`}
       style={{ ["--hold-ms" as string]: `${ms}ms` }}
-      onPointerDown={start}
-      onPointerUp={stop}
-      onPointerLeave={stop}
-      onPointerCancel={stop}
+      onPointerDown={down}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onPointerLeave={leave}
+      onLostPointerCapture={lost}
       onKeyDown={(e) => key(e, true)}
       onKeyUp={(e) => key(e, false)}
       onContextMenu={(e) => e.preventDefault()}
