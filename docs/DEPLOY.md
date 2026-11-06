@@ -23,6 +23,7 @@ pins (`requires-python = ">=3.12,<3.13"`); the server never downloads an interpr
 | `/opt/sound-sprouts/current` | symlink to the live release | deploy | `deploy/release.sh` |
 | `/var/lib/sound-sprouts/sound-sprouts.db` | the SQLite database (WAL mode) | sound-sprouts, 750 dir | alembic, the app |
 | `/var/lib/sound-sprouts/pre-migrate.db` | copy of the database taken just before the last migration that ran | sound-sprouts, 640 | the migrate unit (`app/migrate.py`) |
+| `/var/lib/sound-sprouts/pre-migrate.db.failed` | marker left by a failed migration; blocks deploys until restored or cleared | sound-sprouts | the migrate unit |
 | `/var/lib/sound-sprouts/media/` | uploads and recordings | sound-sprouts | the app |
 | `/etc/sound-sprouts/.env` | app secrets and settings | sound-sprouts, 600 | `deploy/env.example`, then edited by hand |
 | `/etc/sound-sprouts/backup.env` | Object Storage bucket and key | sound-sprouts, 600 | `deploy/backup.env.example`, then edited by hand |
@@ -200,8 +201,14 @@ SQLite DDL is not transactional through the driver the app uses, so a migration 
 way (for example a batch table rebuild between dropping the old table and renaming the new one)
 leaves the database half migrated, with `alembic_version` still at the old revision. The deploy
 has already rolled back to the previous release, and its health check fails if a table is
-missing. Put the database back as it was just before the migration, from the snapshot the
-migrate unit took:
+missing. The failed run also writes `/var/lib/sound-sprouts/pre-migrate.db.failed` (time,
+revision, error). While that marker exists the migrate unit refuses to snapshot or migrate and
+fails, so every later deploy fails and rolls back too: a push of a fixed migration cannot
+overwrite the good snapshot with a copy of the half-migrated database. Nothing deploys until
+you deal with it, in one of two ways.
+
+The migration changed something (a table missing, `/api/health` 503, or unsure): put the
+database back as it was just before the migration, from the snapshot the migrate unit took:
 
 ```bash
 ssh root@<vm-ip>
@@ -212,13 +219,23 @@ systemctl start sound-sprouts.service
 curl -fsS http://127.0.0.1:8000/api/health
 ```
 
-`restore-snapshot` checks the copy's integrity and writes it into the live database through
+`restore-snapshot` checks the copy's integrity, writes it into the live database through
 SQLite's backup API, so the file stays in WAL mode and Litestream replicates the restore like
-any other write (it can keep running). Anything written between the snapshot and the restore is
-lost, which is only the few seconds of the deploy. The snapshot is taken only when a migration
-is pending and is overwritten by the next one, so restore it before deploying again; once a
-later migration has run it no longer matches. Older states: Litestream point-in-time restore
-(Restore, below).
+any other write (it can keep running), and removes the failure marker. Anything written between
+the snapshot and the restore is lost: the app keeps running on the previous release after the
+rollback, so restore soon, and expect to lose what was written since the failed deploy.
+
+The failed run changed nothing (the journal shows it failed before its first statement, for
+example a locked database or a bad environment, and the schema is intact): keep the database
+and only remove the marker:
+
+```bash
+sudo sound-sprouts-run .venv/bin/python -m app.migrate clear-failed
+```
+
+Then deploy again (re-run the GitHub Actions job, push, or `deploy/push.sh`). The snapshot is
+taken only when a migration is pending and is replaced by the next successful snapshot. Older
+states: Litestream point-in-time restore (Restore, below).
 
 Manual deploy or redeploy, from a laptop whose key is in the deploy user's `authorized_keys`:
 
@@ -304,7 +321,9 @@ show as differences; run `systemctl start sound-sprouts-media-backup` first for 
 `sound-sprouts-restore` (from `deploy/restore.sh`) stops the app and backups, refuses to
 overwrite an existing database or media folder without `--force` (which also removes
 Litestream's local state, `.sound-sprouts.db-litestream` beside the database, and any
-`pre-migrate.db` of the replaced database), runs `litestream restore`
+`pre-migrate.db` and failure marker of the replaced database; the `.sound-sprouts.db-litestream`
+name is from the Litestream 0.5 docs and still to be confirmed on the VM with
+`ls -a /var/lib/sound-sprouts`), runs `litestream restore`
 (latest, or `--timestamp`) with a full integrity check, copies the media back with rclone,
 prints row counts, and migrates and starts the app if a release is present.
 

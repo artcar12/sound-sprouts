@@ -133,3 +133,82 @@ def test_restore_refuses_a_corrupt_snapshot(url: str) -> None:
     with pytest.raises((SystemExit, sqlite3.DatabaseError)):
         migrate.restore_snapshot(url)
     assert migrate.db_revisions(path) == heads(url)
+
+
+# Review finding 8: a failed migration must block the next snapshot, or the next deploy
+# (every push to main deploys) replaces the good snapshot with the half-migrated database.
+
+
+def half_applied_failure(path: Path):
+    def upgrade(_cfg, _rev) -> None:
+        sql(path, "PRAGMA foreign_keys=OFF")
+        sql(path, "DROP TABLE household")  # alembic_version stays at the old revision
+        raise RuntimeError("batch rebuild failed")
+
+    return upgrade
+
+
+def failed_half_way(url: str, monkeypatch) -> Path:
+    path = upgraded_to(url, previous_revision(url))
+    sql(path, "INSERT INTO household (name, settings) VALUES ('Test household', '{}')")
+    assert migrate.take_snapshot(url) is not None
+    with monkeypatch.context() as m:
+        m.setattr(migrate.command, "upgrade", half_applied_failure(path))
+        with pytest.raises(RuntimeError, match="batch rebuild failed"):
+            migrate.upgrade(url)
+    return path
+
+
+def test_failed_migration_then_another_deploy_keeps_the_snapshot(url: str, monkeypatch) -> None:
+    path = failed_half_way(url, monkeypatch)
+    marker = migrate.failed_marker(url)
+    assert marker == path.with_name("pre-migrate.db.failed")
+    assert "batch rebuild failed" in marker.read_text()
+    assert migrate.plan(url) == "pending"  # why the marker is needed
+
+    # The next deploy: ExecStartPre refuses (failing the unit), naming the way out.
+    with pytest.raises(migrate.MigrationBlocked, match="restore-snapshot"):
+        migrate.take_snapshot(url)
+    with pytest.raises(migrate.MigrationBlocked, match="clear-failed"):
+        migrate.upgrade(url)
+    snap = migrate.snapshot_path(url)
+    assert sql(snap, "SELECT name FROM household") == [("Test household",)]
+
+    # Restoring clears the marker; the following deploy migrates normally.
+    migrate.restore_snapshot(url)
+    assert not marker.exists()
+    assert sql(path, "SELECT name FROM household") == [("Test household",)]
+    assert migrate.take_snapshot(url) == snap
+    assert migrate.upgrade(url) == "pending"
+    assert migrate.db_revisions(path) == heads(url)
+
+
+def test_clear_failed_unblocks_when_the_failure_changed_nothing(url: str, monkeypatch) -> None:
+    upgraded_to(url, previous_revision(url))
+    migrate.take_snapshot(url)
+
+    def fails_at_once(_cfg, _rev) -> None:
+        raise RuntimeError("connection refused")
+
+    monkeypatch.setattr(migrate.command, "upgrade", fails_at_once)
+    with pytest.raises(RuntimeError):
+        migrate.upgrade(url)
+    monkeypatch.undo()
+    assert migrate.clear_failed(url) is True
+    assert migrate.clear_failed(url) is False
+    assert migrate.take_snapshot(url) is not None
+    assert migrate.upgrade(url) == "pending"
+
+
+def test_main_fails_the_unit_while_blocked(url: str, monkeypatch, capsys) -> None:
+    failed_half_way(url, monkeypatch)
+    monkeypatch.setenv("DATABASE_URL", url)
+    migrate.get_settings.cache_clear()
+    try:
+        with pytest.raises(SystemExit) as excinfo:
+            migrate.main(["snapshot"])
+        assert excinfo.value.code != 0  # a message, so the exit status is 1
+        assert migrate.main(["clear-failed"]) == 0
+        assert "failure marker cleared" in capsys.readouterr().out
+    finally:
+        migrate.get_settings.cache_clear()

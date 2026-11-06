@@ -51,7 +51,7 @@ if $force; then
   rm -f "$DB" "$DB-wal" "$DB-shm"
   # Litestream 0.5 keeps its local state in .<db name>-litestream beside the database.
   rm -rf "$DATA_DIR/.$(basename "$DB")-litestream"
-  rm -f "$DATA_DIR/pre-migrate.db" "$DATA_DIR/pre-migrate.db.part"
+  rm -f "$DATA_DIR/pre-migrate.db" "$DATA_DIR/pre-migrate.db.part" "$DATA_DIR/pre-migrate.db.failed"
   find "$MEDIA" -mindepth 1 -delete 2>/dev/null || true
 fi
 install -d -m 0750 -o sound-sprouts -g sound-sprouts "$MEDIA"
