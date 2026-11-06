@@ -27,7 +27,7 @@ Puts Stage 1 on the Linode VM and proves backups restore before daily use starts
 - [x] #2 uvicorn runs under systemd behind Caddy; Cloudflare proxies DNS with Full (strict) TLS; .env on the server is readable only by the service user
 - [x] #3 Litestream replicates SQLite continuously to Linode Object Storage and rclone syncs media nightly
 - [ ] #4 A restore from Object Storage to a fresh VM is performed and documented, and the restored app serves the restored data
-- [x] #5 A parent can set up the child, approve targets, and run a say-it or minimal pairs session on a phone or iPad with every attempt logged, on the deployed site (Stage 1 done when)
+- [ ] #5 A parent can set up the child, approve targets, and run a say-it or minimal pairs session on a phone or iPad with every attempt logged, on the deployed site (Stage 1 done when)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -75,4 +75,6 @@ Live setup 2026-11-06:
 Live verification 2026-11-06: push of 572eae5 ran CI then deploy (run 42270202725, both green), current -> releases/20261106T182525Z-572eae51aecc; live 404 returns Cache-Control no-store. sound-sprouts and caddy active; Cloudflare Full (strict) via config rule for the host, origin CA cert plus AOP; /etc/sound-sprouts/.env and backup.env 600 sound-sprouts, dir 750 root:sound-sprouts. Litestream and media backup timer enabled (next run 03:33 UTC); sound-sprouts-backup-check all ok (replica restores and passes integrity_check, row counts match, media 0 differences). Owner household seeded by the user. AC4 restore drill deferred; AC5 phone session pending with the user.
 
 AC5 verified 2026-11-06: the user ran the walkthrough on a phone on the live site. Live DB has household, user, child, one approved goal with target 1 (47 target words), session 1 (say_it, word level, started 18:52 UTC) and two parent-scored attempts (bear correct, bat close) with matching timestamps. Session 1 has no ended_at: the user left kid mode with browser back because the Grown-ups hold does not work on a phone (TASK-33). UX gaps found in the walkthrough: TASK-30 to TASK-35. AC4 restore drill still deferred, so TASK-8 stays In Progress.
+
+Correction 2026-11-06: AC5 unchecked. The user stopped the walkthrough after two attempts on purpose: too much UX needs to change (TASK-30 to TASK-35), so a full run now would have to be redone anyway. AC5 is deferred until those land, then a full phone re-test on the live site.
 <!-- SECTION:NOTES:END -->
