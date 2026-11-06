@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-06 18:19'
+updated_date: '2026-11-06 18:31'
 labels: []
 milestone: m-0
 dependencies:
@@ -23,9 +23,9 @@ Puts Stage 1 on the Linode VM and proves backups restore before daily use starts
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 GitHub Actions deploys to the Linode VM after CI passes: rsync over SSH, alembic upgrade head, systemctl restart sound-sprouts; Actions holds only the deploy SSH key
-- [ ] #2 uvicorn runs under systemd behind Caddy; Cloudflare proxies DNS with Full (strict) TLS; .env on the server is readable only by the service user
-- [ ] #3 Litestream replicates SQLite continuously to Linode Object Storage and rclone syncs media nightly
+- [x] #1 GitHub Actions deploys to the Linode VM after CI passes: rsync over SSH, alembic upgrade head, systemctl restart sound-sprouts; Actions holds only the deploy SSH key
+- [x] #2 uvicorn runs under systemd behind Caddy; Cloudflare proxies DNS with Full (strict) TLS; .env on the server is readable only by the service user
+- [x] #3 Litestream replicates SQLite continuously to Linode Object Storage and rclone syncs media nightly
 - [ ] #4 A restore from Object Storage to a fresh VM is performed and documented, and the restored app serves the restored data
 - [ ] #5 A parent can set up the child, approve targets, and run a say-it or minimal pairs session on a phone or iPad with every attempt logged, on the deployed site (Stage 1 done when)
 <!-- AC:END -->
@@ -71,4 +71,6 @@ Live setup 2026-11-06:
 - AC4 (restore drill) is deferred by the owner. restore.sh and the runbook section are unchanged apart from the certificate step; TASK-8 stays In Progress until the drill is done.
 
 - Follow-up: every 404 the app returns (unknown /api paths, missing files, NUL paths, frontend not built) now sends Cache-Control: no-store. Live, Cloudflare had been adding a 4 hour browser TTL to a missing /assets file. Tests in tests/test_app.py.
+
+Live verification 2026-11-06: push of 572eae5 ran CI then deploy (run 42270202725, both green), current -> releases/20261106T182525Z-572eae51aecc; live 404 returns Cache-Control no-store. sound-sprouts and caddy active; Cloudflare Full (strict) via config rule for the host, origin CA cert plus AOP; /etc/sound-sprouts/.env and backup.env 600 sound-sprouts, dir 750 root:sound-sprouts. Litestream and media backup timer enabled (next run 03:33 UTC); sound-sprouts-backup-check all ok (replica restores and passes integrity_check, row counts match, media 0 differences). Owner household seeded by the user. AC4 restore drill deferred; AC5 phone session pending with the user.
 <!-- SECTION:NOTES:END -->
