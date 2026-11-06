@@ -28,6 +28,12 @@ export type ActivityProps<K extends ActivityId> = {
   round: RoundOf<K>;
   env: ActivityEnv;
   onAttempt: (event: AttemptEvent) => void;
+  /**
+   * An item finished showing its result (feedback, or the minimal-pairs mismatch picture).
+   * Kid mode ends the session here when the attempt goal or time limit was reached, so the
+   * child always sees the response to their last try.
+   */
+  onItemEnd: () => void;
   onDone: () => void;
 };
 

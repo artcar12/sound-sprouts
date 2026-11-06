@@ -18,7 +18,8 @@ export type Model = {
   recordingKey?: string | null | undefined;
 };
 
-export type PlayResult = "recording" | "tts" | "unavailable";
+/** "stopped": a later tap or stopAudio() replaced this play; nothing else happens for it. */
+export type PlayResult = "recording" | "tts" | "unavailable" | "stopped";
 
 // A 0.05 s silent 8 kHz mono WAV (header + 400 zero bytes), built once.
 function silentWav(): string {
@@ -45,6 +46,9 @@ function silentWav(): string {
 }
 
 let element: HTMLAudioElement | null = null;
+// Bumped by every play and stop: a play whose token is no longer current was superseded and
+// must not go on to its TTS fallback (a double tap would otherwise play both).
+let playToken = 0;
 
 function audioElement(): HTMLAudioElement | null {
   if (typeof Audio === "undefined") return null;
@@ -137,6 +141,7 @@ export function splitCarrier(text: string, label: string): [string, string] | nu
 
 /** Stop anything playing (a new tap, leaving the item). */
 export function stopAudio(): void {
+  playToken += 1;
   if (speechAvailable()) window.speechSynthesis.cancel();
   element?.pause();
 }
@@ -148,23 +153,29 @@ export function stopAudio(): void {
  */
 export async function playModel(model: Model): Promise<PlayResult> {
   stopAudio();
+  const mine = playToken;
+  const superseded = () => mine !== playToken;
   const tts = speechAvailable();
   if (model.recordingKey) {
     const parts = splitCarrier(model.text, model.label);
     try {
       if (parts && tts && parts[0]) await speak(parts[0]);
+      if (superseded()) return "stopped";
       await playRecording(model.recordingKey);
+      if (superseded()) return "stopped";
       if (parts && tts && parts[1]) await speak(parts[1]);
-      return "recording";
+      return superseded() ? "stopped" : "recording";
     } catch {
-      // fall through to TTS of the whole text
+      // A rejected play() after another tap paused the element is that tap's doing, not a
+      // broken recording: stop here. Otherwise fall through to TTS of the whole text.
+      if (superseded()) return "stopped";
     }
   }
   if (!tts) return "unavailable";
   try {
     await speak(model.text);
-    return "tts";
+    return superseded() ? "stopped" : "tts";
   } catch {
-    return "unavailable";
+    return superseded() ? "stopped" : "unavailable";
   }
 }

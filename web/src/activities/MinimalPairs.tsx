@@ -18,6 +18,9 @@ import type { ActivityProps, ErrorChoice } from "./types";
  * Minimal pairs (SPEC 9.1). Both pictures show, the intended one highlighted; the play control
  * says the intended word; the child says it (or points) and the parent scores what they heard.
  *
+ * The picture cards are a shortcut for the parent (SPEC 9.1, 1.13): tapping the intended picture
+ * is Correct, tapping the other picture is the mismatch path below.
+ *
  * Correct = the intended word. Close or Not yet open the optional second tap. On Not yet its
  * first option is the other word of the pair ("Heard tea"): that is the mismatch path, logged
  * as not_yet with heard_word_id = the other word and the error type from the pair's process,
@@ -33,7 +36,7 @@ type Phase =
 
 export const MISMATCH_MS = 3000;
 
-export function MinimalPairs({ round, env, onAttempt, onDone }: ActivityProps<"minimal_pairs">) {
+export function MinimalPairs({ round, env, onAttempt, onItemEnd, onDone }: ActivityProps<"minimal_pairs">) {
   const [index, setIndex] = useState(0);
   const [retried, setRetried] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: "ask" });
@@ -67,8 +70,12 @@ export function MinimalPairs({ round, env, onAttempt, onDone }: ActivityProps<"m
     setScored((n) => n + 1);
   };
 
-  useAfter(phase.kind === "feedback", feedbackMs, next);
+  useAfter(phase.kind === "feedback", feedbackMs, () => {
+    onItemEnd();
+    next();
+  });
   useAfter(phase.kind === "mismatch", env.feedbackMs === undefined ? MISMATCH_MS : feedbackMs * 2, () => {
+    onItemEnd();
     if (retried) next();
     else {
       setRetried(true);
@@ -86,6 +93,16 @@ export function MinimalPairs({ round, env, onAttempt, onDone }: ActivityProps<"m
     );
   }
 
+  const heardIntended = () => {
+    log("correct", intended.word_id, null);
+    setPhase({ kind: "feedback", result: "correct" });
+  };
+  function heardOther() {
+    if (!other) return;
+    log("not_yet", other.word_id, item?.process_id ?? null);
+    setPhase({ kind: "mismatch" });
+  }
+
   // The pair's process goes first in the error list (SPEC 10: relevant processes first).
   const pairProcess = item.process_id;
   const choices: ErrorChoice[] =
@@ -100,10 +117,7 @@ export function MinimalPairs({ round, env, onAttempt, onDone }: ActivityProps<"m
       {
         id: `heard:${other.word_id}`,
         label: `Heard “${other.word}”${processLabel ? ` (${processLabel})` : ""}`,
-        onPick: () => {
-          log("not_yet", other.word_id, pairProcess);
-          setPhase({ kind: "mismatch" });
-        },
+        onPick: heardOther,
       },
       ...rest,
     ];
@@ -127,7 +141,16 @@ export function MinimalPairs({ round, env, onAttempt, onDone }: ActivityProps<"m
               const isIntended = w.word_id === intended.word_id;
               return (
                 <figure key={w.word_id} className={`pair-card ${isIntended ? "intended" : ""}`}>
-                  <PictureView picture={w.picture} label={isIntended ? `${w.word} (say this one)` : w.word} size="xl" />
+                  {/* SPEC 9.1: the parent taps the picture they heard (a shortcut for the score bar). */}
+                  <button
+                    type="button"
+                    className="pair-tap"
+                    disabled={phase.kind !== "ask"}
+                    aria-label={`Heard “${w.word}”${isIntended ? " (say this one)" : ""}`}
+                    onClick={isIntended ? heardIntended : heardOther}
+                  >
+                    <PictureView picture={w.picture} label={isIntended ? `${w.word} (say this one)` : w.word} size="xl" />
+                  </button>
                   {isIntended && (
                     <span className="intended-mark" aria-hidden="true">
                       ⭐
@@ -170,10 +193,8 @@ export function MinimalPairs({ round, env, onAttempt, onDone }: ActivityProps<"m
           <ScoreBar
             disabled={phase.kind !== "ask"}
             onScore={(r) => {
-              if (r === "correct") {
-                log("correct", intended.word_id, null);
-                setPhase({ kind: "feedback", result: "correct" });
-              } else setPhase({ kind: "second", result: r });
+              if (r === "correct") heardIntended();
+              else setPhase({ kind: "second", result: r });
             }}
           />
         )}

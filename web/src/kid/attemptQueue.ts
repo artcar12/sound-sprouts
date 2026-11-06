@@ -3,8 +3,9 @@ import type { AttemptIn } from "../api/types";
 
 /**
  * The attempt queue for one practice session (SPEC 10). Every attempt gets a client UUID when
- * it is scored and is saved to sessionStorage under the session id at once, so a reload or a
- * dropped connection loses nothing. Attempts go to POST /sessions/{id}/attempts in batches
+ * it is scored and is saved to localStorage under the session id at once, so a reload, a closed
+ * tab or a dropped connection loses nothing (`outbox.ts` sends what is left on the next app
+ * start). Attempts go to POST /sessions/{id}/attempts in batches
  * (when `batchSize` are waiting, or `flushAfterMs` after the oldest unsent one), and a failed
  * post is retried with exponential backoff. The server reports duplicates for client ids it
  * already has; those count as delivered. Stored entries hold ids, scores and timestamps only:
@@ -18,9 +19,17 @@ import type { AttemptIn } from "../api/types";
  *   attempt at a time so the valid ones are logged; an attempt refused on its own is dropped
  *   (retrying it can never succeed) and counted in `dropped`.
  * - 403/404: the session is not this login's (or is gone); the queue is dropped and counted.
+ *
+ * Tabs share localStorage, so an open queue holds a lease (`ss:attempts-owner:<id>`, this tab's
+ * id and a heartbeat every 5 s). Recovery in another tab skips sessions with a fresh lease.
  */
 
 const PREFIX = "ss:attempts:";
+const OWNER = "ss:attempts-owner:";
+export const LEASE_MS = 15_000;
+const HEARTBEAT_MS = 5_000;
+/** Identifies this page load among tabs sharing localStorage. */
+export const TAB_ID = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Math.random());
 
 export type QueueOptions = {
   batchSize?: number;
@@ -40,7 +49,7 @@ type PostResult =
 
 function safeStorage(): Storage | null {
   try {
-    return globalThis.sessionStorage ?? null;
+    return globalThis.localStorage ?? null;
   } catch {
     return null;
   }
@@ -57,7 +66,18 @@ function read(storage: Storage | null, sessionId: number): AttemptIn[] {
   }
 }
 
-/** Session ids with attempts still waiting in this tab's storage (from before a reload). */
+/** True while another tab's open queue holds this session (its heartbeat is recent). */
+export function leasedElsewhere(sessionId: number, storage: Storage | null = safeStorage(), now = Date.now()): boolean {
+  if (!storage) return false;
+  try {
+    const lease = JSON.parse(storage.getItem(OWNER + sessionId) ?? "null") as { tab?: string; at?: number } | null;
+    return Boolean(lease && lease.tab !== TAB_ID && typeof lease.at === "number" && now - lease.at < LEASE_MS);
+  } catch {
+    return false;
+  }
+}
+
+/** Session ids with attempts still waiting in storage (from an earlier page load or tab). */
 export function storedSessionIds(storage: Storage | null = safeStorage()): number[] {
   if (!storage) return [];
   const ids: number[] = [];
@@ -101,7 +121,9 @@ export class AttemptQueue {
   private failures = 0;
   private inFlight: Promise<void> | null = null;
   private closed = false;
+  private heartbeat: ReturnType<typeof setInterval> | null = null;
   private listeners = new Set<(s: QueueStatus) => void>();
+  private wakers = new Set<() => void>();
   private readonly onOnline = () => {
     this.failures = 0;
     void this.flush();
@@ -115,8 +137,14 @@ export class AttemptQueue {
     this.maxBackoffMs = opts.maxBackoffMs ?? 30_000;
     this.storage = opts.storage === undefined ? safeStorage() : opts.storage;
     this.items = read(this.storage, sessionId);
+    this.claim();
+    this.heartbeat = setInterval(() => this.claim(), HEARTBEAT_MS);
     globalThis.addEventListener?.("online", this.onOnline);
     if (this.items.length) this.schedule(0);
+  }
+
+  get isClosed(): boolean {
+    return this.closed;
   }
 
   status(): QueueStatus {
@@ -166,7 +194,17 @@ export class AttemptQueue {
       await this.flush();
       if (!this.items.length) break;
       if (Date.now() >= deadline) return false;
-      await new Promise((r) => setTimeout(r, Math.min(this.delay(), Math.max(0, deadline - Date.now()))));
+      // Sleep until the next retry, or sooner when the queue empties (an `online` retry
+      // delivered everything) or is closed.
+      await new Promise<void>((resolve) => {
+        const wake = () => {
+          clearTimeout(t);
+          this.wakers.delete(wake);
+          resolve();
+        };
+        const t = setTimeout(wake, Math.min(this.delay(), Math.max(0, deadline - Date.now())));
+        this.wakers.add(wake);
+      });
     }
     return true;
   }
@@ -175,8 +213,16 @@ export class AttemptQueue {
   close(): void {
     this.closed = true;
     this.clearTimer();
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    this.heartbeat = null;
+    try {
+      this.storage?.removeItem(OWNER + this.sessionId);
+    } catch {
+      // ignore
+    }
     globalThis.removeEventListener?.("online", this.onOnline);
     this.listeners.clear();
+    [...this.wakers].forEach((w) => w());
   }
 
   private async run(): Promise<void> {
@@ -211,6 +257,14 @@ export class AttemptQueue {
         }
       }
       this.notify();
+    }
+  }
+
+  private claim(): void {
+    try {
+      this.storage?.setItem(OWNER + this.sessionId, JSON.stringify({ tab: TAB_ID, at: Date.now() }));
+    } catch {
+      // storage blocked: no lease, recovery may double-send, which the server dedupes
     }
   }
 
@@ -251,5 +305,7 @@ export class AttemptQueue {
   private notify(): void {
     const s = this.status();
     this.listeners.forEach((fn) => fn(s));
+    // Wake a sleeping drain() only when it is finished; a failure must keep its backoff.
+    if (!this.items.length) [...this.wakers].forEach((w) => w());
   }
 }

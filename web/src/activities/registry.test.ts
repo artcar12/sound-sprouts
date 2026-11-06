@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import type { ActivityId } from "../api/types";
@@ -11,7 +14,13 @@ describe("activity registry", () => {
     // Type-level: the registry's keys are exactly the schema's activity ids (checked by tsc).
     expectTypeOf<keyof typeof activityRegistry>().toEqualTypeOf<ActivityId>();
     expectTypeOf(activityRegistry.say_it).toExtend<ActivityComponent<"say_it">>();
-    expect(Object.keys(activityRegistry).sort()).toEqual(["minimal_pairs", "say_it"]);
+    // Run-time: the same set as the backend's activity classes (`id = "..."` in app/engine/activities).
+    const dir = join(__dirname, "../../../app/engine/activities");
+    const backendIds = readdirSync(dir)
+      .filter((f) => f.endsWith(".py"))
+      .flatMap((f) => [...readFileSync(join(dir, f), "utf8").matchAll(/^\s+id = "([a-z_]+)"$/gm)].map((m) => m[1]));
+    expect(backendIds.length).toBeGreaterThan(0);
+    expect(Object.keys(activityRegistry).sort()).toEqual(backendIds.sort());
   });
 
   it("refuses a registry with a missing or mistyped activity at compile time", () => {

@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.12, 2026-11-05. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.13, 2026-11-06. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -672,6 +672,8 @@ flowchart TD
 
 The mismatch is the teaching moment: the child sees that the other word means something else. The error type is filled in automatically from the pair set's process.
 
+How "the parent taps what they heard" fits the three-button bar of section 10: the bar stays (Correct, Close, Not yet), and the two pictures are also tappable as a shortcut. Tapping the intended picture is Correct; tapping the other picture is "Heard tea" (the mismatch above). On the bar, Not yet's optional second tap lists "Heard tea (process)" first, which takes the same mismatch path; Close and the other error types log without a heard word. When the attempt that reaches the session goal is a mismatch, the session ends after the "You said tea!" picture has shown, not before.
+
 ### 9.2 Say it
 
 A picture and a model pronunciation (recorded or TTS), the child says the word, and the parent scores it. Phrase and sentence levels wrap the word in a carrier template. Isolation and syllable levels need IPA-capable TTS or a parent recording (browser TTS can't say an isolated /k/ correctly), so those levels are only offered when a recorded model exists until Azure is set up.
@@ -726,6 +728,8 @@ Every `reward_every` attempts there's a small reward (a sticker or animation the
 ### Session lifecycle
 
 Tabs get closed mid-session, so the server never relies on the client to end one. Starting a new session for a child closes any session still open, setting `ended_at` to its last attempt time and running `evaluate` then. `POST /sessions/{id}/end` does the same when it does arrive. Both paths are idempotent, and attempt batches are idempotent through `client_id`.
+
+Unsent attempts are kept in the browser's localStorage (attempt fields only, never the child's name) until the server accepts them, so a closed tab, a reload or starting the next session loses nothing. Each session's queue keeps sending in the background and posts the session's end once it is empty. On app start, once the parent is logged in, any stored attempts that no other open tab is sending are delivered and their sessions ended.
 
 ## 11. Progression schedulers
 
@@ -911,3 +915,4 @@ flowchart LR
 - 1.10 (2026-11-05): TASK-4 review: on an approach change a kept target at a level the new approach can't run moves to the nearest supported level (next lower, else next higher), shown in the preview; targets must be of a kind the child's approach takes (drafts, approval, reactivation); a band crossing moves age-default settings automatically and tells the parent (`Child.settings_moved_from`, until acknowledged), while custom settings only get an offer.
 - 1.11 (2026-11-05): TASK-5 LLM layer: `Child.nicknames` and a `REDACTION_TERM` table for the household redaction list; pasting SLP goals is two calls (redaction preview, then the proposal with the parent-approved text, redacted again); `GOAL.proposal` gains structured `unmapped` items and `suggested_approach_id`; proposed targets of a kind the approach doesn't take become unmapped with a reason, unsupported levels move to the nearest supported one; instructor JSON mode with required `targets`/`unmapped`; 503/502 errors; eval cases and recordings under `evals/` with a replay mode; the redactor also strips emails and phone numbers and keeps fractions, percentages and bare years.
 - 1.12 (2026-11-05): TASK-5 review: the two-week supply-chain rule covers transitive dependencies (`[tool.uv] exclude-newer`); `LLM_TIMEOUT`; `GOAL.proposal.notes` for merged duplicates and moved levels; regenerate re-checks the old draft before archiving it; LLM prompt/reply logging goes to stderr; eval keys carry the cluster limit, with level and extra-unmapped columns; the redactor covers more date forms, the child's own DOB renderings, unseparated phone numbers, and name variants (hyphens, apostrophes, accents).
+- 1.13 (2026-11-06): TASK-7 review: minimal-pairs pictures are a tappable shortcut beside the three-button bar (9.1); a session that reaches its goal on a mismatch ends after the mismatch picture; unsent attempts live in localStorage and are delivered on app start after login (10).

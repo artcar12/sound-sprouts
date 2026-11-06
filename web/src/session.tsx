@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useS
 import { api, setUnauthorizedHandler } from "./api/client";
 import { ApiError, check, unwrap } from "./api/hooks";
 import type { Household, Me, Reference } from "./api/types";
+import { recoverStoredAttempts } from "./kid/outbox";
 
 /**
  * Who is signed in, which household is active, and the reference data (loaded once per login).
@@ -102,6 +103,9 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
   const [reference, setReference] = useState<Reference | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+
+  // Practice attempts a closed tab or a reload left unsent are delivered once a parent is in.
+  useEffect(() => recoverStoredAttempts(), [me.id]);
 
   useEffect(() => {
     let live = true;

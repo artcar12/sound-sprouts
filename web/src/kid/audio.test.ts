@@ -56,4 +56,27 @@ describe("audio (SPEC 17)", () => {
     noSpeech();
     await expect(playModel({ text: "cup", label: "cup" })).resolves.toBe("unavailable");
   });
+
+  it("a second tap replaces the first without falling back to TTS (double tap)", async () => {
+    const speech = mockSpeech();
+    // The first play() is still loading when the second tap pauses the element: browsers then
+    // reject it (AbortError). The second play goes through.
+    const rejects: ((e: Error) => void)[] = [];
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (this: HTMLMediaElement) {
+      if (play.mock.calls.length === 1) return new Promise<void>((_, reject) => rejects.push(reject));
+      setTimeout(() => this.dispatchEvent(new Event("ended")), 0);
+      return Promise.resolve();
+    });
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {
+      rejects.shift()?.(new Error("AbortError"));
+    });
+    const model = { text: "key", label: "key", recordingKey: "rec0000000000000001" };
+    const first = playModel(model);
+    await Promise.resolve();
+    const second = playModel(model);
+    await expect(first).resolves.toBe("stopped");
+    await expect(second).resolves.toBe("recording");
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(speech.synth.speak).not.toHaveBeenCalled();
+  });
 });

@@ -9,6 +9,7 @@ import { mockMediaPlay, mockSpeech } from "../test/media";
 import { renderAt, signedInRoutes } from "../test/render";
 import { resetAudioForTests } from "./audio";
 import { FEEDBACK_BANNED } from "./feedback";
+import { resetOutboxForTests } from "./outbox";
 
 type Batch = { attempts: AttemptIn[] };
 
@@ -68,15 +69,16 @@ async function passGate(held = true) {
 }
 
 beforeEach(() => {
-  sessionStorage.clear();
+  localStorage.clear();
   resetAudioForTests();
   mockMediaPlay();
   vi.useFakeTimers({ shouldAdvanceTime: true });
 });
 afterEach(() => {
+  resetOutboxForTests();
   vi.useRealTimers();
   vi.restoreAllMocks();
-  sessionStorage.clear();
+  localStorage.clear();
 });
 
 describe("kid mode session flow (SPEC 10)", () => {
@@ -222,6 +224,48 @@ describe("parent gate (SPEC 10)", () => {
     expect(api.callsTo("POST /api/sessions/{session_id}/attempts")).toHaveLength(1);
   });
 
+  it("refuses an empty answer and repeated wrong answers, with a new question each time", async () => {
+    mockSpeech();
+    const { routes } = kidRoutes([words(4)]);
+    renderAt("/kid/3", routes);
+    await startSession();
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Grown-ups" }));
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    const dialog = screen.getByRole("dialog", { name: "For grown-ups" });
+    const input = within(dialog).getByRole("textbox") as HTMLInputElement;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    expect(screen.queryByRole("dialog", { name: "Parent menu" })).toBeNull();
+    expect(within(dialog).getByText(/another one/)).toBeTruthy();
+    for (const wrong of ["1", "1"]) {
+      fireEvent.change(input, { target: { value: wrong } });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+      expect(screen.queryByRole("dialog", { name: "Parent menu" })).toBeNull();
+      expect(input.value).toBe("");
+    }
+    expect(screen.getByRole("group", { name: /score/i })).toBeTruthy();
+    expect(await passGate(false)).toBeTruthy();
+  });
+
+  it("leaving through the gate replaces kid mode in history: Back from the parent area doesn't return to it", async () => {
+    mockSpeech();
+    const { routes } = kidRoutes([words(4)]);
+    window.history.replaceState(null, "", "/parent");
+    window.history.pushState(null, "", "/kid/3");
+    renderAt("/kid/3", routes);
+    await startSession();
+    const menu = await passGate();
+    fireEvent.click(within(menu).getByRole("button", { name: "Back to the parent area" }));
+    await vi.waitFor(() => expect(window.location.pathname).toBe("/parent/children/3"));
+    expect(screen.queryByRole("group", { name: /score/i })).toBeNull();
+
+    await act(async () => {
+      window.history.back();
+      await vi.waitFor(() => expect(window.location.pathname).toBe("/parent"));
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: /let's play/i })).toBeNull();
+  });
+
   it("keeps the back button inside kid mode and opens the gate at the hold step", async () => {
     mockSpeech();
     const { routes } = kidRoutes([words(4)]);
@@ -255,6 +299,90 @@ describe("parent gate (SPEC 10)", () => {
 
 describe("activity registry in kid mode", () => {
   it("has a component for every round kind the session can return", () => {
-    expect(Object.keys(activityRegistry).sort()).toEqual(["minimal_pairs", "say_it"]);
+    for (const r of [sayItRound(), pairsRound()]) expect(activityRegistry[r.activity_id]).toBeTypeOf("function");
+  });
+});
+
+describe("attempt delivery across sessions and page loads (SPEC 10)", () => {
+  it("offline at the end, Finish, play again, back online: both sessions are delivered and ended", async () => {
+    mockSpeech();
+    let down = true;
+    let nextId = 99;
+    const { routes, logged } = kidRoutes([words(2)], { attempt_goal: 1 });
+    const post = routes["POST /api/sessions/{session_id}/attempts"] as Handler;
+    const { api } = renderAt("/kid/3", {
+      ...routes,
+      "POST /api/children/{child_id}/sessions": () => ({ status: 201, body: { ...sessionStart([words(2)], { attempt_goal: 1 }), id: nextId++ } }),
+      "POST /api/sessions/{session_id}/attempts": (c) => (down ? { status: 503, body: { detail: "down" } } : post(c)),
+    });
+
+    await startSession();
+    await score("Correct");
+    expect(screen.getByRole("region", { name: "All done" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    await startSession();
+    await score("Not yet");
+    expect(screen.getByRole("region", { name: "All done" })).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(10_000)); // still offline: retries, no end yet
+    expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(0);
+
+    down = false;
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    await vi.waitFor(() => expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(2));
+    const ended = api.callsTo("POST /api/sessions/{session_id}/end").map((c) => c.params.session_id);
+    expect(ended.sort()).toEqual(["100", "99"]);
+    expect(logged.map((a) => a.result)).toEqual(["correct", "not_yet"]);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith("ss:attempts:"))).toEqual([]);
+
+    // Still responsive: no loop left spinning.
+    const before = api.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    expect(api.calls.length).toBe(before);
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    expect(await screen.findByRole("button", { name: /let's play/i })).toBeTruthy();
+  });
+
+  it("after a reload, sends attempts left in storage and ends their session, skipping ones another tab holds", async () => {
+    mockSpeech();
+    const stored: AttemptIn = {
+      client_id: "11111111-1111-4111-8111-111111111111",
+      created_at: "2026-11-05T10:01:00Z",
+      activity_id: "say_it",
+      scorer: "parent",
+      target_id: 21,
+      word_id: "key",
+      level: "word",
+      result: "close",
+    };
+    localStorage.setItem("ss:attempts:42", JSON.stringify([stored]));
+    localStorage.setItem("ss:attempts:43", JSON.stringify([{ ...stored, client_id: "22222222-2222-4222-8222-222222222222" }]));
+    localStorage.setItem("ss:attempts-owner:43", JSON.stringify({ tab: "another-tab", at: Date.now() }));
+    const { routes, logged } = kidRoutes([words(2)]);
+    const { api } = renderAt("/kid/3", routes);
+    expect(await screen.findByRole("button", { name: /let's play/i })).toBeTruthy();
+
+    await vi.waitFor(() => expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1));
+    expect(api.callsTo("POST /api/sessions/{session_id}/end")[0]!.params.session_id).toBe("42");
+    expect(logged.map((a) => a.client_id)).toEqual([stored.client_id]);
+    expect(api.callsTo("POST /api/sessions/{session_id}/attempts").map((c) => c.params.session_id)).toEqual(["42"]);
+    expect(localStorage.getItem("ss:attempts:42")).toBeNull();
+    expect(localStorage.getItem("ss:attempts:43")).not.toBeNull();
+  });
+
+  it("a mismatch that reaches the goal shows the picture the child asked for before the session ends", async () => {
+    mockSpeech();
+    const { routes } = kidRoutes([pairsRound()], { attempt_goal: 1 });
+    const { api } = renderAt("/kid/3", routes);
+    await startSession();
+    fireEvent.click(screen.getByRole("button", { name: "Heard “tea”" }));
+    expect(screen.getByRole("status").textContent).toMatch(/You said “tea”!/);
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.queryByRole("region", { name: "All done" })).toBeNull();
+    expect(screen.getByText(/You said “tea”!/)).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(1500)); // MISMATCH_MS = 3 s
+    expect(screen.getByRole("region", { name: "All done" })).toBeTruthy();
+    await vi.waitFor(() => expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1));
   });
 });

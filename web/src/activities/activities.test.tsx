@@ -51,7 +51,7 @@ describe("say it (SPEC 9.2)", () => {
   it("plays a model only on tap, preferring the parent recording", async () => {
     const speech = mockSpeech();
     const media = mockMediaPlay();
-    render(<SayIt round={say()} env={env} onAttempt={() => undefined} onDone={() => undefined} />);
+    render(<SayIt round={say()} env={env} onAttempt={() => undefined} onItemEnd={() => undefined} onDone={() => undefined} />);
     expect(screen.getByRole("img", { name: "key" }).textContent).toBe("🔑");
     await act(() => vi.advanceTimersByTimeAsync(2000));
     expect(media.play).not.toHaveBeenCalled();
@@ -71,14 +71,14 @@ describe("say it (SPEC 9.2)", () => {
         items: [{ word_id: "cup", label: "cup", text: "my cup", carrier_id: "phrase_my", picture: { kind: "emoji", value: "☕" }, model_recording_key: null }],
       }),
     );
-    const { unmount } = render(<SayIt round={phrase} env={env} onAttempt={() => undefined} onDone={() => undefined} />);
+    const { unmount } = render(<SayIt round={phrase} env={env} onAttempt={() => undefined} onItemEnd={() => undefined} onDone={() => undefined} />);
     expect(screen.getByRole("img", { name: "cup" })).toBeTruthy();
     expect(screen.getByText("my cup", { selector: "q" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Hear it" }));
     await vi.waitFor(() => expect(speech.texts()).toEqual(["my cup"]));
     unmount();
 
-    const shown = render(<SayIt round={phrase} env={{ ...env, showText: true }} onAttempt={() => undefined} onDone={() => undefined} />);
+    const shown = render(<SayIt round={phrase} env={{ ...env, showText: true }} onAttempt={() => undefined} onItemEnd={() => undefined} onDone={() => undefined} />);
     expect(shown.container.querySelector(".kid-text")?.textContent).toBe("my cup");
     shown.unmount();
 
@@ -88,13 +88,13 @@ describe("say it (SPEC 9.2)", () => {
         items: [{ word_id: "model:isolation:k:kkk", label: "kkk", text: "kkk", carrier_id: null, picture: null, model_recording_key: "rec0000000000000002" }],
       }),
     );
-    render(<SayIt round={iso} env={env} onAttempt={() => undefined} onDone={() => undefined} />);
+    render(<SayIt round={iso} env={env} onAttempt={() => undefined} onItemEnd={() => undefined} onDone={() => undefined} />);
     expect(screen.getByRole("img", { name: "Sound: kkk" }).textContent).toBe("kkk");
   });
 
   it("shows that speech is unavailable when there is no TTS and no recording", () => {
     noSpeech();
-    render(<SayIt round={say()} env={env} onAttempt={() => undefined} onDone={() => undefined} />);
+    render(<SayIt round={say()} env={env} onAttempt={() => undefined} onItemEnd={() => undefined} onDone={() => undefined} />);
     expect(screen.queryByRole("status")).toBeNull(); // key has a recording
     fireEvent.click(screen.getAllByRole("button", { name: "Correct" })[0]!);
     act(() => void vi.advanceTimersByTime(1000));
@@ -110,7 +110,7 @@ describe("say it (SPEC 9.2)", () => {
         items: ["key", "cup", "kite", "cake"].map((w) => ({ word_id: w, label: w, text: w, carrier_id: null, picture: { kind: "emoji", value: "🔑" }, model_recording_key: null })),
       }),
     );
-    render(<SayIt round={round} env={env} onAttempt={(e) => events.push(e)} onDone={onDone} />);
+    render(<SayIt round={round} env={env} onAttempt={(e) => events.push(e)} onItemEnd={() => undefined} onDone={onDone} />);
     const bar = screen.getByRole("group", { name: /score/i });
     expect(within(bar).getAllByRole("button").map((b) => b.textContent?.replace(/^\W+/, ""))).toEqual(["Correct", "Close", "Not yet"]);
 
@@ -151,7 +151,7 @@ describe("minimal pairs (SPEC 9.1)", () => {
     mockSpeech();
     const events: AttemptEvent[] = [];
     const onDone = vi.fn();
-    render(<MinimalPairs round={pairs()} env={env} onAttempt={(e) => events.push(e)} onDone={onDone} />);
+    render(<MinimalPairs round={pairs()} env={env} onAttempt={(e) => events.push(e)} onItemEnd={() => undefined} onDone={onDone} />);
     expect(screen.getByRole("img", { name: "tea" })).toBeTruthy();
     expect(screen.getByRole("img", { name: "key (say this one)" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Correct" }));
@@ -164,7 +164,7 @@ describe("minimal pairs (SPEC 9.1)", () => {
 
   it("plays the intended word's model on tap", async () => {
     const speech = mockSpeech();
-    render(<MinimalPairs round={pairs()} env={env} onAttempt={() => undefined} onDone={() => undefined} />);
+    render(<MinimalPairs round={pairs()} env={env} onAttempt={() => undefined} onItemEnd={() => undefined} onDone={() => undefined} />);
     expect(speech.synth.speak).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Hear “key”" }));
     await vi.waitFor(() => expect(speech.texts()).toEqual(["key"]));
@@ -183,7 +183,7 @@ describe("minimal pairs (SPEC 9.1)", () => {
         round={pairs(stopping)}
         env={{ ...env, errorChoices: env.errorChoices.slice(1) }}
         onAttempt={(e) => events.push(e)}
-        onDone={onDone}
+        onItemEnd={() => undefined} onDone={onDone}
       />,
     );
 
@@ -214,7 +214,7 @@ describe("minimal pairs (SPEC 9.1)", () => {
   it("neither word: Close or Not yet without a heard word", async () => {
     mockSpeech();
     const events: AttemptEvent[] = [];
-    render(<MinimalPairs round={pairs()} env={env} onAttempt={(e) => events.push(e)} onDone={() => undefined} />);
+    render(<MinimalPairs round={pairs()} env={env} onAttempt={(e) => events.push(e)} onItemEnd={() => undefined} onDone={() => undefined} />);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     const second = screen.getByRole("group", { name: /what did you hear/i });
     expect(within(second).queryByRole("button", { name: /heard/i })).toBeNull();
@@ -222,5 +222,32 @@ describe("minimal pairs (SPEC 9.1)", () => {
     expect(events).toEqual([
       { target_id: 22, word_id: "key", level: "word", heard_word_id: null, result: "close", error_process_id: "distortion" },
     ]);
+  });
+
+  it("the pictures are a shortcut: tapping the intended one is Correct, the other one is the mismatch", async () => {
+    mockSpeech();
+    const events: AttemptEvent[] = [];
+    const ends: number[] = [];
+    const onItemEnd = () => ends.push(events.length);
+    render(<MinimalPairs round={pairs()} env={env} onAttempt={(e) => events.push(e)} onItemEnd={onItemEnd} onDone={() => undefined} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Heard “tea”" }));
+    const shown = screen.getByRole("status");
+    expect(shown.textContent).toMatch(/You said “tea”!/);
+    expect(events).toEqual([
+      { target_id: 22, word_id: "key", level: "word", heard_word_id: "tea", result: "not_yet", error_process_id: "fronting" },
+    ]);
+    // The item only ends (and a session at its goal may end) after the mismatch picture has shown.
+    expect(ends).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(ends).toEqual([1]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Heard “key” (say this one)" }));
+    expect(events[1]).toMatchObject({ heard_word_id: "key", result: "correct", error_process_id: null });
+    // Scored: the pictures stop taking taps until the next item.
+    expect((screen.getByRole("button", { name: "Heard “tea”" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(ends).toEqual([1]);
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(ends).toEqual([1, 2]);
   });
 });

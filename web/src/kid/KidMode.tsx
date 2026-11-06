@@ -5,10 +5,10 @@ import type { ActivityComponent, ActivityEnv, ActivityRegistry, AttemptEvent } f
 import { api } from "../api/client";
 import { errorMessage, unwrap, useLoad } from "../api/hooks";
 import type { ActivityId, Child, Round, RoundOf, Target } from "../api/types";
-import { navigate } from "../router";
 import { useReference } from "../session";
 import { primeAudio, stopAudio } from "./audio";
-import { AttemptQueue, type QueueStatus, storedSessionIds } from "./attemptQueue";
+import type { AttemptQueue, QueueStatus } from "./attemptQueue";
+import { finishSession, queueFor } from "./outbox";
 import { errorChoices, processNames } from "./errorTypes";
 import { GateDialog, HoldButton, useHistoryGuard } from "./gate";
 import { stickerFor, type Theme, themeFor } from "./themes";
@@ -50,16 +50,18 @@ function RoundView<K extends ActivityId>({
   round,
   env,
   onAttempt,
+  onItemEnd,
   onDone,
 }: {
   round: RoundOf<K>;
   env: ActivityEnv;
   onAttempt: (e: AttemptEvent) => void;
+  onItemEnd: () => void;
   onDone: () => void;
 }) {
   const registry: ActivityRegistry = activityRegistry;
   const Component: ActivityComponent<K> = registry[round.activity_id as K];
-  return <Component round={round} env={env} onAttempt={onAttempt} onDone={onDone} />;
+  return <Component round={round} env={env} onAttempt={onAttempt} onItemEnd={onItemEnd} onDone={onDone} />;
 }
 
 export function KidMode({ childId }: { childId: number }) {
@@ -89,28 +91,24 @@ export function KidMode({ childId }: { childId: number }) {
   const [queueStatus, setQueueStatus] = useState<QueueStatus>({ pending: 0, dropped: 0, retrying: false });
   const [leaving, setLeaving] = useState(false);
   const queue = useRef<AttemptQueue | null>(null);
+  const unsubscribe = useRef<(() => void) | null>(null);
   const ending = useRef(false);
+  // Set when the attempt goal or the time limit is reached; the session ends when the activity
+  // finishes showing that item (feedback, or the minimal-pairs mismatch picture).
+  const endDue = useRef(false);
   const live = useRef(true);
 
-  const release = useHistoryGuard(() => {
+  const { leaveTo } = useHistoryGuard(() => {
     setMenu(false);
     setGate({ held: false });
   });
 
-  // Attempts left in this tab's storage by a reload mid-session: send them and close that session.
+  // Queues belong to the outbox, not this screen: unmounting never stops a delivery.
   useEffect(() => {
     live.current = true;
-    const leftovers = storedSessionIds().map((id) => new AttemptQueue(id));
-    for (const q of leftovers) {
-      void q.drain(60_000).then(async (ok) => {
-        q.close();
-        if (ok) await api.POST("/api/sessions/{session_id}/end", { params: { path: { session_id: q.sessionId } } }).catch(() => undefined);
-      });
-    }
     return () => {
       live.current = false;
-      leftovers.forEach((q) => q.close());
-      queue.current?.close();
+      unsubscribe.current?.();
       stopAudio();
     };
   }, []);
@@ -129,14 +127,9 @@ export function KidMode({ childId }: { childId: number }) {
 
   const finish = useCallback(async (q: AttemptQueue | null) => {
     if (!q) return;
-    let ok = await q.drain();
-    while (!ok && live.current) ok = await q.drain(60_000); // offline: keep trying while open
-    if (!ok) return; // left kid mode: the rest stays stored and is sent next time
-    const { data } = await api
-      .POST("/api/sessions/{session_id}/end", { params: { path: { session_id: q.sessionId } } })
-      .catch(() => ({ data: undefined }));
-    q.close();
-    if (data && live.current) {
+    // Runs in the outbox until delivered, even after the next session starts or kid mode closes.
+    const data = await finishSession(q.sessionId);
+    if (data && live.current && queue.current === q) {
       setSummary({
         attempts: data.attempt_count,
         correct: data.scored.correct,
@@ -188,11 +181,14 @@ export function KidMode({ childId }: { childId: number }) {
       setScreen({ kind: "error", message: errorMessage(error, response) });
       return;
     }
-    queue.current?.close();
-    const q = new AttemptQueue(data.id);
-    q.subscribe(setQueueStatus);
+    // The previous session's queue keeps draining in the outbox; only this screen lets go of it.
+    unsubscribe.current?.();
+    const q = queueFor(data.id);
+    unsubscribe.current = q.subscribe(setQueueStatus);
+    setQueueStatus(q.status());
     queue.current = q;
     ending.current = false;
+    endDue.current = false;
     setSession({
       id: data.id,
       rounds: data.rounds,
@@ -208,13 +204,13 @@ export function KidMode({ childId }: { childId: number }) {
   };
 
   const onAttempt = (round: Round) => (event: AttemptEvent) => {
-    if (!session || ending.current) return;
+    if (!session || ending.current || endDue.current) return;
     queue.current?.add({ ...event, activity_id: round.activity_id, scorer: "parent" });
     const n = count + 1;
     setCount(n);
     const every = child.data?.settings.reward_every ?? 0;
     if (n >= session.attemptGoal || timeUp) {
-      endSession();
+      endDue.current = true; // after this item's feedback or mismatch picture
       return;
     }
     if (every > 0 && n % every === 0) {
@@ -222,6 +218,10 @@ export function KidMode({ childId }: { childId: number }) {
       setStickers([...stickers, sticker]);
       setReward(sticker);
     }
+  };
+
+  const onItemEnd = () => {
+    if (endDue.current) endSession();
   };
 
   const onRoundDone = () => {
@@ -235,13 +235,11 @@ export function KidMode({ childId }: { childId: number }) {
     if (screen.kind === "play" && queue.current && !ending.current) {
       ending.current = true;
       stopAudio();
-      const q = queue.current;
-      if (await q.drain(5_000)) {
-        await api.POST("/api/sessions/{session_id}/end", { params: { path: { session_id: q.sessionId } } }).catch(() => undefined);
-      }
+      // Wait up to 5 s for delivery; if offline the outbox keeps going in the parent area.
+      const done = finishSession(queue.current.sessionId);
+      await Promise.race([done, new Promise((r) => setTimeout(r, 5_000))]);
     }
-    release();
-    navigate(`/parent/children/${childId}`);
+    leaveTo(`/parent/children/${childId}`);
   };
 
   const backToStart = () => {
@@ -254,7 +252,7 @@ export function KidMode({ childId }: { childId: number }) {
     return (
       <main className="kid kid-center">
         <p role="alert" className="banner error">{child.error ?? "Child not found."}</p>
-        <button type="button" onClick={() => { release(); navigate("/parent"); }}>Back to the parent area</button>
+        <button type="button" onClick={() => leaveTo("/parent")}>Back to the parent area</button>
       </main>
     );
   }
@@ -302,7 +300,7 @@ export function KidMode({ childId }: { childId: number }) {
         </section>
       )}
       {screen.kind === "play" && round && env && (
-        <RoundView key={roundIndex} round={round} env={env} onAttempt={onAttempt(round)} onDone={onRoundDone} />
+        <RoundView key={roundIndex} round={round} env={env} onAttempt={onAttempt(round)} onItemEnd={onItemEnd} onDone={onRoundDone} />
       )}
       {screen.kind === "done" && (
         <section className="kid-center end-screen" aria-label="All done">

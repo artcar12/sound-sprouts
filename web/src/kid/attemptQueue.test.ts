@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AttemptIn } from "../api/types";
 import { mockApi } from "../test/api";
-import { AttemptQueue, storedSessionIds } from "./attemptQueue";
+import { AttemptQueue, LEASE_MS, leasedElsewhere, storedSessionIds, TAB_ID } from "./attemptQueue";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -14,12 +14,12 @@ type Batch = { attempts: AttemptIn[] };
 const ok = (b: Batch) => ({ body: { accepted: b.attempts.map((a) => a.client_id), duplicates: [] } });
 
 beforeEach(() => {
-  sessionStorage.clear();
+  localStorage.clear();
   vi.useFakeTimers({ shouldAdvanceTime: true });
 });
 afterEach(() => {
   vi.useRealTimers();
-  sessionStorage.clear();
+  localStorage.clear();
 });
 
 describe("attempt queue (SPEC 10)", () => {
@@ -99,7 +99,7 @@ describe("attempt queue (SPEC 10)", () => {
     q.add(attempt());
     q.add(attempt());
     await vi.waitFor(() => expect(q.status()).toEqual({ pending: 0, dropped: 0, retrying: false }));
-    expect(sessionStorage.getItem("ss:attempts:99")).toBeNull();
+    expect(localStorage.getItem("ss:attempts:99")).toBeNull();
     q.close();
   });
 
@@ -123,14 +123,14 @@ describe("attempt queue (SPEC 10)", () => {
     q.close();
   });
 
-  it("keeps the queue in sessionStorage by session id, with ids and scores only, across a reload", async () => {
+  it("keeps the queue in localStorage by session id, with ids and scores only, across a reload", async () => {
     mockApi({ "POST /api/sessions/{session_id}/attempts": { status: 503 } });
     const q = new AttemptQueue(42, { batchSize: 1, backoffMs: 60_000 });
     const id = q.add(attempt());
     await vi.waitFor(() => expect(q.status().retrying).toBe(true));
     q.close();
 
-    const raw = sessionStorage.getItem("ss:attempts:42") ?? "";
+    const raw = localStorage.getItem("ss:attempts:42") ?? "";
     const stored = JSON.parse(raw) as AttemptIn[];
     expect(stored.map((a) => a.client_id)).toEqual([id]);
     expect(Object.keys(stored[0]!).sort()).toEqual(
@@ -146,5 +146,35 @@ describe("attempt queue (SPEC 10)", () => {
     expect((api.calls[0]!.body as Batch).attempts[0]!.client_id).toBe(id);
     expect(storedSessionIds()).toEqual([]);
     again.close();
+  });
+
+  it("retries at once when the browser comes back online, without waiting out the backoff", async () => {
+    let down = true;
+    const api = mockApi({
+      "POST /api/sessions/{session_id}/attempts": (c) => (down ? { status: 503 } : ok(c.body as Batch)),
+    });
+    const q = new AttemptQueue(99, { batchSize: 1, backoffMs: 60_000 });
+    q.add(attempt());
+    await vi.waitFor(() => expect(q.status().retrying).toBe(true));
+    expect(api.calls).toHaveLength(1);
+    down = false;
+    window.dispatchEvent(new Event("online"));
+    await vi.waitFor(() => expect(q.status()).toEqual({ pending: 0, dropped: 0, retrying: false }));
+    expect(api.calls).toHaveLength(2);
+    q.close();
+  });
+
+  it("holds a lease while open so other tabs leave its session alone", () => {
+    mockApi({});
+    const q = new AttemptQueue(7, { flushAfterMs: 60_000 });
+    const lease = JSON.parse(localStorage.getItem("ss:attempts-owner:7") ?? "{}") as { tab: string; at: number };
+    expect(lease.tab).toBe(TAB_ID);
+    expect(leasedElsewhere(7)).toBe(false); // this tab's own lease
+
+    localStorage.setItem("ss:attempts-owner:8", JSON.stringify({ tab: "other-tab", at: Date.now() }));
+    expect(leasedElsewhere(8)).toBe(true);
+    expect(leasedElsewhere(8, localStorage, Date.now() + LEASE_MS + 1)).toBe(false); // stale: tab gone
+    q.close();
+    expect(localStorage.getItem("ss:attempts-owner:7")).toBeNull();
   });
 });

@@ -1,4 +1,6 @@
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+
+import { navigate } from "../router";
 
 /**
  * The parent gate (SPEC 10): a 2-second press-and-hold, then a simple adult question. Kid mode
@@ -136,37 +138,59 @@ export function GateDialog({
   );
 }
 
+type GuardState = { kidGuard?: boolean; kidBase?: boolean } | null;
+
 /**
- * Keep the browser back button inside kid mode. On mount a guard history entry (same URL) is
- * pushed on top; pressing back pops to the entry below it, which is still kid mode, so the
- * router never leaves. The handler pushes the guard again and calls `onBack` to open the gate.
- * Returns `release`, to call before navigating away on purpose.
+ * Keep the browser back button inside kid mode. On mount the kid entry is marked as the base
+ * and a guard entry with the same URL is pushed on top, so the guard always sits directly on
+ * its base. Back pops to the base, which is still kid mode, so the router never leaves; the
+ * handler pushes the guard again and calls `onBack` to open the gate. (After a reload the page
+ * is already on the guard, and its base is still below it.)
+ *
+ * `leaveTo(url)` leaves on purpose: it steps back off the guard and replaces the base with
+ * `url`, so the parent area's Back goes wherever it went before kid mode, not into it again.
  */
-export function useHistoryGuard(onBack: () => void): () => void {
+export function useHistoryGuard(onBack: () => void): { leaveTo: (url: string) => void } {
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
   const released = useRef(false);
 
   useEffect(() => {
     released.current = false;
-    const guard = { kidGuard: true };
-    // Kept from mount: after a reload the entry below may be another page, and by the time
-    // popstate fires the location already shows it.
     const here = window.location.href;
-    if (!(window.history.state as { kidGuard?: boolean } | null)?.kidGuard) {
-      window.history.pushState(guard, "", here);
+    if (!(window.history.state as GuardState)?.kidGuard) {
+      window.history.replaceState({ kidBase: true }, "", here);
+      window.history.pushState({ kidGuard: true }, "", here);
     }
     const onPop = (e: PopStateEvent) => {
       if (released.current) return;
-      if ((e.state as { kidGuard?: boolean } | null)?.kidGuard) return;
-      window.history.pushState(guard, "", here);
+      if ((e.state as GuardState)?.kidGuard) return;
+      // URL kept from mount: should the entry below ever be another page, the location
+      // already shows it by now.
+      window.history.pushState({ kidGuard: true }, "", here);
       onBackRef.current();
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  return () => {
+  const leaveTo = useCallback((url: string) => {
     released.current = true;
-  };
+    if (!(window.history.state as GuardState)?.kidGuard) {
+      navigate(url, { replace: true });
+      return;
+    }
+    let done = false;
+    const land = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener("popstate", land);
+      navigate(url, { replace: true });
+    };
+    window.addEventListener("popstate", land);
+    window.history.back();
+    setTimeout(land, 1000); // a browser that never reports the step back
+  }, []);
+
+  return { leaveTo };
 }

@@ -14,7 +14,7 @@ import type { ActivityProps } from "./types";
 
 type Phase = { kind: "ask" } | { kind: "second"; result: Result } | { kind: "feedback"; result: Result };
 
-export function SayIt({ round, env, onAttempt, onDone }: ActivityProps<"say_it">) {
+export function SayIt({ round, env, onAttempt, onItemEnd, onDone }: ActivityProps<"say_it">) {
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>({ kind: "ask" });
   const [scored, setScored] = useState(0);
@@ -36,6 +36,7 @@ export function SayIt({ round, env, onAttempt, onDone }: ActivityProps<"say_it">
   };
 
   useAfter(phase.kind === "feedback", env.feedbackMs ?? FEEDBACK_MS, () => {
+    onItemEnd();
     if (index + 1 >= round.items.length) onDone();
     else {
       setIndex(index + 1);
