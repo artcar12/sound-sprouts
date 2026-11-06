@@ -4,13 +4,13 @@ version = "0.1.0"
 description = "Home speech-practice web app (see docs/SPEC.md)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "alembic==1.20.1",
+    "alembic==1.20.0",
     "argon2-cffi==25.1.0",
-    "fastapi==0.162.0",
+    "fastapi==0.159.1",
     "instructor==1.17.0",
     "litellm==1.106.2",
-    "pydantic-settings==2.16.2",
-    "python-multipart==0.0.33",
+    "pydantic-settings==2.16.1",
+    "python-multipart==0.0.32",
     "pyyaml==6.0.3",
     "sqlmodel==0.0.48",
     "uvicorn[standard]==0.54.0",
@@ -19,12 +19,15 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx==0.28.1",
-    "pytest==9.2.0",
-    "ruff==0.17.4",
+    "pytest==9.1.1",
+    "ruff==0.17.1",
 ]
 
 [tool.uv]
 package = false
+# Supply chain (SPEC 16): resolve every package, transitive ones included, to releases at least
+# two weeks old. Move this date forward deliberately when upgrading.
+exclude-newer = "2026-10-22T00:00:00Z"
 
 [tool.ruff]
 line-length = 100

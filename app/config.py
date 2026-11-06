@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     llm_api_base: str | None = None
     llm_model_goals: str | None = None
     llm_model_analysis: str | None = None
+    # Seconds per LLM call before it counts as unavailable (503); LiteLLM's default is 600.
+    llm_timeout: float = Field(default=60, gt=0)
 
     @field_validator(
         "llm_api_key", "llm_api_base", "llm_model_goals", "llm_model_analysis", mode="before"

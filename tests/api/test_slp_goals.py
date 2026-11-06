@@ -198,6 +198,22 @@ def test_level_moves_to_one_the_approach_runs_and_duplicates_drop(
         ("sound_position", "word"),
     ]
     assert any(w["role"] == "contrast" for w in targets[0]["words"])  # pair sets from the engine
+    notes = r.json()["notes"]
+    assert len(notes) == 2
+    assert "level sentence moved to word" in notes[0] and "minimal_pairs" in notes[0]
+    assert "merged with the Velar fronting target" in notes[1] and "(level word)" in notes[1]
+
+
+def test_same_target_at_two_levels_is_merged_with_a_note(parent, replay: Replay) -> None:
+    c, _, child = parent  # traditional runs every level
+    stg = K_INITIAL | {"level": "word", "source_text": "STG: /k/ initial in words"}
+    ltg = K_INITIAL | {"level": "sentence", "source_text": "LTG: /k/ initial in sentences"}
+    replay(reply([stg, ltg]))
+    goal = _propose(c, child["id"], "STG and LTG").json()
+    assert [t["level"] for t in goal["targets"]] == ["word"]
+    [note] = goal["notes"]
+    assert "LTG: /k/ initial in sentences" in note and "sentence level" in note
+    assert "(level word)" in note
 
 
 def test_proposal_can_be_approved(parent, replay: Replay) -> None:
@@ -291,6 +307,48 @@ def test_regenerate_refuses_approved_and_foreign_goals(parent, replay: Replay, s
     other = create_child(c, name="Fakey")
     draft = _propose(c, other["id"], "/k/").json()
     assert _propose(c, child["id"], "/k/", replaces_goal_id=draft["id"]).status_code == 404
+
+
+def test_regenerate_refuses_another_households_draft(
+    parent, replay: Replay, signed_in, db: Session
+) -> None:
+    c, _, child = parent
+    other, _ = signed_in("other")
+    other_child = create_child(other, name="Fakey")
+    replay(reply([K_INITIAL]), reply([K_INITIAL]))
+    foreign = _propose(other, other_child["id"], "/k/").json()
+    mine = _propose(c, child["id"], "/k/").json()
+    r = _propose(c, child["id"], "/k/ again", replaces_goal_id=foreign["id"])
+    assert r.status_code == 404
+    db.expire_all()
+    assert db.get(Goal, foreign["id"]).status == "draft"  # type: ignore[union-attr]
+    assert db.get(Goal, mine["id"]).status == "draft"  # type: ignore[union-attr]
+    assert [g["id"] for g in c.get(f"/api/children/{child['id']}/goals").json()] == [mine["id"]]
+
+
+def test_regenerate_refuses_a_draft_approved_during_the_llm_call(
+    parent, replay: Replay, app: FastAPI, db: Session
+) -> None:
+    c, _, child = parent
+    replay(reply([K_INITIAL]))
+    old = _propose(c, child["id"], "/k/").json()
+    completion = ReplayCompletion([reply([K_INITIAL])])
+
+    def approve_then_reply(**kwargs: Any) -> Any:
+        with Session(app.state.engine) as tab:
+            g = tab.get(Goal, old["id"])
+            assert g is not None
+            g.status = "approved"
+            tab.add(g)
+            tab.commit()
+        return completion(**kwargs)
+
+    settings = app.state.settings.model_copy(update={"llm_model": "replay/model"})
+    app.state.llm = LLMClient(settings, approve_then_reply)
+    r = _propose(c, child["id"], "/k/ again", replaces_goal_id=old["id"])
+    assert r.status_code == 409
+    assert c.get(f"/api/goals/{old['id']}").json()["status"] == "approved"
+    assert len(c.get(f"/api/children/{child['id']}/goals").json()) == 1
 
 
 # --- redaction list and nicknames ------------------------------------------------------------

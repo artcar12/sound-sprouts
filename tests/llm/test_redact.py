@@ -127,3 +127,77 @@ def test_short_terms_ignored() -> None:
 def test_deterministic() -> None:
     text = "Testy, DOB 7/1/22, sees Dr. Fakename at Pretend Speech Clinic."
     assert make().redact(text) == make().redact(text)
+
+
+# --- review round 1: more date forms, the DOB backstop, name variants -----------------------
+
+
+@pytest.mark.parametrize(
+    "date_text",
+    [
+        "01-Jul-2022",
+        "1-JUL-22",
+        "Jul-01-2022",
+        "2022/07/01",
+        "2022.07.01",
+        "07012022",
+        "20220701",
+        "jul 1 2022",
+        "1 jul 2022",
+        "jul-2022",
+        "01 JUL 2022",
+    ],
+)
+def test_more_date_forms(date_text: str) -> None:
+    r = make(dob=None).redact(f"Seen {date_text} at home.")
+    assert r.text == "Seen [DATE] at home."
+
+
+@pytest.mark.parametrize(
+    "rendering", ["7 1 2022", "07 01 22", "070122", "010722", "1 7 2022", "2022 07 01"]
+)
+def test_dob_backstop(rendering: str) -> None:
+    assert make().redact(f"Born {rendering}.").text == "Born [DATE]."
+    assert make(dob=None).redact(f"Born {rendering}.").text == f"Born {rendering}."
+
+
+def test_unseparated_phone_number() -> None:
+    assert make().redact("Call 5551234567 or +15551234567").text == "Call [PHONE] or [PHONE]"
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("Mary-Kate", "Mary-Kate"),
+        ("Mary-Kate", "Mary Kate"),
+        ("Mary-Kate", "MaryKate"),
+        ("Mary-Kate", "Mary"),
+        ("Mary-Kate", "Kate"),
+        ("Mary-Kate", "Mary\u2011Kate"),  # non-breaking hyphen
+        ("Zoë", "Zoe"),
+        ("Zoe", "Zoë"),
+        ("Zoë", "Zoe\u0308"),  # decomposed accent
+        ("Renée", "RENEE"),
+        ("O'Malley", "O\u2019Malley"),
+        ("O'Malley", "OMalley"),
+        ("O'Malley", "Malley"),
+        ("Jo Ann", "JoAnn"),
+        ("Jo Ann", "Jo-Ann"),
+        ("Ingrid", "\u0130ngrid"),  # dotted capital I folds to I
+    ],
+)
+def test_name_variants(name: str, text: str) -> None:
+    r = make(child_name=name, nicknames=[]).redact(f"Then {text}'s turn, {text}.")
+    assert r.text == "Then [CHILD]'s turn, [CHILD]."
+
+
+def test_household_term_accents_and_dashes() -> None:
+    r = make(terms=[RedactionTerm(kind="clinic", text="Clínica Fakeña")]).redact(
+        "At CLINICA FAKENA and Clinica-Fakeña"
+    )
+    assert r.text == "At [CLINIC] and [CLINIC]"
+
+
+def test_unrelated_accented_text_is_untouched() -> None:
+    text = "Café naïve façade, 4/5 trials"
+    assert make().redact(text).text == text

@@ -2,6 +2,7 @@
 
 import json
 import logging
+import sys
 import typing
 
 import litellm
@@ -239,3 +240,29 @@ def test_label_confusions(ref: Reference) -> None:
     assert out.entries[0].process_ids == ["fronting"]
     assert replay.calls[0]["model"] == "replay/analysis"
     assert "k uh . k iy" in replay.calls[0]["messages"][-1]["content"]
+
+
+def test_timeout_is_sent(ref: Reference) -> None:
+    replay = ReplayCompletion([reply(targets=[K_INITIAL])])
+    propose_goals(LLMClient(settings(llm_timeout=12.5), replay), ref, "x", 52)
+    assert replay.calls[0]["timeout"] == 12.5
+    replay = ReplayCompletion([reply()])
+    propose_goals(LLMClient(settings(), replay), ref, "x", 52)
+    assert replay.calls[0]["timeout"] == 60
+
+
+def test_llm_log_records_reach_a_handler(
+    ref: Reference, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Under uvicorn nothing configures the root logger; create_app sends app.llm to stderr."""
+    from app.main import create_app
+
+    create_app(settings())
+    create_app(settings())  # idempotent: one handler
+    logger = logging.getLogger("app.llm")
+    ours = [h for h in logger.handlers if getattr(h, "_sound_sprouts", False)]
+    assert len(ours) == 1 and logger.isEnabledFor(logging.INFO)
+    ours[0].setStream(sys.stderr)  # capsys swaps stderr per test
+    propose_goals(LLMClient(settings(), ReplayCompletion([reply()])), ref, "[CHILD] /k/", 52)
+    err = capsys.readouterr().err
+    assert "app.llm INFO llm request" in err and "[CHILD] /k/" in err

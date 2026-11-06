@@ -16,7 +16,6 @@ and an age in months (SPEC 18), so the log holds redacted text only.
 
 import json
 import logging
-import os
 from collections.abc import Callable, Sequence
 from typing import Any, Literal, TypeVar
 
@@ -32,6 +31,18 @@ Message = dict[str, str]
 M = TypeVar("M", bound=BaseModel)
 
 MAX_RETRIES = 2  # retries after the first reply, so at most three calls (SPEC 8)
+
+
+def configure_logging() -> None:
+    """Send `app.llm` records (redacted prompts and replies, at INFO) to stderr, which the
+    service's journal keeps locally (SPEC 16). uvicorn configures only its own loggers, so
+    without this the INFO records would be dropped. Idempotent."""
+    log.setLevel(logging.INFO)
+    if not any(getattr(h, "_sound_sprouts", False) for h in log.handlers):
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(asctime)s %(name)s %(levelname)s %(message)s"))
+        handler._sound_sprouts = True  # type: ignore[attr-defined]
+        log.addHandler(handler)
 
 
 class LLMError(Exception):
@@ -52,8 +63,7 @@ class LLMInvalidReply(LLMError):
 
 
 def litellm_completion() -> Completion:
-    os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
-    import litellm
+    import litellm  # app.llm sets LITELLM_LOCAL_MODEL_COST_MAP before any import
 
     litellm.telemetry = False
     return litellm.completion
@@ -136,6 +146,7 @@ class LLMClient:
                 messages=[dict(m) for m in messages],
                 response_model=schema,
                 max_retries=MAX_RETRIES,
+                timeout=self.settings.llm_timeout,  # per call; instructor also bounds retries
                 **kwargs,
             )
         except InstructorRetryException as e:

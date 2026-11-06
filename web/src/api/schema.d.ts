@@ -990,6 +990,8 @@ export interface components {
             id: number;
             /** Input Text */
             input_text: string | null;
+            /** Notes */
+            notes: string[];
             /**
              * Source
              * @enum {string}

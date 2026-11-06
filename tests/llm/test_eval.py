@@ -47,8 +47,38 @@ def test_replay_scores(ref: Reference) -> None:
     assert g.precision == 1.0 and g.recall == pytest.approx(8 / 9)
     assert (c.tp, c.fp, c.fn) == (14, 1, 0)
     text = report({"replay:handwritten": scores})
-    assert "| replay:handwritten | goals | 7 | 1.00 | 0.89 |" in text
+    assert (g.levels_right, g.levels_checked, g.unmapped_extra) == (7, 7, 0)
+    assert (
+        "| replay:handwritten | goals | 7 | 1.00 | 0.89 | 8 | 0 | 1 | 0 | 7/7 | 6/6 | 0 |" in text
+    )
     assert "g05_r_and_th: missed sound:r" in text
+
+
+def test_cluster_level_and_extra_unmapped_are_scored(ref: Reference, tmp_path: Path) -> None:
+    case = GoalCase(
+        id="g",
+        age_months=50,
+        text="s-blends in sentences; /k/ initial",
+        targets=["sound:s+cluster", "sound_position:k:initial"],
+        levels={"sound:s+cluster": "sentence"},
+        unmapped=0,
+    )
+    blends = {"kind": "sound", "phoneme_id": "s", "in_cluster": True, "level": "word"}
+    reply = {
+        "targets": [blends],
+        "unmapped": [{"text": "/k/ initial"}],  # a mappable goal dumped into unmapped
+        "suggested_approach_id": None,
+    }
+    (tmp_path / "goals").mkdir()
+    (tmp_path / "goals" / "g.json").write_text(json.dumps({"replies": [json.dumps(reply)]}))
+    s = run_eval(ref, [case], [], replay_clients(tmp_path))["goals"]
+    assert (s.tp, s.fn, s.unmapped_extra, s.levels_right, s.levels_checked) == (1, 1, 1, 0, 1)
+    assert any("level word, expected sentence" in n for n in s.notes)
+
+    reply["targets"] = [blends | {"in_cluster": None, "level": "sentence"}]
+    (tmp_path / "goals" / "g.json").write_text(json.dumps({"replies": [json.dumps(reply)]}))
+    s = run_eval(ref, [case], [], replay_clients(tmp_path))["goals"]
+    assert (s.tp, s.fp) == (0, 1)  # "s anywhere" is not the s-blends target
 
 
 def test_missing_recording_counts_as_error(ref: Reference, tmp_path: Path) -> None:
@@ -58,7 +88,15 @@ def test_missing_recording_counts_as_error(ref: Reference, tmp_path: Path) -> No
 
 
 def test_bad_cases_are_refused(ref: Reference) -> None:
-    goals = [GoalCase(id="g", age_months=50, text="x", targets=["pattern:frontin", "sound:k:x"])]
+    goals = [
+        GoalCase(
+            id="g",
+            age_months=50,
+            text="x",
+            targets=["pattern:frontin", "sound:k:x", "sound:s+blend"],
+            levels={"sound:z": "word"},
+        )
+    ]
     confusion = [
         ConfusionCase.model_validate(
             {
@@ -70,7 +108,8 @@ def test_bad_cases_are_refused(ref: Reference) -> None:
     ]
     with pytest.raises(ValueError) as e:
         check_cases(ref, goals, confusion)
-    assert "frontin" in str(e.value) and "sound:k:x" in str(e.value) and "zzz" in str(e.value)
+    for bad in ("frontin", "sound:k:x", "zzz", "+blend", "sound:z"):
+        assert bad in str(e.value)
 
 
 def test_script_replay(capsys: pytest.CaptureFixture[str]) -> None:
@@ -78,6 +117,7 @@ def test_script_replay(capsys: pytest.CaptureFixture[str]) -> None:
     out = capsys.readouterr().out
     assert "LLM eval: 7 goal texts, 2 confusion sets" in out
     assert "| replay:handwritten | confusion | 2 | 0.93 | 1.00 |" in out
+    assert "levels right" in out and "unmapped extra" in out
 
 
 def test_script_needs_a_mode_and_a_key_for_live(monkeypatch: pytest.MonkeyPatch) -> None:

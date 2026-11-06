@@ -2,6 +2,7 @@
 # evaluation reports and plans of care; identifiers already replaced by the redactor's
 # placeholders, as the LLM would see them. Expected targets are keys:
 #   sound:<phoneme>  sound_position:<phoneme>:<position>  pattern:<process>
+# plus +cluster / +singleton when the goal limits it. `levels`: expected level per key.
 # `unmapped`: how many items should come back as not mapped (language, fluency, ...).
 
 - id: g01_k_initial
@@ -10,6 +11,7 @@
     [CHILD] will produce /k/ in the initial position of words with 80% accuracy in 4/5
     trials across 3 consecutive sessions.
   targets: [sound_position:k:initial]
+  levels: {sound_position:k:initial: word}
 
 - id: g02_fronting_stopping
   age_months: 46
@@ -18,6 +20,7 @@
     STG 1: [CHILD] will eliminate fronting (/k, g/ produced as /t, d/) in single words with
     80% accuracy. STG 2: [CHILD] will reduce stopping of fricatives in CVC words given a model.
   targets: [pattern:fronting, pattern:stopping]
+  levels: {pattern:fronting: word, pattern:stopping: word}
   unmapped: 1
 
 - id: g03_s_blends_language
@@ -25,7 +28,8 @@
   text: >-
     Given a visual cue, [CHILD] will produce s-blends in words with 70% accuracy.
     [CHILD] will use 4-5 word sentences to request and comment during play.
-  targets: [sound:s]
+  targets: [sound:s+cluster]
+  levels: {sound:s+cluster: word}
   unmapped: 1
 
 - id: g04_final_consonant_deletion
@@ -42,6 +46,7 @@
     [CHILD] will produce /r/ in all word positions at the word level with 80% accuracy.
     [CHILD] will produce voiceless "th" in the final position of words in sentences.
   targets: [sound:r, sound_position:th_voiceless:final]
+  levels: {sound:r: word, sound_position:th_voiceless:final: sentence}
 
 - id: g06_nothing_to_map
   age_months: 50
@@ -58,3 +63,4 @@
     IEP goal: eliminate gliding of liquids (/r/ and /l/ produced as /w/ or /j/) in
     conversation. [CHILD] will produce /tʃ/ in the medial position of words.
   targets: [pattern:gliding, sound_position:ch:medial]
+  levels: {pattern:gliding: sentence, sound_position:ch:medial: word}

@@ -76,6 +76,8 @@ class StoredProposal(BaseModel):
     targets: list[ProposalTarget]
     unmapped: list[UnmappedItem] = []  # input the LLM couldn't map, shown to the parent
     suggested_approach_id: str | None = None  # the LLM's suggestion; never applied by itself
+    # What the app changed in the LLM's proposal: merged duplicates, moved levels.
+    notes: list[str] = []
 
     @field_validator("unmapped", mode="before")
     @classmethod
@@ -105,6 +107,7 @@ class GoalOut(BaseModel):
     targets: list[GoalTargetOut]
     unpicturable_words: list[str]
     unmapped: list[UnmappedItem]
+    notes: list[str]  # changes the app made to the LLM's proposal (merged, level moved)
     # The approach the LLM suggested (SLP-text goals); switching is the parent's call.
     suggested_approach: ReviewRef | None
     target_ids: list[int]  # targets created on approval
@@ -236,6 +239,7 @@ def goal_out(
         targets=targets,
         unpicturable_words=sorted(w.id for w in bank.unpicturable),
         unmapped=proposal.unmapped,
+        notes=proposal.notes,
         suggested_approach=approach_ref(suggested) if suggested else None,
         target_ids=[i for i in target_ids if i is not None],
     )
@@ -267,11 +271,16 @@ def save_draft(
     input_text: str | None = None,
     unmapped: Sequence[UnmappedItem] = (),
     suggested_approach_id: str | None = None,
+    notes: Sequence[str] = (),
     replaces: Goal | None = None,
 ) -> Goal:
     """Store a draft goal (the TASK-5 seam). `targets` must already be flag-free."""
     assert child.id is not None
     if replaces is not None:
+        # The LLM call can take a while: the draft may have been approved or archived since.
+        db.refresh(replaces)
+        if replaces.status != "draft":
+            raise HTTPException(409, f"the goal being replaced is now {replaces.status}")
         replaces.status = "archived"
         db.add(replaces)
     goal = Goal(
@@ -282,6 +291,7 @@ def save_draft(
             targets=list(targets),
             unmapped=list(unmapped),
             suggested_approach_id=suggested_approach_id,
+            notes=list(notes),
         ).model_dump(mode="json"),
         status="draft",
         created_at=now,
@@ -381,18 +391,22 @@ def _ordered_words(
 
 def draft_from_proposal(
     ref: Reference, bank: WordBank, child: Child, proposal: GoalProposalShape, age_months: int
-) -> tuple[list[ProposalTarget], list[UnmappedItem]]:
+) -> tuple[list[ProposalTarget], list[UnmappedItem], list[str]]:
     """Turn a validated LLM proposal into flag-free draft targets via the engine.
 
     Targets of a kind the child's approach doesn't practise become unmapped items that say
     why (SPEC 7); a level the approach can't run moves to the nearest one it can; duplicates
-    are dropped. Word lists, pair sets and flags come from the engine, never from the LLM.
+    are merged into the first. Each level move and merge is returned as a note so the parent
+    sees what changed (SPEC 8: nothing is dropped silently). Word lists, pair sets and flags
+    come from the engine, never from the LLM.
     """
     approach = ref.approaches.get(child.approach_id)
     supported = supported_levels(approach) if approach else frozenset(LEVEL_ORDER)
+    runs = ", ".join(lv for lv in LEVEL_ORDER if lv in supported)
     unmapped = list(proposal.unmapped)
     targets: list[ProposalTarget] = []
-    seen: set[tuple[object, ...]] = set()
+    notes: list[str] = []
+    seen: dict[tuple[object, ...], ProposalTarget] = {}
     for t in proposal.targets:
         pick = t.pick()
         if approach is not None and pick.kind not in approach.target_kinds:
@@ -407,24 +421,34 @@ def draft_from_proposal(
             )
             continue
         level = nearest_supported_level(pick.level, supported) or pick.level
+        what = _describe(ref, t)
+        quoted = f" ({t.source_text!r})" if t.source_text else ""
         key = (pick.kind, pick.process_id, pick.phoneme_id, pick.position, pick.in_cluster)
         if key in seen:
+            notes.append(
+                f"{what}{quoted} at {pick.level} level was merged with the {what} target "
+                f"already in this draft (level {seen[key].level})"
+            )
             continue
-        seen.add(key)
+        if level != pick.level:
+            notes.append(
+                f"{what}{quoted}: level {pick.level} moved to {level}; approach "
+                f"{child.approach_id!r} runs {runs}"
+            )
         pick = GoalPick(**(pick.model_dump() | {"level": level}))
         draft = draft_target(bank, pick, age_months, child.interests)
-        targets.append(
-            ProposalTarget(
-                kind=draft.kind,
-                process_id=draft.process_id,
-                phoneme_id=draft.phoneme_id,
-                position=draft.position,
-                in_cluster=draft.in_cluster,
-                level=draft.level,
-                words=_ordered_words(bank, draft.words, t.suggested_words),
-            )
+        target = ProposalTarget(
+            kind=draft.kind,
+            process_id=draft.process_id,
+            phoneme_id=draft.phoneme_id,
+            position=draft.position,
+            in_cluster=draft.in_cluster,
+            level=draft.level,
+            words=_ordered_words(bank, draft.words, t.suggested_words),
         )
-    return targets, unmapped
+        seen[key] = target
+        targets.append(target)
+    return targets, unmapped, notes
 
 
 @router.post(
@@ -465,7 +489,7 @@ def create_from_slp_text(
     except LLMInvalidReply as e:
         raise HTTPException(502, f"{str(e).capitalize()}. Try again.") from None
     bank = build_bank(db, ref, child.household_id)
-    targets, unmapped = draft_from_proposal(ref, bank, child, proposal, age)
+    targets, unmapped, notes = draft_from_proposal(ref, bank, child, proposal, age)
     goal = save_draft(
         db,
         child,
@@ -475,6 +499,7 @@ def create_from_slp_text(
         input_text=text,
         unmapped=unmapped,
         suggested_approach_id=proposal.suggested_approach_id,
+        notes=notes,
         replaces=replaces,
     )
     return goal_out(db, ref, bank, goal, child, now.date())

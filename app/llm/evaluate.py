@@ -4,8 +4,9 @@ expected ids, run through the real tasks, scored as precision and recall per mod
 Layout (under `evals/`):
 
 - `cases/goals.yaml`: SLP goal texts (invented, already redacted) with the expected targets as
-  keys (`sound:s`, `sound_position:k:initial`, `pattern:fronting`) and how many items should
-  come back unmapped.
+  keys (`sound:s`, `sound_position:k:initial`, `pattern:fronting`, with `+cluster` or
+  `+singleton` when the goal limits it, e.g. `sound:s+cluster`), optional expected levels per
+  key, and how many items should come back unmapped.
 - `cases/confusion.yaml`: sets of confusion entries (meant word, how it sounded) with the
   expected process ids per entry. The meant word's IPA comes from the word bank, or from the
   case's `meant_ipa`.
@@ -30,6 +31,7 @@ from app.config import Settings
 from app.llm.client import LLMClient, LLMError, ReplayCompletion, reply_text
 from app.llm.tasks import ConfusionInput, label_confusions, propose_goals
 from app.reference import Reference
+from app.reference.models import Level
 
 TASKS = ("goals", "confusion")
 
@@ -40,6 +42,7 @@ class GoalCase(BaseModel):
     text: str
     targets: list[str]  # expected target keys
     unmapped: int = 0  # how many items should come back unmapped
+    levels: dict[str, Level] = {}  # expected level per target key (default: not scored)
 
 
 class ConfusionEntryCase(BaseModel):
@@ -57,10 +60,14 @@ class ConfusionCase(BaseModel):
 
 def target_key(t: Any) -> str:
     if t.kind == "pattern":
-        return f"pattern:{t.process_id}"
-    if t.kind == "sound":
-        return f"sound:{t.phoneme_id}"
-    return f"sound_position:{t.phoneme_id}:{t.position}"
+        key = f"pattern:{t.process_id}"
+    elif t.kind == "sound":
+        key = f"sound:{t.phoneme_id}"
+    else:
+        key = f"sound_position:{t.phoneme_id}:{t.position}"
+    if t.in_cluster is not None:
+        key += "+cluster" if t.in_cluster else "+singleton"
+    return key
 
 
 @dataclass
@@ -72,6 +79,9 @@ class Score:
     cases: int = 0
     unmapped_expected: int = 0
     unmapped_found: int = 0  # capped at the expected count per case
+    unmapped_extra: int = 0  # unmapped items beyond the expected count (mappable goals dumped?)
+    levels_checked: int = 0  # matched targets with an expected level
+    levels_right: int = 0
     notes: list[str] = field(default_factory=list)
 
     @property
@@ -106,8 +116,14 @@ def check_cases(ref: Reference, goals: list[GoalCase], confusion: list[Confusion
     """Expected ids must exist in the reference data, so a typo can't skew the scores."""
     problems = []
     for g in goals:
-        for key in g.targets:
-            kind, ident, *rest = key.split(":")
+        for key in [*g.targets, *(k for k in g.levels if k not in g.targets)]:
+            if key not in g.targets:
+                problems.append(f"goals {g.id}: level given for {key!r}, not an expected target")
+                continue
+            base, _, cluster = key.partition("+")
+            if cluster not in ("", "cluster", "singleton"):
+                problems.append(f"goals {g.id}: {key!r} suffix must be +cluster or +singleton")
+            kind, ident, *rest = base.split(":")
             known = ref.processes if kind == "pattern" else ref.phonemes
             if kind not in ("pattern", "sound", "sound_position") or ident not in known:
                 problems.append(f"goals {g.id}: unknown target {key!r}")
@@ -201,8 +217,17 @@ def run_eval(
             continue
         finally:
             done()
-        s.add(g.id, g.targets, [target_key(t) for t in proposal.targets])
+        got = {target_key(t): t for t in proposal.targets}
+        s.add(g.id, g.targets, got)
         s.unmapped_found += min(len(proposal.unmapped), g.unmapped)
+        s.unmapped_extra += max(0, len(proposal.unmapped) - g.unmapped)
+        for key, level in g.levels.items():
+            if key in got:
+                s.levels_checked += 1
+                if got[key].level == level:
+                    s.levels_right += 1
+                else:
+                    s.notes.append(f"{g.id}: {key} level {got[key].level}, expected {level}")
     for c in confusion:
         s = scores["confusion"]
         s.cases += 1
@@ -233,15 +258,19 @@ def _pct(value: float | None) -> str:
 def report(results: dict[str, dict[str, Score]]) -> str:
     """Markdown: one row per model and task, then the misses."""
     lines = [
-        "| model | task | cases | precision | recall | tp | fp | fn | errors | unmapped |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| model | task | cases | precision | recall | tp | fp | fn | errors | levels right "
+        "| unmapped found/expected | unmapped extra |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for model, scores in results.items():
         for task, s in scores.items():
-            unmapped = f"{s.unmapped_found}/{s.unmapped_expected}" if task == "goals" else "-"
+            goals = task == "goals"
+            levels = f"{s.levels_right}/{s.levels_checked}" if goals else "-"
+            unmapped = f"{s.unmapped_found}/{s.unmapped_expected}" if goals else "-"
+            extra = str(s.unmapped_extra) if goals else "-"
             lines.append(
                 f"| {model} | {task} | {s.cases} | {_pct(s.precision)} | {_pct(s.recall)} "
-                f"| {s.tp} | {s.fp} | {s.fn} | {s.errors} | {unmapped} |"
+                f"| {s.tp} | {s.fp} | {s.fn} | {s.errors} | {levels} | {unmapped} | {extra} |"
             )
     for model, scores in results.items():
         notes = [f"- {task} {n}" for task, s in scores.items() for n in s.notes]

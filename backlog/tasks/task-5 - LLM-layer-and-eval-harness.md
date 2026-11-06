@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-05 23:54'
+updated_date: '2026-11-06 00:36'
 labels: []
 milestone: m-0
 dependencies:
@@ -71,6 +71,21 @@ Decisions the spec did not settle (SPEC 1.11 records the schema-level ones):
 Belongs to other tickets: the review UI, redaction preview editor and redaction-list screen (TASK-6); confusion analysis counting, ranking and routes (TASK-10); accepting LLM-suggested words that aren't in the bank as household words with CMUdict (TASK-15); choosing LLM_MODEL from a live eval (TASK-28, needs the owner's key and the Go plan terms).
 
 Validation: make test green (ruff, 686 pytest in 198 s incl. 94 new: tests/llm/test_redact.py, test_llm_layer.py, test_eval.py, tests/api/test_slp_goals.py; tsc; vitest 2/2). make types regenerated schema.d.ts, tsc clean. Migration: alembic upgrade head from empty + alembic check 'No new upgrade operations detected' + downgrade to 347f5e1ea0c4 on a scratch DB; tests/api/test_migrations.py compare_metadata passes. make llm-eval REPLAY=evals/recordings/handwritten prints goals P 1.00 R 0.89, confusion P 0.93 R 1.00. Isolation and CSRF sweeps (from the OpenAPI schema) cover the four new routes. No live LLM call made.
+
+Review round 1 (11 findings, SPEC 1.12):
+1. No network at LiteLLM import: app/llm/__init__.py sets LITELLM_LOCAL_MODEL_COST_MAP at module level before anything can import litellm; tests/llm/test_no_network.py imports app.llm, litellm and runs a ReplayCompletion in a subprocess with sockets blocked and asserts 0 connection attempts (the same probe without app.llm sees 3).
+2. Redactor dates: d-Mon-y and Mon-d-y with - / . or space and any case of month next to digits, y/m/d and y.m.d, compact YYYYMMDD/MMDDYYYY/DDMMYYYY, month-year any case; the child's DOB in every common rendering (padded or not, 2/4-digit year, US and day-first, compact, y-m-d) as a backstop; unseparated 10-digit (and +1) phone numbers. Parametrized tests per form.
+3. Names: split on spaces, hyphens and apostrophes; parts joined by space, hyphen, apostrophe or nothing; matching on an accent-folded copy (NFKD minus combining marks, apostrophe and dash variants unified) mapped back to original spans, trailing lone accents included. Tests: Mary-Kate variants, Zoë/Zoe both ways and decomposed, Renée, O'Malley/O’Malley/OMalley, Jo Ann/JoAnn, accented clinic name.
+4. LLM_TIMEOUT setting (default 60 s, >0) sent as timeout= on every call; test checks the kwarg; litellm.Timeout -> 503 test already existed.
+5. configure_logging() in create_app: app.llm at INFO with one stderr StreamHandler (idempotent, still propagates so caplog works); test that a record reaches it.
+6. GOAL.proposal.notes (and GoalOut.notes): one note per merged duplicate (key ignores level; the note names both levels and the source text) and per moved level. Tests for both.
+7. Eval: target keys carry +cluster/+singleton; cases may give expected levels (levels right column); unmapped extra column; check_cases validates suffixes and level keys. g03 now expects sound:s+cluster. Test with a cluster miss, a wrong level and a dumped mappable goal.
+8. [tool.uv] exclude-newer = 2026-10-22T00:00:00Z (coordinator decision: covers transitive deps). Direct pins that were newer moved to the newest release before the cutoff: alembic 1.20.1->1.20.0, fastapi 0.162.0->0.159.1, pydantic-settings 2.16.2->2.16.1, python-multipart 0.0.33->0.0.32, pytest 9.2.0->9.1.1, ruff 0.17.4->0.17.1; litellm 1.106.2 and instructor 1.17.0 unchanged. Transitive moves include boto3/botocore 1.43.125->1.43.117, hf-xet 1.8.0->1.7.0, starlette 1.10.0->1.9.0, sqlalchemy 2.1.8->2.1.6, pydantic 2.14.3->2.14.1. The web/ npm lockfile is not covered by this setting.
+9. Term labels come from one named group per term, never from re-normalizing the match; İngrid folds to Ingrid (test).
+10. Test: replaces_goal_id naming another household's draft is 404 and neither draft changes.
+11. save_draft refreshes the replaced goal and re-checks status == draft before archiving (409 otherwise); test approves the old draft from another session during the LLM call.
+
+Validation round 1: make test green (ruff, 729 pytest in 226 s, tsc, vitest 2/2); make types adds GoalOut.notes only (the FastAPI downgrade left the OpenAPI output otherwise unchanged); make types-check clean after commit; replay eval: goals P 1.00 R 0.89, levels 7/7, unmapped 6/6 extra 0; confusion P 0.93 R 1.00. No live LLM call.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

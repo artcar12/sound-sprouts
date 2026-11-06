@@ -16,6 +16,7 @@ from app.config import Settings, get_settings
 from app.db import Clock, make_engine
 from app.engine.activities import check_activity_ids
 from app.llm import LLMClient
+from app.llm.client import configure_logging
 from app.models.integrity import report_dangling_ids
 from app.reference import load_reference
 
@@ -53,6 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.clock = Clock()
     # LiteLLM + instructor (SPEC 16); tests and the eval harness swap in recorded replies.
     app.state.llm = LLMClient(settings)
+    configure_logging()
     app.state.dangling_ids = []
     app.include_router(api_router)
 
