@@ -1,4 +1,4 @@
-import type { Child, Goal, Me, Reference, Word } from "../api/types";
+import type { Child, Goal, Me, Reference, Round, SessionStart, SessionSummary, Target, Word } from "../api/types";
 
 /** Obviously fake test data. No real child's name, birth date or session data. */
 
@@ -126,6 +126,84 @@ export function goal(overrides: Partial<Goal> = {}): Goal {
     suggested_approach: { id: "minimal_pairs", name: "Minimal pairs", review_status: "reviewed" },
     target_ids: [],
     unpicturable_words: ["kite"],
+    ...overrides,
+  };
+}
+
+/** A /k/ say-it round at word level: key (recorded model) and cup (TTS). */
+export function sayItRound(overrides: Partial<Extract<Round, { activity_id: "say_it" }>> = {}): Round {
+  return {
+    activity_id: "say_it",
+    target_id: "21",
+    level: "word",
+    items: [
+      { word_id: "key", label: "key", text: "key", carrier_id: null, picture: { kind: "emoji", value: "🔑" }, model_recording_key: "rec0000000000000001" },
+      { word_id: "cup", label: "cup", text: "cup", carrier_id: null, picture: { kind: "emoji", value: "☕" }, model_recording_key: null },
+    ],
+    ...overrides,
+  };
+}
+
+/** A fronting minimal-pairs round: key/tea, intended key, shown tea first. */
+export function pairsRound(overrides: Partial<Extract<Round, { activity_id: "minimal_pairs" }>> = {}): Round {
+  return {
+    activity_id: "minimal_pairs",
+    target_id: "22",
+    level: "word",
+    items: [
+      {
+        pair_set_id: "derived:fronting:key:tea",
+        intended_word_id: "key",
+        words: [
+          { word_id: "tea", word: "tea", picture: { kind: "emoji", value: "🍵" }, model_recording_key: null },
+          { word_id: "key", word: "key", picture: { kind: "emoji", value: "🔑" }, model_recording_key: null },
+        ],
+        contrast: { from: "k", to: "t" },
+        position: "initial",
+        in_cluster: false,
+        process_id: "fronting",
+      },
+    ],
+    ...overrides,
+  };
+}
+
+export function sessionStart(rounds: Round[], plan: Partial<SessionStart["plan"]> = {}): SessionStart {
+  return {
+    id: 99,
+    child_id: 3,
+    started_at: "2026-11-05T10:00:00Z",
+    ended_at: null,
+    plan: { approach_id: "traditional", attempt_goal: 4, time_limit_minutes: 5, activities: [], skipped: [], ...plan },
+    rounds,
+  };
+}
+
+export function sessionSummary(attempts = 0): SessionSummary {
+  return {
+    id: 99,
+    child_id: 3,
+    started_at: "2026-11-05T10:00:00Z",
+    ended_at: "2026-11-05T10:04:00Z",
+    attempt_count: attempts,
+    scored: { correct: attempts, close: 0, not_yet: 0 },
+    suggestions: [],
+  };
+}
+
+export function target(overrides: Partial<Target> = {}): Target {
+  return {
+    id: 21,
+    child_id: 3,
+    goal_id: 11,
+    kind: "sound_position",
+    phoneme: { id: "k", name: "k", review_status: "unreviewed" },
+    process: null,
+    position: "initial",
+    in_cluster: false,
+    level: "word",
+    status: "active",
+    words: [],
     ...overrides,
   };
 }

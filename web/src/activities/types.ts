@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 
-import type { ActivityId, AttemptIn, RoundOf } from "../api/types";
+import type { ActivityId, AttemptIn, ChildSettings, RoundOf } from "../api/types";
 
 /**
  * What an activity component reports per item (SPEC 9). Kid mode (TASK-7) adds the session,
@@ -8,8 +8,25 @@ import type { ActivityId, AttemptIn, RoundOf } from "../api/types";
  */
 export type AttemptEvent = Omit<AttemptIn, "client_id" | "created_at" | "activity_id" | "scorer">;
 
+/** An error type the parent can pick on the optional second tap (SPEC 10, Scoring). */
+export type ErrorChoice = { id: string; label: string };
+
+/** What kid mode gives every activity besides its round. */
+export type ActivityEnv = {
+  showText: ChildSettings["show_text"];
+  /** This round's target: relevant processes first, then distortion and other. */
+  errorChoices: ErrorChoice[];
+  /** Display names of every process, for an item's own process (a minimal pair's). */
+  processNames: Record<string, string>;
+  /** How long the optional error-type second tap waits before it logs without one. */
+  secondTapMs?: number;
+  /** How long child-facing feedback shows before the next item. */
+  feedbackMs?: number;
+};
+
 export type ActivityProps<K extends ActivityId> = {
   round: RoundOf<K>;
+  env: ActivityEnv;
   onAttempt: (event: AttemptEvent) => void;
   onDone: () => void;
 };

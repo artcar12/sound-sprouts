@@ -46,3 +46,6 @@ export type Round = S["SessionStart"]["rounds"][number];
 export type ActivityId = Round["activity_id"];
 export type RoundOf<K extends ActivityId> = Extract<Round, { activity_id: K }>;
 export type AttemptIn = S["AttemptIn"];
+export type SessionStart = S["SessionStart"];
+export type SessionSummary = S["SessionSummary"];
+export type AttemptBatchResult = S["AttemptBatchResult"];

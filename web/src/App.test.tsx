@@ -64,8 +64,10 @@ describe("login flow", () => {
     expect(api.callsTo("POST /api/auth/logout")).toHaveLength(1);
   });
 
-  it("offers kid mode as a placeholder route", async () => {
+  it("opens kid mode at its start screen, with no parent navigation", async () => {
     renderAt("/kid/3", { ...signedInRoutes() });
-    expect(await screen.findByRole("heading", { name: /practice/i })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Hi Testy!" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /let's play/i })).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });

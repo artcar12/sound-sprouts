@@ -579,10 +579,6 @@ a.tap-link {
   padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
 }
-.activity-stub {
-  padding: 24px;
-  text-align: center;
-}
 
 /* Tablet and up (iPad portrait is 768-834px wide). */
 @media (min-width: 700px) {
@@ -606,5 +602,423 @@ a.tap-link {
 @media (min-width: 1000px) {
   .word-cards {
     grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* ---------- Kid mode (TASK-7): phone portrait and iPad landscape, thumb-reach scoring ---------- */
+
+.pic-xl {
+  --pic: clamp(112px, min(52vw, 30vh), 280px);
+  width: var(--pic);
+  height: var(--pic);
+  font-size: calc(var(--pic) * 0.72);
+  line-height: 1;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.7);
+}
+.kid {
+  --theme-bg: #fff6d1;
+  --theme-accent: #f0b400;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--theme-bg);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+.kid-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+  text-align: center;
+}
+.kid-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(8px + env(safe-area-inset-top)) 12px 4px;
+  min-height: 56px;
+}
+.progress {
+  flex: 1;
+  height: 14px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.8);
+  overflow: hidden;
+}
+.progress-bar {
+  display: block;
+  height: 100%;
+  background: var(--theme-accent);
+  transition: width 300ms ease;
+}
+.last-one {
+  font-weight: 700;
+  margin: 0;
+}
+.hold {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.hold.corner {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.6);
+  border-color: transparent;
+}
+.hold-fill {
+  position: absolute;
+  inset: 0;
+  width: 0;
+  background: rgba(47, 125, 79, 0.25);
+}
+.hold.holding .hold-fill {
+  width: 100%;
+  transition: width var(--hold-ms, 2000ms) linear;
+}
+.hold-label {
+  position: relative;
+}
+.kid-hello,
+.kid-text {
+  font-size: clamp(1.6rem, 6vw, 2.6rem);
+  font-weight: 700;
+  margin: 0;
+}
+.kid-subtext {
+  font-size: 1.3rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.big-start {
+  font-size: clamp(1.6rem, 6vw, 2.4rem);
+  font-weight: 700;
+  min-height: 96px;
+  min-width: 240px;
+  padding: 16px 40px;
+  border-radius: 48px;
+  border: none;
+  background: var(--theme-accent);
+  color: #fff;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15);
+}
+.parent-details {
+  max-width: 520px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+}
+
+.activity {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px 16px;
+}
+.sound-bubble {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: clamp(140px, 40vw, 280px);
+  min-height: clamp(140px, 30vh, 240px);
+  padding: 16px 32px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: clamp(3rem, 12vw, 6rem);
+  font-weight: 800;
+}
+.pair {
+  display: flex;
+  gap: clamp(12px, 4vw, 48px);
+  justify-content: center;
+  align-items: center;
+}
+.pair .pic-xl {
+  --pic: clamp(96px, min(36vw, 28vh), 280px);
+}
+.pair-card {
+  position: relative;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 28px;
+  border: 4px solid transparent;
+}
+.pair-card.intended {
+  border-color: var(--theme-accent);
+  background: rgba(255, 255, 255, 0.5);
+}
+.pair-card figcaption {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.intended-mark {
+  position: absolute;
+  top: -14px;
+  right: -10px;
+  font-size: 2rem;
+}
+.mismatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: pop 300ms ease-out;
+}
+.play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.play-button {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  font-size: 2.6rem;
+  background: #fff;
+  border: 3px solid var(--theme-accent);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+}
+.play-problem {
+  max-width: 420px;
+  font-size: 0.9rem;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-radius: 10px;
+  padding: 6px 10px;
+  text-align: center;
+}
+.feedback {
+  position: absolute;
+  inset: auto 16px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-radius: 24px;
+  background: #fff;
+  font-size: clamp(1.3rem, 5vw, 2rem);
+  font-weight: 700;
+  animation: pop 300ms ease-out;
+}
+.feedback-icon {
+  font-size: 1.4em;
+}
+
+/* Parent area: bottom edge, one thumb. */
+.parent-zone {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.92);
+  border-top: 1px solid var(--line);
+}
+.parent-line {
+  margin: 0 4px 6px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.scorebar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.score {
+  min-height: 72px;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  border-radius: 16px;
+  border-width: 2px;
+}
+.score-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.score-correct {
+  background: #e5f5ea;
+  border-color: #2f7d4f;
+}
+.score-close {
+  background: #fff4d6;
+  border-color: #c99a1a;
+}
+.score-not_yet {
+  background: #e8f1fb;
+  border-color: #3f74b0;
+}
+.second-tap {
+  position: relative;
+}
+.second-tap-title {
+  margin: 0 4px 6px;
+  font-weight: 600;
+}
+.second-tap-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.second-tap-options button {
+  min-height: 56px;
+  flex: 1 1 140px;
+}
+.second-tap-options .skip {
+  flex: 0 1 100px;
+  font-weight: 700;
+}
+.second-tap-timer {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  background: var(--accent);
+  border-radius: 2px;
+  animation: shrink var(--ms, 6000ms) linear forwards;
+}
+
+.reward {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.85);
+}
+.reward-sticker {
+  font-size: clamp(120px, 30vh, 220px);
+  line-height: 1;
+  animation: bounce 900ms ease-in-out infinite alternate;
+}
+.reward-text {
+  font-size: 2rem;
+  font-weight: 800;
+}
+.end-trophy {
+  font-size: clamp(96px, 22vh, 180px);
+  line-height: 1;
+  margin: 0;
+  animation: bounce 900ms ease-in-out infinite alternate;
+}
+.sticker-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  font-size: clamp(2.4rem, 8vw, 3.6rem);
+  margin: 0;
+}
+.sticker {
+  animation: pop 400ms ease-out both;
+}
+
+.gate-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+}
+.gate {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.gate-hint {
+  color: var(--muted);
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes bounce {
+  from {
+    transform: translateY(0) rotate(-4deg);
+  }
+  to {
+    transform: translateY(-16px) rotate(4deg);
+  }
+}
+@keyframes shrink {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kid *,
+  .reward * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* iPad landscape and other wide screens: bigger pictures, score bar capped in width. */
+@media (min-width: 900px) {
+  .pic-xl {
+    --pic: clamp(160px, 32vh, 300px);
+  }
+  .scorebar,
+  .second-tap,
+  .parent-line {
+    max-width: 900px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .score {
+    min-height: 88px;
+    font-size: 1.2rem;
   }
 }

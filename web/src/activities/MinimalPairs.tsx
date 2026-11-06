@@ -1,13 +1,183 @@
-import type { ActivityProps } from "./types";
+import { useState } from "react";
 
-/** Placeholder until TASK-7 builds minimal pairs (SPEC 9.1). */
-export function MinimalPairs({ round, onDone }: ActivityProps<"minimal_pairs">) {
+import type { Result } from "../kid/feedback";
+import { PictureView } from "../ui";
+import {
+  FEEDBACK_MS,
+  Feedback,
+  PlayButton,
+  ScoreBar,
+  SECOND_TAP_MS,
+  SecondTap,
+  type SecondTapOption,
+  useAfter,
+} from "./shared";
+import type { ActivityProps, ErrorChoice } from "./types";
+
+/**
+ * Minimal pairs (SPEC 9.1). Both pictures show, the intended one highlighted; the play control
+ * says the intended word; the child says it (or points) and the parent scores what they heard.
+ *
+ * Correct = the intended word. Close or Not yet open the optional second tap. On Not yet its
+ * first option is the other word of the pair ("Heard tea"): that is the mismatch path, logged
+ * as not_yet with heard_word_id = the other word and the error type from the pair's process,
+ * and the screen shows the picture the child asked for ("You said tea!") before one retry of
+ * the same pair. Other choices, Skip or the timeout log not_yet or close without a heard word.
+ */
+
+type Phase =
+  | { kind: "ask" }
+  | { kind: "second"; result: Exclude<Result, "correct"> }
+  | { kind: "feedback"; result: Result }
+  | { kind: "mismatch" };
+
+export const MISMATCH_MS = 3000;
+
+export function MinimalPairs({ round, env, onAttempt, onDone }: ActivityProps<"minimal_pairs">) {
+  const [index, setIndex] = useState(0);
+  const [retried, setRetried] = useState(false);
+  const [phase, setPhase] = useState<Phase>({ kind: "ask" });
+  const [scored, setScored] = useState(0);
+  const item = round.items[index];
+  const targetId = Number(round.target_id);
+  const feedbackMs = env.feedbackMs ?? FEEDBACK_MS;
+
+  const intended = item?.words.find((w) => w.word_id === item.intended_word_id) ?? item?.words[0];
+  const other = item?.words.find((w) => w.word_id !== intended?.word_id);
+
+  const next = () => {
+    setRetried(false);
+    if (index + 1 >= round.items.length) onDone();
+    else {
+      setIndex(index + 1);
+      setPhase({ kind: "ask" });
+    }
+  };
+
+  const log = (result: Result, heard: string | null, error: string | null) => {
+    if (!item || !intended) return;
+    onAttempt({
+      target_id: Number.isFinite(targetId) ? targetId : null,
+      word_id: intended.word_id,
+      level: round.level,
+      heard_word_id: heard,
+      result,
+      error_process_id: error,
+    });
+    setScored((n) => n + 1);
+  };
+
+  useAfter(phase.kind === "feedback", feedbackMs, next);
+  useAfter(phase.kind === "mismatch", env.feedbackMs === undefined ? MISMATCH_MS : feedbackMs * 2, () => {
+    if (retried) next();
+    else {
+      setRetried(true);
+      setPhase({ kind: "ask" });
+    }
+  });
+
+  if (!item || !intended || !other) {
+    return (
+      <section className="activity">
+        <button type="button" className="primary" onClick={onDone}>
+          Next
+        </button>
+      </section>
+    );
+  }
+
+  // The pair's process goes first in the error list (SPEC 10: relevant processes first).
+  const pairProcess = item.process_id;
+  const choices: ErrorChoice[] =
+    pairProcess && !env.errorChoices.some((c) => c.id === pairProcess)
+      ? [{ id: pairProcess, label: env.processNames[pairProcess] ?? pairProcess }, ...env.errorChoices]
+      : env.errorChoices;
+  const options = (result: Exclude<Result, "correct">): SecondTapOption[] => {
+    const rest = choices.map((c) => ({ ...c }));
+    if (result === "close") return rest;
+    const processLabel = pairProcess ? choices.find((c) => c.id === pairProcess)?.label : undefined;
+    return [
+      {
+        id: `heard:${other.word_id}`,
+        label: `Heard “${other.word}”${processLabel ? ` (${processLabel})` : ""}`,
+        onPick: () => {
+          log("not_yet", other.word_id, pairProcess);
+          setPhase({ kind: "mismatch" });
+        },
+      },
+      ...rest,
+    ];
+  };
+
+  const mismatch = phase.kind === "mismatch";
   return (
-    <section className="activity-stub">
-      <p>Minimal pairs: {round.items.length} pairs. Practice screens arrive with kid mode.</p>
-      <button type="button" onClick={onDone}>
-        Done
-      </button>
+    <section className="activity minimal-pairs" aria-label="Minimal pairs">
+      <div className="stage">
+        {mismatch ? (
+          <div className="mismatch" role="status" aria-live="polite">
+            <PictureView picture={other.picture} label={other.word} size="xl" />
+            <p className="kid-text">You said “{other.word}”!</p>
+            <p className="kid-subtext">
+              Let's say “{intended.word}” <PictureView picture={intended.picture} label={intended.word} size="md" decorative />
+            </p>
+          </div>
+        ) : (
+          <div className="pair">
+            {item.words.map((w) => {
+              const isIntended = w.word_id === intended.word_id;
+              return (
+                <figure key={w.word_id} className={`pair-card ${isIntended ? "intended" : ""}`}>
+                  <PictureView picture={w.picture} label={isIntended ? `${w.word} (say this one)` : w.word} size="xl" />
+                  {isIntended && (
+                    <span className="intended-mark" aria-hidden="true">
+                      ⭐
+                    </span>
+                  )}
+                  {(env.showText === true || env.showText === "optional") && <figcaption>{w.word}</figcaption>}
+                </figure>
+              );
+            })}
+          </div>
+        )}
+        <PlayButton
+          key={`${index}:${retried}`}
+          model={{ text: intended.word, label: intended.word, recordingKey: intended.model_recording_key }}
+          label={`Hear “${intended.word}”`}
+        />
+        {phase.kind === "feedback" && <Feedback result={phase.result} n={scored} />}
+      </div>
+      <div className="parent-zone">
+        <p className="parent-line">
+          Say: <q>{intended.word}</q> (not <q>{other.word}</q>)
+        </p>
+        {phase.kind === "second" ? (
+          <SecondTap
+            options={options(phase.result)}
+            ms={env.secondTapMs ?? SECOND_TAP_MS}
+            onPick={(c) => {
+              if (c.onPick) c.onPick();
+              else {
+                log(phase.result, null, c.id);
+                setPhase({ kind: "feedback", result: phase.result });
+              }
+            }}
+            onSkip={() => {
+              log(phase.result, null, null);
+              setPhase({ kind: "feedback", result: phase.result });
+            }}
+          />
+        ) : (
+          <ScoreBar
+            disabled={phase.kind !== "ask"}
+            onScore={(r) => {
+              if (r === "correct") {
+                log("correct", intended.word_id, null);
+                setPhase({ kind: "feedback", result: "correct" });
+              } else setPhase({ kind: "second", result: r });
+            }}
+          />
+        )}
+      </div>
     </section>
   );
 }

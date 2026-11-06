@@ -1,0 +1,226 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { RoundOf } from "../api/types";
+import { resetAudioForTests } from "../kid/audio";
+import { allFeedback, FEEDBACK_BANNED } from "../kid/feedback";
+import { pairsRound, sayItRound } from "../test/fixtures";
+import { mockMediaPlay, mockSpeech, noSpeech } from "../test/media";
+import { MinimalPairs } from "./MinimalPairs";
+import { SayIt } from "./SayIt";
+import type { ActivityEnv, AttemptEvent } from "./types";
+
+const env: ActivityEnv = {
+  showText: false,
+  errorChoices: [
+    { id: "fronting", label: "Velar fronting" },
+    { id: "distortion", label: "Distortion" },
+    { id: "other", label: "Something else" },
+  ],
+  processNames: { fronting: "Velar fronting", stopping: "Stopping" },
+  secondTapMs: 3000,
+  feedbackMs: 1000,
+};
+
+const say = (r = sayItRound()) => r as RoundOf<"say_it">;
+const pairs = (r = pairsRound()) => r as RoundOf<"minimal_pairs">;
+
+function banned(text: string): string | undefined {
+  const lower = ` ${text.toLowerCase().replace(/[^a-z' ]/g, " ")} `;
+  return FEEDBACK_BANNED.find((w) => lower.includes(` ${w} `));
+}
+
+beforeEach(() => {
+  resetAudioForTests();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("child-facing feedback (SPEC 10)", () => {
+  it("is only praise or neutral encouragement", () => {
+    for (const text of allFeedback()) expect(banned(text), text).toBeUndefined();
+    expect(banned("That's wrong")).toBe("wrong");
+    expect(banned("No, try again")).toBe("no");
+  });
+});
+
+describe("say it (SPEC 9.2)", () => {
+  it("plays a model only on tap, preferring the parent recording", async () => {
+    const speech = mockSpeech();
+    const media = mockMediaPlay();
+    render(<SayIt round={say()} env={env} onAttempt={() => undefined} onDone={() => undefined} />);
+    expect(screen.getByRole("img", { name: "key" }).textContent).toBe("🔑");
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(media.play).not.toHaveBeenCalled();
+    expect(speech.synth.speak).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hear it" }));
+    await vi.waitFor(() => expect(media.recordings()).toEqual(["/api/media/rec0000000000000001"]));
+    expect(speech.synth.speak).not.toHaveBeenCalled();
+  });
+
+  it("renders each level: word text for the parent, carrier phrase spoken by TTS, sounds without pictures", async () => {
+    const speech = mockSpeech();
+    mockMediaPlay();
+    const phrase = say(
+      sayItRound({
+        level: "phrase",
+        items: [{ word_id: "cup", label: "cup", text: "my cup", carrier_id: "phrase_my", picture: { kind: "emoji", value: "☕" }, model_recording_key: null }],
+      }),
+    );
+    const { unmount } = render(<SayIt round={phrase} env={env} onAttempt={() => undefined} onDone={() => undefined} />);
+    expect(screen.getByRole("img", { name: "cup" })).toBeTruthy();
+    expect(screen.getByText("my cup", { selector: "q" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hear it" }));
+    await vi.waitFor(() => expect(speech.texts()).toEqual(["my cup"]));
+    unmount();
+
+    const shown = render(<SayIt round={phrase} env={{ ...env, showText: true }} onAttempt={() => undefined} onDone={() => undefined} />);
+    expect(shown.container.querySelector(".kid-text")?.textContent).toBe("my cup");
+    shown.unmount();
+
+    const iso = say(
+      sayItRound({
+        level: "isolation",
+        items: [{ word_id: "model:isolation:k:kkk", label: "kkk", text: "kkk", carrier_id: null, picture: null, model_recording_key: "rec0000000000000002" }],
+      }),
+    );
+    render(<SayIt round={iso} env={env} onAttempt={() => undefined} onDone={() => undefined} />);
+    expect(screen.getByRole("img", { name: "Sound: kkk" }).textContent).toBe("kkk");
+  });
+
+  it("shows that speech is unavailable when there is no TTS and no recording", () => {
+    noSpeech();
+    render(<SayIt round={say()} env={env} onAttempt={() => undefined} onDone={() => undefined} />);
+    expect(screen.queryByRole("status")).toBeNull(); // key has a recording
+    fireEvent.click(screen.getAllByRole("button", { name: "Correct" })[0]!);
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("status").textContent).toMatch(/speech isn't available/i);
+  });
+
+  it("scores with three bottom buttons and an optional error-type second tap (pick, skip, timeout)", async () => {
+    mockSpeech();
+    const events: AttemptEvent[] = [];
+    const onDone = vi.fn();
+    const round = say(
+      sayItRound({
+        items: ["key", "cup", "kite", "cake"].map((w) => ({ word_id: w, label: w, text: w, carrier_id: null, picture: { kind: "emoji", value: "🔑" }, model_recording_key: null })),
+      }),
+    );
+    render(<SayIt round={round} env={env} onAttempt={(e) => events.push(e)} onDone={onDone} />);
+    const bar = screen.getByRole("group", { name: /score/i });
+    expect(within(bar).getAllByRole("button").map((b) => b.textContent?.replace(/^\W+/, ""))).toEqual(["Correct", "Close", "Not yet"]);
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Correct" }));
+    expect(screen.queryByRole("group", { name: /what did you hear/i })).toBeNull();
+    const praise = screen.getByRole("status");
+    expect(banned(praise.textContent ?? "")).toBeUndefined();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+    const second = screen.getByRole("group", { name: /what did you hear/i });
+    fireEvent.click(within(second).getByRole("button", { name: "Velar fronting" }));
+    const encourage = screen.getByRole("status").textContent ?? "";
+    expect(encourage).toMatch(/good try/i);
+    expect(banned(encourage)).toBeUndefined();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+    await act(() => vi.advanceTimersByTimeAsync(3000)); // second tap times out
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    expect(events).toEqual([
+      { target_id: 21, word_id: "key", level: "word", result: "correct", error_process_id: null },
+      { target_id: 21, word_id: "cup", level: "word", result: "not_yet", error_process_id: "fronting" },
+      { target_id: 21, word_id: "kite", level: "word", result: "close", error_process_id: null },
+      { target_id: 21, word_id: "cake", level: "word", result: "not_yet", error_process_id: null },
+    ]);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("minimal pairs (SPEC 9.1)", () => {
+  it("shows both pictures with the intended one marked; Correct logs the intended word as heard", async () => {
+    mockSpeech();
+    const events: AttemptEvent[] = [];
+    const onDone = vi.fn();
+    render(<MinimalPairs round={pairs()} env={env} onAttempt={(e) => events.push(e)} onDone={onDone} />);
+    expect(screen.getByRole("img", { name: "tea" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "key (say this one)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Correct" }));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(events).toEqual([
+      { target_id: 22, word_id: "key", level: "word", heard_word_id: "key", result: "correct", error_process_id: null },
+    ]);
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it("plays the intended word's model on tap", async () => {
+    const speech = mockSpeech();
+    render(<MinimalPairs round={pairs()} env={env} onAttempt={() => undefined} onDone={() => undefined} />);
+    expect(speech.synth.speak).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Hear “key”" }));
+    await vi.waitFor(() => expect(speech.texts()).toEqual(["key"]));
+  });
+
+  it("mismatch: shows the picture the child asked for, logs the pair's process, then retries once", async () => {
+    mockSpeech();
+    const events: AttemptEvent[] = [];
+    const onDone = vi.fn();
+    // A sound target's list without the pair's process: the pair's own process still comes first.
+    const stopping = pairsRound();
+    const item = (stopping as RoundOf<"minimal_pairs">).items[0]!;
+    item.process_id = "stopping";
+    render(
+      <MinimalPairs
+        round={pairs(stopping)}
+        env={{ ...env, errorChoices: env.errorChoices.slice(1) }}
+        onAttempt={(e) => events.push(e)}
+        onDone={onDone}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+    const second = screen.getByRole("group", { name: /what did you hear/i });
+    const options = within(second).getAllByRole("button").map((b) => b.textContent);
+    expect(options).toEqual(["Heard “tea” (Stopping)", "Stopping", "Distortion", "Something else", "Skip"]);
+    fireEvent.click(within(second).getByRole("button", { name: "Heard “tea” (Stopping)" }));
+
+    const shown = screen.getByRole("status");
+    expect(within(shown).getByRole("img", { name: "tea" })).toBeTruthy();
+    expect(shown.textContent).toMatch(/You said “tea”!/);
+    expect(banned(shown.textContent ?? "")).toBeUndefined();
+    expect(events).toEqual([
+      { target_id: 22, word_id: "key", level: "word", heard_word_id: "tea", result: "not_yet", error_process_id: "stopping" },
+    ]);
+
+    await act(() => vi.advanceTimersByTimeAsync(2000)); // back to the same pair: one retry
+    expect(onDone).not.toHaveBeenCalled();
+    expect(screen.getByRole("img", { name: "key (say this one)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+    fireEvent.click(screen.getByRole("button", { name: "Heard “tea” (Stopping)" }));
+    await act(() => vi.advanceTimersByTimeAsync(2000)); // no second retry
+    expect(events).toHaveLength(2);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("neither word: Close or Not yet without a heard word", async () => {
+    mockSpeech();
+    const events: AttemptEvent[] = [];
+    render(<MinimalPairs round={pairs()} env={env} onAttempt={(e) => events.push(e)} onDone={() => undefined} />);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    const second = screen.getByRole("group", { name: /what did you hear/i });
+    expect(within(second).queryByRole("button", { name: /heard/i })).toBeNull();
+    fireEvent.click(within(second).getByRole("button", { name: "Distortion" }));
+    expect(events).toEqual([
+      { target_id: 22, word_id: "key", level: "word", heard_word_id: null, result: "close", error_process_id: "distortion" },
+    ]);
+  });
+});

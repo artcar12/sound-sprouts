@@ -74,7 +74,7 @@ export function PictureView({
 }: {
   picture: Picture | null | undefined;
   label: string;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   decorative?: boolean;
 }) {
   const a11y = decorative ? { "aria-hidden": true } : { role: "img", "aria-label": picture ? label : `${label}: no picture` };
