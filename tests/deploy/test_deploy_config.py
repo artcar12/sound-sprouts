@@ -62,6 +62,39 @@ def test_release_runs_migrate_then_restart_named_in_sudoers() -> None:
     assert "SERVICE=sound-sprouts.service" in release
 
 
+def test_migrate_unit_snapshots_then_upgrades_as_the_service_user() -> None:
+    # Review findings 1 and 2; the behaviour is covered by test_migrate.py.
+    service = unit("sound-sprouts-migrate.service")["Service"]
+    venv_python = "/opt/sound-sprouts/current/.venv/bin/python"
+    assert service["Type"] == "oneshot"
+    assert service["User"] == "sound-sprouts"
+    assert service["EnvironmentFile"] == "/etc/sound-sprouts/.env"
+    assert service["WorkingDirectory"] == "/opt/sound-sprouts/current"
+    assert service["ExecStartPre"] == f"{venv_python} -m app.migrate snapshot"
+    assert service["ExecStart"] == f"{venv_python} -m app.migrate upgrade"
+    assert service["ReadWritePaths"] == "/var/lib/sound-sprouts"
+
+
+def test_caddy_passes_the_client_ip_not_the_edge_to_uvicorn() -> None:
+    # Review finding 5: uvicorn trusts only 127.0.0.1 and takes the rightmost untrusted
+    # X-Forwarded-For entry, so the header must hold the client IP alone.
+    caddyfile = (DEPLOY / "caddy" / "Caddyfile").read_text()
+    block = re.search(r"reverse_proxy 127\.0\.0\.1:8000 \{\n(.*?)\n\t\}", caddyfile, re.S)
+    assert block, "reverse_proxy needs a block with header_up"
+    assert re.search(r"^\s*header_up X-Forwarded-For \{client_ip\}\s*$", block.group(1), re.M)
+    assert "client_ip_headers CF-Connecting-IP" in caddyfile
+    app_unit = unit("sound-sprouts.service")["Service"]["ExecStart"]
+    assert "--forwarded-allow-ips 127.0.0.1" in app_unit
+
+
+def test_restore_removes_litestreams_local_state_beside_the_db() -> None:
+    # Review finding 6: Litestream 0.5 keeps .<db name>-litestream next to the database.
+    restore = (DEPLOY / "restore.sh").read_text()
+    assert 'DB="$DATA_DIR/sound-sprouts.db"' in restore
+    assert 'rm -rf "$DATA_DIR/.$(basename "$DB")-litestream"' in restore
+    assert '"$DB-litestream"' not in restore
+
+
 def test_app_unit_listens_on_loopback_only_with_env_file() -> None:
     service = unit("sound-sprouts.service")["Service"]
     assert service["User"] == "sound-sprouts"
@@ -70,7 +103,7 @@ def test_app_unit_listens_on_loopback_only_with_env_file() -> None:
     assert service["ReadWritePaths"] == "/var/lib/sound-sprouts"
     assert service["ProtectSystem"] == "strict"
     caddyfile = (DEPLOY / "caddy" / "Caddyfile").read_text()
-    assert "reverse_proxy 127.0.0.1:8000" in caddyfile
+    assert "reverse_proxy 127.0.0.1:8000 {" in caddyfile
 
 
 def test_backup_units_use_backup_env_and_app_does_not() -> None:

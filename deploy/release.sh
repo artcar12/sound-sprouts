@@ -4,11 +4,14 @@
 #
 #   /opt/sound-sprouts/releases/<id>/deploy/release.sh <id>
 #
-# Steps: uv sync the release's venv, switch the `current` symlink, alembic upgrade head
-# (sound-sprouts-migrate.service), restart sound-sprouts, wait for /api/health. If the
-# migration or the health check fails, `current` goes back to the previous release and the
-# service is restarted on it. A migration that already ran is not undone: migrations must stay
-# compatible with the previous release's code for one deploy (docs/DEPLOY.md).
+# Steps: uv sync the release's venv, switch the `current` symlink, migrate
+# (sound-sprouts-migrate.service: snapshot, then alembic upgrade head, skipped when the
+# database is already at a newer release's revision), restart sound-sprouts, wait for
+# /api/health (which also checks the database schema). If the migration, the restart or the
+# health check fails, `current` goes back to the previous release and the service is restarted
+# on it. A migration that already ran is not undone: migrations must stay compatible with the
+# previous release's code for one deploy, and a half-applied one is undone from the
+# pre-migration snapshot by hand (docs/DEPLOY.md).
 set -euo pipefail
 
 APP_ROOT=${APP_ROOT:-/opt/sound-sprouts}
@@ -71,7 +74,11 @@ if ! sudo -n systemctl start "$MIGRATE"; then
 fi
 
 log "restarting $SERVICE"
-sudo -n systemctl restart "$SERVICE"
+if ! sudo -n systemctl restart "$SERVICE"; then
+  log "restart failed; see: journalctl -u $SERVICE -n 50"
+  rollback
+  exit 1
+fi
 if ! healthy; then
   log "health check failed; see: journalctl -u $SERVICE -n 50"
   rollback

@@ -49,7 +49,9 @@ if [[ -n $(ls -A "$MEDIA" 2>/dev/null) ]] && ! $force; then
 fi
 if $force; then
   rm -f "$DB" "$DB-wal" "$DB-shm"
-  rm -rf "$DB-litestream"
+  # Litestream 0.5 keeps its local state in .<db name>-litestream beside the database.
+  rm -rf "$DATA_DIR/.$(basename "$DB")-litestream"
+  rm -f "$DATA_DIR/pre-migrate.db" "$DATA_DIR/pre-migrate.db.part"
   find "$MEDIA" -mindepth 1 -delete 2>/dev/null || true
 fi
 install -d -m 0750 -o sound-sprouts -g sound-sprouts "$MEDIA"

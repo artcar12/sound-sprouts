@@ -1,6 +1,6 @@
 """deploy/release.sh against a fake server tree, with sudo, systemctl, uv and curl stubbed
 (TASK-8). Covers the symlink switch, migrate-then-restart order, rollback on a failed
-migration or health check, and pruning of old releases."""
+migration, restart or health check, and pruning of old releases."""
 
 import os
 import shutil
@@ -26,6 +26,13 @@ systemctl() {
   if [ "$1 $2" = "start sound-sprouts-migrate.service" ] && [ -n "$STUB_FAIL_MIGRATE" ]; then
     return 1
   fi
+  # The restart fails while `current` points at the release named in STUB_FAIL_RESTART.
+  if [ "$1 $2" = "restart sound-sprouts.service" ] && [ -n "$STUB_FAIL_RESTART" ]; then
+    local target
+    target=$(readlink "$APP_ROOT/current")
+    [ "${target##*/}" = "$STUB_FAIL_RESTART" ] && return 1
+  fi
+  return 0
 }
 uv() { echo "uv $* (in $PWD)" >> "$STUB_LOG"; mkdir -p .venv; }
 # Healthy unless `current` points at the release named in STUB_BAD_RELEASE.
@@ -66,6 +73,7 @@ def run(root: Path, release_id: str, **env: str) -> subprocess.CompletedProcess[
         "STUB_LOG": str(log),
         "STUB_FAIL_MIGRATE": "",
         "STUB_BAD_RELEASE": "",
+        "STUB_FAIL_RESTART": "",
         **env,
     }
     return subprocess.run(
@@ -124,6 +132,23 @@ def test_failed_health_check_rolls_back(server: Path) -> None:
     assert current(server) == "releases/r1"
     assert "health check failed" in result.stdout
     assert calls(server).count("systemctl restart sound-sprouts.service") == 2
+
+
+def test_failed_restart_rolls_back(server: Path) -> None:
+    # Review finding 3: under set -e a failing restart used to exit without rolling back.
+    add_release(server, "r1")
+    add_release(server, "r2")
+    (server / "current").symlink_to("releases/r1")
+    result = run(server, "r2", STUB_FAIL_RESTART="r2")
+    assert result.returncode == 1
+    assert current(server) == "releases/r1"
+    assert "restart failed" in result.stdout
+    assert "rolling back to releases/r1" in result.stdout
+    assert calls(server)[1:] == [
+        "systemctl start sound-sprouts-migrate.service",
+        "systemctl restart sound-sprouts.service",  # r2, fails
+        "systemctl restart sound-sprouts.service",  # back on r1
+    ]
 
 
 def test_failed_first_release_has_nothing_to_roll_back_to(server: Path) -> None:

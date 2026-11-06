@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-06 20:02'
+updated_date: '2026-11-06 20:28'
 labels: []
 milestone: m-0
 dependencies:
@@ -77,4 +77,15 @@ Live verification 2026-11-06: push of 572eae5 ran CI then deploy (run 4227020272
 AC5 verified 2026-11-06: the user ran the walkthrough on a phone on the live site. Live DB has household, user, child, one approved goal with target 1 (47 target words), session 1 (say_it, word level, started 18:52 UTC) and two parent-scored attempts (bear correct, bat close) with matching timestamps. Session 1 has no ended_at: the user left kid mode with browser back because the Grown-ups hold does not work on a phone (TASK-33). UX gaps found in the walkthrough: TASK-30 to TASK-35. AC4 restore drill still deferred, so TASK-8 stays In Progress.
 
 Correction 2026-11-06: AC5 unchecked. The user stopped the walkthrough after two attempts on purpose: too much UX needs to change (TASK-30 to TASK-35), so a full run now would have to be redone anyway. AC5 is deferred until those land, then a full phone re-test on the live site.
+
+Review fixes 2026-11-06 (reviewer FAIL, seven findings; coordinator decisions for 1 and 2):
+1. Half-applied migration: sound-sprouts-migrate.service now runs app/migrate.py. ExecStartPre 'python -m app.migrate snapshot' copies the DB with VACUUM INTO to /var/lib/sound-sprouts/pre-migrate.db (written to .part then renamed, overwriting the previous one), only when this release has a migration pending, so the copy is always the state just before the last migration that ran (a no-op deploy or a rollback does not overwrite it). ExecStart 'python -m app.migrate upgrade' runs alembic upgrade head. Restore: 'sudo sound-sprouts-run .venv/bin/python -m app.migrate restore-snapshot' with the app stopped; integrity_check on the copy, then SQLite backup API into the live file, so it stays WAL and Litestream sees ordinary writes. Migration connection left non-transactional (coordinator decision). DEPLOY.md 'A migration failed'.
+2. Manual rollback after a schema change: 'upgrade' skips (exit 0, logged) when alembic_version holds a revision this release's migrations do not contain. Revisions are linear and every release ships all older ones, so unknown means ahead. No snapshot in that case. No flag. DEPLOY.md rollback section says so, and that rolling back past more than one migration is outside the one-deploy compatibility rule.
+3. release.sh: a failing systemctl restart now rolls back like the migration and health check.
+4. /api/health inspects the DB and returns 503 when it cannot be opened or any model table is missing (catches a dropped table from a failed batch rebuild). Columns are not compared. OpenAPI unchanged. tests/test_app.py clients now use a tmp DB with tables instead of the default repo DB path.
+5. Caddyfile: reverse_proxy sets header_up X-Forwarded-For {client_ip}, so uvicorn (trusting only 127.0.0.1) sees the CF-Connecting-IP client; comments corrected, and a note that Global AOP accepts any Cloudflare zone (per-hostname AOP is the strict form). Not validated locally (no caddy here); install.sh runs caddy validate before reloading.
+6. restore.sh --force removes .sound-sprouts.db-litestream (Litestream 0.5 local state, per its docs) and any pre-migrate.db of the replaced DB. Path to be confirmed on the VM with ls -a /var/lib/sound-sprouts.
+7. DEPLOY.md: certificate steps come after the first install.sh run (it installs Caddy, the caddy group and /etc/caddy/certs), then install.sh is re-run to start Caddy; same order in the drill; real recovery needs the read/write key.
+SPEC 19 deploy bullet updated, changelog 1.16. Tests: tests/deploy/test_migrate.py (snapshot, skip when ahead, at head, restore undoes a dropped table and keeps WAL, corrupt snapshot refused), restart-failure stub case in test_release_script.py, unit/Caddyfile/restore.sh checks in test_deploy_config.py, health 503 cases in test_app.py.
+On the VM these need install.sh re-run (migrate unit, Caddyfile, restore.sh are root-installed copies); a deploy alone ships app/migrate.py and the health check, and the old migrate unit would keep running plain alembic until then.
 <!-- SECTION:NOTES:END -->

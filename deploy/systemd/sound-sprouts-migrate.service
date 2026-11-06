@@ -1,7 +1,14 @@
-# `alembic upgrade head` as the service user with the app's environment. Started (and waited
-# for) by deploy/release.sh through sudo; a oneshot fails the start when the migration fails.
+# `alembic upgrade head` as the service user with the app's environment (app/migrate.py).
+# Started (and waited for) by deploy/release.sh through sudo; a oneshot fails the start when
+# either step fails.
+#
+# ExecStartPre copies the database to /var/lib/sound-sprouts/pre-migrate.db with VACUUM INTO,
+# overwriting the previous copy, when this release has a migration to apply: SQLite DDL is not
+# transactional here, so a migration that fails half way is not rolled back, and this copy is
+# how to undo it (docs/DEPLOY.md, "A migration failed"). ExecStart skips the upgrade when the
+# database is at a revision this release does not know (a manual rollback to an older release).
 [Unit]
-Description=Sound Sprouts database migrations (alembic upgrade head)
+Description=Sound Sprouts database migrations (snapshot, alembic upgrade head)
 After=network-online.target
 
 [Service]
@@ -10,7 +17,8 @@ User=sound-sprouts
 Group=sound-sprouts
 WorkingDirectory=/opt/sound-sprouts/current
 EnvironmentFile=/etc/sound-sprouts/.env
-ExecStart=/opt/sound-sprouts/current/.venv/bin/alembic upgrade head
+ExecStartPre=/opt/sound-sprouts/current/.venv/bin/python -m app.migrate snapshot
+ExecStart=/opt/sound-sprouts/current/.venv/bin/python -m app.migrate upgrade
 
 NoNewPrivileges=true
 ProtectSystem=strict

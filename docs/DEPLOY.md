@@ -22,6 +22,7 @@ pins (`requires-python = ">=3.12,<3.13"`); the server never downloads an interpr
 | `/opt/sound-sprouts/releases/<id>/` | one uploaded release, with its own `.venv` | deploy, 755 | `deploy/push.sh` (rsync) |
 | `/opt/sound-sprouts/current` | symlink to the live release | deploy | `deploy/release.sh` |
 | `/var/lib/sound-sprouts/sound-sprouts.db` | the SQLite database (WAL mode) | sound-sprouts, 750 dir | alembic, the app |
+| `/var/lib/sound-sprouts/pre-migrate.db` | copy of the database taken just before the last migration that ran | sound-sprouts, 640 | the migrate unit (`app/migrate.py`) |
 | `/var/lib/sound-sprouts/media/` | uploads and recordings | sound-sprouts | the app |
 | `/etc/sound-sprouts/.env` | app secrets and settings | sound-sprouts, 600 | `deploy/env.example`, then edited by hand |
 | `/etc/sound-sprouts/backup.env` | Object Storage bucket and key | sound-sprouts, 600 | `deploy/backup.env.example`, then edited by hand |
@@ -83,16 +84,21 @@ Done by the owner in their own accounts; nothing here is created by scripts.
      query string (port 80 is closed on the VM; zone-wide Always Use HTTPS also works if the
      zone allows it).
    - SSL/TLS > Origin Server > Create Certificate with **Use my private key and CSR**: make the
-     key and CSR on the VM so the key never leaves it, hostname `<hostname>` only, 15 years:
+     key and CSR on the VM so the key never leaves it, hostname `<hostname>` only, 15 years.
+     Do this on the VM **after the first `install.sh` run** (First install below), which
+     installs Caddy, creates the `caddy` group and `/etc/caddy/certs` (root:caddy, 750):
      ```bash
-     install -d -m 750 -g caddy /etc/caddy/certs && cd /etc/caddy/certs
+     cd /etc/caddy/certs
      (umask 077; openssl ecparam -genkey -name prime256v1 -noout -out origin.key)
      openssl req -new -key origin.key -subj "/CN=<hostname>" \
        -addext "subjectAltName=DNS:<hostname>" -out /root/origin.csr
      ```
      Paste `/root/origin.csr`, save the certificate it returns as `/etc/caddy/certs/origin.pem`.
    - SSL/TLS > Origin Server > Authenticated Origin Pulls: **Global** on. Origins that do not
-     ask for a client certificate ignore it. On the VM:
+     ask for a client certificate ignore it. Global AOP uses Cloudflare's shared client
+     certificate, so Caddy accepts any Cloudflare zone's pulls, not only this one's; SNI must
+     still match the one site, and per-hostname AOP with our own certificate is the stricter
+     form if that ever matters. On the VM (also after the first `install.sh` run):
      `curl -fsS https://developers.cloudflare.com/ssl/static/authenticated_origin_pull_ca.pem -o /etc/caddy/certs/cloudflare-origin-pull-ca.pem`.
      Caddy then refuses any connection that is not from Cloudflare, so the VM's IP cannot be
      used to skip Cloudflare. Turn it on **before** Caddy starts with the shipped Caddyfile, or
@@ -120,19 +126,24 @@ scp /tmp/sprouts_deploy.pub root@<vm-ip>:/root/
 ssh root@<vm-ip>
 ```
 
-On the VM, as root (the three files in `/etc/caddy/certs/` come from the Cloudflare steps in
-"Accounts and access"; `install.sh` can run before they exist and starts Caddy once they do):
+On the VM, as root, in this order:
 
 ```bash
+# 1. Install. Without certificates yet it says so and leaves Caddy stopped.
 /root/sound-sprouts-deploy/install.sh --hostname <hostname> --deploy-key "$(cat /root/sprouts_deploy.pub)"
+# 2. The three files in /etc/caddy/certs/: origin key and CSR, the certificate Cloudflare
+#    returns, the origin-pull CA ("Accounts and access", Cloudflare). Needs step 1's caddy group.
+# 3. Re-run install.sh: it checks the certificates, validates the Caddyfile and starts Caddy.
+/root/sound-sprouts-deploy/install.sh --hostname <hostname>
 sudo -u sound-sprouts nano /etc/sound-sprouts/.env         # LLM_MODEL, LLM_API_KEY
 sudo -u sound-sprouts nano /etc/sound-sprouts/backup.env   # bucket, endpoint, region, key
 ```
 
 `install.sh` installs the pinned Caddy, Litestream, rclone and uv (sha256-checked), creates the
-users, directories, units, sudoers rule and firewall (22 and 443 only), writes the env files
-from the templates if they do not exist, and starts Caddy once the three certificate files are
-present. It does not start the app (no code yet) or the backups.
+users, directories, units, sudoers rule and firewall (22 and 443 only), and writes the env files
+from the templates if they do not exist. It starts Caddy only when the three certificate files
+are present at the time it runs, so it has to be run again once they are. It does not start the
+app (no code yet) or the backups.
 
 Back on the laptop:
 
@@ -173,13 +184,41 @@ Push to `main`. The `ci` job lints, tests, checks the OpenAPI types and builds `
    `/opt/sound-sprouts/releases/<UTC time>-<commit>/`;
 2. over SSH, `deploy/release.sh` in that release: `uv sync --locked --no-dev` into the
    release's `.venv`, switch `current` to it, `sudo systemctl start sound-sprouts-migrate`
-   (`alembic upgrade head` as the service user), `sudo systemctl restart sound-sprouts`, and
-   wait up to 30 s for `/api/health`.
+   (as the service user, `app/migrate.py`: when this release has a migration to apply, copy the
+   database to `pre-migrate.db` with `VACUUM INTO`, then `alembic upgrade head`),
+   `sudo systemctl restart sound-sprouts`, and wait up to 30 s for `/api/health`, which opens
+   the database and checks that every table the models expect exists.
 
-If the migration or the health check fails, `current` goes back to the previous release and the
-app is restarted on it; the job fails. A migration that already ran is not undone, so a
-migration must keep working with the previous release's code (add columns as nullable or with
-a default; drop things one release later). The last five releases are kept.
+If the migration, the restart or the health check fails, `current` goes back to the previous
+release and the app is restarted on it; the job fails. A migration that already ran is not
+undone, so a migration must keep working with the previous release's code (add columns as
+nullable or with a default; drop things one release later). The last five releases are kept.
+
+### A migration failed
+
+SQLite DDL is not transactional through the driver the app uses, so a migration that fails part
+way (for example a batch table rebuild between dropping the old table and renaming the new one)
+leaves the database half migrated, with `alembic_version` still at the old revision. The deploy
+has already rolled back to the previous release, and its health check fails if a table is
+missing. Put the database back as it was just before the migration, from the snapshot the
+migrate unit took:
+
+```bash
+ssh root@<vm-ip>
+journalctl -u sound-sprouts-migrate -n 50          # what failed; "snapshot: ..." names the copy
+systemctl stop sound-sprouts.service
+sudo sound-sprouts-run .venv/bin/python -m app.migrate restore-snapshot
+systemctl start sound-sprouts.service
+curl -fsS http://127.0.0.1:8000/api/health
+```
+
+`restore-snapshot` checks the copy's integrity and writes it into the live database through
+SQLite's backup API, so the file stays in WAL mode and Litestream replicates the restore like
+any other write (it can keep running). Anything written between the snapshot and the restore is
+lost, which is only the few seconds of the deploy. The snapshot is taken only when a migration
+is pending and is overwritten by the next one, so restore it before deploying again; once a
+later migration has run it no longer matches. Older states: Litestream point-in-time restore
+(Restore, below).
 
 Manual deploy or redeploy, from a laptop whose key is in the deploy user's `authorized_keys`:
 
@@ -194,6 +233,14 @@ Manual rollback to an older release still on the server (does not undo migration
 ssh deploy@<vm-ip> 'ls -1t /opt/sound-sprouts/releases'
 ssh deploy@<vm-ip> /opt/sound-sprouts/releases/<id>/deploy/release.sh <id>
 ```
+
+If a migration landed after that release, the database is at a revision the older release does
+not know. The migrate unit sees that and skips the migration ("database is at ..., which this
+release does not know ...; skipping the migration" in `journalctl -u sound-sprouts-migrate`),
+takes no snapshot, and the older code starts on the newer schema, which the one-deploy
+compatibility rule above allows. Rolling back further than one release with a migration in
+between is not covered by that rule; check the migrations first. The next normal deploy
+migrates as usual.
 
 Logs: `journalctl -u sound-sprouts -f`, `-u sound-sprouts-migrate`, `-u caddy`,
 `-u sound-sprouts-litestream`, `-u sound-sprouts-media-backup`. LLM prompts and replies are
@@ -255,7 +302,9 @@ show as differences; run `systemctl start sound-sprouts-media-backup` first for 
 ## Restore
 
 `sound-sprouts-restore` (from `deploy/restore.sh`) stops the app and backups, refuses to
-overwrite an existing database or media folder without `--force`, runs `litestream restore`
+overwrite an existing database or media folder without `--force` (which also removes
+Litestream's local state, `.sound-sprouts.db-litestream` beside the database, and any
+`pre-migrate.db` of the replaced database), runs `litestream restore`
 (latest, or `--timestamp`) with a full integrity check, copies the media back with rclone,
 prints row counts, and migrates and starts the app if a release is present.
 
@@ -270,14 +319,16 @@ Before daily use starts and again before inviting anyone else (SPEC 19):
 1. On production, write down the row counts and media file count:
    `sudo sound-sprouts-backup-check` (the "live" column) and
    `find /var/lib/sound-sprouts/media -type f | wc -l`. Use the fake test household only.
-2. Create a new Linode (Ubuntu 24.04). Copy `deploy/` to it, make its own origin key, CSR
-   and certificate for `restore-test.<zone>` as in "Accounts and access" (the production
-   certificate covers only the production hostname), fetch the origin-pull CA, add
-   `restore-test.<zone>` to the Full (strict) configuration rule, and run
-   `install.sh --hostname restore-test.<zone>`. Do not pass a deploy key unless you want
-   Actions able to reach it.
+2. Create a new Linode (Ubuntu 24.04). Copy `deploy/` to it and run
+   `install.sh --hostname restore-test.<zone>` (do not pass a deploy key unless you want
+   Actions able to reach it). Then, as in "Accounts and access", make its own origin key, CSR
+   and certificate for `restore-test.<zone>` (the production certificate covers only the
+   production hostname) and fetch the origin-pull CA, add `restore-test.<zone>` to the Full
+   (strict) configuration rule, and run `install.sh --hostname restore-test.<zone>` again to
+   start Caddy.
 3. Fill `/etc/sound-sprouts/.env` (as production; `LLM_API_KEY` can stay empty) and
-   `/etc/sound-sprouts/backup.env` (same bucket, ideally the read-only key).
+   `/etc/sound-sprouts/backup.env` (same bucket, ideally the read-only key for a drill; a real
+   recovery needs the read/write key, see below).
 4. `sudo sound-sprouts-restore`. It prints the restored row counts and media file count;
    compare them with step 1.
 5. Put a release on it from the laptop. Let your own key in as the deploy user
@@ -294,7 +345,9 @@ Before daily use starts and again before inviting anyone else (SPEC 19):
 
 ### Real recovery
 
-Production VM lost or broken: steps 2 to 5 above with the production hostname and
+Production VM lost or broken: steps 2 to 5 above with the production hostname, the
+**read/write** key in `backup.env` in step 3 (Litestream and rclone write to the bucket once
+backups are on; the read-only key would make them fail), and
 `sudo sound-sprouts-restore --enable-backups` in step 4; install the GitHub deploy key
 (`install.sh --deploy-key`);
 update `DEPLOY_HOST` and `DEPLOY_KNOWN_HOSTS` in GitHub; point the Cloudflare `A` record at the

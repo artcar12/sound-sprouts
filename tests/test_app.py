@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlmodel import SQLModel
 
 from app.config import Settings
 from app.main import create_app
@@ -20,15 +21,46 @@ def dist(tmp_path: Path) -> Path:
     return dist
 
 
-def make_client(web_dist_dir: Path) -> TestClient:
-    settings = Settings(_env_file=None, web_dist_dir=web_dist_dir)
-    return TestClient(create_app(settings))
+def make_client(web_dist_dir: Path, *, tables: bool = True) -> TestClient:
+    """A client on a database beside web_dist_dir, with every table unless tables=False."""
+    db = f"sqlite:///{web_dist_dir.parent / 'app.db'}"
+    app = create_app(Settings(_env_file=None, web_dist_dir=web_dist_dir, database_url=db))
+    if tables:
+        SQLModel.metadata.create_all(app.state.engine)
+    return TestClient(app)
 
 
 def test_health_returns_ok(dist: Path) -> None:
     response = make_client(dist).get("/api/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+# Review finding 4 (TASK-8): the deploy's health check must notice a broken database.
+
+
+def test_health_fails_on_an_empty_database(dist: Path) -> None:
+    response = make_client(dist, tables=False).get("/api/health")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Database schema incomplete."}
+
+
+def test_health_fails_when_a_table_is_missing(dist: Path) -> None:
+    # A batch-mode table rebuild that failed between drop and rename.
+    client = make_client(dist)
+    with client.app.state.engine.begin() as conn:
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        conn.exec_driver_sql("DROP TABLE target_word")
+    response = client.get("/api/health")
+    assert response.status_code == 503
+
+
+def test_health_fails_when_the_database_cannot_be_opened(dist: Path) -> None:
+    db = dist.parent / "app.db"
+    db.write_bytes(b"not a database" * 100)
+    response = make_client(dist, tables=False).get("/api/health")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Database unavailable."}
 
 
 def test_openapi_lists_api_routes_only(dist: Path) -> None:

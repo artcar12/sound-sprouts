@@ -6,6 +6,9 @@
 # and ports 80 and 443 never need to be reachable from anywhere but Cloudflare.
 # Authenticated Origin Pulls: Cloudflare presents its client certificate on every request and
 # Caddy refuses connections without it, so nobody can bypass Cloudflare by hitting the VM's IP.
+# With Global AOP that certificate is Cloudflare's shared one, so "only Cloudflare" means any
+# Cloudflare zone, not only ours; per-hostname AOP with our own certificate would be stricter.
+# SNI must still match the one site block below.
 #
 # Caddy only terminates TLS and proxies. The app owns 404s and Cache-Control for the built
 # frontend (hashed /assets/* immutable, index.html no-cache) and for /api/media (private), so
@@ -15,8 +18,8 @@
 	admin localhost:2019
 	servers {
 		# Only Cloudflare can complete a TLS handshake (client certificate below), so every
-		# peer is a Cloudflare edge and its CF-Connecting-IP header names the real client,
-		# for the access log and the X-Forwarded-For that uvicorn sees.
+		# peer is a Cloudflare edge and its CF-Connecting-IP header names the real client.
+		# This sets {client_ip} and the access log; reverse_proxy below passes it on.
 		trusted_proxies static 0.0.0.0/0 ::/0
 		client_ip_headers CF-Connecting-IP
 	}
@@ -46,7 +49,13 @@ https://__HOSTNAME__ {
 		-Server
 	}
 
-	reverse_proxy 127.0.0.1:8000
+	# By default reverse_proxy would send X-Forwarded-For as the incoming value plus the
+	# Cloudflare edge's address, and uvicorn (--forwarded-allow-ips 127.0.0.1) takes the
+	# rightmost entry it does not trust: the edge. Replacing the header with the client IP
+	# Caddy already resolved gives uvicorn the real client.
+	reverse_proxy 127.0.0.1:8000 {
+		header_up X-Forwarded-For {client_ip}
+	}
 
 	log {
 		output stderr

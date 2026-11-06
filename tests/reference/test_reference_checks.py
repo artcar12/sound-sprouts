@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from sqlmodel import SQLModel
 
 from app.config import Settings
 from app.main import create_app
@@ -383,8 +384,14 @@ def test_app_refuses_to_start_on_broken_content(content: Path, tmp_path: Path) -
 
 
 def test_app_exposes_reference_to_routes(content: Path, tmp_path: Path) -> None:
-    settings = Settings(_env_file=None, content_dir=content, web_dist_dir=tmp_path / "no-dist")
+    settings = Settings(
+        _env_file=None,
+        content_dir=content,
+        web_dist_dir=tmp_path / "no-dist",
+        database_url=f"sqlite:///{tmp_path / 'app.db'}",
+    )
     app = create_app(settings)
+    SQLModel.metadata.create_all(app.state.engine)  # /api/health checks the schema
     assert set(app.state.reference.phonemes) == {"k", "t", "s", "iy"}
     with TestClient(app) as client:
         assert client.get("/api/health").status_code == 200
