@@ -4,6 +4,7 @@ title: 'Softer, friendlier parent UI visuals (less clinical SaaS look)'
 status: To Do
 assignee: []
 created_date: '2026-11-06 19:52'
+updated_date: '2026-11-06 19:54'
 labels:
   - frontend
   - design
@@ -26,4 +27,7 @@ The parent screens read like a clinical SaaS tool: system-ui font, flat white pa
 - [ ] #4 Text and controls keep WCAG AA contrast and the 44px touch targets
 - [ ] #5 Error, warning and info states still read clearly and are distinct from each other
 - [ ] #6 Checked on a phone-width screen and on desktop
+- [ ] #7 Several selectable visual styles (for example soft default, playful, calm or plain), each a set of :root token values switched by an attribute on the root element, with no framework or rebuild needed
+- [ ] #8 The chosen style is picked in parent settings (the same settings place as TASK-31 and TASK-34), applies at once and persists
+- [ ] #9 Hard-coded colors outside :root in styles.css (about 17 today) move to tokens so every style covers the whole parent UI
 <!-- AC:END -->
