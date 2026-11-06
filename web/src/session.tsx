@@ -1,0 +1,160 @@
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+
+import { api, setUnauthorizedHandler } from "./api/client";
+import { ApiError, check, unwrap } from "./api/hooks";
+import type { Household, Me, Reference } from "./api/types";
+
+/**
+ * Who is signed in, which household is active, and the reference data (loaded once per login).
+ * A 401 from any call clears the login, which shows the login screen at the same URL, so the
+ * parent lands back where they were after signing in again.
+ */
+
+type AuthState =
+  | { status: "loading" }
+  | { status: "anon"; expired: boolean }
+  | { status: "error"; message: string }
+  | { status: "signed_in"; me: Me };
+
+type SessionValue = {
+  auth: AuthState;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  retry: () => void;
+};
+
+const SessionContext = createContext<SessionValue | null>(null);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [auth, setAuth] = useState<AuthState>({ status: "loading" });
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    api.GET("/api/auth/me").then(
+      ({ data, response }) => {
+        if (!live) return;
+        if (data) setAuth({ status: "signed_in", me: data });
+        else if (response.status === 401) setAuth({ status: "anon", expired: false });
+        else setAuth({ status: "error", message: `The server answered ${response.status}.` });
+      },
+      () => live && setAuth({ status: "error", message: "Can't reach the server." }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [tick]);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() =>
+      setAuth((a) => (a.status === "signed_in" ? { status: "anon", expired: true } : a)),
+    );
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const me = await unwrap(api.POST("/api/auth/login", { body: { email, password } })).catch(
+      (e: unknown) => {
+        if (e instanceof ApiError && e.status === 401) {
+          throw new ApiError(401, "That email and password don't match.");
+        }
+        throw e;
+      },
+    );
+    setAuth({ status: "signed_in", me });
+  }, []);
+
+  const logout = useCallback(async () => {
+    await check(api.POST("/api/auth/logout")).catch(() => undefined);
+    setAuth({ status: "anon", expired: false });
+  }, []);
+
+  const retry = useCallback(() => {
+    setAuth({ status: "loading" });
+    setTick((t) => t + 1);
+  }, []);
+
+  return (
+    <SessionContext.Provider value={{ auth, login, logout, retry }}>
+      {children}
+    </SessionContext.Provider>
+  );
+}
+
+export function useSession(): SessionValue {
+  const value = useContext(SessionContext);
+  if (!value) throw new Error("useSession outside SessionProvider");
+  return value;
+}
+
+type HouseholdValue = {
+  me: Me;
+  household: Household;
+  setHouseholdId: (id: number) => void;
+  reference: Reference;
+};
+
+const HouseholdContext = createContext<HouseholdValue | null>(null);
+
+/** Inside a login: the active household and the reference data. */
+export function HouseholdProvider({ me, children }: { me: Me; children: ReactNode }) {
+  const [householdId, setHouseholdId] = useState<number | null>(me.households[0]?.id ?? null);
+  const [reference, setReference] = useState<Reference | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    unwrap(api.GET("/api/reference")).then(
+      (r) => live && setReference(r),
+      (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [tick]);
+
+  const household = me.households.find((h) => h.id === householdId);
+  if (!household) {
+    return (
+      <main className="page narrow">
+        <h1>No household</h1>
+        <p>This login doesn't belong to a household yet. Ask the owner to add you.</p>
+      </main>
+    );
+  }
+  if (error) {
+    return (
+      <main className="page narrow">
+        <p role="alert" className="error">
+          Couldn't load the reference data: {error}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setTick((t) => t + 1);
+          }}
+        >
+          Try again
+        </button>
+      </main>
+    );
+  }
+  if (!reference) return <p className="page loading">Loading…</p>;
+  return (
+    <HouseholdContext.Provider value={{ me, household, setHouseholdId, reference }}>
+      {children}
+    </HouseholdContext.Provider>
+  );
+}
+
+export function useHousehold(): HouseholdValue {
+  const value = useContext(HouseholdContext);
+  if (!value) throw new Error("useHousehold outside HouseholdProvider");
+  return value;
+}
+
+export function useReference(): Reference {
+  return useHousehold().reference;
+}

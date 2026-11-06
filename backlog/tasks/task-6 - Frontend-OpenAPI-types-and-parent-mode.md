@@ -1,10 +1,11 @@
 ---
 id: TASK-6
 title: 'Frontend: OpenAPI types and parent mode'
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-05 19:38'
+updated_date: '2026-11-06 01:15'
 labels: []
 milestone: m-0
 dependencies:
@@ -22,11 +23,54 @@ The parent-facing half of the React app. Implements SPEC.md section 2 (API types
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 API client uses the generated schema.d.ts with openapi-fetch; no hand-written request types
-- [ ] #2 Parent can log in, create and edit a child (settings from age defaults, custom on edit; offered new defaults when the child crosses an age band) and pick the approach
-- [ ] #3 Parent can create goals by picking from lists or pasting SLP text (with the editable redacted-text preview), review targets, levels, words, age-norm flags and unmapped items, edit, approve, and regenerate (the old draft is archived); parent can maintain the household redaction list
-- [ ] #4 Norms, processes, approach defaults and age-norm flags derived from unreviewed reference entries are visibly labeled unreviewed in parent mode (SPEC.md section 2, Clinical review)
-- [ ] #5 Parent can record a model per word (MediaRecorder, mp4/aac on iOS Safari) and upload pictures; the unpicturable-word and needs-a-picture pair lists are shown and a word leaves them once a picture is uploaded
-- [ ] #6 Frontend activity registry is typed so a backend activity id with no React component is a compile error
-- [ ] #7 Layouts work in iPad Safari and on a phone
+- [x] #1 API client uses the generated schema.d.ts with openapi-fetch; no hand-written request types
+- [x] #2 Parent can log in, create and edit a child (settings from age defaults, custom on edit; offered new defaults when the child crosses an age band) and pick the approach
+- [x] #3 Parent can create goals by picking from lists or pasting SLP text (with the editable redacted-text preview), review targets, levels, words, age-norm flags and unmapped items, edit, approve, and regenerate (the old draft is archived); parent can maintain the household redaction list
+- [x] #4 Norms, processes, approach defaults and age-norm flags derived from unreviewed reference entries are visibly labeled unreviewed in parent mode (SPEC.md section 2, Clinical review)
+- [x] #5 Parent can record a model per word (MediaRecorder, mp4/aac on iOS Safari) and upload pictures; the unpicturable-word and needs-a-picture pair lists are shown and a word leaves them once a picture is uploaded
+- [x] #6 Frontend activity registry is typed so a backend activity id with no React component is a compile error
+- [x] #7 Layouts work in iPad Safari and on a phone
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Add pinned test deps (jsdom, @testing-library/react, @testing-library/dom; npm --before=2026-10-22 so transitive deps are two weeks old too). Fetch stub for API mocks, no msw.
+2. Write section 20 tests first: login flow, child form settings source, band-crossing offer and moved notice, redaction preview edit + re-redaction warning + LLM-off, goal review (flags, unmapped, notes, suggested approach, unreviewed labels), recorder MIME choice (mocked MediaRecorder), registry completeness (type-level).
+3. App shell: hand-rolled history router (routes table, Link, navigate), AuthProvider over /auth/me, 401 -> login, ErrorBanner with server detail. Kid placeholder route for TASK-7.
+4. API layer: web/src/api/hooks.ts, useQuery-style hook over openapi-fetch with types from schema.d.ts only; multipart bodySerializer for uploads.
+5. Parent screens: children list, child form (create/edit, settings source, band offer, moved notice, approach change preview), goals list, goal from lists, paste SLP text (redaction preview), goal review/edit/approve/regenerate, redaction list editor, words/media (recordings, pictures, unpicturable and needs-a-picture lists).
+6. Shared ReviewBadge for unreviewed reference entries.
+7. activities/registry.ts typed Record over the rounds union activity_id with satisfies; stubs for say_it and minimal_pairs.
+8. Responsive CSS (390/820), large touch targets.
+9. make test, types-check, build; drive in browser against make dev with seeded fake household; finalize and commit.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Decisions the spec did not settle:
+- Router: hand-rolled History API router (web/src/router.tsx, ~80 lines) instead of a router library; the app has under ten routes.
+- API mocks in tests: a typed fetch stub (web/src/test/api.ts, routes keyed by schema path templates so a typo fails tsc) instead of msw.
+- Type aliases in web/src/api/types.ts go through openapi-fetch's Readable (openapi-typescript-helpers 0.1.0, already a transitive dep) because openapi-fetch widens tuples to arrays; every shape still comes from schema.d.ts.
+- Registry: activityRegistry = {...} satisfies { [K in ActivityId]: ActivityComponent<K> }, ActivityId derived from SessionStart rounds' activity_id union. Missing, extra or swapped ids fail tsc (registry.test.ts uses @ts-expect-error for each).
+- Goal edit does not add new words: the server does not check that an added word contains the target sound, so edit is limited to unticking words (unticking a target word drops its pair's contrast words), level and minimal-pairs choices.
+- Confirmations are inline (ConfirmButton), not modals.
+- Regenerate routes by the goal's source: pasted-text goals go to the paste screen prefilled with input_text, list goals to the list picker prefilled; both send replaces_goal_id so the old draft is archived on save.
+- 'Use age defaults again' on a custom child posts the band action apply.
+- Needs-a-picture pairs are aggregated client side from every child's non-archived goals (pairs_needing_picture); there is no household endpoint for it.
+- All-words list shows at most 40 with a search box.
+- Recorder MIME: on iOS Safari (iPhone/iPad/iPod, or Macintosh with touch points) mp4/aac is preferred even when webm reports support; elsewhere webm/opus first.
+- The login screen renders at whatever URL the parent is on, so after sign-in they land where they were.
+- npm installs use --save-exact --before=2026-10-22 so transitive deps are also two weeks old.
+
+Validation: make test green, make types-check clean (schema.d.ts unchanged), make build OK. Browser (in-app, make dev on scratch sqlite DB outside the repo, fake household parent@example.test, child Testy): at 390x844 login, create child, goal from lists with review/untick/save/approve, redaction list save, paste preview with [CHILD]/[DATE]/[PHONE]/[SLP] counts and LLM-off notice; at 820x1180 words page two-column, picture upload and revert, recording upload/playback/delete (synthetic webm, mic blocked in the pane), approach change preview with archive gate, edit settings to custom, band offer apply, automatic moved notice acknowledge.
+
+Observations for other tickets: kid mode is TASK-7 (placeholder route /kid/:childId); minimal_pairs approach only offers the word level because the listening activity is not registered; seed bank has no unpicturable words so that list was verified by tests only; picture source is TASK-24; household word creation is TASK-15; no manual per-target level override screen outside goal review.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Parent mode of the React app: typed openapi-fetch client over schema.d.ts, login, child create/edit with settings source, band offer and moved notice, approach change preview, goals from lists or pasted SLP text with editable redaction preview, review/edit/approve/regenerate, redaction list editor, words page with picture upload and MediaRecorder model recordings, unreviewed labels, typed activity registry, 390/820 layouts. Verified with vitest (section 20 tests), make test, types-check, build, and a browser run against make dev at 390 and 820 wide.
+<!-- SECTION:FINAL_SUMMARY:END -->

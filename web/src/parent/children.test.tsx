@@ -1,0 +1,182 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import type { Child } from "../api/types";
+import { child } from "../test/fixtures";
+import { renderAt, signedInRoutes } from "../test/render";
+
+describe("child form", () => {
+  it("creates a child with age-default settings and the picked approach", async () => {
+    const { api } = renderAt("/parent/children/new", {
+      ...signedInRoutes(),
+      "POST /api/children": ({ body }) => ({ status: 201, body: child({ ...(body as Partial<Child>), id: 9 }) }),
+      "GET /api/children/{child_id}": { body: child({ id: 9 }) },
+    });
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Testy" } });
+    fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "2022-01-15" } });
+    fireEvent.change(screen.getByLabelText(/other names/i), { target: { value: "Bug, T" } });
+    fireEvent.change(screen.getByLabelText("Interests"), { target: { value: "dinosaurs, trains" } });
+    fireEvent.change(screen.getByLabelText("Approach"), { target: { value: "minimal_pairs" } });
+    // The settings preview names the age band the defaults come from.
+    expect(screen.getByText(/start from the age defaults/i).textContent).toMatch(/years/);
+    fireEvent.click(screen.getByRole("button", { name: "Add child" }));
+
+    await waitFor(() => expect(api.callsTo("POST /api/children")).toHaveLength(1));
+    expect(api.callsTo("POST /api/children")[0]?.body).toEqual({
+      name: "Testy",
+      dob: "2022-01-15",
+      nicknames: ["Bug", "T"],
+      interests: ["dinosaurs", "trains"],
+      approach_id: "minimal_pairs",
+      household_id: 7,
+    });
+    await waitFor(() => expect(window.location.pathname).toBe("/parent/children/9"));
+  });
+
+  it("shows the settings source and switches to custom when a setting is edited", async () => {
+    const { api } = renderAt("/parent/children/3/edit", {
+      ...signedInRoutes(),
+      "PATCH /api/children/{child_id}": ({ body }) => ({
+        body: child({ ...(body as Partial<Child>), settings_source: "custom" } as Partial<Child>),
+      }),
+    });
+    const source = await screen.findByTestId("settings-source");
+    expect(source.textContent).toMatch(/age defaults/i);
+
+    fireEvent.change(screen.getByLabelText("Most tries per session"), { target: { value: "30" } });
+    expect(source.textContent).toMatch(/custom once you save/i);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(1));
+    const sent = api.callsTo("PATCH /api/children/{child_id}")[0]?.body as { settings: { attempt_goal: number[] } };
+    expect(sent.settings.attempt_goal).toEqual([20, 30]);
+  });
+
+  it("leaves settings out of the patch when only the profile changed", async () => {
+    const { api } = renderAt("/parent/children/3/edit", {
+      ...signedInRoutes(),
+      "PATCH /api/children/{child_id}": { body: child() },
+    });
+    fireEvent.change(await screen.findByLabelText("Interests"), { target: { value: "trains" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(1));
+    const sent = api.callsTo("PATCH /api/children/{child_id}")[0]?.body as Record<string, unknown>;
+    expect(sent.interests).toEqual(["trains"]);
+    expect("settings" in sent).toBe(false);
+  });
+
+  it("puts a custom child back on age defaults", async () => {
+    const custom = child({ settings_source: "custom", settings: { ...child().settings, reward_every: 2 } });
+    const { api } = renderAt("/parent/children/3/edit", {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}": { body: custom },
+      "POST /api/children/{child_id}/age-defaults": { body: child() },
+    });
+    expect((await screen.findByTestId("settings-source")).textContent).toMatch(/custom/i);
+    fireEvent.click(screen.getByRole("button", { name: /use age defaults/i }));
+    await waitFor(() =>
+      expect(api.callsTo("POST /api/children/{child_id}/age-defaults")[0]?.body).toEqual({ action: "apply" }),
+    );
+    await waitFor(() => expect(screen.getByTestId("settings-source").textContent).toMatch(/age defaults/i));
+  });
+});
+
+describe("age band crossing", () => {
+  const offer = { session_minutes: [10, 15] as [number, number], attempt_goal: [30, 50] as [number, number], show_text: "optional" as const, reward_every: 8, visual_complexity: "game" as const };
+
+  it("offers new defaults to a custom child, applied or dismissed by the parent", async () => {
+    const custom = child({ age_months: 60, settings_source: "custom", band_offer: offer });
+    const { api } = renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}": { body: custom },
+      "POST /api/children/{child_id}/age-defaults": ({ body }) => ({
+        body: (body as { action: string }).action === "apply" ? child({ settings: offer, age_months: 60 }) : child({ ...custom, band_offer: null }),
+      }),
+    });
+    const box = await screen.findByRole("region", { name: /new age band/i });
+    expect(box.textContent).toMatch(/5 years and up/);
+    expect(box.textContent).toMatch(/30 to 50/);
+    fireEvent.click(within(box).getByRole("button", { name: "Keep my settings" }));
+    await waitFor(() =>
+      expect(api.callsTo("POST /api/children/{child_id}/age-defaults")[0]?.body).toEqual({ action: "dismiss" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("region", { name: /new age band/i })).toBeNull());
+  });
+
+  it("applies the offer", async () => {
+    const custom = child({ age_months: 60, settings_source: "custom", band_offer: offer });
+    const { api } = renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}": { body: custom },
+      "POST /api/children/{child_id}/age-defaults": { body: child({ settings: offer, age_months: 60 }) },
+    });
+    const box = await screen.findByRole("region", { name: /new age band/i });
+    fireEvent.click(within(box).getByRole("button", { name: "Use the new defaults" }));
+    await waitFor(() =>
+      expect(api.callsTo("POST /api/children/{child_id}/age-defaults")[0]?.body).toEqual({ action: "apply" }),
+    );
+  });
+
+  it("tells the parent an age-default child's settings moved, until acknowledged", async () => {
+    const moved = child({ settings_moved_from: { session_minutes: [3, 5], attempt_goal: [10, 20], show_text: false, reward_every: 3, visual_complexity: "simple" } });
+    const { api } = renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}": { body: moved },
+      "POST /api/children/{child_id}/age-defaults": { body: child() },
+    });
+    const notice = await screen.findByRole("region", { name: /settings moved/i });
+    expect(notice.textContent).toMatch(/under 4 years/);
+    expect(notice.textContent).toMatch(/10 to 20/);
+    fireEvent.click(within(notice).getByRole("button", { name: "OK" }));
+    await waitFor(() =>
+      expect(api.callsTo("POST /api/children/{child_id}/age-defaults")[0]?.body).toEqual({ action: "acknowledge" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("region", { name: /settings moved/i })).toBeNull());
+  });
+});
+
+describe("approach change", () => {
+  it("previews kept, moved and archived targets before applying", async () => {
+    const target = (id: number, kind: "sound" | "sound_position", level: "word" | "phrase") => ({
+      id, child_id: 3, goal_id: 1, kind, level, status: "active" as const, in_cluster: null,
+      position: kind === "sound" ? null : ("initial" as const), process: null, words: [],
+      phoneme: { id: "k", name: "k", review_status: "unreviewed" as const },
+    });
+    const { api } = renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}/approach-change": {
+        body: {
+          approach: { id: "minimal_pairs", name: "Minimal pairs", review_status: "reviewed" },
+          kept: [target(1, "sound_position", "phrase")],
+          level_moves: [{ target_id: 1, from_level: "phrase", to_level: "word" }],
+          unsupported: [target(2, "sound", "word")],
+        },
+      },
+      "POST /api/children/{child_id}/approach": {
+        body: child({ approach: { id: "minimal_pairs", name: "Minimal pairs", review_status: "reviewed" } }),
+      },
+    });
+    // The current approach is unreviewed and labelled so.
+    const section = await screen.findByRole("region", { name: "Approach" });
+    expect(within(section).getByText("Unreviewed")).toBeTruthy();
+
+    fireEvent.change(within(section).getByLabelText("Switch to"), { target: { value: "minimal_pairs" } });
+    fireEvent.click(within(section).getByRole("button", { name: "Preview the change" }));
+    const preview = await screen.findByRole("region", { name: /what changes/i });
+    expect(api.callsTo("GET /api/children/{child_id}/approach-change")[0]?.search.get("approach_id")).toBe("minimal_pairs");
+    expect(preview.textContent).toMatch(/phrase → word/);
+    expect(preview.textContent).toMatch(/archived/i);
+
+    const apply = within(preview).getByRole("button", { name: "Switch approach" }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    fireEvent.click(within(preview).getByLabelText(/archive these 1 target/i));
+    expect(apply.disabled).toBe(false);
+    fireEvent.click(apply);
+    await waitFor(() =>
+      expect(api.callsTo("POST /api/children/{child_id}/approach")[0]?.body).toEqual({
+        approach_id: "minimal_pairs",
+        archive_unsupported: true,
+      }),
+    );
+  });
+});

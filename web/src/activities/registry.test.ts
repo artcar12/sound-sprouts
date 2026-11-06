@@ -1,0 +1,26 @@
+import { describe, expect, expectTypeOf, it } from "vitest";
+
+import type { ActivityId } from "../api/types";
+import { MinimalPairs } from "./MinimalPairs";
+import { activityRegistry } from "./registry";
+import { SayIt } from "./SayIt";
+import type { ActivityComponent, ActivityRegistry } from "./types";
+
+describe("activity registry", () => {
+  it("has a component for every activity id in the generated rounds union", () => {
+    // Type-level: the registry's keys are exactly the schema's activity ids (checked by tsc).
+    expectTypeOf<keyof typeof activityRegistry>().toEqualTypeOf<ActivityId>();
+    expectTypeOf(activityRegistry.say_it).toExtend<ActivityComponent<"say_it">>();
+    expect(Object.keys(activityRegistry).sort()).toEqual(["minimal_pairs", "say_it"]);
+  });
+
+  it("refuses a registry with a missing or mistyped activity at compile time", () => {
+    // @ts-expect-error minimal_pairs has no component: a backend activity without a React one
+    const missing = { say_it: SayIt } satisfies ActivityRegistry;
+    // @ts-expect-error a component typed for another activity's round
+    const swapped = { say_it: MinimalPairs, minimal_pairs: MinimalPairs } satisfies ActivityRegistry;
+    // @ts-expect-error an activity id the backend doesn't have
+    const extra = { say_it: SayIt, minimal_pairs: MinimalPairs, juggling: SayIt } satisfies ActivityRegistry;
+    expect([missing, swapped, extra]).toHaveLength(3);
+  });
+});

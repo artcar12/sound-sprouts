@@ -1,0 +1,131 @@
+import type { Child, Goal, Me, Reference, Word } from "../api/types";
+
+/** Obviously fake test data. No real child's name, birth date or session data. */
+
+export const me: Me = {
+  id: 1,
+  email: "parent@example.test",
+  households: [{ id: 7, name: "Test Household", role: "owner" }],
+};
+
+const unreviewed = { status: "unreviewed" as const };
+
+export const reference: Reference = {
+  activities: {
+    say_it: { id: "say_it", levels: ["isolation", "syllable", "word", "phrase", "sentence"], scored: true },
+    minimal_pairs: { id: "minimal_pairs", levels: ["word"], scored: true },
+  },
+  age_defaults: [
+    { max_age_months: 47, session_minutes: [3, 5], attempt_goal: [10, 20], show_text: false, reward_every: 3, visual_complexity: "simple" },
+    { max_age_months: 59, session_minutes: [5, 10], attempt_goal: [20, 40], show_text: false, reward_every: 5, visual_complexity: "game" },
+    { max_age_months: null, session_minutes: [10, 15], attempt_goal: [30, 50], show_text: "optional", reward_every: 8, visual_complexity: "game" },
+  ],
+  approaches: {
+    traditional: {
+      id: "traditional",
+      name: "Traditional articulation",
+      description: "Practise a sound through the levels.",
+      activities: ["say_it"],
+      session_template: ["say_it"],
+      target_kinds: ["sound", "sound_position"],
+      scheduler: { id: "accuracy", config: { threshold: 0.8 } },
+      source: "test",
+      review: unreviewed,
+    },
+    minimal_pairs: {
+      id: "minimal_pairs",
+      name: "Minimal pairs",
+      description: "Contrast word pairs.",
+      activities: ["minimal_pairs"],
+      session_template: ["minimal_pairs"],
+      target_kinds: ["pattern", "sound_position"],
+      scheduler: { id: "accuracy", config: { threshold: 0.8 } },
+      source: "test",
+      review: { status: "reviewed", reviewer: "child's SLP" },
+    },
+  },
+  carriers: {},
+  phonemes: {
+    k: { id: "k", ipa: "k", kind: "consonant", manner: "stop", place: "velar", voiced: false, shriberg: "middle", mastery_age_months: 42, source: "test", review: unreviewed },
+    s: { id: "s", ipa: "s", kind: "consonant", manner: "fricative", place: "alveolar", voiced: false, shriberg: "late", mastery_age_months: 60, source: "test", review: { status: "reviewed" } },
+  },
+  processes: {
+    fronting: {
+      id: "fronting",
+      name: "Velar fronting",
+      description: "Back sounds come out at the front: key becomes tea.",
+      examples: [{ target: "key", produced: "tea" }],
+      elimination_age_months: 42,
+      substitutions: [{ from: "velar", to: "alveolar" }],
+      source: "test",
+      review: unreviewed,
+    },
+  },
+};
+
+export function child(overrides: Partial<Child> = {}): Child {
+  return {
+    id: 3,
+    household_id: 7,
+    name: "Testy",
+    nicknames: ["Bug"],
+    dob: "2022-01-15",
+    age_months: 50,
+    interests: ["dinosaurs"],
+    approach: { id: "traditional", name: "Traditional articulation", review_status: "unreviewed" },
+    settings: { session_minutes: [5, 10], attempt_goal: [20, 40], show_text: false, reward_every: 5, visual_complexity: "game" },
+    settings_source: "age_default",
+    band_offer: null,
+    settings_moved_from: null,
+    ...overrides,
+  };
+}
+
+export const words: Word[] = [
+  { id: "key", word: "key", ipa: [["k", "iy"]], categories: [], min_age_months: null, source: "seed", picture: { kind: "emoji", value: "🔑" } },
+  { id: "tea", word: "tea", ipa: [["t", "iy"]], categories: [], min_age_months: null, source: "seed", picture: { kind: "emoji", value: "🍵" } },
+  { id: "cup", word: "cup", ipa: [["k", "ah", "p"]], categories: [], min_age_months: null, source: "seed", picture: { kind: "emoji", value: "☕" } },
+  { id: "kite", word: "kite", ipa: [["k", "ay", "t"]], categories: [], min_age_months: null, source: "seed", picture: null },
+];
+
+export function goal(overrides: Partial<Goal> = {}): Goal {
+  return {
+    id: 11,
+    child_id: 3,
+    source: "slp_text",
+    status: "draft",
+    input_text: "[CHILD] fronts /k/ in initial position.",
+    created_at: "2026-11-01T10:00:00Z",
+    approved_at: null,
+    approach: { id: "traditional", name: "Traditional articulation", review_status: "unreviewed" },
+    targets: [
+      {
+        kind: "sound_position",
+        phoneme_id: "k",
+        phoneme: { id: "k", name: "k", review_status: "unreviewed" },
+        process_id: null,
+        process: null,
+        position: "initial",
+        in_cluster: false,
+        level: "word",
+        words: [
+          { word_id: "key", role: "target" },
+          { word_id: "cup", role: "target" },
+        ],
+        pair_sets: [],
+        pairs_needing_picture: [
+          { id: "derived:fronting:kite:tight", word_a: "kite", word_b: "tight", contrast: { from: "k", to: "t" }, position: "initial", in_cluster: false, process_id: "fronting", source: "derived" },
+        ],
+        flags: [
+          { kind: "beyond_typical", norm: "mastery", norm_age_months: 42, child_age_months: 50, source_id: "k", review_status: "unreviewed", review_note: null },
+        ],
+      },
+    ],
+    unmapped: [{ text: "Improve narrative retell", reason: "Language goal, not a speech sound" }],
+    notes: ["Moved /s/ from isolation to word: the approach has no activity at isolation."],
+    suggested_approach: { id: "minimal_pairs", name: "Minimal pairs", review_status: "reviewed" },
+    target_ids: [],
+    unpicturable_words: ["kite"],
+    ...overrides,
+  };
+}
