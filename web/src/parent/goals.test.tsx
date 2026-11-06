@@ -61,7 +61,7 @@ describe("paste SLP goals: redaction preview", () => {
     expect(screen.getByRole("link", { name: /pick from the lists/i })).toBeTruthy();
   });
 
-  it("turns the paste path off after a 503 and keeps the text on a 502", async () => {
+  it("keeps Send enabled for a retry after a 502 or a 503 from a configured server", async () => {
     let status = 502;
     renderAt("/parent/children/3/goals/paste", {
       ...signedInRoutes(),
@@ -78,10 +78,12 @@ describe("paste SLP goals: redaction preview", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/didn't validate/);
     expect(send.disabled).toBe(false);
 
+    // A 503 after a configured preview is a provider failure, not "not set up": retry stays possible.
     status = 503;
     fireEvent.click(send);
-    expect((await screen.findByRole("status")).textContent).toMatch(/not configured/i);
-    expect(send.disabled).toBe(true);
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/not configured/i));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(send.disabled).toBe(false);
   });
 
   it("regenerates: sends replaces_goal_id with the old draft's text", async () => {
@@ -148,6 +150,53 @@ describe("goal review", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     await waitFor(() => expect(api.callsTo("POST /api/goals/{goal_id}/approve")).toHaveLength(1));
     expect(await screen.findByText(/approved/i, { selector: ".status" })).toBeTruthy();
+  });
+
+  it("keeps each target's own words after removing an earlier target", async () => {
+    const k = goal().targets[0]!;
+    const s = {
+      ...k,
+      kind: "sound" as const,
+      phoneme_id: "s",
+      phoneme: { id: "s", name: "s", review_status: "reviewed" as const },
+      position: null,
+      in_cluster: null,
+      words: [
+        { word_id: "sun", role: "target" as const },
+        { word_id: "bus", role: "target" as const },
+      ],
+      pairs_needing_picture: [],
+      flags: [],
+    };
+    const { api } = renderAt("/parent/goals/11", {
+      ...signedInRoutes(),
+      "GET /api/goals/{goal_id}": { body: goal({ targets: [k, s] }) },
+      "PUT /api/goals/{goal_id}/targets": { body: goal({ targets: [s] }) },
+    });
+    const first = await screen.findByRole("article", { name: /\/k\/ at the start/i });
+    fireEvent.click(within(first).getByRole("button", { name: "Remove this target" }));
+    const remaining = screen.getByRole("article", { name: /\/s\/ anywhere/i });
+    expect(within(remaining).queryByRole("checkbox", { name: "key" })).toBeNull();
+    fireEvent.click(within(remaining).getByRole("checkbox", { name: "sun" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(api.callsTo("PUT /api/goals/{goal_id}/targets")).toHaveLength(1));
+    const sent = api.callsTo("PUT /api/goals/{goal_id}/targets")[0]?.body as { targets: { phoneme_id?: string; words: { word_id: string }[] }[] };
+    expect(sent.targets).toHaveLength(1);
+    expect(sent.targets[0]?.phoneme_id).toBe("s");
+    expect(sent.targets[0]?.words.map((w) => w.word_id)).toEqual(["bus"]);
+  });
+
+  it("labels an unreviewed process on a minimal pair", async () => {
+    const k = goal().targets[0]!;
+    const withPair = {
+      ...k,
+      words: [...k.words, { word_id: "tea", role: "contrast" as const, pair_set_id: "p1" }],
+      pair_sets: [{ id: "p1", word_a: "key", word_b: "tea", contrast: { from: "k", to: "t" }, position: "initial" as const, in_cluster: false, process_id: "fronting", source: "manual" as const }],
+    };
+    renderAt("/parent/goals/11", { ...signedInRoutes(), "GET /api/goals/{goal_id}": { body: goal({ targets: [withPair] }) } });
+    const target = await screen.findByRole("article", { name: /\/k\/ at the start/i });
+    const pair = within(target).getByText(/Velar fronting/).closest("li")!;
+    expect(within(pair).getByText("Unreviewed")).toBeTruthy();
   });
 
   it("asks before regenerating and says the old draft is archived", async () => {

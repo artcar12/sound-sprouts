@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
@@ -7,7 +7,7 @@ import { LEVEL_LABEL, supportedLevels } from "../reference";
 import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
 import { ConfirmButton, ErrorBanner, FlagView, Loading, PictureView, RefLabel, ReviewBadge } from "../ui";
-import { NormLine, targetTitle } from "./describe";
+import { NormLine, targetReview, targetTitle } from "./describe";
 import { useWords } from "./words";
 
 const STATUS_TITLE: Record<Goal["status"], string> = {
@@ -29,6 +29,9 @@ function toProposal(t: GoalTarget): ProposalTarget {
   };
 }
 
+/** A draft target with a key fixed when the goal loads, so removing one card never shifts another's state. */
+type Entry = { key: string; target: GoalTarget };
+
 /** SPEC 8 review screen: targets, levels, words, flags, unmapped items; edit, approve, regenerate. */
 export function GoalReview({ goalId }: { goalId: number }) {
   const goal = useLoad(() => unwrap(api.GET("/api/goals/{goal_id}", { params: { path: { goal_id: goalId } } })), [goalId]);
@@ -40,10 +43,18 @@ export function GoalReview({ goalId }: { goalId: number }) {
 
 function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Word> | undefined; onChange: (g: Goal) => void }) {
   const { reference } = useHousehold();
-  const [draft, setDraft] = useState<GoalTarget[]>(goal.targets);
+  // Every load (first render, save, approve) gets fresh keys, so cards remount with the server's words.
+  const loads = useRef(0);
+  const entries = (g: Goal): Entry[] => {
+    loads.current += 1;
+    return g.targets.map((target, i) => ({ key: `${g.id}.${loads.current}.${i}`, target }));
+  };
+  const [draft, setDraft] = useState<Entry[]>(() => entries(goal));
   const [dirty, setDirty] = useState(false);
+  const first = useRef(goal);
   useEffect(() => {
-    setDraft(goal.targets);
+    if (goal === first.current) return;
+    setDraft(entries(goal));
     setDirty(false);
   }, [goal]);
 
@@ -52,17 +63,17 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
   const path = { params: { path: { goal_id: goal.id } } };
 
   const save = useAction(async () => {
-    onChange(await unwrap(api.PUT("/api/goals/{goal_id}/targets", { ...path, body: { targets: draft.map(toProposal) } })));
+    onChange(await unwrap(api.PUT("/api/goals/{goal_id}/targets", { ...path, body: { targets: draft.map((e) => toProposal(e.target)) } })));
   });
   const approve = useAction(async () => onChange(await unwrap(api.POST("/api/goals/{goal_id}/approve", path))));
   const archive = useAction(async () => onChange(await unwrap(api.POST("/api/goals/{goal_id}/archive", path))));
 
-  const update = (i: number, t: GoalTarget) => {
-    setDraft((all) => all.map((x, j) => (j === i ? t : x)));
+  const update = (key: string, target: GoalTarget) => {
+    setDraft((all) => all.map((e) => (e.key === key ? { key, target } : e)));
     setDirty(true);
   };
-  const remove = (i: number) => {
-    setDraft((all) => all.filter((_, j) => j !== i));
+  const remove = (key: string) => {
+    setDraft((all) => all.filter((e) => e.key !== key));
     setDirty(true);
   };
 
@@ -74,7 +85,9 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
   return (
     <div className="stack">
       <p>
-        <Link to={`/parent/children/${goal.child_id}`}>← Back to the child</Link>
+        <Link to={`/parent/children/${goal.child_id}`} className="tap-link">
+          ← Back to the child
+        </Link>
       </p>
       <div className="page-head">
         <h1>{STATUS_TITLE[goal.status]}</h1>
@@ -138,15 +151,15 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
 
       <h2>Targets</h2>
       {draft.length === 0 && <p>No targets. {editable ? "Regenerate, or pick from the lists." : ""}</p>}
-      {draft.map((t, i) => (
+      {draft.map(({ key, target }) => (
         <TargetCard
-          key={`${goal.id}-${i}`}
-          target={t}
+          key={key}
+          target={target}
           words={words}
           levels={levels}
           editable={editable}
-          onChange={(nt) => update(i, nt)}
-          onRemove={() => remove(i)}
+          onChange={(nt) => update(key, nt)}
+          onRemove={() => remove(key)}
         />
       ))}
 
@@ -237,7 +250,7 @@ function TargetCard({
     <article aria-label={title} className="panel target">
       <div className="panel-head">
         <h3>
-          {title} <ReviewBadge status={(target.kind === "pattern" ? target.process : target.phoneme)?.review_status ?? "reviewed"} />
+          {title} <ReviewBadge status={targetReview(reference, target)} />
         </h3>
         {editable && (
           <button type="button" className="link" onClick={onRemove}>
@@ -291,7 +304,13 @@ function TargetCard({
             {target.pair_sets.map((p) => (
               <li key={p.id}>
                 {label(p.word_a)} / {label(p.word_b)}
-                {p.process_id && <span className="hint"> · {reference.processes[p.process_id]?.name ?? p.process_id}</span>}
+                {p.process_id && (
+                  <span className="hint">
+                    {" "}
+                    · {reference.processes[p.process_id]?.name ?? p.process_id}{" "}
+                    <ReviewBadge status={reference.processes[p.process_id]?.review.status ?? "reviewed"} />
+                  </span>
+                )}
               </li>
             ))}
           </ul>

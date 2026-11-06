@@ -205,6 +205,14 @@ legend {
   font-weight: 700;
   padding: 0 6px;
 }
+.field-error {
+  color: var(--error-ink);
+  font-size: 0.9rem;
+  margin: 4px 0 0;
+}
+input[aria-invalid="true"] {
+  border-color: var(--error-ink);
+}
 .form {
   max-width: 640px;
 }
@@ -212,6 +220,14 @@ legend {
   display: grid;
   grid-template-columns: 1fr;
   gap: 12px;
+}
+
+/* Text links that are a main way in or out of a screen: full 44px tap height. */
+a.tap-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 4px;
 }
 
 /* Top bar */

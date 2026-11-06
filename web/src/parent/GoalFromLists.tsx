@@ -7,7 +7,7 @@ import { formatAge, KIND_LABEL, LEVEL_LABEL, POSITIONS, supportedLevels } from "
 import { navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
 import { ErrorBanner, Loading, RefLabel } from "../ui";
-import { NormLine, POSITION_LABEL, targetTitle } from "./describe";
+import { NormLine, POSITION_LABEL, TargetName } from "./describe";
 
 const KINDS: TargetKind[] = ["sound", "sound_position", "pattern"];
 
@@ -194,7 +194,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
           {picks.map((p, i) => (
             <li key={i} className="row between">
               <span>
-                {targetTitle(reference, p)} · {p.level}
+                <TargetName reference={reference} target={p} /> · {p.level}
               </span>
               <button type="button" className="link" onClick={() => setPicks((all) => all.filter((_, j) => j !== i))}>
                 Remove

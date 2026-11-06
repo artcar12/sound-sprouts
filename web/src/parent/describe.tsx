@@ -1,4 +1,4 @@
-import type { ChildSettings, Position, Reference, ReviewRef } from "../api/types";
+import type { ChildSettings, GoalPick, GoalTarget, Position, Reference, ReviewStatus } from "../api/types";
 import { formatAge } from "../reference";
 import { ReviewBadge } from "../ui";
 
@@ -16,15 +16,28 @@ export const POSITION_LABEL: Record<Position, string> = {
   final: "At the end of words",
 };
 
-type TargetLike = {
-  kind: "pattern" | "sound" | "sound_position";
-  process_id?: string | null;
-  phoneme_id?: string | null;
-  process?: ReviewRef | null;
-  phoneme?: ReviewRef | null;
-  position?: Position | null;
-  in_cluster?: boolean | null;
-};
+/** Anything shaped like a target: a pick, a draft target or a live target (all generated types). */
+type TargetLike = Pick<GoalPick, "kind" | "process_id" | "phoneme_id" | "position" | "in_cluster"> &
+  Partial<Pick<GoalTarget, "process" | "phoneme">>;
+
+/** Review status of the process or phoneme a target is built on (SPEC 2, Clinical review). */
+export function targetReview(reference: Reference, t: TargetLike): ReviewStatus {
+  if (t.kind === "pattern") {
+    const id = t.process?.id ?? t.process_id ?? "";
+    return reference.processes[id]?.review.status ?? t.process?.review_status ?? "reviewed";
+  }
+  const id = t.phoneme?.id ?? t.phoneme_id ?? "";
+  return reference.phonemes[id]?.review.status ?? t.phoneme?.review_status ?? "reviewed";
+}
+
+/** A target's title with its review label. */
+export function TargetName({ reference, target }: { reference: Reference; target: TargetLike }) {
+  return (
+    <>
+      {targetTitle(reference, target)} <ReviewBadge status={targetReview(reference, target)} />
+    </>
+  );
+}
 
 export function targetTitle(reference: Reference, t: TargetLike): string {
   if (t.kind === "pattern") {

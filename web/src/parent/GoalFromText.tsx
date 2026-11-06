@@ -24,7 +24,8 @@ export function GoalFromText({ childId }: { childId: number }) {
   const [original, setOriginal] = useState("");
   const [preview, setPreview] = useState<RedactionPreview | null>(null);
   const [edited, setEdited] = useState("");
-  // Set when the server says the LLM can't be used (llm_configured false, or a 503).
+  // Set only when the preview reports llm_configured false. A 503 from sending (provider down or
+  // timed out) is shown as an error and Send stays enabled so the parent can retry (SPEC 16).
   const [llmOff, setLlmOff] = useState<string | null>(null);
 
   useEffect(() => {
@@ -48,13 +49,6 @@ export function GoalFromText({ childId }: { childId: number }) {
     );
     navigate(`/parent/goals/${goal.id}`);
   });
-
-  useEffect(() => {
-    if (send.status === 503 && send.error) {
-      setLlmOff(send.error);
-      send.clearError();
-    }
-  }, [send.status, send.error, send.clearError]);
 
   if (child.loading || old.loading) return <Loading />;
   if (!child.data) return <ErrorBanner message={child.error} />;

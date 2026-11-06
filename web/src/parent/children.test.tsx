@@ -52,6 +52,42 @@ describe("child form", () => {
     expect(sent.settings.attempt_goal).toEqual([20, 30]);
   });
 
+  it("lets a number field be cleared and retyped", async () => {
+    const { api } = renderAt("/parent/children/3/edit", {
+      ...signedInRoutes(),
+      "PATCH /api/children/{child_id}": ({ body }) => ({ body: child({ ...(body as Partial<Child>), settings_source: "custom" } as Partial<Child>) }),
+    });
+    const longest = (await screen.findByLabelText("Longest session (minutes)")) as HTMLInputElement;
+    fireEvent.change(longest, { target: { value: "" } });
+    expect(longest.value).toBe("");
+    fireEvent.change(longest, { target: { value: "8" } });
+    expect(longest.value).toBe("8");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(1));
+    const sent = api.callsTo("PATCH /api/children/{child_id}")[0]?.body as { settings: { session_minutes: number[] } };
+    expect(sent.settings.session_minutes).toEqual([5, 8]);
+  });
+
+  it("refuses an inverted range or an empty field instead of saving", async () => {
+    const { api } = renderAt("/parent/children/3/edit", { ...signedInRoutes(), "PATCH /api/children/{child_id}": { body: child() } });
+    const shortest = (await screen.findByLabelText("Shortest session (minutes)")) as HTMLInputElement;
+    fireEvent.change(shortest, { target: { value: "14" } });
+    fireEvent.change(screen.getByLabelText("Reward every (tries)"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/fix the practice settings/i);
+    const longest = screen.getByLabelText("Longest session (minutes)");
+    expect(longest.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(longest.getAttribute("aria-describedby")!)?.textContent).toMatch(/at least the shortest/i);
+    expect(screen.getByLabelText("Reward every (tries)").getAttribute("aria-invalid")).toBe("true");
+    expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(0);
+
+    fireEvent.change(shortest, { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText("Reward every (tries)"), { target: { value: "5" } });
+    expect(screen.getByLabelText("Longest session (minutes)").getAttribute("aria-invalid")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(1));
+  });
+
   it("leaves settings out of the patch when only the profile changed", async () => {
     const { api } = renderAt("/parent/children/3/edit", {
       ...signedInRoutes(),

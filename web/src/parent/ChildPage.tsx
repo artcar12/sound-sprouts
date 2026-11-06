@@ -6,8 +6,8 @@ import type { ApproachChangePreview, Child, Goal, Target } from "../api/types";
 import { bandLabel, currentBand, formatAge, matchBand } from "../reference";
 import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
-import { ConfirmButton, ErrorBanner, Loading, RefLabel, ReviewBadge } from "../ui";
-import { SettingsList, targetTitle } from "./describe";
+import { ConfirmButton, ErrorBanner, Loading, RefLabel } from "../ui";
+import { SettingsList, TargetName } from "./describe";
 
 export function ChildPage({ childId }: { childId: number }) {
   const path = { params: { path: { child_id: childId } } };
@@ -257,7 +257,7 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
                   const m = moves.get(t.id);
                   return (
                     <li key={t.id}>
-                      {targetTitle(reference, t)}: {m ? `level ${m.from_level} → ${m.to_level} (the new approach can't run ${m.from_level})` : `stays at ${t.level}`}
+                      <TargetName reference={reference} target={t} />: {m ? `level ${m.from_level} → ${m.to_level} (the new approach can't run ${m.from_level})` : `stays at ${t.level}`}
                     </li>
                   );
                 })}
@@ -270,7 +270,7 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
               <ul>
                 {preview.unsupported.map((t) => (
                   <li key={t.id}>
-                    {targetTitle(reference, t)} ({t.level})
+                    <TargetName reference={reference} target={t} /> ({t.level})
                   </li>
                 ))}
               </ul>
@@ -325,7 +325,7 @@ function GoalsSection({ childId, goals, error, loading }: { childId: number; goa
       <ul className="list">
         {list.map((g) => (
           <li key={g.id}>
-            <Link to={`/parent/goals/${g.id}`}>
+            <Link to={`/parent/goals/${g.id}`} className="tap-link">
               {GOAL_SOURCE[g.source]}, {new Date(g.created_at).toLocaleDateString()}
             </Link>{" "}
             <span className={`status ${g.status}`}>{g.status}</span> · {g.targets.length} target{g.targets.length === 1 ? "" : "s"}
@@ -353,7 +353,7 @@ function TargetsSection({ targets, error, loading }: { targets: Target[] | undef
       <ul className="list">
         {live.map((t) => (
           <li key={t.id}>
-            {targetTitle(reference, t)} <ReviewBadge status={(t.process ?? t.phoneme)?.review_status ?? "reviewed"} /> · {t.level}
+            <TargetName reference={reference} target={t} /> · {t.level}
             {t.status === "mastered" && <span className="status approved"> mastered</span>} · {t.words.filter((w) => w.role === "target").length} words
           </li>
         ))}

@@ -8,6 +8,38 @@ import { navigate } from "../router";
 import { useHousehold } from "../session";
 import { ErrorBanner, Loading, ReviewBadge, splitList } from "../ui";
 
+/** The number fields, held as text while editing so a parent can clear one and retype it. */
+type NumKey = "minutesLo" | "minutesHi" | "triesLo" | "triesHi" | "reward";
+type NumText = Record<NumKey, string>;
+type NumErrors = Partial<Record<NumKey, string>>;
+
+const numText = (s: ChildSettings): NumText => ({
+  minutesLo: String(s.session_minutes[0]),
+  minutesHi: String(s.session_minutes[1]),
+  triesLo: String(s.attempt_goal[0]),
+  triesHi: String(s.attempt_goal[1]),
+  reward: String(s.reward_every),
+});
+
+/** Whole numbers of 1 or more, with shortest <= longest and fewest <= most. */
+export function parseNumbers(text: NumText): { values: Record<NumKey, number> | null; errors: NumErrors } {
+  const errors: NumErrors = {};
+  const values = {} as Record<NumKey, number>;
+  for (const key of Object.keys(text) as NumKey[]) {
+    const t = text[key].trim();
+    if (!/^\d+$/.test(t) || Number(t) < 1) errors[key] = "Enter a whole number, 1 or more.";
+    else values[key] = Number(t);
+  }
+  if (!errors.minutesLo && !errors.minutesHi && values.minutesLo > values.minutesHi)
+    errors.minutesHi = "Must be at least the shortest session.";
+  if (!errors.triesLo && !errors.triesHi && values.triesLo > values.triesHi) errors.triesHi = "Must be at least the fewest tries.";
+  return { values: Object.keys(errors).length ? null : values, errors };
+}
+
+function withNumbers(s: ChildSettings, v: Record<NumKey, number>): ChildSettings {
+  return { ...s, session_minutes: [v.minutesLo, v.minutesHi], attempt_goal: [v.triesLo, v.triesHi], reward_every: v.reward };
+}
+
 /** Add a child (settings from the age defaults) or edit one (editing a setting makes it custom). */
 export function ChildForm({ childId }: { childId?: number }) {
   const editing = childId !== undefined;
@@ -30,12 +62,21 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
   const approachIds = Object.keys(reference.approaches);
   const [approachId, setApproachId] = useState(initial?.approach.id ?? approachIds[0] ?? "");
   const [settings, setSettings] = useState<ChildSettings | null>(initial?.settings ?? null);
+  const [nums, setNums] = useState<NumText | null>(initial ? numText(initial.settings) : null);
+  const [showErrors, setShowErrors] = useState(false);
 
   useEffect(() => {
-    if (child) setSettings(child.settings);
+    if (child) {
+      setSettings(child.settings);
+      setNums(numText(child.settings));
+      setShowErrors(false);
+    }
   }, [child]);
 
-  const settingsDirty = !!child && !!settings && !sameSettings(settings, child.settings);
+  const parsed = nums ? parseNumbers(nums) : null;
+  // What would be saved: the selects plus the number fields once they parse.
+  const effective = settings && parsed?.values ? withNumbers(settings, parsed.values) : settings;
+  const settingsDirty = !!child && !!effective && (!parsed?.values || !sameSettings(effective, child.settings));
 
   const save = useAction(async () => {
     if (!child) {
@@ -61,7 +102,7 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
     if (nick.join("\n") !== child.nicknames.join("\n")) patch.nicknames = nick;
     const ints = splitList(interests);
     if (ints.join("\n") !== child.interests.join("\n")) patch.interests = ints;
-    if (settingsDirty && settings) patch.settings = settings;
+    if (settingsDirty && effective) patch.settings = effective;
     const updated = await unwrap(api.PATCH("/api/children/{child_id}", { params: { path: { child_id: child.id } }, body: patch }));
     setChild(updated);
     navigate(`/parent/children/${updated.id}`);
@@ -77,6 +118,10 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (child && parsed && !parsed.values) {
+      setShowErrors(true);
+      return;
+    }
     void save.run();
   };
 
@@ -135,8 +180,24 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
         </>
       )}
 
-      {child && settings && (
-        <SettingsEditor child={child} settings={settings} onChange={setSettings} dirty={settingsDirty} onReset={() => void reset.run()} resetting={reset.busy} />
+      {child && settings && effective && nums && (
+        <SettingsEditor
+          child={child}
+          settings={settings}
+          effective={effective}
+          onChange={setSettings}
+          nums={nums}
+          onNums={setNums}
+          errors={showErrors ? (parsed?.errors ?? {}) : {}}
+          dirty={settingsDirty}
+          onReset={() => void reset.run()}
+          resetting={reset.busy}
+        />
+      )}
+      {showErrors && parsed && !parsed.values && (
+        <p role="alert" className="banner error">
+          Fix the practice settings marked below before saving.
+        </p>
       )}
       <ErrorBanner message={reset.error} />
       <ErrorBanner message={save.error} />
@@ -156,14 +217,22 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
 function SettingsEditor({
   child,
   settings,
+  effective,
   onChange,
+  nums,
+  onNums,
+  errors,
   dirty,
   onReset,
   resetting,
 }: {
   child: Child;
   settings: ChildSettings;
+  effective: ChildSettings;
   onChange: (s: ChildSettings) => void;
+  nums: NumText;
+  onNums: (n: NumText) => void;
+  errors: NumErrors;
   dirty: boolean;
   onReset: () => void;
   resetting: boolean;
@@ -175,13 +244,33 @@ function SettingsEditor({
     : child.settings_source === "custom"
       ? "Custom: edited for this child. When a new age band starts you're offered its defaults; nothing changes by itself."
       : `Age defaults for ${band ? bandLabel(reference.age_defaults, band) : "this age"}. They follow the child's age band.`;
-  const range = (key: "session_minutes" | "attempt_goal", i: 0 | 1, v: number) => {
-    const next = [...settings[key]];
-    next[i] = v;
-    onChange({ ...settings, [key]: next });
+  const matching = matchBand(reference.age_defaults, effective);
+  const field = (key: NumKey, label: string) => {
+    const error = errors[key];
+    const id = `settings-${key}-error`;
+    return (
+      <div className="field">
+        <label>
+          {label}
+          <input
+            type="number"
+            min={1}
+            step={1}
+            inputMode="numeric"
+            value={nums[key]}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? id : undefined}
+            onChange={(e) => onNums({ ...nums, [key]: e.target.value })}
+          />
+        </label>
+        {error && (
+          <p id={id} className="field-error">
+            {error}
+          </p>
+        )}
+      </div>
+    );
   };
-  const num = (v: string) => Math.max(1, Math.round(Number(v) || 1));
-  const matching = matchBand(reference.age_defaults, settings);
 
   return (
     <fieldset className="stack">
@@ -190,26 +279,11 @@ function SettingsEditor({
         Source: {source}
       </p>
       <div className="grid2">
-        <label>
-          Shortest session (minutes)
-          <input type="number" min={1} inputMode="numeric" value={settings.session_minutes[0]} onChange={(e) => range("session_minutes", 0, num(e.target.value))} />
-        </label>
-        <label>
-          Longest session (minutes)
-          <input type="number" min={1} inputMode="numeric" value={settings.session_minutes[1]} onChange={(e) => range("session_minutes", 1, num(e.target.value))} />
-        </label>
-        <label>
-          Fewest tries per session
-          <input type="number" min={1} inputMode="numeric" value={settings.attempt_goal[0]} onChange={(e) => range("attempt_goal", 0, num(e.target.value))} />
-        </label>
-        <label>
-          Most tries per session
-          <input type="number" min={1} inputMode="numeric" value={settings.attempt_goal[1]} onChange={(e) => range("attempt_goal", 1, num(e.target.value))} />
-        </label>
-        <label>
-          Reward every (tries)
-          <input type="number" min={1} inputMode="numeric" value={settings.reward_every} onChange={(e) => onChange({ ...settings, reward_every: num(e.target.value) })} />
-        </label>
+        {field("minutesLo", "Shortest session (minutes)")}
+        {field("minutesHi", "Longest session (minutes)")}
+        {field("triesLo", "Fewest tries per session")}
+        {field("triesHi", "Most tries per session")}
+        {field("reward", "Reward every (tries)")}
         <label>
           Show words as text
           <select

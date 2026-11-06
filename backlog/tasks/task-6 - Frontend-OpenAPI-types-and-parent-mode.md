@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-06 01:15'
+updated_date: '2026-11-06 01:32'
 labels: []
 milestone: m-0
 dependencies:
@@ -67,6 +67,15 @@ Decisions the spec did not settle:
 Validation: make test green, make types-check clean (schema.d.ts unchanged), make build OK. Browser (in-app, make dev on scratch sqlite DB outside the repo, fake household parent@example.test, child Testy): at 390x844 login, create child, goal from lists with review/untick/save/approve, redaction list save, paste preview with [CHILD]/[DATE]/[PHONE]/[SLP] counts and LLM-off notice; at 820x1180 words page two-column, picture upload and revert, recording upload/playback/delete (synthetic webm, mic blocked in the pane), approach change preview with archive gate, edit settings to custom, band offer apply, automatic moved notice acknowledge.
 
 Observations for other tickets: kid mode is TASK-7 (placeholder route /kid/:childId); minimal_pairs approach only offers the word level because the listening activity is not registered; seed bank has no unpicturable words so that list was verified by tests only; picture source is TASK-24; household word creation is TASK-15; no manual per-target level override screen outside goal review.
+
+Review round 1 fixes (6 findings):
+1 (high) GoalReview target cards are keyed by a key fixed when the goal loads (goal id, load counter, original index), not by array index, so removing a target no longer hands its word state to the next card; every reload gets fresh keys so card state resets. Test: remove the first of two targets, untick a word on the other, PUT carries that target's own words (fails with index keys).
+2 (medium) ChildForm number fields are held as text while editing (a field can be cleared and retyped). On save they must be whole numbers of 1 or more with shortest <= longest and fewest <= most; otherwise the save is refused with an alert and a per-field error (aria-invalid, aria-describedby). Tests: clear and retype; inverted range and empty field refused, then saved once fixed.
+3 (low) Review badges added to approach-change preview lines (kept and archived), the From-lists 'In this goal' list and the pair-set process name in goal review, via a shared TargetName/targetReview helper in describe.tsx (status read from the reference entry). Test on the pair-set label.
+4 (low) A 503 from from-slp-text no longer turns the paste path off; Send is disabled only when the preview reports llm_configured false. The error shows and Send stays enabled for a retry. Test updated.
+5 (low) describe.tsx TargetLike is now Pick<GoalPick, ...> & Partial<Pick<GoalTarget, 'process' | 'phoneme'>>, no hand-written shape.
+6 (low) Goal list links and 'Back to the child' get class tap-link (inline-flex, min-height 44px). CSS only, not re-measured in a browser.
+Validation: make test green (729 backend, 34 web), make types-check clean.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
