@@ -14,7 +14,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Column, Text, UniqueConstraint
+from sqlalchemy import JSON, Column, Text, UniqueConstraint, text
 from sqlmodel import Field, SQLModel
 
 from app.llm.redact import RedactionKind
@@ -45,6 +45,12 @@ class Household(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     settings: dict[str, Any] = json_field()
+    # Parent-mode display preferences (`app.display_settings.DisplaySettings`); missing keys
+    # read as their defaults, so existing rows hold `{}` (SPEC 6, TASK-31).
+    display_settings: dict[str, Any] = Field(
+        default_factory=dict,
+        sa_column=Column(JSON, nullable=False, server_default=text("'{}'")),
+    )
 
 
 class User(SQLModel, table=True):

@@ -11,6 +11,8 @@ type S = { [K in keyof components["schemas"]]: Readable<components["schemas"][K]
 
 export type Me = S["Me"];
 export type Household = S["HouseholdOut"];
+export type DisplaySettings = S["DisplaySettings"];
+export type DisplaySettingsPatch = S["DisplaySettingsPatch"];
 export type Child = S["ChildOut"];
 export type ChildIn = S["ChildIn"];
 export type ChildPatch = S["ChildPatch"];

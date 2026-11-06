@@ -381,6 +381,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/display-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Display Settings
+         * @description How parent mode looks for this household. Unset keys come back as their defaults.
+         */
+        get: operations["getDisplaySettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Display Settings
+         * @description Change the keys sent; the rest keep their values. Returns the whole object.
+         */
+        patch: operations["updateDisplaySettings"];
+        trace?: never;
+    };
     "/api/households/{household_id}/pictures/{word_id}": {
         parameters: {
             query?: never;
@@ -952,6 +976,25 @@ export interface components {
             from: string;
             /** To */
             to: string | null;
+        };
+        /**
+         * DisplaySettings
+         * @description The full settings object, as read and returned.
+         */
+        DisplaySettings: {
+            /**
+             * Show Review Badges
+             * @default false
+             */
+            show_review_badges: boolean;
+        };
+        /**
+         * DisplaySettingsPatch
+         * @description A partial update: only the keys sent change. Unknown keys and nulls are refused (422).
+         */
+        DisplaySettingsPatch: {
+            /** Show Review Badges */
+            show_review_badges?: boolean;
         };
         /** Example */
         Example: {
@@ -2528,6 +2571,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HouseholdOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getDisplaySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplaySettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateDisplaySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisplaySettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplaySettings"];
                 };
             };
             /** @description Validation Error */

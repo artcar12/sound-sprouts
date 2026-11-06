@@ -9,6 +9,7 @@ import { GoalFromText } from "./GoalFromText";
 import { GoalReview } from "./GoalReview";
 import { ParentLayout } from "./ParentLayout";
 import { PrivacyPage } from "./PrivacyPage";
+import { SettingsPage } from "./SettingsPage";
 import { WordsPage } from "./WordsPage";
 
 const id = (v: string | undefined) => Number(v);
@@ -25,6 +26,7 @@ const page = (node: ReactNode) => <ParentLayout>{node}</ParentLayout>;
  *   /parent/goals/:id                    review, edit, approve, regenerate
  *   /parent/words                        pictures, model recordings, missing pictures (?q=)
  *   /parent/privacy                      household redaction list
+ *   /parent/settings                     household display settings
  */
 export const parentRoutes: Route[] = [
   { path: "/parent", render: () => page(<ChildrenPage />) },
@@ -36,4 +38,5 @@ export const parentRoutes: Route[] = [
   { path: "/parent/goals/:id", render: (p) => page(<GoalReview key={p.id} goalId={id(p.id)} />) },
   { path: "/parent/words", render: () => page(<WordsPage />) },
   { path: "/parent/privacy", render: () => page(<PrivacyPage />) },
+  { path: "/parent/settings", render: () => page(<SettingsPage />) },
 ];

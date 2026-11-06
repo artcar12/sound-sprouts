@@ -1,0 +1,120 @@
+"""Household display settings (SPEC 6, TASK-31): defaults, PATCH, isolation, the migration."""
+
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import text
+from sqlmodel import Session
+
+from app.config import REPO_ROOT
+from app.db import make_engine
+from app.display_settings import DisplaySettings, read_display_settings
+from app.models import Household
+from tests.api.conftest import World
+
+# The revision before display settings existed.
+BEFORE_DISPLAY_SETTINGS = "ef2f69dfdd87"
+
+
+def _url(hid: int) -> str:
+    return f"/api/households/{hid}/display-settings"
+
+
+def test_new_household_defaults_to_badges_off(signed_in) -> None:
+    c, hid = signed_in()
+    r = c.get(_url(hid))
+    assert r.status_code == 200, r.text
+    assert r.json() == {"show_review_badges": False}
+
+
+def test_patch_turns_badges_on_and_off(signed_in) -> None:
+    c, hid = signed_in()
+    r = c.patch(_url(hid), json={"show_review_badges": True})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"show_review_badges": True}
+    assert c.get(_url(hid)).json() == {"show_review_badges": True}
+    r = c.patch(_url(hid), json={"show_review_badges": False})
+    assert r.json() == {"show_review_badges": False}
+    assert c.get(_url(hid)).json() == {"show_review_badges": False}
+
+
+def test_empty_patch_changes_nothing(signed_in) -> None:
+    c, hid = signed_in()
+    c.patch(_url(hid), json={"show_review_badges": True})
+    r = c.patch(_url(hid), json={})
+    assert r.status_code == 200
+    assert r.json() == {"show_review_badges": True}
+
+
+def test_patch_refuses_unknown_keys_and_bad_values(signed_in) -> None:
+    c, hid = signed_in()
+    assert c.patch(_url(hid), json={"show_badges": True}).status_code == 422
+    assert c.patch(_url(hid), json={"show_review_badges": "maybe"}).status_code == 422
+    assert c.patch(_url(hid), json={"show_review_badges": None}).status_code == 422
+    assert c.get(_url(hid)).json() == {"show_review_badges": False}
+
+
+def test_patch_needs_csrf_header(signed_in) -> None:
+    c, hid = signed_in()
+    r = c.patch(_url(hid), json={"show_review_badges": True}, headers={"X-Requested-With": ""})
+    assert r.status_code == 403
+
+
+def test_settings_are_per_household(world_a: World, world_b: World) -> None:
+    r = world_a.client.patch(_url(world_a.household_id), json={"show_review_badges": True})
+    assert r.status_code == 200
+    assert world_b.client.get(_url(world_b.household_id)).json() == {"show_review_badges": False}
+    # B can neither read nor change A's settings: 404, same as a missing household.
+    assert world_b.client.get(_url(world_a.household_id)).status_code == 404
+    r = world_b.client.patch(_url(world_a.household_id), json={"show_review_badges": False})
+    assert r.status_code == 404
+    assert world_a.client.get(_url(world_a.household_id)).json() == {"show_review_badges": True}
+
+
+def test_stored_keys_this_version_does_not_know_are_ignored(signed_in, db: Session) -> None:
+    """A key written by a later version (or dropped since) doesn't break reads."""
+    c, hid = signed_in()
+    household = db.get(Household, hid)
+    assert household is not None
+    household.display_settings = {"show_review_badges": True, "retired_key": 3}
+    db.add(household)
+    db.commit()
+    assert c.get(_url(hid)).json() == {"show_review_badges": True}
+    r = c.patch(_url(hid), json={"show_review_badges": False})
+    assert r.json() == {"show_review_badges": False}
+
+
+def test_read_helper_fills_defaults() -> None:
+    assert read_display_settings(Household(name="Fake", display_settings={})) == DisplaySettings()
+    assert DisplaySettings().show_review_badges is False
+
+
+def test_migration_gives_an_existing_household_the_default(tmp_path: Path) -> None:
+    """A household created before the column existed reads as badges off after upgrading."""
+    url = f"sqlite:///{tmp_path / 'existing.db'}"
+    cfg = Config(str(REPO_ROOT / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, BEFORE_DISPLAY_SETTINGS)
+    engine = make_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO household (name, settings) VALUES ('Old fake', '{}')"))
+    engine.dispose()
+
+    command.upgrade(cfg, "head")
+    engine = make_engine(url)
+    with Session(engine) as db:
+        household = db.get(Household, 1)
+        assert household is not None
+        assert household.display_settings == {}
+        assert read_display_settings(household).show_review_badges is False
+    engine.dispose()
+
+    # And back down: the column goes, the household stays.
+    command.downgrade(cfg, BEFORE_DISPLAY_SETTINGS)
+    engine = make_engine(url)
+    with engine.connect() as conn:
+        cols = [r[1] for r in conn.execute(text("PRAGMA table_info(household)"))]
+        assert "display_settings" not in cols
+        assert conn.execute(text("SELECT name FROM household")).scalar_one() == "Old fake"
+    engine.dispose()

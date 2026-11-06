@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 import { mediaUrl } from "./api/client";
 import type { AgeNormFlag, Picture, ReviewRef, ReviewStatus } from "./api/types";
 import { formatAge } from "./reference";
+import { useDisplaySettings } from "./session";
 
 /** Shared parent-mode building blocks. */
 
@@ -27,10 +28,12 @@ export function Loading({ what = "Loading" }: { what?: string }) {
 /**
  * The one label for reference data the SLP hasn't checked yet (SPEC 2, Clinical review; TASK-6
  * AC4). Every norm, process, approach default and age-norm flag in parent mode passes its
- * review status through here.
+ * review status through here. Shown only when the household turns review labels on in Settings
+ * (off by default, TASK-31).
  */
 export function ReviewBadge({ status, note }: { status: ReviewStatus; note?: string | null | undefined }) {
-  if (status === "reviewed") return null;
+  const { show_review_badges } = useDisplaySettings();
+  if (!show_review_badges || status === "reviewed") return null;
   const unreviewed = status === "unreviewed";
   const title = unreviewed
     ? "Seed reference data your SLP hasn't reviewed yet. Treat it as a starting point."

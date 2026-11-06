@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Child } from "../api/types";
 import { child } from "../test/fixtures";
-import { renderAt, signedInRoutes } from "../test/render";
+import { badgesOn, renderAt, signedInRoutes } from "../test/render";
 
 describe("child form", () => {
   it("creates a child with age-default settings and the picked approach", async () => {
@@ -180,6 +180,7 @@ describe("approach change", () => {
     });
     const { api } = renderAt("/parent/children/3", {
       ...signedInRoutes(),
+      ...badgesOn(),
       "GET /api/children/{child_id}/approach-change": {
         body: {
           approach: { id: "minimal_pairs", name: "Minimal pairs", review_status: "reviewed" },

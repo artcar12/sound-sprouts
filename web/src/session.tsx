@@ -2,11 +2,12 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useS
 
 import { api, setUnauthorizedHandler } from "./api/client";
 import { ApiError, check, unwrap } from "./api/hooks";
-import type { Household, Me, Reference } from "./api/types";
+import type { DisplaySettings, DisplaySettingsPatch, Household, Me, Reference } from "./api/types";
 import { recoverStoredAttempts } from "./kid/outbox";
 
 /**
- * Who is signed in, which household is active, and the reference data (loaded once per login).
+ * Who is signed in, which household is active, the reference data (loaded once per login) and
+ * the household's display settings (loaded once per household, SPEC 6).
  * A 401 from any call clears the login, which shows the login screen at the same URL, so the
  * parent lands back where they were after signing in again.
  */
@@ -93,14 +94,20 @@ type HouseholdValue = {
   household: Household;
   setHouseholdId: (id: number) => void;
   reference: Reference;
+  /** The household's display settings (TASK-31). Read once after sign-in, kept here. */
+  display: DisplaySettings;
+  /** Save a change; every screen sees the new value at once. Rejects with an ApiError. */
+  updateDisplay: (patch: DisplaySettingsPatch) => Promise<void>;
 };
 
 const HouseholdContext = createContext<HouseholdValue | null>(null);
 
-/** Inside a login: the active household and the reference data. */
+/** Inside a login: the active household, the reference data and the display settings. */
 export function HouseholdProvider({ me, children }: { me: Me; children: ReactNode }) {
   const [householdId, setHouseholdId] = useState<number | null>(me.households[0]?.id ?? null);
   const [reference, setReference] = useState<Reference | null>(null);
+  // Tagged with the household they belong to, so a switch never shows the old household's.
+  const [display, setDisplay] = useState<{ householdId: number; settings: DisplaySettings } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
@@ -111,12 +118,38 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
     let live = true;
     unwrap(api.GET("/api/reference")).then(
       (r) => live && setReference(r),
-      (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => live && setError(`Couldn't load the reference data: ${e instanceof Error ? e.message : String(e)}`),
     );
     return () => {
       live = false;
     };
   }, [tick]);
+
+  useEffect(() => {
+    if (householdId === null) return;
+    let live = true;
+    unwrap(api.GET("/api/households/{household_id}/display-settings", { params: { path: { household_id: householdId } } })).then(
+      (settings) => live && setDisplay({ householdId, settings }),
+      (e: unknown) => live && setError(`Couldn't load the household settings: ${e instanceof Error ? e.message : String(e)}`),
+    );
+    return () => {
+      live = false;
+    };
+  }, [householdId, tick]);
+
+  const updateDisplay = useCallback(
+    async (patch: DisplaySettingsPatch) => {
+      if (householdId === null) return;
+      const settings = await unwrap(
+        api.PATCH("/api/households/{household_id}/display-settings", {
+          params: { path: { household_id: householdId } },
+          body: patch,
+        }),
+      );
+      setDisplay((d) => (d === null || d.householdId === householdId ? { householdId, settings } : d));
+    },
+    [householdId],
+  );
 
   const household = me.households.find((h) => h.id === householdId);
   if (!household) {
@@ -131,7 +164,7 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
     return (
       <main className="page narrow">
         <p role="alert" className="error">
-          Couldn't load the reference data: {error}
+          {error}
         </p>
         <button
           type="button"
@@ -145,9 +178,11 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
       </main>
     );
   }
-  if (!reference) return <p className="page loading">Loading…</p>;
+  if (!reference || display?.householdId !== household.id) return <p className="page loading">Loading…</p>;
   return (
-    <HouseholdContext.Provider value={{ me, household, setHouseholdId, reference }}>
+    <HouseholdContext.Provider
+      value={{ me, household, setHouseholdId, reference, display: display.settings, updateDisplay }}
+    >
       {children}
     </HouseholdContext.Provider>
   );
@@ -162,3 +197,13 @@ export function useHousehold(): HouseholdValue {
 export function useReference(): Reference {
   return useHousehold().reference;
 }
+
+/**
+ * The household's display settings, or the defaults outside a household (the kid screens and
+ * tests that render a piece of parent mode on its own).
+ */
+export function useDisplaySettings(): DisplaySettings {
+  return useContext(HouseholdContext)?.display ?? DEFAULT_DISPLAY;
+}
+
+const DEFAULT_DISPLAY: DisplaySettings = { show_review_badges: false };

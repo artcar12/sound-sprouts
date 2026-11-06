@@ -1,5 +1,6 @@
 """Household-scoped routes: the word bank with pictures, picture uploads and word recordings
-(SPEC 17). Everything here belongs to one household and goes through `HouseholdDep`."""
+(SPEC 17), the redaction list (SPEC 16) and display settings (SPEC 6). Everything here belongs
+to one household and goes through `HouseholdDep`."""
 
 from datetime import datetime
 from typing import Annotated
@@ -11,6 +12,12 @@ from sqlmodel import Session, select
 from app.api.auth import HouseholdOut
 from app.api.deps import HouseholdDep, ReferenceDep, SettingsDep, UserDep
 from app.db import ClockDep, DbDep
+from app.display_settings import (
+    DisplaySettings,
+    DisplaySettingsPatch,
+    apply_display_patch,
+    read_display_settings,
+)
 from app.engine.wordbank import WordBank
 from app.household_data import MODEL_PREFIX, build_bank, parse_model_id
 from app.llm.redact import RedactionKind
@@ -292,3 +299,23 @@ def replace_redaction_terms(
         db.add(RedactionTerm(household_id=household.id, kind=t.kind, text=t.text))
     db.commit()
     return [_term_out(t) for t in redaction_terms(db, household.id)]
+
+
+# --- Display settings (SPEC 6, TASK-31) -------------------------------------------------------
+
+
+@router.get("/households/{household_id}/display-settings", operation_id="getDisplaySettings")
+def get_display_settings(household: HouseholdDep) -> DisplaySettings:
+    """How parent mode looks for this household. Unset keys come back as their defaults."""
+    return read_display_settings(household)
+
+
+@router.patch("/households/{household_id}/display-settings", operation_id="updateDisplaySettings")
+def update_display_settings(
+    household: HouseholdDep, body: DisplaySettingsPatch, db: DbDep
+) -> DisplaySettings:
+    """Change the keys sent; the rest keep their values. Returns the whole object."""
+    result = apply_display_patch(household, body)
+    db.add(household)
+    db.commit()
+    return result

@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.16, 2026-11-06. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.17, 2026-11-06. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -31,7 +31,7 @@ Adding a target, changing a child's goals, switching approaches or adding words 
 | Pictures | Emoji plus parent uploads from stage 1, behind a picture provider interface. A symbol set or AI-generated images are a later addition. Targets and pairs only use words with a resolved picture, so the upload path is what keeps the word bank usable. |
 | Language | US English only. |
 | Hosting | Linode VM, Cloudflare for DNS and TLS, GitHub for the repo and deploy via Actions. |
-| Clinical review | The child's SLP reviews the seed reference data. Unreviewed entries are labeled as such in the app. |
+| Clinical review | The child's SLP reviews the seed reference data. Parent mode can label entries the SLP hasn't reviewed (Unreviewed) or has changed (SLP changed); the labels are a household display setting, off by default (section 6). |
 | First child | Age 4, goal described as "enunciation". Specific targets to be set from word examples or SLP goals. |
 
 ## 3. System architecture
@@ -166,7 +166,7 @@ flowchart TD
 
 All reference data lives in `content/` as YAML, is versioned in git, and is validated by Pydantic at startup. Startup fails loudly on any invalid file or broken cross-reference. Per-child changes are stored in the database as overrides; base files are never edited for one child.
 
-Every clinical entry carries a `source` (citation) and a `review` block so the app can show which values the SLP has checked.
+Every clinical entry carries a `source` (citation) and a `review` block so the app can show which values the SLP has checked. Parent mode shows the review labels only when the household's `show_review_badges` display setting is on (section 6); it is off by default.
 
 ```python
 class Review(BaseModel):
@@ -346,6 +346,7 @@ erDiagram
         int id PK
         string name
         json settings
+        json display_settings
     }
     USER {
         int id PK
@@ -530,6 +531,7 @@ Notes:
 - `Literal` fields use SQLAlchemy `Enum(native_enum=False)` so Alembic handles them.
 - Support tables: `AUTH_SESSION` holds server-side logins (section 18), keyed by the SHA-256 of the random cookie token. `MEDIA_FILE` lists every stored file with its owning household and sniffed content type; the media endpoint serves only keys listed there, from `media/<household_id>/<key>`. `PICTURE_UPLOAD` maps a household's uploaded picture to a word id, so it resolves before the word's own picture key (section 17).
 - `Child.settings_band` names the age band (`to_47`, `to_59`, `open`) the settings were last copied from or offered for; it is a band label, not an age. When the child's current band differs, `age_default` settings move to the new band and `custom` settings get an offer (section 7). `Child.settings_moved_from` holds the band an automatic move came from until the parent acknowledges it, so the UI can say the settings changed.
+- `Household.display_settings` holds the household's parent-mode display preferences as one typed object (`DisplaySettings`), read and changed through `GET`/`PATCH /api/households/{id}/display-settings` and edited on the parent Settings screen. They are per household, not per device, so they follow the parent across devices, and the app reads them once after sign-in and applies a change at once. A key missing from the stored JSON reads as its default, so existing households get the default and a new key needs no data migration; a PATCH changes only the keys sent and refuses unknown keys. Keys today: `show_review_badges` (default false): the Unreviewed and SLP changed labels on reference data (section 5). Later display preferences join this object.
 - `REDACTION_TERM` is the household's redaction list (section 16): `kind` is `slp`, `clinic`, `school`, `sibling` or `other`. `Child.nicknames` lists other names the child goes by; the redactor strips them with the name.
 - `GOAL.proposal` holds the reviewed targets and word lists, `unmapped` (items the LLM couldn't map, each `{text, reason}`) and `suggested_approach_id` (the LLM's suggestion, never applied by itself) and `notes` (what the app changed in the LLM's proposal: a duplicate target merged, a level moved to one the approach runs); never age-norm flags. `GOAL.input_text` for `slp_text` goals is the redacted text that was sent.
 - `LevelChange.from_status`/`to_status` are set when a manual override or an approach change changes a target's status (mastered, archived); otherwise null.
@@ -922,3 +924,4 @@ flowchart LR
 - 1.14 (2026-11-06): TASK-7 review round 2: replaces 1.13's tappable minimal-pairs pictures; the pictures are not buttons and the mismatch is scored through Not yet's "Heard tea" option (9.1). A reload keeps its tab's lease on unsent attempts, so they are sent at once (10).
 - 1.15 (2026-11-06): TASK-8 deploy: section 19 spells out the server layout (deploy and service users, release directories), TLS through a Cloudflare Origin CA certificate with Authenticated Origin Pulls, the app owning 404s and cache headers for the SPA and assets, the deploy job's health check and rollback, SQLite WAL mode for Litestream, a separate backup credentials file, and SHA-pinned actions; section 20 records how npm dependencies follow the two-week rule.
 - 1.16 (2026-11-06): TASK-8 review: the deploy rolls back on a failed restart too; the health check covers the database schema; a pre-migration `VACUUM INTO` snapshot undoes a half-applied migration (DDL is not transactional); the migration is skipped when the database is at a revision the release does not know, so a manual rollback works after a schema change (19). A failed migration blocks the next snapshot and migration until restored or cleared (TASK-8 review round 2).
+- 1.17 (2026-11-06): TASK-31: SLP review labels (Unreviewed, SLP changed) become a household display setting, `show_review_badges`, off by default for new and existing households (2, 5); `Household.display_settings` holds the household's parent-mode display preferences, edited on a parent Settings screen (6).

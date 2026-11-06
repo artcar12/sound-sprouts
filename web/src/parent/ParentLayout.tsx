@@ -7,6 +7,7 @@ const NAV = [
   { to: "/parent", label: "Children" },
   { to: "/parent/words", label: "Words & pictures" },
   { to: "/parent/privacy", label: "Privacy" },
+  { to: "/parent/settings", label: "Settings" },
 ];
 
 export function ParentLayout({ children }: { children: ReactNode }) {
