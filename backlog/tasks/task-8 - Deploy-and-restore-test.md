@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-06 18:04'
+updated_date: '2026-11-06 18:19'
 labels: []
 milestone: m-0
 dependencies:
@@ -69,4 +69,6 @@ Live setup 2026-11-06:
 - First release deployed by hand with deploy/push.sh (the runbook's alternative to Actions): migrations ran, health ok, WAL on. Live checks: / no-cache, hashed asset immutable, /api returns 404.
 - GitHub: environment production created, limited to main. Setting DEPLOY_SSH_KEY and the DEPLOY_HOST / DEPLOY_KNOWN_HOSTS variables was blocked by the session's permission check; owner action needed.
 - AC4 (restore drill) is deferred by the owner. restore.sh and the runbook section are unchanged apart from the certificate step; TASK-8 stays In Progress until the drill is done.
+
+- Follow-up: every 404 the app returns (unknown /api paths, missing files, NUL paths, frontend not built) now sends Cache-Control: no-store. Live, Cloudflare had been adding a 4 hour browser TTL to a missing /assets file. Tests in tests/test_app.py.
 <!-- SECTION:NOTES:END -->

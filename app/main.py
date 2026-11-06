@@ -29,6 +29,13 @@ ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 ASSETS_DIR = "assets"
 CACHE_IMMUTABLE = "public, max-age=31536000, immutable"
 CACHE_REVALIDATE = "no-cache"
+# 404s say so explicitly: without a header Cloudflare applies its browser cache TTL (4 hours)
+# to them, and a stale 404 for a just-deployed hashed asset would stick.
+CACHE_NONE = "no-store"
+
+
+def _not_found(detail: str = "Not Found") -> HTTPException:
+    return HTTPException(status_code=404, detail=detail, headers={"Cache-Control": CACHE_NONE})
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -71,7 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.api_route("/api", methods=ALL_METHODS, include_in_schema=False)
     @app.api_route("/api/{rest:path}", methods=ALL_METHODS, include_in_schema=False)
     def api_not_found(rest: str = "") -> None:
-        raise HTTPException(status_code=404, detail="Not Found")
+        raise _not_found()
 
     dist = settings.web_dist_dir.resolve()
 
@@ -79,18 +86,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def spa(path: str) -> FileResponse:
         index = dist / "index.html"
         if not index.is_file():
-            raise HTTPException(
-                status_code=404,
-                detail=f"Frontend not built: {index} is missing. Run `make build`.",
-            )
+            raise _not_found(f"Frontend not built: {index} is missing. Run `make build`.")
         if "\x00" in path:
-            raise HTTPException(status_code=404, detail="Not Found")
+            raise _not_found()
         file = _static_file(dist, path)
         if file is None:
             # A missing file (a stale hashed asset after a deploy, /favicon.ico) is a 404, not
             # the SPA index: HTML under a .js URL breaks the page and would get cached.
             if _is_file_request(path):
-                raise HTTPException(status_code=404, detail="Not Found")
+                raise _not_found()
             file = index
         immutable = file.is_relative_to(dist / ASSETS_DIR)
         return FileResponse(

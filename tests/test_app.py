@@ -110,6 +110,23 @@ def test_missing_file_with_extension_is_404(dist: Path, path: str) -> None:
     assert "spa-index" not in response.text
 
 
+@pytest.mark.parametrize(
+    "path", ["/assets/index-AbC123.js", "/favicon.ico", "/%00", "/api", "/api/nope"]
+)
+def test_not_found_is_never_cached(dist: Path, path: str) -> None:
+    # Without its own header Cloudflare gives a 404 its 4 hour browser TTL, so a browser that
+    # asks for a new hashed asset a moment before the deploy lands would keep the 404.
+    response = make_client(dist).get(path)
+    assert response.status_code == 404
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_not_built_is_never_cached(tmp_path: Path) -> None:
+    response = make_client(tmp_path / "no-dist").get("/parent")
+    assert response.status_code == 404
+    assert response.headers["cache-control"] == "no-store"
+
+
 def test_hashed_asset_is_cached_immutable(dist: Path) -> None:
     response = make_client(dist).get("/assets/app.js")
     assert response.status_code == 200
