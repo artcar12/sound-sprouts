@@ -1,6 +1,7 @@
 import { type FormEvent, type KeyboardEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { navigate } from "../router";
+import { useText } from "../text";
 
 /**
  * The parent gate (SPEC 10): a 2-second press-and-hold, then a simple adult question. Kid mode
@@ -28,6 +29,7 @@ export function HoldButton({
   ms?: number;
   className?: string;
 }) {
+  const { t } = useText();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [holding, setHolding] = useState(false);
   // The pointer holding the button, and whether it is captured to it.
@@ -91,7 +93,7 @@ export function HoldButton({
       onKeyDown={(e) => key(e, true)}
       onKeyUp={(e) => key(e, false)}
       onContextMenu={(e) => e.preventDefault()}
-      aria-description={`Press and hold for ${ms / 1000} seconds`}
+      aria-description={t("kid.gate.holdFor", { seconds: ms / 1000 })}
     >
       <span className="hold-fill" aria-hidden="true" />
       <span className="hold-label">{label}</span>
@@ -117,6 +119,7 @@ export function GateDialog({
   onPass: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useText();
   const [stage, setStage] = useState<"hold" | "question">(held ? "question" : "hold");
   const [q, setQ] = useState(newQuestion);
   const [answer, setAnswer] = useState("");
@@ -139,17 +142,17 @@ export function GateDialog({
 
   return (
     <div className="gate-backdrop">
-      <div role="dialog" aria-modal="true" aria-label="For grown-ups" className="gate">
-        <h2>For grown-ups</h2>
+      <div role="dialog" aria-modal="true" aria-label={t("kid.gate.title")} className="gate">
+        <h2>{t("kid.gate.title")}</h2>
         {stage === "hold" ? (
           <>
-            <p>Press and hold the button for 2 seconds.</p>
-            <HoldButton label="Hold here" onHeld={() => setStage("question")} className="primary" />
+            <p>{t("kid.gate.holdHint")}</p>
+            <HoldButton label={t("kid.gate.holdHere")} onHeld={() => setStage("question")} className="primary" />
           </>
         ) : (
           <form onSubmit={submit} className="stack">
             <label>
-              What is {q.a} + {q.b}?
+              {t("kid.gate.question", { a: q.a, b: q.b })}
               <input
                 ref={input}
                 inputMode="numeric"
@@ -159,14 +162,14 @@ export function GateDialog({
                 onChange={(e) => setAnswer(e.target.value)}
               />
             </label>
-            {wrong && <p className="gate-hint">That's not it. Here's another one.</p>}
+            {wrong && <p className="gate-hint">{t("kid.gate.wrong")}</p>}
             <button type="submit" className="primary">
-              Continue
+              {t("kid.gate.continue")}
             </button>
           </form>
         )}
         <button type="button" className="secondary" onClick={onCancel}>
-          Back to practice
+          {t("kid.gate.back")}
         </button>
       </div>
     </div>

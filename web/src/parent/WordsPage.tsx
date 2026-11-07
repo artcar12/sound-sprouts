@@ -3,12 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { api, mediaUrl } from "../api/client";
 import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
 import type { Level, PairSet, Recording, Word } from "../api/types";
-import { LEVEL_LABEL, phonemeName } from "../reference";
+import { phonemeName } from "../reference";
 import { navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
+import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading, PictureView } from "../ui";
 import { recordingFilename, recordingSupported, useRecorder } from "./recorder";
-import { modelWordId, SOUND_LEVELS } from "./soundModels";
+import { modelWordId, SOUND_LEVELS, type SoundLevel } from "./soundModels";
 
 const LIST_LIMIT = 40;
 
@@ -18,6 +19,7 @@ const LIST_LIMIT = 40;
  * lists, so the word drops out of them.
  */
 export function WordsPage() {
+  const { t } = useText();
   const { household } = useHousehold();
   const hh = { params: { path: { household_id: household.id } } };
   const { search } = useLocation();
@@ -35,7 +37,7 @@ export function WordsPage() {
     const byId = new Map<string, PairSet>();
     for (const g of goals.flat()) {
       if (g.status === "archived") continue;
-      for (const t of g.targets) for (const p of t.pairs_needing_picture) byId.set(p.id, p);
+      for (const tg of g.targets) for (const p of tg.pairs_needing_picture) byId.set(p.id, p);
     }
     return [...byId.values()];
   }, [household.id]);
@@ -56,16 +58,14 @@ export function WordsPage() {
 
   return (
     <div className="stack">
-      <h1>Words &amp; pictures</h1>
-      <p className="hint">
-        Words without a picture are left out of practice. Your own recording of a word is played instead of the computer voice.
-      </p>
+      <h1>{t("parent.wordsPage.title")}</h1>
+      <p className="hint">{t("parent.wordsPage.intro")}</p>
 
-      <section aria-label="Words without a picture" className="panel">
-        <h2>Words without a picture</h2>
+      <section aria-label={t("parent.wordsPage.missingHeading")} className="panel">
+        <h2>{t("parent.wordsPage.missingHeading")}</h2>
         <ErrorBanner message={missing.error} />
         {missing.loading && !missing.data && <Loading />}
-        {missing.data?.length === 0 && <p>Every word has a picture.</p>}
+        {missing.data?.length === 0 && <p>{t("parent.wordsPage.allPictured")}</p>}
         <ul className="word-rows">
           {(missing.data ?? []).map((w) => (
             <li key={w.id} className="word-row">
@@ -77,11 +77,11 @@ export function WordsPage() {
         </ul>
       </section>
 
-      <section aria-label="Pairs that need a picture" className="panel">
-        <h2>Pairs that need a picture</h2>
+      <section aria-label={t("parent.wordsPage.pairsHeading")} className="panel">
+        <h2>{t("parent.wordsPage.pairsHeading")}</h2>
         <ErrorBanner message={pairs.error} />
         {pairs.loading && !pairs.data && <Loading />}
-        {pairs.data?.length === 0 && <p>No minimal pairs in your goals are waiting for a picture.</p>}
+        {pairs.data?.length === 0 && <p>{t("parent.wordsPage.noPairs")}</p>}
         <ul className="list">
           {(pairs.data ?? []).map((p) => (
             <li key={p.id}>
@@ -91,15 +91,15 @@ export function WordsPage() {
             </li>
           ))}
         </ul>
-        {(pairs.data?.length ?? 0) > 0 && <p className="hint">Tap a pair to find its words below.</p>}
+        {(pairs.data?.length ?? 0) > 0 && <p className="hint">{t("parent.wordsPage.pairsHint")}</p>}
       </section>
 
       <SoundModels recordings={recordings.data ?? []} onRecordings={recordings.reload} />
 
-      <section aria-label="All words" className="panel">
-        <h2>All words</h2>
+      <section aria-label={t("parent.wordsPage.allHeading")} className="panel">
+        <h2>{t("parent.wordsPage.allHeading")}</h2>
         <label>
-          Find a word
+          {t("parent.wordsPage.find")}
           <input
             type="search"
             value={query}
@@ -112,9 +112,7 @@ export function WordsPage() {
         <ErrorBanner message={words.error ?? recordings.error} />
         {words.loading && !words.data && <Loading />}
         {filtered.length > LIST_LIMIT && (
-          <p className="hint">
-            Showing {LIST_LIMIT} of {filtered.length}. Search to narrow it down.
-          </p>
+          <p className="hint">{t("parent.wordsPage.showing", { limit: LIST_LIMIT, total: filtered.length })}</p>
         )}
         <div className="word-cards">
           {shown.map((w) => (
@@ -133,6 +131,7 @@ export function WordsPage() {
 }
 
 function PictureUpload({ word, onDone, label }: { word: Word; onDone: () => void; label?: string }) {
+  const { t } = useText();
   const { household } = useHousehold();
   const upload = useAction(async (file: File) => {
     await unwrap(
@@ -146,11 +145,11 @@ function PictureUpload({ word, onDone, label }: { word: Word; onDone: () => void
   return (
     <span className="upload">
       <label className="button secondary small file">
-        {upload.busy ? "Uploading…" : (label ?? "Add picture")}
+        {upload.busy ? t("parent.wordsPage.uploading") : (label ?? t("parent.wordsPage.addPicture"))}
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif"
-          aria-label={`Upload a picture for ${word.word}`}
+          aria-label={t("parent.wordsPage.uploadFor", { word: word.word })}
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
@@ -174,6 +173,7 @@ function WordCard({
   onPicture: () => void;
   onRecordings: () => void;
 }) {
+  const { t } = useText();
   const { household } = useHousehold();
   const hh = { household_id: household.id };
   // The newest recording is the model the app plays (SPEC 17).
@@ -198,10 +198,10 @@ function WordCard({
         <h3>{word.word}</h3>
       </div>
       <div className="row wrap">
-        <PictureUpload word={word} onDone={onPicture} label={word.picture ? "Change picture" : "Add picture"} />
+        <PictureUpload word={word} onDone={onPicture} label={word.picture ? t("parent.wordsPage.changePicture") : t("parent.wordsPage.addPicture")} />
         {word.picture?.kind === "upload" && (
           <button type="button" className="link" onClick={() => void removePicture.run()} disabled={removePicture.busy}>
-            Use the default picture
+            {t("parent.wordsPage.defaultPicture")}
           </button>
         )}
       </div>
@@ -210,27 +210,27 @@ function WordCard({
         <div className="stack tight">
           <audio controls preload="none" src={mediaUrl(model.recording_key)} />
           <ConfirmButton
-            label="Delete recording"
-            question="Delete your recording of this word?"
-            confirmLabel="Delete"
+            label={t("parent.wordsPage.deleteRecording")}
+            question={t("parent.wordsPage.deleteRecordingQuestion")}
+            confirmLabel={t("parent.wordsPage.delete")}
             danger
             onConfirm={() => void removeRecording.run(model.id)}
           />
         </div>
       ) : (
-        <p className="hint">Computer voice</p>
+        <p className="hint">{t("parent.wordsPage.computerVoice")}</p>
       )}
       {older.length > 0 && (
         <details>
           <summary>
-            {older.length} older recording{older.length === 1 ? "" : "s"} (not played)
+            {t("parent.wordsPage.older", { count: older.length })}
           </summary>
           <ul className="list">
             {older.map((r) => (
               <li key={r.id} className="row">
                 <audio controls preload="none" src={mediaUrl(r.recording_key)} />
                 <button type="button" className="link" onClick={() => void removeRecording.run(r.id)}>
-                  Remove
+                  {t("parent.wordsPage.remove")}
                 </button>
               </li>
             ))}
@@ -244,6 +244,7 @@ function WordCard({
 }
 
 function Recorder({ wordId, hasModel, onDone }: { wordId: string; hasModel: boolean; onDone: () => void }) {
+  const { t } = useText();
   const { household } = useHousehold();
   const rec = useRecorder();
   const upload = useAction(async (blob: Blob) => {
@@ -272,19 +273,23 @@ function Recorder({ wordId, hasModel, onDone }: { wordId: string; hasModel: bool
           if (blob) await upload.run(blob);
         }}
       >
-        {recording ? "Stop and save" : upload.busy ? "Saving…" : hasModel ? "Record again" : "Record a model"}
+        {recording
+          ? t("parent.wordsPage.stopSave")
+          : upload.busy
+            ? t("parent.wordsPage.saving")
+            : hasModel
+              ? t("parent.wordsPage.recordAgain")
+              : t("parent.wordsPage.recordModel")}
       </button>
       <ErrorBanner message={rec.error ?? upload.error} />
     </div>
   );
 }
 
-const HOW: Record<string, string> = { isolation: "on its own", syllable: "in a syllable" };
-
 /** "model:<level>:<phoneme_id>:<label>" (SPEC 6) into its parts. */
-function parseModel(wordId: string): { level: string; sound: string; label: string } | null {
+function parseModel(wordId: string): { level: SoundLevel; sound: string; label: string } | null {
   const m = /^model:(isolation|syllable):([^:]+):(.*)$/.exec(wordId);
-  return m ? { level: m[1] as string, sound: m[2] as string, label: m[3] as string } : null;
+  return m ? { level: m[1] as SoundLevel, sound: m[2] as string, label: m[3] as string } : null;
 }
 
 /**
@@ -293,6 +298,7 @@ function parseModel(wordId: string): { level: string; sound: string; label: stri
  * sound by itself. Goal review and the child's page link here with ?sound=&level= preselected.
  */
 function SoundModels({ recordings, onRecordings }: { recordings: Recording[]; onRecordings: () => void }) {
+  const { t } = useText();
   const { reference, household } = useHousehold();
   const { search } = useLocation();
   const consonants = Object.values(reference.phonemes).filter((p) => p.kind === "consonant");
@@ -320,25 +326,22 @@ function SoundModels({ recordings, onRecordings }: { recordings: Recording[]; on
   const wordId = sound ? modelWordId(level, sound, label.trim()) : "";
 
   return (
-    <section aria-label="Sounds on their own" className="panel" id="sound-models" ref={section}>
-      <h2>Sounds on their own</h2>
-      <p className="hint">
-        The isolation and syllable levels play your recording of the sound, because the computer voice can't say a sound by itself. Record
-        one here and those levels can be practised for every target with that sound.
-      </p>
-      {models.length === 0 && <p>No sound recordings yet.</p>}
+    <section aria-label={t("parent.wordsPage.modelsHeading")} className="panel" id="sound-models" ref={section}>
+      <h2>{t("parent.wordsPage.modelsHeading")}</h2>
+      <p className="hint">{t("parent.wordsPage.modelsIntro")}</p>
+      {models.length === 0 && <p>{t("parent.wordsPage.noModels")}</p>}
       <ul className="list">
         {models.map((m) => (
           <li key={m.recording.id} className="row wrap">
             <span>
-              {phonemeName(reference, m.sound)} {HOW[m.level]}
-              {m.label && <> (“{m.label}”)</>}
+              {t("parent.wordsPage.modelName", { sound: phonemeName(reference, m.sound), how: t(`term.how.${m.level}`) })}
+              {m.label && t("parent.wordsPage.modelLabel", { label: m.label })}
             </span>
             <audio controls preload="none" src={mediaUrl(m.recording.recording_key)} />
             <ConfirmButton
-              label="Delete"
-              question={`Delete your recording of ${phonemeName(reference, m.sound)} ${HOW[m.level]}? Targets at that level stop being practised until you record it again.`}
-              confirmLabel="Delete"
+              label={t("parent.wordsPage.delete")}
+              question={t("parent.wordsPage.deleteModelQuestion", { sound: phonemeName(reference, m.sound), how: t(`term.how.${m.level}`) })}
+              confirmLabel={t("parent.wordsPage.delete")}
               danger
               onConfirm={() => void remove.run(m.recording.id)}
             />
@@ -348,11 +351,11 @@ function SoundModels({ recordings, onRecordings }: { recordings: Recording[]; on
       <ErrorBanner message={remove.error} />
 
       <fieldset className="stack">
-        <legend>Record a sound</legend>
+        <legend>{t("parent.wordsPage.recordSound")}</legend>
         <label>
-          Sound
+          {t("parent.wordsPage.sound")}
           <select value={sound} onChange={(e) => setSound(e.target.value)}>
-            <option value="">Choose a sound</option>
+            <option value="">{t("parent.wordsPage.chooseSound")}</option>
             {consonants.map((p) => (
               <option key={p.id} value={p.id}>
                 /{p.ipa}/ ({p.id.replace(/_/g, " ")})
@@ -361,21 +364,21 @@ function SoundModels({ recordings, onRecordings }: { recordings: Recording[]; on
           </select>
         </label>
         <label>
-          Level
+          {t("parent.wordsPage.level")}
           <select value={level} onChange={(e) => setLevel(e.target.value as Level)}>
             {SOUND_LEVELS.map((l) => (
               <option key={l} value={l}>
-                {LEVEL_LABEL[l]}
+                {t(`term.level.${l}`)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          What you say (optional)
+          {t("parent.wordsPage.whatYouSay")}
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder={level === "isolation" ? "for example sss" : "for example see"}
+            placeholder={level === "isolation" ? t("parent.wordsPage.exampleIsolation") : t("parent.wordsPage.exampleSyllable")}
             maxLength={40}
           />
         </label>
@@ -383,10 +386,10 @@ function SoundModels({ recordings, onRecordings }: { recordings: Recording[]; on
           recordingSupported() ? (
             <Recorder wordId={wordId} hasModel={recordings.some((r) => r.word_id === wordId)} onDone={onRecordings} />
           ) : (
-            <p className="hint">This browser can't record. Try Safari on the phone or iPad.</p>
+            <p className="hint">{t("parent.wordsPage.cantRecord")}</p>
           )
         ) : (
-          <p className="hint">Choose the sound to record.</p>
+          <p className="hint">{t("parent.wordsPage.chooseToRecord")}</p>
         )}
       </fieldset>
     </section>

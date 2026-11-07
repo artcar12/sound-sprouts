@@ -4,18 +4,12 @@ import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { RedactionKind, RedactionTermIn } from "../api/types";
 import { useHousehold } from "../session";
+import { useText } from "../text";
 import { ErrorBanner, Loading } from "../ui";
-
-const KINDS: { value: RedactionKind; label: string }[] = [
-  { value: "slp", label: "SLP" },
-  { value: "clinic", label: "Clinic" },
-  { value: "school", label: "School or daycare" },
-  { value: "sibling", label: "Sibling" },
-  { value: "other", label: "Other (surname, parent)" },
-];
 
 /** The household redaction list (SPEC 16): stripped from pasted SLP text before anything is sent. */
 export function PrivacyPage() {
+  const { t } = useText();
   const { household } = useHousehold();
   const hh = { params: { path: { household_id: household.id } } };
   const terms = useLoad(() => unwrap(api.GET("/api/households/{household_id}/redaction-terms", hh)), [household.id]);
@@ -39,14 +33,10 @@ export function PrivacyPage() {
 
   return (
     <div className="stack form">
-      <h1>Redaction list</h1>
-      <p>
-        Before pasted SLP text goes to the language model, the app takes out the child's name and nicknames, dates, emails, phone
-        numbers, and every name on this list.
-      </p>
+      <h1>{t("parent.privacyPage.title")}</h1>
+      <p>{t("parent.privacyPage.intro")}</p>
       <div role="note" className="banner info">
-        The app stores only your child's first name. Add the child's surname and the parents' names here (kind "Other"), along with
-        the SLP, clinic, school and siblings, so they are removed too.
+        {t("parent.privacyPage.note")}
       </div>
       <ErrorBanner message={terms.error} />
       {terms.loading && <Loading />}
@@ -56,17 +46,17 @@ export function PrivacyPage() {
             {rows.map((r, i) => (
               <li key={i} className="term-row">
                 <label>
-                  Kind
+                  {t("parent.privacyPage.kind")}
                   <select value={r.kind} onChange={(e) => edit(i, { ...r, kind: e.target.value as RedactionKind })}>
-                    {KINDS.map((k) => (
-                      <option key={k.value} value={k.value}>
-                        {k.label}
-                      </option>
-                    ))}
+                    <option value="slp">{t("parent.privacyPage.kindSlp")}</option>
+                    <option value="clinic">{t("parent.privacyPage.kindClinic")}</option>
+                    <option value="school">{t("parent.privacyPage.kindSchool")}</option>
+                    <option value="sibling">{t("parent.privacyPage.kindSibling")}</option>
+                    <option value="other">{t("parent.privacyPage.kindOther")}</option>
                   </select>
                 </label>
                 <label>
-                  Name or word
+                  {t("parent.privacyPage.nameOrWord")}
                   <input value={r.text} maxLength={200} autoComplete="off" onChange={(e) => edit(i, { ...r, text: e.target.value })} />
                 </label>
                 <button
@@ -77,12 +67,12 @@ export function PrivacyPage() {
                     setSaved(false);
                   }}
                 >
-                  Remove
+                  {t("parent.privacyPage.remove")}
                 </button>
               </li>
             ))}
           </ul>
-          {rows.length === 0 && <p>The list is empty.</p>}
+          {rows.length === 0 && <p>{t("parent.privacyPage.empty")}</p>}
           <div className="row wrap">
             <button
               type="button"
@@ -92,14 +82,14 @@ export function PrivacyPage() {
                 setSaved(false);
               }}
             >
-              Add a name
+              {t("parent.privacyPage.add")}
             </button>
             <button type="button" className="primary" disabled={save.busy} onClick={() => void save.run()}>
-              Save the list
+              {t("parent.privacyPage.save")}
             </button>
           </div>
           <ErrorBanner message={save.error} />
-          {saved && <p className="banner ok">Saved.</p>}
+          {saved && <p className="banner ok">{t("parent.privacyPage.saved")}</p>}
         </>
       )}
     </div>

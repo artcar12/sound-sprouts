@@ -1,18 +1,14 @@
 import type { AttemptIn } from "../api/types";
+import { defaultText, type TListFn } from "../text";
 
 /**
  * Child-facing feedback (SPEC 10, Scoring): praise or neutral encouragement only. No word of
  * failure ever shows, and no sound plays for any result (kid mode plays sound only when a model
- * is tapped). `FEEDBACK_BANNED` is what the tests check every message against.
+ * is tapped). The lines live in the text dictionary (kid.feedback.*); `FEEDBACK_BANNED` is what
+ * the tests check every one of them against, in every set.
  */
 
 export type Result = NonNullable<AttemptIn["result"]>;
-
-const PRAISE = ["Great job!", "You did it!", "Super saying!", "Wonderful!", "Brilliant!"];
-const ENCOURAGE: Record<Exclude<Result, "correct">, string[]> = {
-  close: ["Nice try! Let's say it again."],
-  not_yet: ["Good try! Let's say it again."],
-};
 
 export const FEEDBACK_BANNED = [
   "wrong",
@@ -30,12 +26,18 @@ export const FEEDBACK_BANNED = [
   "error",
 ];
 
-export function feedbackFor(result: Result, n = 0): string {
-  const list = result === "correct" ? PRAISE : ENCOURAGE[result];
-  return list[n % list.length] ?? "Great job!";
+function linesFor(tList: TListFn, result: Result): readonly string[] {
+  if (result === "correct") return tList("kid.feedback.praise");
+  if (result === "close") return tList("kid.feedback.close");
+  return tList("kid.feedback.not_yet");
+}
+
+export function feedbackFor(tList: TListFn, result: Result, n = 0): string {
+  const list = linesFor(tList, result);
+  return list[n % list.length] ?? tList("kid.feedback.praise")[0] ?? "";
 }
 
 /** Every message kid mode can show a child after a score (for the tests). */
-export function allFeedback(): string[] {
-  return [...PRAISE, ...ENCOURAGE.close, ...ENCOURAGE.not_yet];
+export function allFeedback(tList: TListFn = defaultText.tList): string[] {
+  return [...linesFor(tList, "correct"), ...linesFor(tList, "close"), ...linesFor(tList, "not_yet")];
 }

@@ -1,5 +1,6 @@
 import type { ErrorChoice } from "../activities/types";
 import type { Reference, Target } from "../api/types";
+import type { TFn } from "../text";
 
 /**
  * Error types for the optional second tap (SPEC 10, Scoring): the processes relevant to this
@@ -7,7 +8,7 @@ import type { Reference, Target } from "../api/types";
  * sound target, every process with a substitution whose `from` covers the sound (its id, place
  * or manner) is.
  */
-export function errorChoices(reference: Reference, target: Target | undefined): ErrorChoice[] {
+export function errorChoices(t: TFn, reference: Reference, target: Target | undefined): ErrorChoice[] {
   const ids: string[] = [];
   if (target?.process) ids.push(target.process.id);
   const phoneme = target?.phoneme ? reference.phonemes[target.phoneme.id] : undefined;
@@ -21,8 +22,8 @@ export function errorChoices(reference: Reference, target: Target | undefined): 
   }
   return [
     ...ids.map((id) => ({ id, label: reference.processes[id]?.name ?? id })),
-    { id: "distortion", label: "Distortion" },
-    { id: "other", label: "Something else" },
+    { id: "distortion", label: t("term.errorType.distortion") },
+    { id: "other", label: t("term.errorType.other") },
   ];
 }
 

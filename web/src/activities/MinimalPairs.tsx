@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Result } from "../kid/feedback";
+import { useText } from "../text";
 import { PictureView } from "../ui";
 import {
   FEEDBACK_MS,
@@ -37,6 +38,7 @@ type Phase =
 export const MISMATCH_MS = 3000;
 
 export function MinimalPairs({ round, env, onAttempt, onItemEnd, onDone }: ActivityProps<"minimal_pairs">) {
+  const { t, tRich } = useText();
   const [index, setIndex] = useState(0);
   const [retried, setRetried] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: "ask" });
@@ -87,7 +89,7 @@ export function MinimalPairs({ round, env, onAttempt, onItemEnd, onDone }: Activ
     return (
       <section className="activity">
         <button type="button" className="primary" onClick={onDone}>
-          Next
+          {t("activity.next")}
         </button>
       </section>
     );
@@ -116,7 +118,9 @@ export function MinimalPairs({ round, env, onAttempt, onItemEnd, onDone }: Activ
     return [
       {
         id: `heard:${other.word_id}`,
-        label: `Heard “${other.word}”${processLabel ? ` (${processLabel})` : ""}`,
+        label: processLabel
+          ? t("activity.heardProcess", { word: other.word, process: processLabel })
+          : t("activity.heard", { word: other.word }),
         onPick: heardOther,
       },
       ...rest,
@@ -125,14 +129,18 @@ export function MinimalPairs({ round, env, onAttempt, onItemEnd, onDone }: Activ
 
   const mismatch = phase.kind === "mismatch";
   return (
-    <section className="activity minimal-pairs" aria-label="Minimal pairs">
+    <section className="activity minimal-pairs" aria-label={t("term.activity.minimal_pairs")}>
       <div className="stage">
         {mismatch ? (
           <div className="mismatch" role="status" aria-live="polite">
             <PictureView picture={other.picture} label={other.word} size="xl" />
-            <p className="kid-text">You said “{other.word}”!</p>
+            <p className="kid-text">{t("activity.youSaid", { word: other.word })}</p>
             <p className="kid-subtext">
-              Let's say “{intended.word}” <PictureView picture={intended.picture} label={intended.word} size="md" decorative />
+              {tRich(
+                "activity.letsSay",
+                { picture: <PictureView picture={intended.picture} label={intended.word} size="md" decorative /> },
+                { word: intended.word },
+              )}
             </p>
           </div>
         ) : (
@@ -141,7 +149,7 @@ export function MinimalPairs({ round, env, onAttempt, onItemEnd, onDone }: Activ
               const isIntended = w.word_id === intended.word_id;
               return (
                 <figure key={w.word_id} className={`pair-card ${isIntended ? "intended" : ""}`}>
-                  <PictureView picture={w.picture} label={isIntended ? `${w.word} (say this one)` : w.word} size="xl" />
+                  <PictureView picture={w.picture} label={isIntended ? t("activity.sayThisOne", { word: w.word }) : w.word} size="xl" />
                   {isIntended && (
                     <span className="intended-mark" aria-hidden="true">
                       ⭐
@@ -156,13 +164,13 @@ export function MinimalPairs({ round, env, onAttempt, onItemEnd, onDone }: Activ
         <PlayButton
           key={`${index}:${retried}`}
           model={{ text: intended.word, label: intended.word, recordingKey: intended.model_recording_key }}
-          label={`Hear “${intended.word}”`}
+          label={t("activity.hearWord", { word: intended.word })}
         />
         {phase.kind === "feedback" && <Feedback result={phase.result} n={scored} />}
       </div>
       <div className="parent-zone">
         <p className="parent-line">
-          Say: <q>{intended.word}</q> (not <q>{other.word}</q>)
+          {tRich("activity.say", { intended: <q>{intended.word}</q>, other: <q>{other.word}</q> })}
         </p>
         {phase.kind === "second" ? (
           <SecondTap

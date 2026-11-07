@@ -5,6 +5,7 @@ import { LoginPage } from "./LoginPage";
 import { parentRoutes } from "./parent/routes";
 import { Redirect, type Route, Router } from "./router";
 import { HouseholdProvider, SessionProvider, useSession } from "./session";
+import { TextProvider, useText } from "./text";
 import { Loading } from "./ui";
 
 const routes: Route[] = [
@@ -15,11 +16,12 @@ const routes: Route[] = [
 ];
 
 function NotFound() {
+  const { t } = useText();
   return (
     <main className="page narrow">
-      <h1>Page not found</h1>
+      <h1>{t("app.notFound.title")}</h1>
       <p>
-        <a href="/parent">Back to the parent area</a>
+        <a href="/parent">{t("app.backToParent")}</a>
       </p>
     </main>
   );
@@ -27,6 +29,7 @@ function NotFound() {
 
 function Shell() {
   const { auth, retry } = useSession();
+  const { t } = useText();
   switch (auth.status) {
     case "loading":
       return <Loading />;
@@ -37,7 +40,7 @@ function Shell() {
             {auth.message}
           </p>
           <button type="button" onClick={retry}>
-            Try again
+            {t("common.tryAgain")}
           </button>
         </main>
       );
@@ -55,8 +58,10 @@ function Shell() {
 
 export function App() {
   return (
-    <SessionProvider>
-      <Shell />
-    </SessionProvider>
+    <TextProvider>
+      <SessionProvider>
+        <Shell />
+      </SessionProvider>
+    </TextProvider>
   );
 }

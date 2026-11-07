@@ -3,30 +3,25 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { Goal, GoalTarget, Level, ProposalTarget, Word } from "../api/types";
-import { LEVEL_LABEL, supportedLevels } from "../reference";
+import { supportedLevels } from "../reference";
 import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
+import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, FlagView, Loading, PictureView, RefLabel, ReviewBadge } from "../ui";
 import { NormLine, targetReview, targetTitle } from "./describe";
 import { levelOptionLabel, NeedWarning } from "./soundModels";
 import { useWords } from "./words";
 
-const STATUS_TITLE: Record<Goal["status"], string> = {
-  draft: "Goal draft",
-  approved: "Approved goal",
-  archived: "Archived goal",
-};
-
 /** Strip a reviewed target back to what PUT /goals/{id}/targets takes (no derived fields). */
-function toProposal(t: GoalTarget): ProposalTarget {
+function toProposal(tg: GoalTarget): ProposalTarget {
   return {
-    kind: t.kind,
-    level: t.level,
-    words: t.words,
-    ...(t.process_id != null ? { process_id: t.process_id } : {}),
-    ...(t.phoneme_id != null ? { phoneme_id: t.phoneme_id } : {}),
-    ...(t.position != null ? { position: t.position } : {}),
-    ...(t.in_cluster != null ? { in_cluster: t.in_cluster } : {}),
+    kind: tg.kind,
+    level: tg.level,
+    words: tg.words,
+    ...(tg.process_id != null ? { process_id: tg.process_id } : {}),
+    ...(tg.phoneme_id != null ? { phoneme_id: tg.phoneme_id } : {}),
+    ...(tg.position != null ? { position: tg.position } : {}),
+    ...(tg.in_cluster != null ? { in_cluster: tg.in_cluster } : {}),
   };
 }
 
@@ -44,6 +39,7 @@ export function GoalReview({ goalId }: { goalId: number }) {
 
 function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Word> | undefined; onChange: (g: Goal) => void }) {
   const { reference } = useHousehold();
+  const { t, tRich } = useText();
   // Every load (first render, save, approve) gets fresh keys, so cards remount with the server's words.
   const loads = useRef(0);
   const entries = (g: Goal): Entry[] => {
@@ -87,37 +83,44 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
     <div className="stack">
       <p>
         <Link to={`/parent/children/${goal.child_id}`} className="tap-link">
-          ← Back to the child
+          {t("parent.goalReview.backToChild")}
         </Link>
       </p>
       <div className="page-head">
-        <h1>{STATUS_TITLE[goal.status]}</h1>
+        <h1>
+          {goal.status === "draft"
+            ? t("parent.goalReview.title.draft")
+            : goal.status === "approved"
+              ? t("parent.goalReview.title.approved")
+              : t("parent.goalReview.title.archived")}
+        </h1>
         <span className={`status ${goal.status}`}>{goal.status}</span>
       </div>
       <p data-testid="goal-approach">
-        Approach: <RefLabel entry={goal.approach} />
+        {tRich("parent.goalReview.approach", { ref: <RefLabel entry={goal.approach} /> })}
       </p>
       {goal.status === "draft" && (
-        <p className="hint">Nothing is practised until you approve. Check every target against what your SLP asked for.</p>
+        <p className="hint">{t("parent.goalReview.draftHint")}</p>
       )}
 
       {goal.input_text && (
         <details>
-          <summary>Text that was sent</summary>
+          <summary>{t("parent.goalReview.textSent")}</summary>
           <p className="quote">{goal.input_text}</p>
         </details>
       )}
 
       {goal.suggested_approach && (
-        <section aria-label="Suggested approach" className="panel">
-          <h2>Suggested approach</h2>
+        <section aria-label={t("parent.goalReview.suggested.title")} className="panel">
+          <h2>{t("parent.goalReview.suggested.title")}</h2>
           <p>
-            The text suggests <RefLabel entry={goal.suggested_approach} />. This is information only and is not applied.
+            {tRich("parent.goalReview.suggested.body", { ref: <RefLabel entry={goal.suggested_approach} /> })}
             {goal.suggested_approach.id !== goal.approach.id && (
               <>
                 {" "}
-                To switch, use the approach section on the <Link to={`/parent/children/${goal.child_id}`}>child's page</Link>, which
-                previews what happens to current targets.
+                {tRich("parent.goalReview.suggested.switch", {
+                  link: <Link to={`/parent/children/${goal.child_id}`}>{t("parent.goalReview.suggested.childPage")}</Link>,
+                })}
               </>
             )}
           </p>
@@ -125,8 +128,8 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
       )}
 
       {goal.notes.length > 0 && (
-        <section aria-label="What the app changed" className="panel">
-          <h2>What the app changed</h2>
+        <section aria-label={t("parent.goalReview.changed")} className="panel">
+          <h2>{t("parent.goalReview.changed")}</h2>
           <ul>
             {goal.notes.map((n, i) => (
               <li key={i}>{n}</li>
@@ -136,9 +139,9 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
       )}
 
       {goal.unmapped.length > 0 && (
-        <section aria-label="Not mapped" className="panel">
-          <h2>Not mapped</h2>
-          <p className="hint">Parts of the text the app couldn't turn into a target. Nothing here is practised; talk them over with your SLP.</p>
+        <section aria-label={t("parent.goalReview.unmapped.title")} className="panel">
+          <h2>{t("parent.goalReview.unmapped.title")}</h2>
+          <p className="hint">{t("parent.goalReview.unmapped.hint")}</p>
           <ul>
             {goal.unmapped.map((u, i) => (
               <li key={i}>
@@ -150,8 +153,13 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
         </section>
       )}
 
-      <h2>Targets</h2>
-      {draft.length === 0 && <p>No targets. {editable ? "Regenerate, or pick from the lists." : ""}</p>}
+      <h2>{t("parent.goalReview.targets")}</h2>
+      {draft.length === 0 && (
+        <p>
+          {t("parent.goalReview.noTargets")}
+          {editable ? t("parent.goalReview.noTargetsEditable") : ""}
+        </p>
+      )}
       {draft.map(({ key, target }) => (
         <TargetCard
           key={key}
@@ -166,8 +174,11 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
 
       {goal.unpicturable_words.length > 0 && (
         <p className="hint">
-          {goal.unpicturable_words.length} word{goal.unpicturable_words.length === 1 ? " has" : "s have"} no picture yet and can't be
-          used. <Link to="/parent/words">Add pictures</Link>
+          {tRich(
+            "parent.goalReview.unpicturable",
+            { link: <Link to="/parent/words">{t("parent.goalReview.addPictures")}</Link> },
+            { count: goal.unpicturable_words.length },
+          )}
         </p>
       )}
 
@@ -175,30 +186,30 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
       {editable && (
         <div className="row wrap sticky-actions">
           <button type="button" className="secondary" disabled={!dirty || save.busy} onClick={() => void save.run()}>
-            Save changes
+            {t("parent.goalReview.save")}
           </button>
           <button type="button" className="primary" disabled={dirty || approve.busy || draft.length === 0} onClick={() => void approve.run()}>
-            Approve
+            {t("parent.goalReview.approve")}
           </button>
           <ConfirmButton
-            label="Regenerate"
-            question="Make a new draft? This draft is archived once the new one is saved; your edits here are not carried over."
-            confirmLabel="Continue"
+            label={t("parent.goalReview.regenerate.label")}
+            question={t("parent.goalReview.regenerate.question")}
+            confirmLabel={t("parent.goalReview.regenerate.confirm")}
             onConfirm={() => navigate(regeneratePath)}
           />
           <ConfirmButton
-            label="Archive draft"
-            question="Archive this draft? It won't be practised and can't be approved later."
-            confirmLabel="Archive"
+            label={t("parent.goalReview.archive.label")}
+            question={t("parent.goalReview.archive.question")}
+            confirmLabel={t("parent.goalReview.archive.confirm")}
             danger
             onConfirm={() => void archive.run()}
           />
         </div>
       )}
-      {editable && dirty && <p className="hint">Save your changes before approving.</p>}
+      {editable && dirty && <p className="hint">{t("parent.goalReview.saveFirst")}</p>}
       {goal.status === "approved" && (
         <p className="banner info">
-          Approved. {goal.target_ids.length} target{goal.target_ids.length === 1 ? " is" : "s are"} now in practice.
+          {t("parent.goalReview.approvedNote", { count: goal.target_ids.length })}
         </p>
       )}
     </div>
@@ -217,12 +228,16 @@ function TargetCard({
   words: Map<string, Word> | undefined;
   levels: Level[];
   editable: boolean;
-  onChange: (t: GoalTarget) => void;
+  onChange: (tg: GoalTarget) => void;
   onRemove: () => void;
 }) {
   const { reference } = useHousehold();
-  const title = targetTitle(reference, target);
-  const subject = target.kind === "pattern" ? (target.process?.name ?? "this pattern") : title.split(" ")[0] ?? "this sound";
+  const { t } = useText();
+  const title = targetTitle(t, reference, target);
+  const subject =
+    target.kind === "pattern"
+      ? (target.process?.name ?? t("parent.goalReview.thisPattern"))
+      : (title.split(" ")[0] ?? t("parent.goalReview.thisSound"));
   const targetWords = target.words.filter((w) => w.role === "target");
   // Levels that need the parent's recording first (SPEC 9.2); the server lists every such level.
   const needs = new Map(target.recording_needs.map((n) => [n.level, n]));
@@ -258,7 +273,7 @@ function TargetCard({
         </h3>
         {editable && (
           <button type="button" className="link" onClick={onRemove}>
-            Remove this target
+            {t("parent.goalReview.removeTarget")}
           </button>
         )}
       </div>
@@ -268,21 +283,21 @@ function TargetCard({
       ))}
       {editable ? (
         <label>
-          Level
+          {t("parent.goalReview.level")}
           <select value={target.level} onChange={(e) => onChange({ ...target, level: e.target.value as Level })}>
             {levels.map((l) => (
               <option key={l} value={l}>
-                {levelOptionLabel(l, needs.has(l))}
+                {levelOptionLabel(t, l, needs.has(l))}
               </option>
             ))}
           </select>
         </label>
       ) : (
-        <p>Level: {LEVEL_LABEL[target.level]}</p>
+        <p>{t("parent.goalReview.levelLine", { level: t(`term.level.${target.level}`) })}</p>
       )}
       {need && <NeedWarning reference={reference} need={need} />}
 
-      <h4>Words to practise</h4>
+      <h4>{t("parent.goalReview.words")}</h4>
       <ul className="word-grid">
         {(editable ? allWords.filter((w) => w.role === "target") : targetWords).map((w) => (
           <li key={w.word_id}>
@@ -304,7 +319,7 @@ function TargetCard({
 
       {target.pair_sets.length > 0 && (
         <>
-          <h4>Minimal pairs</h4>
+          <h4>{t("parent.goalReview.pairs")}</h4>
           <ul className="list">
             {target.pair_sets.map((p) => (
               <li key={p.id}>
@@ -324,7 +339,7 @@ function TargetCard({
 
       {target.pairs_needing_picture.length > 0 && (
         <section className="needs-picture">
-          <h4>Pairs not used yet: each needs a picture</h4>
+          <h4>{t("parent.goalReview.pairsNeedPicture")}</h4>
           <ul className="list">
             {target.pairs_needing_picture.map((p) => (
               <li key={p.id}>
@@ -332,7 +347,7 @@ function TargetCard({
               </li>
             ))}
           </ul>
-          <Link to="/parent/words">Add pictures</Link>
+          <Link to="/parent/words">{t("parent.goalReview.addPictures")}</Link>
         </section>
       )}
     </article>

@@ -1,5 +1,6 @@
 import { useAction } from "../api/hooks";
 import { useHousehold } from "../session";
+import { useText } from "../text";
 import { ErrorBanner } from "../ui";
 
 /**
@@ -10,13 +11,14 @@ import { ErrorBanner } from "../ui";
 export function SettingsPage() {
   const { display, updateDisplay } = useHousehold();
   const save = useAction(updateDisplay);
+  const { t } = useText();
 
   return (
     <div className="stack form">
-      <h1>Settings</h1>
+      <h1>{t("parent.settings.title")}</h1>
       <section aria-labelledby="settings-display" className="stack">
-        <h2 id="settings-display">Display</h2>
-        <p className="hint">These apply to everyone in this household, on every device.</p>
+        <h2 id="settings-display">{t("parent.settings.display")}</h2>
+        <p className="hint">{t("parent.settings.displayHint")}</p>
         <label className="check">
           <input
             type="checkbox"
@@ -25,12 +27,9 @@ export function SettingsPage() {
             onChange={(e) => void save.run({ show_review_badges: e.target.checked })}
           />
           <span>
-            Show SLP review labels
+            {t("parent.settings.badges")}
             <br />
-            <span className="hint">
-              Marks sound norms, processes and approach defaults your SLP hasn't checked yet as “Unreviewed”, and ones they
-              changed as “SLP changed”.
-            </span>
+            <span className="hint">{t("parent.settings.badgesHint")}</span>
           </span>
         </label>
         <ErrorBanner message={save.error} onDismiss={save.clearError} />

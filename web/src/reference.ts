@@ -7,25 +7,21 @@ import type {
   Reference,
   TargetKind,
 } from "./api/types";
+import type { TFn } from "./text";
 
 /** Display helpers over the reference data (GET /api/reference). */
 
 export const LEVELS: readonly Level[] = ["isolation", "syllable", "word", "phrase", "sentence"];
 export const POSITIONS: readonly Position[] = ["initial", "medial", "final"];
 
-export const KIND_LABEL: Record<TargetKind, string> = {
-  pattern: "A pattern (phonological process)",
-  sound: "A sound, anywhere in the word",
-  sound_position: "A sound at one position",
-};
-
-export const LEVEL_LABEL: Record<Level, string> = {
-  isolation: "Isolation (the sound alone)",
-  syllable: "Syllable",
-  word: "Word",
-  phrase: "Phrase",
-  sentence: "Sentence",
-};
+export const TARGET_KINDS: readonly TargetKind[] = ["pattern", "sound", "sound_position"];
+/**
+ * Activity ids with a display name (`term.activity.*`). Wider than the round union: the planner
+ * may name an activity of the approach that has no round builder yet (listening).
+ */
+export const ACTIVITY_NAMES = ["say_it", "minimal_pairs", "listening"] as const;
+export type ActivityName = (typeof ACTIVITY_NAMES)[number];
+export const isActivityName = (id: string): id is ActivityName => (ACTIVITY_NAMES as readonly string[]).includes(id);
 
 /** Levels some activity in the approach can run (SPEC 9): the only levels a target may sit at. */
 export function supportedLevels(reference: Reference, approachId: string): Level[] {
@@ -39,12 +35,12 @@ export function supportedLevels(reference: Reference, approachId: string): Level
 }
 
 /** "4 years 2 months" from months. */
-export function formatAge(months: number): string {
+export function formatAge(t: TFn, months: number): string {
   const y = Math.floor(months / 12);
   const m = months % 12;
-  const years = y === 1 ? "1 year" : `${y} years`;
+  const years = t("common.age.years", { count: y });
   if (m === 0) return years;
-  return `${years} ${m === 1 ? "1 month" : `${m} months`}`;
+  return t("common.age.yearsMonths", { years, months: t("common.age.months", { count: m }) });
 }
 
 /** Age in whole months on `today` (the server computes the real one; this is for previews). */
@@ -62,13 +58,15 @@ export function bandFor(bands: AgeDefaultBand[], months: number): AgeDefaultBand
   return bands.find((b) => b.max_age_months === null || months <= b.max_age_months);
 }
 
-export function bandLabel(bands: AgeDefaultBand[], band: AgeDefaultBand): string {
+export function bandLabel(t: TFn, bands: AgeDefaultBand[], band: AgeDefaultBand): string {
   const i = bands.indexOf(band);
   const prev = i > 0 ? bands[i - 1] : undefined;
   const from = prev?.max_age_months != null ? prev.max_age_months + 1 : null;
-  if (band.max_age_months === null) return from === null ? "all ages" : `${formatAge(from)} and up`;
-  if (from === null) return `under ${formatAge(band.max_age_months + 1)}`;
-  return `${formatAge(from)} to ${formatAge(band.max_age_months)}`;
+  if (band.max_age_months === null) {
+    return from === null ? t("common.band.allAges") : t("common.band.andUp", { age: formatAge(t, from) });
+  }
+  if (from === null) return t("common.band.under", { age: formatAge(t, band.max_age_months + 1) });
+  return t("common.band.range", { from: formatAge(t, from), to: formatAge(t, band.max_age_months) });
 }
 
 /** Which band these settings equal, if any (to name the band an automatic move came from). */

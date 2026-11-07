@@ -1,0 +1,202 @@
+import type { Entry } from "./index";
+import { childFormText } from "./parent/childForm";
+import { childPageText } from "./parent/childPage";
+import { goalFromListsText } from "./parent/goalFromLists";
+import { goalFromTextText } from "./parent/goalFromText";
+import { goalReviewText } from "./parent/goalReview";
+import { privacyPageText } from "./parent/privacyPage";
+import { wordsPageText } from "./parent/wordsPage";
+
+/**
+ * Wording that does not change with the terms setting (SPEC 3.1): buttons, headings, hints,
+ * errors the app itself writes, and all of kid mode. The bigger parent screens keep their
+ * entries in text/parent/*.ts, spread in here; no key may appear in two parts (text.test.ts).
+ */
+
+const app = {
+  "common.appName": "Sound Sprouts",
+  "common.loading": "Loading",
+  "common.ellipsis": "{what}…",
+  "common.tryAgain": "Try again",
+  "common.yes": "Yes",
+  "common.cancel": "Cancel",
+  "common.dismiss": "Dismiss",
+  "common.listOr": "{rest} or {last}",
+  "common.listSep": ", ",
+
+  "common.age.years": { one: "{count} year", other: "{count} years" },
+  "common.age.months": { one: "{count} month", other: "{count} months" },
+  "common.age.yearsMonths": "{years} {months}",
+  "common.band.allAges": "all ages",
+  "common.band.andUp": "{age} and up",
+  "common.band.under": "under {age}",
+  "common.band.range": "{from} to {to}",
+
+  "error.signInAgain": "Please sign in again.",
+  "error.serverProblem": "The server had a problem ({status}). Try again.",
+  "error.requestFailed": "Request failed ({status}{statusText}).",
+  "error.somethingWrong": "Something went wrong.",
+  "error.unreachable": "Can't reach the server. Check the connection and try again.",
+  "error.unreachableShort": "Can't reach the server.",
+  "error.serverAnswered": "The server answered {status}.",
+  "error.invalid": "invalid",
+  "error.badLogin": "That email and password don't match.",
+  "error.loadReference": "Couldn't load the reference data: {message}",
+  "error.loadDisplay": "Couldn't load the household settings: {message}",
+
+  "app.notFound.title": "Page not found",
+  "app.backToParent": "Back to the parent area",
+  "app.noHousehold.title": "No household",
+  "app.noHousehold.body": "This login doesn't belong to a household yet. Ask the owner to add you.",
+
+  "login.expired": "You were signed out. Sign in again to carry on.",
+  "login.email": "Email",
+  "login.password": "Password",
+  "login.signIn": "Sign in",
+
+  "review.unreviewed": "Unreviewed",
+  "review.changed": "SLP changed",
+  "review.unreviewedTitle": "Seed reference data your SLP hasn't reviewed yet. Treat it as a starting point.",
+  "review.changedTitle": "Changed after SLP review",
+  "review.changedTitleNote": "Changed after SLP review: {note}",
+  "review.suffix": " (unreviewed)",
+
+  "picture.missing": "{label}: no picture",
+} satisfies Record<string, Entry>;
+
+const parent = {
+  "parent.nav.label": "Parent",
+  "parent.nav.children": "Children",
+  "parent.nav.words": "Words & pictures",
+  "parent.nav.privacy": "Privacy",
+  "parent.nav.settings": "Settings",
+  "parent.nav.household": "Household",
+  "parent.nav.signOut": "Sign out",
+
+  "parent.settings.title": "Settings",
+  "parent.settings.display": "Display",
+  "parent.settings.displayHint": "These apply to everyone in this household, on every device.",
+  "parent.settings.badges": "Show SLP review labels",
+  "parent.settings.badgesHint":
+    "Marks sound norms, processes and approach defaults your SLP hasn't checked yet as “Unreviewed”, and ones they changed as “SLP changed”.",
+
+  "parent.children.title": "Children",
+  "parent.children.add": "Add a child",
+  "parent.children.none": "No children yet. Add one to set up goals and practice.",
+  "parent.children.approach": "Approach: {approach}",
+  "parent.children.settingsLook": "Settings need a look",
+
+  "parent.settingsList.length": "Session length",
+  "parent.settingsList.lengthValue": "{min} to {max} minutes",
+  "parent.settingsList.tries": "Tries per session",
+  "parent.settingsList.triesValue": "{min} to {max}",
+  "parent.settingsList.reward": "Reward",
+  "parent.settingsList.rewardValue": "every {n} tries",
+  "parent.settingsList.showText": "Show words as text",
+  "parent.settingsList.look": "Look",
+  "parent.showText.optional": "optional",
+  "parent.showText.yes": "yes",
+  "parent.showText.no": "no",
+
+  "parent.soundModel.levelNeedsRecording": "{level}, needs your recording first",
+  "parent.soundModel.theSound": "the sound",
+  "parent.soundModel.warning":
+    "{level} needs your own recording of {sounds} said {how}: the computer voice can't say a sound by itself. You can make the draft now and record before approving, or choose the word level.",
+  "parent.soundModel.record": "Record {sounds} {how}",
+
+  "parent.recorder.unsupported": "This browser can't record audio.",
+  "parent.recorder.refused": "Microphone access was refused. Allow it in the browser settings to record.",
+} satisfies Record<string, Entry>;
+
+/** Kid mode, its parent gate and the activities. Child-facing feedback is checked against FEEDBACK_BANNED. */
+const kid = {
+  "kid.feedback.praise": ["Great job!", "You did it!", "Super saying!", "Wonderful!", "Brilliant!"],
+  "kid.feedback.close": ["Nice try! Let's say it again."],
+  "kid.feedback.not_yet": ["Good try! Let's say it again."],
+
+  "kid.gettingReady": "Getting ready…",
+  "kid.childNotFound": "Child not found.",
+  "kid.progress": "{count} of {goal} tries",
+  "kid.lastOne": "Last one!",
+  "kid.grownUps": "Grown-ups",
+  "kid.hello": "Hi {name}!",
+  "kid.letsPlay": "Let's play!",
+  "kid.empty.title": "Nothing to practise yet!",
+  "kid.empty.body": "A grown-up needs to set up practice words first. Press and hold “Grown-ups” to go back.",
+  "kid.empty.why": "Why (for grown-ups)",
+  "kid.empty.reason": "{activity}: {reason}",
+  "kid.done.label": "All done",
+  "kid.done.text": "All done! Amazing work!",
+  "kid.done.stickers": "Stickers",
+  "kid.done.finish": "Finish",
+  "kid.reward.label": "Sticker! Tap to keep going",
+  "kid.reward.text": "Sticker!",
+  "kid.menu.title": "Parent menu",
+  "kid.menu.summary": "{attempts} tries: {correct} correct, {close} close, {notYet} not yet.",
+  "kid.menu.saving": "Saving the session…",
+  "kid.menu.pending": {
+    one: "{count} try is waiting to be saved. They'll be sent when the connection is back.",
+    other: "{count} tries are waiting to be saved. They'll be sent when the connection is back.",
+  },
+  "kid.menu.dropped": "{count} tries couldn't be saved.",
+  "kid.menu.endNow": "End the session now",
+  "kid.menu.savingShort": "Saving…",
+  "kid.menu.keepPractising": "Keep practising",
+  "kid.menu.close": "Close",
+
+  "kid.gate.title": "For grown-ups",
+  "kid.gate.holdHint": "Press and hold the button for 2 seconds.",
+  "kid.gate.holdHere": "Hold here",
+  "kid.gate.holdFor": "Press and hold for {seconds} seconds",
+  "kid.gate.question": "What is {a} + {b}?",
+  "kid.gate.wrong": "That's not it. Here's another one.",
+  "kid.gate.continue": "Continue",
+  "kid.gate.back": "Back to practice",
+
+  "activity.noSpeech":
+    "Speech isn't available on this device. Say it for your child, or record the word in the parent area.",
+  "activity.hearIt": "Hear it",
+  "activity.hearWord": "Hear “{word}”",
+  "activity.score.label": "Score (for grown-ups)",
+  "activity.score.correct": "Correct",
+  "activity.score.close": "Close",
+  "activity.score.not_yet": "Not yet",
+  "activity.secondTap.title": "What did you hear? (optional)",
+  "activity.secondTap.skip": "Skip",
+  "activity.next": "Next",
+  "activity.sound": "Sound: {label}",
+  "activity.model": "Model: {text}",
+  "activity.heard": "Heard “{word}”",
+  "activity.heardProcess": "Heard “{word}” ({process})",
+  "activity.youSaid": "You said “{word}”!",
+  "activity.letsSay": "Let's say “{word}” {picture}",
+  "activity.sayThisOne": "{word} (say this one)",
+  "activity.say": "Say: {intended} (not {other})",
+} satisfies Record<string, Entry>;
+
+/** The parts, for the test that no key is defined twice. */
+export const commonParts: Record<string, Record<string, Entry>> = {
+  app,
+  parent,
+  kid,
+  childPageText,
+  childFormText,
+  goalReviewText,
+  goalFromListsText,
+  goalFromTextText,
+  wordsPageText,
+  privacyPageText,
+};
+
+export const common = {
+  ...app,
+  ...parent,
+  ...kid,
+  ...childPageText,
+  ...childFormText,
+  ...goalReviewText,
+  ...goalFromListsText,
+  ...goalFromTextText,
+  ...wordsPageText,
+  ...privacyPageText,
+};

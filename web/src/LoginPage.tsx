@@ -2,10 +2,12 @@ import { type FormEvent, useState } from "react";
 
 import { useAction } from "./api/hooks";
 import { useSession } from "./session";
+import { useText } from "./text";
 import { ErrorBanner } from "./ui";
 
 export function LoginPage({ expired }: { expired: boolean }) {
   const { login } = useSession();
+  const { t } = useText();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const action = useAction(() => login(email.trim(), password));
@@ -17,15 +19,15 @@ export function LoginPage({ expired }: { expired: boolean }) {
 
   return (
     <main className="page narrow login">
-      <h1>Sound Sprouts</h1>
-      {expired && <p className="banner info">You were signed out. Sign in again to carry on.</p>}
+      <h1>{t("common.appName")}</h1>
+      {expired && <p className="banner info">{t("login.expired")}</p>}
       <form onSubmit={submit} className="stack">
         <label>
-          Email
+          {t("login.email")}
           <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label>
-          Password
+          {t("login.password")}
           <input
             type="password"
             autoComplete="current-password"
@@ -36,7 +38,7 @@ export function LoginPage({ expired }: { expired: boolean }) {
         </label>
         <ErrorBanner message={action.error} />
         <button type="submit" className="primary" disabled={action.busy}>
-          Sign in
+          {t("login.signIn")}
         </button>
       </form>
     </main>

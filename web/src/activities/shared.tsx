@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { feedbackFor, type Result } from "../kid/feedback";
 import { type Model, playModel, speechAvailable } from "../kid/audio";
+import { useText } from "../text";
 import type { ErrorChoice } from "./types";
 
 /** Pieces every activity uses: the play control, the parent's score bar, child feedback. */
@@ -9,32 +10,32 @@ import type { ErrorChoice } from "./types";
 export const SECOND_TAP_MS = 6000;
 export const FEEDBACK_MS = 1400;
 
-const NO_SPEECH = "Speech isn't available on this device. Say it for your child, or record the word in the parent area.";
-
 /**
  * One play-model control per item (SPEC 17). Plays only on tap: the recording when there is
  * one, else browser TTS; says so visibly when neither can play.
  */
-export function PlayButton({ model, label = "Hear it" }: { model: Model; label?: string }) {
+export function PlayButton({ model, label }: { model: Model; label?: string }) {
+  const { t } = useText();
+  const noSpeech = t("activity.noSpeech");
   const canPlay = Boolean(model.recordingKey) || speechAvailable();
-  const [problem, setProblem] = useState<string | null>(canPlay ? null : NO_SPEECH);
+  const [problem, setProblem] = useState<string | null>(canPlay ? null : noSpeech);
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
-    setProblem(canPlay ? null : NO_SPEECH);
+    setProblem(canPlay ? null : noSpeech);
     return () => {
       live.current = false;
     };
-  }, [model.text, model.recordingKey, canPlay]);
+  }, [model.text, model.recordingKey, canPlay, noSpeech]);
   return (
     <div className="play">
       <button
         type="button"
         className="play-button"
-        aria-label={label}
+        aria-label={label ?? t("activity.hearIt")}
         onClick={() => {
           void playModel(model).then((r) => {
-            if (live.current && r === "unavailable") setProblem(NO_SPEECH);
+            if (live.current && r === "unavailable") setProblem(noSpeech);
           });
         }}
       >
@@ -49,16 +50,17 @@ export function PlayButton({ model, label = "Hear it" }: { model: Model; label?:
   );
 }
 
-const SCORES: { result: Result; label: string; icon: string }[] = [
-  { result: "correct", label: "Correct", icon: "✓" },
-  { result: "close", label: "Close", icon: "≈" },
-  { result: "not_yet", label: "Not yet", icon: "↻" },
+const SCORES: { result: Result; icon: string }[] = [
+  { result: "correct", icon: "✓" },
+  { result: "close", icon: "≈" },
+  { result: "not_yet", icon: "↻" },
 ];
 
 /** Parent scoring: three big buttons along the bottom edge, in thumb reach (SPEC 10). */
 export function ScoreBar({ onScore, disabled = false }: { onScore: (r: Result) => void; disabled?: boolean }) {
+  const { t } = useText();
   return (
-    <div className="scorebar" role="group" aria-label="Score (for grown-ups)">
+    <div className="scorebar" role="group" aria-label={t("activity.score.label")}>
       {SCORES.map((s) => (
         <button
           key={s.result}
@@ -70,7 +72,7 @@ export function ScoreBar({ onScore, disabled = false }: { onScore: (r: Result) =
           <span aria-hidden="true" className="score-icon">
             {s.icon}
           </span>
-          {s.label}
+          {t(`activity.score.${s.result}`)}
         </button>
       ))}
     </div>
@@ -94,15 +96,16 @@ export function SecondTap({
   onSkip: () => void;
   ms?: number;
 }) {
+  const { t } = useText();
   const skip = useRef(onSkip);
   skip.current = onSkip;
   useEffect(() => {
-    const t = setTimeout(() => skip.current(), ms);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => skip.current(), ms);
+    return () => clearTimeout(timer);
   }, [ms]);
   return (
-    <div className="second-tap" role="group" aria-label="What did you hear? (optional)">
-      <p className="second-tap-title">What did you hear? (optional)</p>
+    <div className="second-tap" role="group" aria-label={t("activity.secondTap.title")}>
+      <p className="second-tap-title">{t("activity.secondTap.title")}</p>
       <div className="second-tap-options">
         {options.map((o) => (
           <button key={o.id} type="button" onClick={() => onPick(o)}>
@@ -110,7 +113,7 @@ export function SecondTap({
           </button>
         ))}
         <button type="button" className="skip" onClick={onSkip}>
-          Skip
+          {t("activity.secondTap.skip")}
         </button>
       </div>
       <span className="second-tap-timer" style={{ ["--ms" as string]: `${ms}ms` }} aria-hidden="true" />
@@ -120,12 +123,13 @@ export function SecondTap({
 
 /** Child-facing feedback: praise or neutral encouragement only (SPEC 10). No sound. */
 export function Feedback({ result, n }: { result: Result; n: number }) {
+  const { tList } = useText();
   return (
     <div className={`feedback feedback-${result === "correct" ? "praise" : "encourage"}`} role="status" aria-live="polite">
       <span className="feedback-icon" aria-hidden="true">
         {result === "correct" ? "🎉" : "🙂"}
       </span>
-      <span className="feedback-text">{feedbackFor(result, n)}</span>
+      <span className="feedback-text">{feedbackFor(tList, result, n)}</span>
     </div>
   );
 }
@@ -136,7 +140,7 @@ export function useAfter(active: boolean, ms: number, fn: () => void): void {
   ref.current = fn;
   useEffect(() => {
     if (!active) return;
-    const t = setTimeout(() => ref.current(), ms);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => ref.current(), ms);
+    return () => clearTimeout(timer);
   }, [active, ms]);
 }

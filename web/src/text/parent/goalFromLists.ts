@@ -1,0 +1,31 @@
+import type { Entry } from "../index";
+
+/** Wording of parent/GoalFromLists.tsx (SPEC 3.1). Keys: parent.goalFromLists.* */
+export const goalFromListsText = {
+  "parent.goalFromLists.title": "Pick goals for {name}",
+  "parent.goalFromLists.replaces": "This replaces the current draft; that draft is archived once the new one is saved.",
+  "parent.goalFromLists.approach": "Approach: {ref}. It practises {kinds}.",
+  "parent.goalFromLists.addTarget": "Add a target",
+  "parent.goalFromLists.whatToPractise": "What to practise",
+  "parent.goalFromLists.kindNotInApproach": "{kind} (not in this approach)",
+  "parent.goalFromLists.pattern": "Pattern",
+  "parent.goalFromLists.choosePattern": "Choose a pattern",
+  "parent.goalFromLists.sound": "Sound",
+  "parent.goalFromLists.chooseSound": "Choose a sound",
+  "parent.goalFromLists.position": "Position",
+  "parent.goalFromLists.clusters": "Clusters",
+  "parent.goalFromLists.clusterEither": "Either (sun and stop)",
+  "parent.goalFromLists.clusterNot": "Not in clusters (sun)",
+  "parent.goalFromLists.clusterOnly": "Only in clusters (stop)",
+  "parent.goalFromLists.startingLevel": "Starting level",
+  "parent.goalFromLists.needsRecordingHint": "This level needs your own recording of the sound. Choose the sound to see which.",
+  "parent.goalFromLists.add": "Add to the goal",
+  "parent.goalFromLists.targetsInGoal": "Targets in this goal",
+  "parent.goalFromLists.inGoal": "In this goal",
+  "parent.goalFromLists.nothingAdded": "Nothing added yet.",
+  "parent.goalFromLists.needsRecordingFirst": " · needs your recording first",
+  "parent.goalFromLists.remove": "Remove",
+  "parent.goalFromLists.makeDraft": "Make a draft",
+  "parent.goalFromLists.cancel": "Cancel",
+  "parent.goalFromLists.footer": "Word lists come from the word bank. You review the draft before anything is practised.",
+} satisfies Record<string, Entry>;

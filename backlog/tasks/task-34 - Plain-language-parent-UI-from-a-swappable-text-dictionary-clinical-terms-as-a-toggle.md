@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-06 19:03'
-updated_date: '2026-11-07 01:16'
+updated_date: '2026-11-07 01:33'
 labels:
   - frontend
   - ux
@@ -23,7 +23,7 @@ From the TASK-8 phone walkthrough (2026-11-06). The parent side reads like a too
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A written plan (dictionary format and location, how YAML-sourced names get plain and clinical forms, where the toggle lives, wording review approach) is agreed with the user before implementation
+- [x] #1 A written plan (dictionary format and location, how YAML-sourced names get plain and clinical forms, where the toggle lives, wording review approach) is agreed with the user before implementation
 - [ ] #2 Every user-facing string in parent mode comes from the dictionary; none are left inline in components
 - [ ] #3 Reference-data names and descriptions shown to parents (processes, approaches, levels, target kinds, phonemes) have a plain-language form and a clinical form
 - [ ] #4 Plain language is the default; a toggle switches to clinical terms immediately, without a reload, and the choice persists
@@ -75,3 +75,9 @@ Split (each child is one builder session plus review):
 - 34c Plain-language wording pass: the reviewed rewrite of the plain set and YAML plain fields, plus the error-type heard labels. Parent AC #5.
 Cut notes: SPEC AC #7 stays in 34a as agreed, so 34a documents the toggle as designed and 34b corrects SPEC for what it actually ships. 34b must write a first plain draft of reference names because AC #3 cannot be met with placeholders; 34c's review covers those too. 34c needs a small code change (plain_heard field and its use in errorChoices), not only wording.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-06: the owner approved the plan as written (AC #1).
+<!-- SECTION:NOTES:END -->

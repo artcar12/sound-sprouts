@@ -6,6 +6,7 @@ import type { Child, ChildPatch, ChildSettings } from "../api/types";
 import { ageInMonths, bandFor, bandLabel, currentBand, matchBand, sameSettings } from "../reference";
 import { navigate } from "../router";
 import { useHousehold } from "../session";
+import { type TFn, useText } from "../text";
 import { ErrorBanner, Loading, ReviewBadge, splitList, useReviewSuffix } from "../ui";
 
 /** The number fields, held as text while editing so a parent can clear one and retype it. */
@@ -22,17 +23,17 @@ const numText = (s: ChildSettings): NumText => ({
 });
 
 /** Whole numbers of 1 or more, with shortest <= longest and fewest <= most. */
-export function parseNumbers(text: NumText): { values: Record<NumKey, number> | null; errors: NumErrors } {
+export function parseNumbers(t: TFn, text: NumText): { values: Record<NumKey, number> | null; errors: NumErrors } {
   const errors: NumErrors = {};
   const values = {} as Record<NumKey, number>;
   for (const key of Object.keys(text) as NumKey[]) {
-    const t = text[key].trim();
-    if (!/^\d+$/.test(t) || Number(t) < 1) errors[key] = "Enter a whole number, 1 or more.";
-    else values[key] = Number(t);
+    const raw = text[key].trim();
+    if (!/^\d+$/.test(raw) || Number(raw) < 1) errors[key] = t("parent.childForm.errorWholeNumber");
+    else values[key] = Number(raw);
   }
   if (!errors.minutesLo && !errors.minutesHi && values.minutesLo > values.minutesHi)
-    errors.minutesHi = "Must be at least the shortest session.";
-  if (!errors.triesLo && !errors.triesHi && values.triesLo > values.triesHi) errors.triesHi = "Must be at least the fewest tries.";
+    errors.minutesHi = t("parent.childForm.errorShortest");
+  if (!errors.triesLo && !errors.triesHi && values.triesLo > values.triesHi) errors.triesHi = t("parent.childForm.errorFewest");
   return { values: Object.keys(errors).length ? null : values, errors };
 }
 
@@ -55,6 +56,7 @@ export function ChildForm({ childId }: { childId?: number }) {
 function ChildFormBody({ initial }: { initial: Child | null }) {
   const { household, reference } = useHousehold();
   const reviewSuffix = useReviewSuffix();
+  const { t } = useText();
   const [child, setChild] = useState<Child | null>(initial);
   const [name, setName] = useState(initial?.name ?? "");
   const [dob, setDob] = useState(initial?.dob ?? "");
@@ -74,7 +76,7 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
     }
   }, [child]);
 
-  const parsed = nums ? parseNumbers(nums) : null;
+  const parsed = nums ? parseNumbers(t, nums) : null;
   // What would be saved: the selects plus the number fields once they parse.
   const effective = settings && parsed?.values ? withNumbers(settings, parsed.values) : settings;
   const settingsDirty = !!child && !!effective && (!parsed?.values || !sameSettings(effective, child.settings));
@@ -132,30 +134,30 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
 
   return (
     <form onSubmit={submit} className="stack form">
-      <h1>{child ? `Edit ${child.name}` : "Add a child"}</h1>
+      <h1>{child ? t("parent.childForm.editTitle", { name: child.name }) : t("parent.childForm.addTitle")}</h1>
       <label>
-        Name
+        {t("parent.childForm.name")}
         <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
       </label>
-      <p className="hint">First name only. The app stores nothing else that identifies your child.</p>
+      <p className="hint">{t("parent.childForm.nameHint")}</p>
       <label>
-        Date of birth
+        {t("parent.childForm.dob")}
         <input type="date" required value={dob} onChange={(e) => setDob(e.target.value)} />
       </label>
       <label>
-        Other names they go by
-        <input value={nicknames} onChange={(e) => setNicknames(e.target.value)} placeholder="Separate with commas" autoComplete="off" />
+        {t("parent.childForm.nicknames")}
+        <input value={nicknames} onChange={(e) => setNicknames(e.target.value)} placeholder={t("parent.childForm.nicknamesPlaceholder")} autoComplete="off" />
       </label>
-      <p className="hint">These are removed from pasted SLP text along with the name.</p>
+      <p className="hint">{t("parent.childForm.nicknamesHint")}</p>
       <label>
-        Interests
-        <input value={interests} onChange={(e) => setInterests(e.target.value)} placeholder="dinosaurs, trains" autoComplete="off" />
+        {t("parent.childForm.interests")}
+        <input value={interests} onChange={(e) => setInterests(e.target.value)} placeholder={t("parent.childForm.interestsPlaceholder")} autoComplete="off" />
       </label>
 
       {!child && (
         <>
           <label>
-            Approach
+            {t("parent.childForm.approach")}
             <select value={approachId} onChange={(e) => setApproachId(e.target.value)}>
               {approachIds.map((id) => {
                 const a = reference.approaches[id];
@@ -175,8 +177,8 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
           )}
           <p className="hint">
             {previewBand
-              ? `Settings start from the age defaults for ${bandLabel(reference.age_defaults, previewBand)}. You can change them after adding the child.`
-              : "Settings start from the age defaults for the child's age."}
+              ? t("parent.childForm.startFromBand", { band: bandLabel(t, reference.age_defaults, previewBand) })
+              : t("parent.childForm.startFromAge")}
           </p>
         </>
       )}
@@ -197,20 +199,20 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
       )}
       {showErrors && parsed && !parsed.values && (
         <p role="alert" className="banner error">
-          Fix the practice settings marked below before saving.
+          {t("parent.childForm.fixSettings")}
         </p>
       )}
       <ErrorBanner message={reset.error} />
       <ErrorBanner message={save.error} />
       <div className="row">
         <button type="submit" className="primary" disabled={save.busy}>
-          {child ? "Save" : "Add child"}
+          {child ? t("parent.childForm.save") : t("parent.childForm.addChild")}
         </button>
         <button type="button" className="secondary" onClick={() => navigate(child ? `/parent/children/${child.id}` : "/parent")}>
-          Cancel
+          {t("parent.childForm.cancel")}
         </button>
       </div>
-      {child && <p className="hint">To change the approach, use the child's page: it shows what happens to current targets first.</p>}
+      {child && <p className="hint">{t("parent.childForm.approachHint")}</p>}
     </form>
   );
 }
@@ -239,12 +241,15 @@ function SettingsEditor({
   resetting: boolean;
 }) {
   const { reference } = useHousehold();
+  const { t } = useText();
   const band = currentBand(reference, child);
   const source = dirty
-    ? "Custom once you save (you changed a setting)."
+    ? t("parent.childForm.sourceDirty")
     : child.settings_source === "custom"
-      ? "Custom: edited for this child. When a new age band starts you're offered its defaults; nothing changes by itself."
-      : `Age defaults for ${band ? bandLabel(reference.age_defaults, band) : "this age"}. They follow the child's age band.`;
+      ? t("parent.childForm.sourceCustom")
+      : t("parent.childForm.sourceDefaults", {
+          band: band ? bandLabel(t, reference.age_defaults, band) : t("parent.childForm.thisAge"),
+        });
   const matching = matchBand(reference.age_defaults, effective);
   const field = (key: NumKey, label: string) => {
     const error = errors[key];
@@ -275,43 +280,43 @@ function SettingsEditor({
 
   return (
     <fieldset className="stack">
-      <legend>Practice settings</legend>
+      <legend>{t("parent.childForm.settingsLegend")}</legend>
       <p data-testid="settings-source" className={`source ${dirty || child.settings_source === "custom" ? "custom" : "default"}`}>
-        Source: {source}
+        {t("parent.childForm.sourceLine", { source })}
       </p>
       <div className="grid2">
-        {field("minutesLo", "Shortest session (minutes)")}
-        {field("minutesHi", "Longest session (minutes)")}
-        {field("triesLo", "Fewest tries per session")}
-        {field("triesHi", "Most tries per session")}
-        {field("reward", "Reward every (tries)")}
+        {field("minutesLo", t("parent.childForm.minutesLo"))}
+        {field("minutesHi", t("parent.childForm.minutesHi"))}
+        {field("triesLo", t("parent.childForm.triesLo"))}
+        {field("triesHi", t("parent.childForm.triesHi"))}
+        {field("reward", t("parent.childForm.reward"))}
         <label>
-          Show words as text
+          {t("parent.childForm.showText")}
           <select
             value={String(settings.show_text)}
             onChange={(e) =>
               onChange({ ...settings, show_text: e.target.value === "optional" ? "optional" : e.target.value === "true" })
             }
           >
-            <option value="false">No</option>
-            <option value="true">Yes</option>
-            <option value="optional">Optional</option>
+            <option value="false">{t("parent.childForm.no")}</option>
+            <option value="true">{t("parent.childForm.yes")}</option>
+            <option value="optional">{t("parent.childForm.optional")}</option>
           </select>
         </label>
         <label>
-          Look
+          {t("parent.childForm.look")}
           <select value={settings.visual_complexity} onChange={(e) => onChange({ ...settings, visual_complexity: e.target.value === "simple" ? "simple" : "game" })}>
-            <option value="simple">Simple</option>
-            <option value="game">Game</option>
+            <option value="simple">{t("parent.childForm.simple")}</option>
+            <option value="game">{t("parent.childForm.game")}</option>
           </select>
         </label>
       </div>
       {child.settings_source === "custom" && !dirty && (
         <button type="button" className="secondary" onClick={onReset} disabled={resetting}>
-          Use age defaults again
+          {t("parent.childForm.useDefaultsAgain")}
         </button>
       )}
-      {dirty && matching && <p className="hint">These match the defaults for {bandLabel(reference.age_defaults, matching)}, but saving still marks them custom.</p>}
+      {dirty && matching && <p className="hint">{t("parent.childForm.matchDefaults", { band: bandLabel(t, reference.age_defaults, matching) })}</p>}
     </fieldset>
   );
 }

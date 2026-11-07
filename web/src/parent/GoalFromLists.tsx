@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { GoalPick, Level, Position, TargetKind } from "../api/types";
-import { formatAge, KIND_LABEL, LEVEL_LABEL, POSITIONS, supportedLevels } from "../reference";
+import { formatAge, POSITIONS, supportedLevels } from "../reference";
 import { navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
+import { useText } from "../text";
 import { ErrorBanner, Loading, RefLabel, useReviewSuffix } from "../ui";
-import { NormLine, POSITION_LABEL, TargetName } from "./describe";
+import { NormLine, TargetName } from "./describe";
 import { isSoundLevel, levelOptionLabel, pickNeed, RecordingWarning } from "./soundModels";
 
 const KINDS: TargetKind[] = ["sound", "sound_position", "pattern"];
@@ -15,6 +16,7 @@ const KINDS: TargetKind[] = ["sound", "sound_position", "pattern"];
 /** Goal source 1 (SPEC 8): pick processes, sounds or sound + position; no LLM. */
 export function GoalFromLists({ childId }: { childId: number }) {
   const { reference, household } = useHousehold();
+  const { t, tRich } = useText();
   const reviewSuffix = useReviewSuffix();
   const { search } = useLocation();
   const replaces = Number(search.get("replaces")) || null;
@@ -46,13 +48,13 @@ export function GoalFromLists({ childId }: { childId: number }) {
   useEffect(() => {
     if (!old.data) return;
     setPicks(
-      old.data.targets.map((t) => ({
-        kind: t.kind,
-        level: t.level,
-        ...(t.process_id ? { process_id: t.process_id } : {}),
-        ...(t.phoneme_id ? { phoneme_id: t.phoneme_id } : {}),
-        ...(t.position ? { position: t.position } : {}),
-        ...(t.in_cluster != null ? { in_cluster: t.in_cluster } : {}),
+      old.data.targets.map((tg) => ({
+        kind: tg.kind,
+        level: tg.level,
+        ...(tg.process_id ? { process_id: tg.process_id } : {}),
+        ...(tg.phoneme_id ? { phoneme_id: tg.phoneme_id } : {}),
+        ...(tg.position ? { position: tg.position } : {}),
+        ...(tg.in_cluster != null ? { in_cluster: tg.in_cluster } : {}),
       })),
     );
   }, [old.data]);
@@ -96,22 +98,26 @@ export function GoalFromLists({ childId }: { childId: number }) {
 
   return (
     <div className="stack form">
-      <h1>Pick goals for {child.data.name}</h1>
-      {replaces && <p className="banner info">This replaces the current draft; that draft is archived once the new one is saved.</p>}
+      <h1>{t("parent.goalFromLists.title", { name: child.data.name })}</h1>
+      {replaces && <p className="banner info">{t("parent.goalFromLists.replaces")}</p>}
       <p>
-        Approach: <RefLabel entry={child.data.approach} />. It practises{" "}
-        {allowed.map((k) => KIND_LABEL[k].toLowerCase()).join("; ")}.
+        {tRich(
+          "parent.goalFromLists.approach",
+          { ref: <RefLabel entry={child.data.approach} /> },
+          { kinds: allowed.map((k) => t(`term.kind.${k}`).toLowerCase()).join("; ") },
+        )}
       </p>
 
       <fieldset className="stack">
-        <legend>Add a target</legend>
+        <legend>{t("parent.goalFromLists.addTarget")}</legend>
         <label>
-          What to practise
+          {t("parent.goalFromLists.whatToPractise")}
           <select value={effectiveKind} onChange={(e) => setKind(e.target.value as TargetKind)}>
             {KINDS.map((k) => (
               <option key={k} value={k} disabled={!allowed.includes(k)}>
-                {KIND_LABEL[k]}
-                {allowed.includes(k) ? "" : " (not in this approach)"}
+                {allowed.includes(k)
+                  ? t(`term.kind.${k}`)
+                  : t("parent.goalFromLists.kindNotInApproach", { kind: t(`term.kind.${k}`) })}
               </option>
             ))}
           </select>
@@ -119,13 +125,13 @@ export function GoalFromLists({ childId }: { childId: number }) {
 
         {effectiveKind === "pattern" ? (
           <label>
-            Pattern
+            {t("parent.goalFromLists.pattern")}
             <select value={processId} onChange={(e) => setProcessId(e.target.value)}>
-              <option value="">Choose a pattern</option>
+              <option value="">{t("parent.goalFromLists.choosePattern")}</option>
               {processes.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
-                  {p.elimination_age_months !== null ? `, usually gone by ${formatAge(p.elimination_age_months)}` : ""}
+                  {p.elimination_age_months !== null ? t("term.norm.goneByInline", { age: formatAge(t, p.elimination_age_months) }) : ""}
                   {reviewSuffix(p.review.status)}
                 </option>
               ))}
@@ -133,9 +139,9 @@ export function GoalFromLists({ childId }: { childId: number }) {
           </label>
         ) : (
           <label>
-            Sound
+            {t("parent.goalFromLists.sound")}
             <select value={phonemeId} onChange={(e) => setPhonemeId(e.target.value)}>
-              <option value="">Choose a sound</option>
+              <option value="">{t("parent.goalFromLists.chooseSound")}</option>
               {consonants.map((p) => (
                 <option key={p.id} value={p.id}>
                   /{p.ipa}/ ({p.id.replace(/_/g, " ")})
@@ -157,11 +163,11 @@ export function GoalFromLists({ childId }: { childId: number }) {
 
         {effectiveKind === "sound_position" && (
           <label>
-            Position
+            {t("parent.goalFromLists.position")}
             <select value={position} onChange={(e) => setPosition(e.target.value as Position)}>
               {POSITIONS.map((p) => (
                 <option key={p} value={p}>
-                  {POSITION_LABEL[p]}
+                  {t(`term.position.${p}`)}
                 </option>
               ))}
             </select>
@@ -169,27 +175,27 @@ export function GoalFromLists({ childId }: { childId: number }) {
         )}
         {effectiveKind !== "pattern" && (
           <label>
-            Clusters
+            {t("parent.goalFromLists.clusters")}
             <select value={cluster} onChange={(e) => setCluster(e.target.value as "" | "true" | "false")}>
-              <option value="">Either (sun and stop)</option>
-              <option value="false">Not in clusters (sun)</option>
-              <option value="true">Only in clusters (stop)</option>
+              <option value="">{t("parent.goalFromLists.clusterEither")}</option>
+              <option value="false">{t("parent.goalFromLists.clusterNot")}</option>
+              <option value="true">{t("parent.goalFromLists.clusterOnly")}</option>
             </select>
           </label>
         )}
         <label>
-          Starting level
+          {t("parent.goalFromLists.startingLevel")}
           <select value={effectiveLevel} onChange={(e) => setLevel(e.target.value as Level)}>
             {levels.map((l) => (
               <option key={l} value={l}>
-                {chosen ? levelOptionLabel(l, pickNeed(reference, subject, l, recordings.data) !== null) : LEVEL_LABEL[l]}
+                {chosen ? levelOptionLabel(t, l, pickNeed(reference, subject, l, recordings.data) !== null) : t(`term.level.${l}`)}
               </option>
             ))}
           </select>
         </label>
         {need && <RecordingWarning reference={reference} need={need} />}
         {!chosen && effectiveLevel && isSoundLevel(effectiveLevel) && (
-          <p className="hint">This level needs your own recording of the sound. Choose the sound to see which.</p>
+          <p className="hint">{t("parent.goalFromLists.needsRecordingHint")}</p>
         )}
         <button
           type="button"
@@ -199,22 +205,22 @@ export function GoalFromLists({ childId }: { childId: number }) {
             if (current) setPicks((p) => [...p, current]);
           }}
         >
-          Add to the goal
+          {t("parent.goalFromLists.add")}
         </button>
       </fieldset>
 
-      <section aria-label="Targets in this goal" className="panel">
-        <h2>In this goal</h2>
-        {picks.length === 0 && <p>Nothing added yet.</p>}
+      <section aria-label={t("parent.goalFromLists.targetsInGoal")} className="panel">
+        <h2>{t("parent.goalFromLists.inGoal")}</h2>
+        {picks.length === 0 && <p>{t("parent.goalFromLists.nothingAdded")}</p>}
         <ul className="list">
           {picks.map((p, i) => (
             <li key={i} className="row between">
               <span>
                 <TargetName reference={reference} target={p} /> · {p.level}
-                {pickNeed(reference, p, p.level, recordings.data) && <span className="hint"> · needs your recording first</span>}
+                {pickNeed(reference, p, p.level, recordings.data) && <span className="hint">{t("parent.goalFromLists.needsRecordingFirst")}</span>}
               </span>
               <button type="button" className="link" onClick={() => setPicks((all) => all.filter((_, j) => j !== i))}>
-                Remove
+                {t("parent.goalFromLists.remove")}
               </button>
             </li>
           ))}
@@ -223,13 +229,13 @@ export function GoalFromLists({ childId }: { childId: number }) {
       <ErrorBanner message={create.error} />
       <div className="row">
         <button type="button" className="primary" disabled={picks.length === 0 || create.busy} onClick={() => void create.run()}>
-          Make a draft
+          {t("parent.goalFromLists.makeDraft")}
         </button>
         <button type="button" className="secondary" onClick={() => navigate(`/parent/children/${childId}`)}>
-          Cancel
+          {t("parent.goalFromLists.cancel")}
         </button>
       </div>
-      <p className="hint">Word lists come from the word bank. You review the draft before anything is practised.</p>
+      <p className="hint">{t("parent.goalFromLists.footer")}</p>
     </div>
   );
 }

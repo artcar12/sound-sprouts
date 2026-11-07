@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Result } from "../kid/feedback";
+import { useText } from "../text";
 import { PictureView } from "../ui";
 import { FEEDBACK_MS, Feedback, PlayButton, ScoreBar, SECOND_TAP_MS, SecondTap, useAfter } from "./shared";
 import type { ActivityProps } from "./types";
@@ -15,6 +16,7 @@ import type { ActivityProps } from "./types";
 type Phase = { kind: "ask" } | { kind: "second"; result: Result } | { kind: "feedback"; result: Result };
 
 export function SayIt({ round, env, onAttempt, onItemEnd, onDone }: ActivityProps<"say_it">) {
+  const { t, tRich } = useText();
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>({ kind: "ask" });
   const [scored, setScored] = useState(0);
@@ -48,7 +50,7 @@ export function SayIt({ round, env, onAttempt, onItemEnd, onDone }: ActivityProp
     return (
       <section className="activity">
         <button type="button" className="primary" onClick={onDone}>
-          Next
+          {t("activity.next")}
         </button>
       </section>
     );
@@ -56,10 +58,10 @@ export function SayIt({ round, env, onAttempt, onItemEnd, onDone }: ActivityProp
 
   const showText = env.showText === true || env.showText === "optional";
   return (
-    <section className="activity say-it" aria-label="Say it">
+    <section className="activity say-it" aria-label={t("term.activity.say_it")}>
       <div className="stage">
         {soundLevel || !item.picture ? (
-          <span className="sound-bubble" aria-label={`Sound: ${item.label}`} role="img">
+          <span className="sound-bubble" aria-label={t("activity.sound", { label: item.label })} role="img">
             {item.label}
           </span>
         ) : (
@@ -71,9 +73,7 @@ export function SayIt({ round, env, onAttempt, onItemEnd, onDone }: ActivityProp
       </div>
       <div className="parent-zone">
         {!showText && (
-          <p className="parent-line">
-            Model: <q>{item.text}</q>
-          </p>
+          <p className="parent-line">{tRich("activity.model", { text: <q>{item.text}</q> })}</p>
         )}
         {phase.kind === "second" ? (
           <SecondTap

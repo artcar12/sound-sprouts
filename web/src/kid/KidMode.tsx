@@ -5,7 +5,9 @@ import type { ActivityComponent, ActivityEnv, ActivityRegistry, AttemptEvent } f
 import { api } from "../api/client";
 import { errorMessage, unwrap, useLoad } from "../api/hooks";
 import type { ActivityId, Child, Round, RoundOf, Target } from "../api/types";
+import { isActivityName } from "../reference";
 import { useReference } from "../session";
+import { type TFn, useText } from "../text";
 import { primeAudio, stopAudio } from "./audio";
 import type { AttemptQueue, QueueStatus } from "./attemptQueue";
 import { finishSession, queueFor } from "./outbox";
@@ -35,10 +37,8 @@ type Screen =
   | { kind: "play" }
   | { kind: "done" };
 
-const ACTIVITY_NAME: Record<string, string> = { say_it: "Say it", minimal_pairs: "Minimal pairs", listening: "Listening" };
-
 /** The plan's skip reasons for the parent, in plain words (no activity ids, TASK-30). */
-function emptyReasons(error: unknown): string[] {
+function emptyReasons(t: TFn, error: unknown): string[] {
   const detail = (error as { detail?: unknown } | undefined)?.detail;
   const skipped = (detail as { skipped?: unknown } | undefined)?.skipped;
   if (!Array.isArray(skipped)) return [];
@@ -46,7 +46,9 @@ function emptyReasons(error: unknown): string[] {
     .map((s: { reason?: unknown; activity_id?: unknown }) => {
       if (typeof s.reason !== "string") return "";
       const id = typeof s.activity_id === "string" && s.activity_id !== "*" ? s.activity_id : null;
-      return id ? `${ACTIVITY_NAME[id] ?? id.replace(/_/g, " ")}: ${s.reason}` : s.reason;
+      if (!id) return s.reason;
+      const activity = isActivityName(id) ? t(`term.activity.${id}`) : id.replace(/_/g, " ");
+      return t("kid.empty.reason", { activity, reason: s.reason });
     })
     .filter(Boolean);
   return [...new Set(reasons)];
@@ -72,6 +74,7 @@ function RoundView<K extends ActivityId>({
 
 export function KidMode({ childId }: { childId: number }) {
   const reference = useReference();
+  const { t } = useText();
   const child = useLoad(
     () => unwrap(api.GET("/api/children/{child_id}", { params: { path: { child_id: childId } } })),
     [childId],
@@ -123,13 +126,13 @@ export function KidMode({ childId }: { childId: number }) {
   const env: ActivityEnv | null = useMemo(() => {
     const round = session?.rounds[roundIndex];
     if (!round) return null;
-    const target = targets.data?.find((t) => String(t.id) === round.target_id);
+    const target = targets.data?.find((tg) => String(tg.id) === round.target_id);
     return {
       showText: child.data?.settings.show_text ?? false,
-      errorChoices: errorChoices(reference, target),
+      errorChoices: errorChoices(t, reference, target),
       processNames: processNames(reference),
     };
-  }, [session, roundIndex, targets.data, child.data, reference]);
+  }, [session, roundIndex, targets.data, child.data, reference, t]);
 
   const finish = useCallback(async (q: AttemptQueue | null) => {
     if (!q) return;
@@ -157,14 +160,14 @@ export function KidMode({ childId }: { childId: number }) {
   // Time limit: the item in progress is finished, then the session ends.
   useEffect(() => {
     if (!session || screen.kind !== "play") return;
-    const t = setTimeout(() => setTimeUp(true), session.timeLimitMinutes * 60_000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setTimeUp(true), session.timeLimitMinutes * 60_000);
+    return () => clearTimeout(timer);
   }, [session, screen.kind]);
 
   useEffect(() => {
     if (!reward) return;
-    const t = setTimeout(() => setReward(null), REWARD_MS);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setReward(null), REWARD_MS);
+    return () => clearTimeout(timer);
   }, [reward]);
 
   const start = async () => {
@@ -175,12 +178,12 @@ export function KidMode({ childId }: { childId: number }) {
     try {
       result = await api.POST("/api/children/{child_id}/sessions", { params: { path: { child_id: childId } } });
     } catch {
-      setScreen({ kind: "error", message: "Can't reach the server. Check the connection and try again." });
+      setScreen({ kind: "error", message: t("error.unreachable") });
       return;
     }
     const { data, error, response } = result;
     if (response.status === 409) {
-      setScreen({ kind: "empty", reasons: emptyReasons(error) });
+      setScreen({ kind: "empty", reasons: emptyReasons(t, error) });
       return;
     }
     if (!data) {
@@ -253,12 +256,12 @@ export function KidMode({ childId }: { childId: number }) {
     setScreen({ kind: "start" });
   };
 
-  if (child.loading) return <main className="kid kid-center"><p className="loading">Getting ready…</p></main>;
+  if (child.loading) return <main className="kid kid-center"><p className="loading">{t("kid.gettingReady")}</p></main>;
   if (!child.data) {
     return (
       <main className="kid kid-center">
-        <p role="alert" className="banner error">{child.error ?? "Child not found."}</p>
-        <button type="button" onClick={() => leaveTo("/parent")}>Back to the parent area</button>
+        <p role="alert" className="banner error">{child.error ?? t("kid.childNotFound")}</p>
+        <button type="button" onClick={() => leaveTo("/parent")}>{t("app.backToParent")}</button>
       </main>
     );
   }
@@ -270,36 +273,36 @@ export function KidMode({ childId }: { childId: number }) {
     <main className={`kid theme-${theme.id}`} style={style}>
       <header className="kid-top">
         {screen.kind === "play" && session && (
-          <div className="progress" aria-label={`${count} of ${session.attemptGoal} tries`}>
+          <div className="progress" aria-label={t("kid.progress", { count, goal: session.attemptGoal })}>
             <span className="progress-bar" style={{ width: `${Math.min(100, (100 * count) / session.attemptGoal)}%` }} />
           </div>
         )}
-        {timeUp && screen.kind === "play" && <p className="last-one">Last one!</p>}
-        <HoldButton label="Grown-ups" className="corner" onHeld={() => setGate({ held: true })} />
+        {timeUp && screen.kind === "play" && <p className="last-one">{t("kid.lastOne")}</p>}
+        <HoldButton label={t("kid.grownUps")} className="corner" onHeld={() => setGate({ held: true })} />
       </header>
 
       {screen.kind === "start" && (
         <section className="kid-center start-screen">
-          <h1 className="kid-hello">Hi {c.name}!</h1>
+          <h1 className="kid-hello">{t("kid.hello", { name: c.name })}</h1>
           <button type="button" className="big-start" onClick={() => void start()}>
-            <span aria-hidden="true">{theme.stickers[0]}</span> Let's play!
+            <span aria-hidden="true">{theme.stickers[0]}</span> {t("kid.letsPlay")}
           </button>
         </section>
       )}
-      {screen.kind === "starting" && <section className="kid-center"><p className="loading">Getting ready…</p></section>}
+      {screen.kind === "starting" && <section className="kid-center"><p className="loading">{t("kid.gettingReady")}</p></section>}
       {screen.kind === "error" && (
         <section className="kid-center">
           <p role="alert" className="banner error">{screen.message}</p>
-          <button type="button" className="big-start" onClick={() => void start()}>Try again</button>
+          <button type="button" className="big-start" onClick={() => void start()}>{t("common.tryAgain")}</button>
         </section>
       )}
       {screen.kind === "empty" && (
         <section className="kid-center empty-screen">
-          <p className="kid-text">Nothing to practise yet!</p>
-          <p>A grown-up needs to set up practice words first. Press and hold “Grown-ups” to go back.</p>
+          <p className="kid-text">{t("kid.empty.title")}</p>
+          <p>{t("kid.empty.body")}</p>
           {screen.reasons.length > 0 && (
             <details className="parent-details">
-              <summary>Why (for grown-ups)</summary>
+              <summary>{t("kid.empty.why")}</summary>
               <ul>{screen.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
             </details>
           )}
@@ -309,22 +312,22 @@ export function KidMode({ childId }: { childId: number }) {
         <RoundView key={roundIndex} round={round} env={env} onAttempt={onAttempt(round)} onItemEnd={onItemEnd} onDone={onRoundDone} />
       )}
       {screen.kind === "done" && (
-        <section className="kid-center end-screen" aria-label="All done">
+        <section className="kid-center end-screen" aria-label={t("kid.done.label")}>
           <p className="end-trophy" aria-hidden="true">🏆</p>
-          <p className="kid-text">All done! Amazing work!</p>
-          <p className="sticker-row" aria-label="Stickers">
+          <p className="kid-text">{t("kid.done.text")}</p>
+          <p className="sticker-row" aria-label={t("kid.done.stickers")}>
             {[...stickers, stickerFor(theme, stickers.length)].map((s, i) => (
               <span key={i} className="sticker" style={{ animationDelay: `${i * 120}ms` }}>{s}</span>
             ))}
           </p>
-          <button type="button" className="big-start" onClick={backToStart}>Finish</button>
+          <button type="button" className="big-start" onClick={backToStart}>{t("kid.done.finish")}</button>
         </section>
       )}
 
       {reward && (
-        <button type="button" className="reward" aria-label="Sticker! Tap to keep going" onClick={() => setReward(null)}>
+        <button type="button" className="reward" aria-label={t("kid.reward.label")} onClick={() => setReward(null)}>
           <span className="reward-sticker" aria-hidden="true">{reward}</span>
-          <span className="reward-text">Sticker!</span>
+          <span className="reward-text">{t("kid.reward.text")}</span>
         </button>
       )}
 
@@ -340,36 +343,38 @@ export function KidMode({ childId }: { childId: number }) {
       )}
       {menu && (
         <div className="gate-backdrop">
-          <div role="dialog" aria-modal="true" aria-label="Parent menu" className="gate">
-            <h2>Parent menu</h2>
+          <div role="dialog" aria-modal="true" aria-label={t("kid.menu.title")} className="gate">
+            <h2>{t("kid.menu.title")}</h2>
             {screen.kind === "done" && (
               summary ? (
                 <p>
-                  {summary.attempts} tries: {summary.correct} correct, {summary.close} close, {summary.notYet} not yet.
+                  {t("kid.menu.summary", {
+                    attempts: summary.attempts,
+                    correct: summary.correct,
+                    close: summary.close,
+                    notYet: summary.notYet,
+                  })}
                 </p>
               ) : (
-                <p>Saving the session…</p>
+                <p>{t("kid.menu.saving")}</p>
               )
             )}
             {queueStatus.pending > 0 && (
-              <p className="banner warn">
-                {queueStatus.pending} {queueStatus.pending === 1 ? "try is" : "tries are"} waiting to be saved. They'll
-                be sent when the connection is back.
-              </p>
+              <p className="banner warn">{t("kid.menu.pending", { count: queueStatus.pending })}</p>
             )}
             {queueStatus.dropped > 0 && (
-              <p className="banner error">{queueStatus.dropped} tries couldn't be saved.</p>
+              <p className="banner error">{t("kid.menu.dropped", { count: queueStatus.dropped })}</p>
             )}
             {screen.kind === "play" && (
               <button type="button" className="secondary" onClick={() => { setMenu(false); endSession(); }}>
-                End the session now
+                {t("kid.menu.endNow")}
               </button>
             )}
             <button type="button" className="secondary" disabled={leaving} onClick={() => void leave()}>
-              {leaving ? "Saving…" : "Back to the parent area"}
+              {leaving ? t("kid.menu.savingShort") : t("app.backToParent")}
             </button>
             <button type="button" className="primary" onClick={() => setMenu(false)}>
-              {screen.kind === "play" ? "Keep practising" : "Close"}
+              {screen.kind === "play" ? t("kid.menu.keepPractising") : t("kid.menu.close")}
             </button>
           </div>
         </div>

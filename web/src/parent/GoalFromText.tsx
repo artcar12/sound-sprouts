@@ -5,6 +5,7 @@ import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { RedactionPreview } from "../api/types";
 import { formatAge } from "../reference";
 import { Link, navigate, useLocation } from "../router";
+import { useText } from "../text";
 import { ErrorBanner, Loading } from "../ui";
 
 /**
@@ -12,6 +13,7 @@ import { ErrorBanner, Loading } from "../ui";
  * to the LLM, then the proposal with the parent-checked text, which the server redacts again.
  */
 export function GoalFromText({ childId }: { childId: number }) {
+  const { t, tRich } = useText();
   const { search } = useLocation();
   const replaces = Number(search.get("replaces")) || null;
   const path = { params: { path: { child_id: childId } } };
@@ -37,7 +39,7 @@ export function GoalFromText({ childId }: { childId: number }) {
     const p = await unwrap(api.POST("/api/children/{child_id}/goals/redact", { ...path, body: { text: original } }));
     setPreview(p);
     setEdited(p.text);
-    setLlmOff(p.llm_configured ? null : "Making drafts from pasted text isn't set up on this server.");
+    setLlmOff(p.llm_configured ? null : t("parent.goalFromText.llmOff"));
   });
 
   const send = useAction(async () => {
@@ -55,23 +57,21 @@ export function GoalFromText({ childId }: { childId: number }) {
 
   return (
     <div className="stack form">
-      <h1>Paste SLP goals for {child.data.name}</h1>
+      <h1>{t("parent.goalFromText.title", { name: child.data.name })}</h1>
       {replaces && old.data && (
         <p className="banner info">
-          This replaces the draft from {new Date(old.data.created_at).toLocaleDateString()}; that draft is archived once the new one is saved.
+          {t("parent.goalFromText.replaces", { date: new Date(old.data.created_at).toLocaleDateString() })}
         </p>
       )}
-      <p>
-        Paste goals from an evaluation, plan of care, IEP/IFSP or progress note. First you see exactly what would be sent, with
-        names and dates taken out. Nothing leaves the app until you send it.
-      </p>
+      <p>{t("parent.goalFromText.intro")}</p>
       <p className="hint">
-        Names are only removed if the app knows them: the child's name and nicknames, plus the{" "}
-        <Link to="/parent/privacy">household redaction list</Link> (SLP, clinic, school, siblings, surname, parents).
+        {tRich("parent.goalFromText.namesHint", {
+          link: <Link to="/parent/privacy">{t("parent.goalFromText.privacyLink")}</Link>,
+        })}
       </p>
 
       <label>
-        Paste the SLP's goals
+        {t("parent.goalFromText.paste")}
         <textarea
           rows={8}
           value={original}
@@ -84,48 +84,45 @@ export function GoalFromText({ childId }: { childId: number }) {
       <ErrorBanner message={redact.error} />
       <div className="row">
         <button type="button" className="secondary" disabled={!original.trim() || redact.busy} onClick={() => void redact.run()}>
-          Check what will be sent
+          {t("parent.goalFromText.check")}
         </button>
       </div>
 
       {preview && (
-        <section aria-label="Redaction preview" className="panel stack">
-          <h2>What will be sent</h2>
+        <section aria-label={t("parent.goalFromText.previewLabel")} className="panel stack">
+          <h2>{t("parent.goalFromText.previewHeading")}</h2>
           {llmOff && (
             <p role="status" className="banner warn">
-              {llmOff} You can still <Link to={`/parent/children/${childId}/goals/new`}>pick from the lists</Link>.
+              {llmOff}{" "}
+              {tRich("parent.goalFromText.stillPick", {
+                link: <Link to={`/parent/children/${childId}/goals/new`}>{t("parent.goalFromText.pickLink")}</Link>,
+              })}
             </p>
           )}
-          <ul aria-label="Removed before sending" className="chips">
-            {preview.replacements.length === 0 && <li>Nothing was removed.</li>}
+          <ul aria-label={t("parent.goalFromText.removedLabel")} className="chips">
+            {preview.replacements.length === 0 && <li>{t("parent.goalFromText.nothingRemoved")}</li>}
             {preview.replacements.map((r) => (
               <li key={r.label} className="chip">
                 [{r.label}] × {r.count}
               </li>
             ))}
           </ul>
-          <p className="hint">Sent instead of the birth date: age {formatAge(preview.age_months)}.</p>
+          <p className="hint">{t("parent.goalFromText.sentAge", { age: formatAge(t, preview.age_months) })}</p>
           <label>
-            Text that will be sent (you can edit it)
+            {t("parent.goalFromText.textLabel")}
             <textarea rows={10} value={edited} onChange={(e) => setEdited(e.target.value)} />
           </label>
           <div role="note" className="banner info">
-            <p>
-              Read it through and delete anything else that identifies your child. When you send, the text is redacted again, so
-              a name you type back in is taken out.
-            </p>
-            <p>
-              Redaction can also remove a common word that matches a name or nickname (a child nicknamed "Bug" turns every
-              "bug" into [CHILD]). That can't be un-redacted here; reword the sentence if the meaning is lost.
-            </p>
+            <p>{t("parent.goalFromText.noteRead")}</p>
+            <p>{t("parent.goalFromText.noteCommon")}</p>
           </div>
           <ErrorBanner message={send.error} onDismiss={send.clearError} />
           <div className="row">
             <button type="button" className="primary" disabled={!!llmOff || !edited.trim() || send.busy} onClick={() => void send.run()}>
-              Send to make a draft
+              {t("parent.goalFromText.send")}
             </button>
           </div>
-          {send.busy && <p className="loading">Asking the model; this can take up to a minute…</p>}
+          {send.busy && <p className="loading">{t("parent.goalFromText.asking")}</p>}
         </section>
       )}
     </div>

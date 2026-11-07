@@ -6,6 +6,7 @@ import type { ApproachChangePreview, Child, Goal, Target } from "../api/types";
 import { bandLabel, currentBand, formatAge, matchBand } from "../reference";
 import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
+import { type TFn, useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading, RefLabel, useReviewSuffix } from "../ui";
 import { SettingsList, TargetName } from "./describe";
 import { NeedWarning } from "./soundModels";
@@ -16,9 +17,10 @@ export function ChildPage({ childId }: { childId: number }) {
   const goals = useLoad(() => unwrap(api.GET("/api/children/{child_id}/goals", path)), [childId]);
   const targets = useLoad(() => unwrap(api.GET("/api/children/{child_id}/targets", path)), [childId]);
   const bandText = useBandText();
+  const { t } = useText();
 
   if (child.loading) return <Loading />;
-  if (!child.data) return <ErrorBanner message={child.error ?? "Child not found."} />;
+  if (!child.data) return <ErrorBanner message={child.error ?? t("parent.childPage.notFound")} />;
   const c = child.data;
   const refreshAll = (updated: Child) => {
     child.setData(updated);
@@ -31,29 +33,29 @@ export function ChildPage({ childId }: { childId: number }) {
       <div className="page-head">
         <h1>{c.name}</h1>
         <Link to={`/kid/${c.id}`} className="button primary">
-          Start practice
+          {t("parent.childPage.startPractice")}
         </Link>
       </div>
       <p>
-        {formatAge(c.age_months)}
-        {c.interests.length > 0 && <> · likes {c.interests.join(", ")}</>}
-        {c.nicknames.length > 0 && <> · also called {c.nicknames.join(", ")}</>}
+        {formatAge(t, c.age_months)}
+        {c.interests.length > 0 && <>{t("parent.childPage.likes", { interests: c.interests.join(", ") })}</>}
+        {c.nicknames.length > 0 && <>{t("parent.childPage.alsoCalled", { nicknames: c.nicknames.join(", ") })}</>}
       </p>
 
       {c.settings_moved_from && <MovedNotice child={c} onDone={child.setData} />}
       {c.band_offer && <BandOffer child={c} onDone={child.setData} />}
 
-      <section aria-label="Practice settings" className="panel">
+      <section aria-label={t("parent.childPage.settingsAria")} className="panel">
         <div className="panel-head">
-          <h2>Practice settings</h2>
+          <h2>{t("parent.childPage.settingsTitle")}</h2>
           <Link to={`/parent/children/${c.id}/edit`} className="button secondary small">
-            Edit
+            {t("parent.childPage.edit")}
           </Link>
         </div>
         <p className="source">
           {c.settings_source === "custom"
-            ? "Custom settings for this child."
-            : `Age defaults for ${bandText(c)}.`}
+            ? t("parent.childPage.sourceCustom")
+            : t("parent.childPage.sourceDefaults", { band: bandText(c) })}
         </p>
         <SettingsList settings={c.settings} />
       </section>
@@ -64,8 +66,8 @@ export function ChildPage({ childId }: { childId: number }) {
 
       <TargetsSection targets={targets.data} error={targets.error} loading={targets.loading} />
 
-      <section aria-label="Remove child" className="panel danger-zone">
-        <h2>Remove {c.name}</h2>
+      <section aria-label={t("parent.childPage.removeAria")} className="panel danger-zone">
+        <h2>{t("parent.childPage.removeTitle", { name: c.name })}</h2>
         <DeleteChild child={c} />
       </section>
     </div>
@@ -75,9 +77,10 @@ export function ChildPage({ childId }: { childId: number }) {
 
 function useBandText() {
   const { reference } = useHousehold();
+  const { t } = useText();
   return (child: Child) => {
     const band = currentBand(reference, child);
-    return band ? bandLabel(reference.age_defaults, band) : "this age";
+    return band ? bandLabel(t, reference.age_defaults, band) : t("parent.childPage.thisAge");
   };
 }
 
@@ -85,6 +88,7 @@ function useBandText() {
 function MovedNotice({ child, onDone }: { child: Child; onDone: (c: Child) => void }) {
   const { reference } = useHousehold();
   const bandText = useBandText();
+  const { t } = useText();
   const from = child.settings_moved_from;
   const ack = useAction(async () =>
     onDone(
@@ -96,29 +100,32 @@ function MovedNotice({ child, onDone }: { child: Child; onDone: (c: Child) => vo
   if (!from) return null;
   const old = matchBand(reference.age_defaults, from);
   return (
-    <section aria-label="Settings moved to new defaults" className="banner notice">
-      <h2>Settings moved to a new age band</h2>
+    <section aria-label={t("parent.childPage.movedAria")} className="banner notice">
+      <h2>{t("parent.childPage.movedTitle")}</h2>
       <p>
-        {child.name} is now in the {bandText(child)} band, so the practice settings moved to that band's defaults
-        {old ? ` (from the ${bandLabel(reference.age_defaults, old)} defaults)` : ""}.
+        {t("parent.childPage.movedText", {
+          name: child.name,
+          band: bandText(child),
+          from: old ? t("parent.childPage.movedFrom", { band: bandLabel(t, reference.age_defaults, old) }) : "",
+        })}
       </p>
       <div className="compare">
         <div>
-          <h3>Before</h3>
+          <h3>{t("parent.childPage.before")}</h3>
           <SettingsList settings={from} />
         </div>
         <div>
-          <h3>Now</h3>
+          <h3>{t("parent.childPage.now")}</h3>
           <SettingsList settings={child.settings} />
         </div>
       </div>
       <ErrorBanner message={ack.error} />
       <div className="row">
         <button type="button" className="primary" onClick={() => void ack.run()} disabled={ack.busy}>
-          OK
+          {t("parent.childPage.ok")}
         </button>
         <Link to={`/parent/children/${child.id}/edit`} className="button secondary">
-          Adjust settings
+          {t("parent.childPage.adjustSettings")}
         </Link>
       </div>
     </section>
@@ -128,6 +135,7 @@ function MovedNotice({ child, onDone }: { child: Child; onDone: (c: Child) => vo
 /** SPEC 7: a custom child crossed a band; the new defaults are offered, never applied silently. */
 function BandOffer({ child, onDone }: { child: Child; onDone: (c: Child) => void }) {
   const { reference } = useHousehold();
+  const { t } = useText();
   const offer = child.band_offer;
   const answer = useAction(async (action: "apply" | "dismiss") =>
     onDone(
@@ -137,28 +145,32 @@ function BandOffer({ child, onDone }: { child: Child; onDone: (c: Child) => void
   if (!offer) return null;
   const band = matchBand(reference.age_defaults, offer) ?? currentBand(reference, child);
   return (
-    <section aria-label="New age band defaults" className="banner notice">
-      <h2>New age band: {band ? bandLabel(reference.age_defaults, band) : "new defaults"}</h2>
+    <section aria-label={t("parent.childPage.offerAria")} className="banner notice">
+      <h2>
+        {t("parent.childPage.offerTitle", {
+          band: band ? bandLabel(t, reference.age_defaults, band) : t("parent.childPage.offerNewDefaults"),
+        })}
+      </h2>
       <p>
-        {child.name} has custom settings, so nothing changed. Use the new band's defaults, or keep your settings?
+        {t("parent.childPage.offerText", { name: child.name })}
       </p>
       <div className="compare">
         <div>
-          <h3>Your settings</h3>
+          <h3>{t("parent.childPage.yourSettings")}</h3>
           <SettingsList settings={child.settings} />
         </div>
         <div>
-          <h3>New defaults</h3>
+          <h3>{t("parent.childPage.newDefaults")}</h3>
           <SettingsList settings={offer} />
         </div>
       </div>
       <ErrorBanner message={answer.error} />
       <div className="row">
         <button type="button" className="primary" onClick={() => void answer.run("apply")} disabled={answer.busy}>
-          Use the new defaults
+          {t("parent.childPage.useNewDefaults")}
         </button>
         <button type="button" className="secondary" onClick={() => void answer.run("dismiss")} disabled={answer.busy}>
-          Keep my settings
+          {t("parent.childPage.keepMySettings")}
         </button>
       </div>
     </section>
@@ -168,6 +180,7 @@ function BandOffer({ child, onDone }: { child: Child; onDone: (c: Child) => void
 function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Child) => void }) {
   const { reference } = useHousehold();
   const reviewSuffix = useReviewSuffix();
+  const { t, tRich } = useText();
   const current = reference.approaches[child.approach.id];
   const others = Object.values(reference.approaches).filter((a) => a.id !== child.approach.id);
   const [next, setNext] = useState(others[0]?.id ?? "");
@@ -201,8 +214,8 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
   const needsConfirm = (preview?.unsupported.length ?? 0) > 0;
 
   return (
-    <section aria-label="Approach" className="panel">
-      <h2>Approach</h2>
+    <section aria-label={t("parent.childPage.approachAria")} className="panel">
+      <h2>{t("parent.childPage.approachTitle")}</h2>
       <p>
         <RefLabel entry={child.approach} />
       </p>
@@ -210,20 +223,23 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
         <>
           <p className="hint">{current.description}</p>
           <p className="hint">
-            Practises: {current.session_template.map((a) => a.replace(/_/g, " ")).join(", ")}. Moves on by{" "}
-            {current.scheduler.id.replace(/_/g, " ")}
-            {Object.keys(current.scheduler.config ?? {}).length > 0 &&
-              ` (${Object.entries(current.scheduler.config ?? {})
-                .map(([k, v]) => `${k.replace(/_/g, " ")} ${String(v)}`)
-                .join(", ")})`}
-            . These defaults come from the reference data.
+            {t("parent.childPage.approachDetails", {
+              activities: current.session_template.map((a) => a.replace(/_/g, " ")).join(", "),
+              scheduler: current.scheduler.id.replace(/_/g, " "),
+              config:
+                Object.keys(current.scheduler.config ?? {}).length > 0
+                  ? ` (${Object.entries(current.scheduler.config ?? {})
+                      .map(([k, v]) => `${k.replace(/_/g, " ")} ${String(v)}`)
+                      .join(", ")})`
+                  : "",
+            })}
           </p>
         </>
       )}
       {others.length > 0 && (
         <div className="row wrap">
           <label>
-            Switch to
+            {t("parent.childPage.switchTo")}
             <select
               value={next}
               onChange={(e) => {
@@ -240,26 +256,29 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
             </select>
           </label>
           <button type="button" className="secondary" onClick={() => void load.run()} disabled={load.busy || !next}>
-            Preview the change
+            {t("parent.childPage.previewChange")}
           </button>
         </div>
       )}
       <ErrorBanner message={load.error} />
       {preview && (
-        <section aria-label="What changes" className="preview">
+        <section aria-label={t("parent.childPage.changesAria")} className="preview">
           <h3>
-            What changes with <RefLabel entry={preview.approach} />
+            {tRich("parent.childPage.changesTitle", { approach: <RefLabel entry={preview.approach} /> })}
           </h3>
-          {preview.kept.length === 0 && preview.unsupported.length === 0 && <p>No current targets are affected.</p>}
+          {preview.kept.length === 0 && preview.unsupported.length === 0 && <p>{t("parent.childPage.noneAffected")}</p>}
           {preview.kept.length > 0 && (
             <>
-              <h4>Kept (progress counters restart)</h4>
+              <h4>{t("parent.childPage.keptTitle")}</h4>
               <ul>
-                {preview.kept.map((t) => {
-                  const m = moves.get(t.id);
+                {preview.kept.map((tg) => {
+                  const m = moves.get(tg.id);
                   return (
-                    <li key={t.id}>
-                      <TargetName reference={reference} target={t} />: {m ? `level ${m.from_level} → ${m.to_level} (the new approach can't run ${m.from_level})` : `stays at ${t.level}`}
+                    <li key={tg.id}>
+                      <TargetName reference={reference} target={tg} />:{" "}
+                      {m
+                        ? t("parent.childPage.levelMoves", { from: m.from_level, to: m.to_level })
+                        : t("parent.childPage.staysAt", { level: tg.level })}
                     </li>
                   );
                 })}
@@ -268,27 +287,27 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
           )}
           {needsConfirm && (
             <>
-              <h4>Archived: the new approach doesn't practise these</h4>
+              <h4>{t("parent.childPage.archivedTitle")}</h4>
               <ul>
-                {preview.unsupported.map((t) => (
-                  <li key={t.id}>
-                    <TargetName reference={reference} target={t} /> ({t.level})
+                {preview.unsupported.map((tg) => (
+                  <li key={tg.id}>
+                    <TargetName reference={reference} target={tg} /> ({tg.level})
                   </li>
                 ))}
               </ul>
               <label className="check">
                 <input type="checkbox" checked={confirmArchive} onChange={(e) => setConfirmArchive(e.target.checked)} />
-                Archive these {preview.unsupported.length} target{preview.unsupported.length === 1 ? "" : "s"}
+                {t("parent.childPage.archiveThese", { count: preview.unsupported.length })}
               </label>
             </>
           )}
           <ErrorBanner message={apply.error} />
           <div className="row">
             <button type="button" className="primary" disabled={apply.busy || (needsConfirm && !confirmArchive)} onClick={() => void apply.run()}>
-              Switch approach
+              {t("parent.childPage.switchApproach")}
             </button>
             <button type="button" className="secondary" onClick={() => setPreview(null)}>
-              Cancel
+              {t("parent.childPage.cancel")}
             </button>
           </div>
         </section>
@@ -297,46 +316,53 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
   );
 }
 
-const GOAL_SOURCE: Record<Goal["source"], string> = {
-  lists: "Picked from lists",
-  slp_text: "From SLP text",
-  confusion: "From the confusion log",
-  intelligibility: "From intelligibility",
-};
+function goalSource(t: TFn, source: Goal["source"]): string {
+  switch (source) {
+    case "lists":
+      return t("parent.childPage.goalSource.lists");
+    case "slp_text":
+      return t("parent.childPage.goalSource.slp_text");
+    case "confusion":
+      return t("parent.childPage.goalSource.confusion");
+    case "intelligibility":
+      return t("parent.childPage.goalSource.intelligibility");
+  }
+}
 
 function GoalsSection({ childId, goals, error, loading }: { childId: number; goals: Goal[] | undefined; error: string | null; loading: boolean }) {
+  const { t } = useText();
   const [showArchived, setShowArchived] = useState(false);
   const list = (goals ?? []).filter((g) => showArchived || g.status !== "archived").reverse();
   const archived = (goals ?? []).filter((g) => g.status === "archived").length;
   return (
-    <section aria-label="Goals" className="panel">
+    <section aria-label={t("parent.childPage.goalsAria")} className="panel">
       <div className="panel-head">
-        <h2>Goals</h2>
+        <h2>{t("parent.childPage.goalsTitle")}</h2>
       </div>
       <div className="row wrap">
         <Link to={`/parent/children/${childId}/goals/new`} className="button secondary">
-          Pick from lists
+          {t("parent.childPage.pickFromLists")}
         </Link>
         <Link to={`/parent/children/${childId}/goals/paste`} className="button secondary">
-          Paste SLP goals
+          {t("parent.childPage.pasteSlpGoals")}
         </Link>
       </div>
       <ErrorBanner message={error} />
       {loading && <Loading />}
-      {!loading && list.length === 0 && <p>No goals yet.</p>}
+      {!loading && list.length === 0 && <p>{t("parent.childPage.noGoals")}</p>}
       <ul className="list">
         {list.map((g) => (
           <li key={g.id}>
             <Link to={`/parent/goals/${g.id}`} className="tap-link">
-              {GOAL_SOURCE[g.source]}, {new Date(g.created_at).toLocaleDateString()}
+              {goalSource(t, g.source)}, {new Date(g.created_at).toLocaleDateString()}
             </Link>{" "}
-            <span className={`status ${g.status}`}>{g.status}</span> · {g.targets.length} target{g.targets.length === 1 ? "" : "s"}
+            <span className={`status ${g.status}`}>{g.status}</span> · {t("parent.childPage.goalTargets", { count: g.targets.length })}
           </li>
         ))}
       </ul>
       {archived > 0 && (
         <button type="button" className="link" onClick={() => setShowArchived((v) => !v)}>
-          {showArchived ? "Hide archived goals" : `Show ${archived} archived`}
+          {showArchived ? t("parent.childPage.hideArchived") : t("parent.childPage.showArchived", { count: archived })}
         </button>
       )}
     </section>
@@ -345,24 +371,26 @@ function GoalsSection({ childId, goals, error, loading }: { childId: number; goa
 
 function TargetsSection({ targets, error, loading }: { targets: Target[] | undefined; error: string | null; loading: boolean }) {
   const { reference } = useHousehold();
-  const live = (targets ?? []).filter((t) => t.status !== "archived");
+  const { t } = useText();
+  const live = (targets ?? []).filter((tg) => tg.status !== "archived");
   return (
-    <section aria-label="Targets" className="panel">
-      <h2>Targets in practice</h2>
+    <section aria-label={t("parent.childPage.targetsAria")} className="panel">
+      <h2>{t("parent.childPage.targetsTitle")}</h2>
       <ErrorBanner message={error} />
       {loading && <Loading />}
-      {!loading && live.length === 0 && <p>None yet. Approve a goal to add targets.</p>}
+      {!loading && live.length === 0 && <p>{t("parent.childPage.noTargets")}</p>}
       <ul className="list">
-        {live.map((t) => (
-          <li key={t.id}>
-            <TargetName reference={reference} target={t} /> · {t.level}
-            {t.status === "mastered" && <span className="status approved"> mastered</span>} · {t.words.filter((w) => w.role === "target").length} words
-            {t.status === "active" &&
-              t.recording_needs
-                .filter((n) => n.level === t.level)
+        {live.map((tg) => (
+          <li key={tg.id}>
+            <TargetName reference={reference} target={tg} /> · {tg.level}
+            {tg.status === "mastered" && <span className="status approved">{t("parent.childPage.mastered")}</span>} ·{" "}
+            {t("parent.childPage.wordCount", { count: tg.words.filter((w) => w.role === "target").length })}
+            {tg.status === "active" &&
+              tg.recording_needs
+                .filter((n) => n.level === tg.level)
                 .map((n) => (
                   <div key={n.level}>
-                    <p className="hint">Left out of practice until you record it.</p>
+                    <p className="hint">{t("parent.childPage.leftOut")}</p>
                     <NeedWarning reference={reference} need={n} />
                   </div>
                 ))}
@@ -374,18 +402,19 @@ function TargetsSection({ targets, error, loading }: { targets: Target[] | undef
 }
 
 function DeleteChild({ child }: { child: Child }) {
+  const { t } = useText();
   const del = useAction(async () => {
     await check(api.DELETE("/api/children/{child_id}", { params: { path: { child_id: child.id } } }));
     navigate("/parent");
   });
   return (
     <>
-      <p className="hint">Removes the profile, goals, targets, sessions and attempt recordings. Household words, pictures and model recordings stay.</p>
+      <p className="hint">{t("parent.childPage.deleteHint")}</p>
       <ErrorBanner message={del.error} />
       <ConfirmButton
-        label={`Remove ${child.name}`}
-        question={`Remove ${child.name} and all their practice history? This can't be undone.`}
-        confirmLabel="Remove"
+        label={t("parent.childPage.removeButton", { name: child.name })}
+        question={t("parent.childPage.removeQuestion", { name: child.name })}
+        confirmLabel={t("parent.childPage.removeConfirm")}
         danger
         onConfirm={() => void del.run()}
         disabled={del.busy}

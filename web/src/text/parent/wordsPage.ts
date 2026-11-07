@@ -1,0 +1,51 @@
+import type { Entry } from "../index";
+
+/** Wording of parent/WordsPage.tsx (SPEC 3.1). Keys: parent.wordsPage.* */
+export const wordsPageText = {
+  "parent.wordsPage.title": "Words & pictures",
+  "parent.wordsPage.intro":
+    "Words without a picture are left out of practice. Your own recording of a word is played instead of the computer voice.",
+  "parent.wordsPage.missingHeading": "Words without a picture",
+  "parent.wordsPage.allPictured": "Every word has a picture.",
+  "parent.wordsPage.pairsHeading": "Pairs that need a picture",
+  "parent.wordsPage.noPairs": "No minimal pairs in your goals are waiting for a picture.",
+  "parent.wordsPage.pairsHint": "Tap a pair to find its words below.",
+  "parent.wordsPage.allHeading": "All words",
+  "parent.wordsPage.find": "Find a word",
+  "parent.wordsPage.showing": "Showing {limit} of {total}. Search to narrow it down.",
+  "parent.wordsPage.uploading": "Uploading…",
+  "parent.wordsPage.addPicture": "Add picture",
+  "parent.wordsPage.changePicture": "Change picture",
+  "parent.wordsPage.uploadFor": "Upload a picture for {word}",
+  "parent.wordsPage.defaultPicture": "Use the default picture",
+  "parent.wordsPage.deleteRecording": "Delete recording",
+  "parent.wordsPage.deleteRecordingQuestion": "Delete your recording of this word?",
+  "parent.wordsPage.delete": "Delete",
+  "parent.wordsPage.computerVoice": "Computer voice",
+  "parent.wordsPage.older": {
+    one: "{count} older recording (not played)",
+    other: "{count} older recordings (not played)",
+  },
+  "parent.wordsPage.remove": "Remove",
+  "parent.wordsPage.stopSave": "Stop and save",
+  "parent.wordsPage.saving": "Saving…",
+  "parent.wordsPage.recordAgain": "Record again",
+  "parent.wordsPage.recordModel": "Record a model",
+  "parent.wordsPage.modelsHeading": "Sounds on their own",
+  "parent.wordsPage.modelsIntro":
+    "The isolation and syllable levels play your recording of the sound, because the computer voice can't say a sound by itself. Record one here and those levels can be practised for every target with that sound.",
+  "parent.wordsPage.noModels": "No sound recordings yet.",
+  "parent.wordsPage.modelName": "{sound} {how}",
+  "parent.wordsPage.modelLabel": " (“{label}”)",
+  "parent.wordsPage.deleteModelQuestion":
+    "Delete your recording of {sound} {how}? Targets at that level stop being practised until you record it again.",
+  "parent.wordsPage.recordSound": "Record a sound",
+  "parent.wordsPage.sound": "Sound",
+  "parent.wordsPage.chooseSound": "Choose a sound",
+  "parent.wordsPage.level": "Level",
+  "parent.wordsPage.whatYouSay": "What you say (optional)",
+  "parent.wordsPage.exampleIsolation": "for example sss",
+  "parent.wordsPage.exampleSyllable": "for example see",
+  "parent.wordsPage.cantRecord": "This browser can't record. Try Safari on the phone or iPad.",
+  "parent.wordsPage.chooseToRecord": "Choose the sound to record.",
+} satisfies Record<string, Entry>;

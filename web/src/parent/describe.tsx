@@ -1,20 +1,9 @@
-import type { ChildSettings, GoalPick, GoalTarget, Position, Reference, ReviewStatus } from "../api/types";
+import type { ChildSettings, GoalPick, GoalTarget, Reference, ReviewStatus } from "../api/types";
 import { formatAge } from "../reference";
+import { type TFn, useText } from "../text";
 import { ReviewBadge } from "../ui";
 
 /** How targets, settings and norms read in parent mode. */
-
-const POSITION_TEXT: Record<Position, string> = {
-  initial: "at the start",
-  medial: "in the middle",
-  final: "at the end",
-};
-
-export const POSITION_LABEL: Record<Position, string> = {
-  initial: "At the start of words",
-  medial: "In the middle of words",
-  final: "At the end of words",
-};
 
 /** Anything shaped like a target: a pick, a draft target or a live target (all generated types). */
 type TargetLike = Pick<GoalPick, "kind" | "process_id" | "phoneme_id" | "position" | "in_cluster"> &
@@ -32,35 +21,43 @@ export function targetReview(reference: Reference, t: TargetLike): ReviewStatus 
 
 /** A target's title with its review label. */
 export function TargetName({ reference, target }: { reference: Reference; target: TargetLike }) {
+  const { t } = useText();
   return (
     <>
-      {targetTitle(reference, target)} <ReviewBadge status={targetReview(reference, target)} />
+      {targetTitle(t, reference, target)} <ReviewBadge status={targetReview(reference, target)} />
     </>
   );
 }
 
-export function targetTitle(reference: Reference, t: TargetLike): string {
-  if (t.kind === "pattern") {
-    const id = t.process?.id ?? t.process_id ?? "";
-    return reference.processes[id]?.name ?? t.process?.name ?? id;
+export function targetTitle(t: TFn, reference: Reference, target: TargetLike): string {
+  if (target.kind === "pattern") {
+    const id = target.process?.id ?? target.process_id ?? "";
+    return reference.processes[id]?.name ?? target.process?.name ?? id;
   }
-  const pid = t.phoneme?.id ?? t.phoneme_id ?? "";
+  const pid = target.phoneme?.id ?? target.phoneme_id ?? "";
   const sound = reference.phonemes[pid] ? `/${reference.phonemes[pid].ipa}/` : pid;
-  const where = t.kind === "sound_position" && t.position ? POSITION_TEXT[t.position] : "anywhere in the word";
-  const cluster = t.in_cluster === true ? ", in clusters" : t.in_cluster === false ? ", not in clusters" : "";
-  return `${sound} ${where}${cluster}`;
+  const where =
+    target.kind === "sound_position" && target.position ? t(`term.where.${target.position}`) : t("term.where.anywhere");
+  const cluster =
+    target.in_cluster === true
+      ? t("term.target.inClusters")
+      : target.in_cluster === false
+        ? t("term.target.notInClusters")
+        : "";
+  return t("term.target.sound", { sound, where, cluster });
 }
 
 /** The developmental norm behind a target, with its review label (SPEC 5.1, 5.2). */
 export function NormLine({ reference, target }: { reference: Reference; target: TargetLike }) {
+  const { t } = useText();
   if (target.kind === "pattern") {
     const p = reference.processes[target.process_id ?? target.process?.id ?? ""];
     if (!p) return null;
     return (
       <p className="norm" data-testid="norm">
         {p.elimination_age_months === null
-          ? "No typical age to compare with"
-          : `Usually gone by ${formatAge(p.elimination_age_months)}`}{" "}
+          ? t("term.norm.none")
+          : t("term.norm.goneBy", { age: formatAge(t, p.elimination_age_months) })}{" "}
         <ReviewBadge status={p.review.status} note={p.review.note} />
       </p>
     );
@@ -70,31 +67,30 @@ export function NormLine({ reference, target }: { reference: Reference; target: 
   return (
     <p className="norm" data-testid="norm">
       {ph.mastery_age_months === null
-        ? "No typical age to compare with"
-        : `Usually mastered by ${formatAge(ph.mastery_age_months)}`}{" "}
+        ? t("term.norm.none")
+        : t("term.norm.masteredBy", { age: formatAge(t, ph.mastery_age_months) })}{" "}
       <ReviewBadge status={ph.review.status} note={ph.review.note} />
     </p>
   );
 }
 
-const SHOW_TEXT = (v: ChildSettings["show_text"]) => (v === "optional" ? "optional" : v ? "yes" : "no");
+function showText(t: TFn, v: ChildSettings["show_text"]): string {
+  return v === "optional" ? t("parent.showText.optional") : v ? t("parent.showText.yes") : t("parent.showText.no");
+}
 
 export function SettingsList({ settings }: { settings: ChildSettings }) {
+  const { t } = useText();
   return (
     <dl className="settings">
-      <dt>Session length</dt>
-      <dd>
-        {settings.session_minutes[0]} to {settings.session_minutes[1]} minutes
-      </dd>
-      <dt>Tries per session</dt>
-      <dd>
-        {settings.attempt_goal[0]} to {settings.attempt_goal[1]}
-      </dd>
-      <dt>Reward</dt>
-      <dd>every {settings.reward_every} tries</dd>
-      <dt>Show words as text</dt>
-      <dd>{SHOW_TEXT(settings.show_text)}</dd>
-      <dt>Look</dt>
+      <dt>{t("parent.settingsList.length")}</dt>
+      <dd>{t("parent.settingsList.lengthValue", { min: settings.session_minutes[0], max: settings.session_minutes[1] })}</dd>
+      <dt>{t("parent.settingsList.tries")}</dt>
+      <dd>{t("parent.settingsList.triesValue", { min: settings.attempt_goal[0], max: settings.attempt_goal[1] })}</dd>
+      <dt>{t("parent.settingsList.reward")}</dt>
+      <dd>{t("parent.settingsList.rewardValue", { n: settings.reward_every })}</dd>
+      <dt>{t("parent.settingsList.showText")}</dt>
+      <dd>{showText(t, settings.show_text)}</dd>
+      <dt>{t("parent.settingsList.look")}</dt>
       <dd>{settings.visual_complexity}</dd>
     </dl>
   );

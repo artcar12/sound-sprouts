@@ -1,5 +1,13 @@
 import { type DependencyList, useCallback, useEffect, useRef, useState } from "react";
 
+import { defaultText } from "../text";
+
+/**
+ * Error text the app writes itself, outside React: the terms-neutral part of the dictionary
+ * through the default set. Server `detail` text passes through as sent (TASK-34 follow-up).
+ */
+const { t } = defaultText;
+
 /** An API call that failed: the HTTP status and the server's `detail`, readable for a parent. */
 export class ApiError extends Error {
   readonly status: number;
@@ -20,24 +28,27 @@ export function errorMessage(error: unknown, response?: Response): string {
     return detail
       .map((d: { loc?: unknown[]; msg?: string }) => {
         const field = (d.loc ?? []).filter((p) => p !== "body").join(".");
-        return field ? `${field}: ${d.msg ?? "invalid"}` : (d.msg ?? "invalid");
+        return field ? `${field}: ${d.msg ?? t("error.invalid")}` : (d.msg ?? t("error.invalid"));
       })
       .join("; ");
   }
   if (response) {
-    if (response.status === 401) return "Please sign in again.";
-    if (response.status >= 500) return `The server had a problem (${response.status}). Try again.`;
-    return `Request failed (${response.status}${response.statusText ? ` ${response.statusText}` : ""}).`;
+    if (response.status === 401) return t("error.signInAgain");
+    if (response.status >= 500) return t("error.serverProblem", { status: response.status });
+    return t("error.requestFailed", {
+      status: response.status,
+      statusText: response.statusText ? ` ${response.statusText}` : "",
+    });
   }
   if (error instanceof Error) return error.message;
-  return "Something went wrong.";
+  return t("error.somethingWrong");
 }
 
 function toError(e: unknown): ApiError {
   if (e instanceof ApiError) return e;
   // fetch itself rejects with a TypeError: offline, server down, proxy error.
   if (e instanceof TypeError || !(e instanceof Error)) {
-    return new ApiError(0, "Can't reach the server. Check the connection and try again.");
+    return new ApiError(0, t("error.unreachable"));
   }
   return new ApiError(0, e.message);
 }
@@ -120,7 +131,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: DependencyList): Loaded
     };
   }, [...deps, tick]);
 
-  const reload = useCallback(() => setTick((t) => t + 1), []);
+  const reload = useCallback(() => setTick((n) => n + 1), []);
   return { data, error, loading, reload, setData };
 }
 

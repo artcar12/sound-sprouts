@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useText } from "../text";
+
 /**
  * Parent model recordings (SPEC 17): MediaRecorder with mp4/aac on iOS Safari and webm
  * elsewhere. iOS Safari's recorder produces AAC in MP4; newer versions also claim WebM, but
@@ -48,12 +50,13 @@ export type RecorderState = "idle" | "recording" | "stopping";
 export function useRecorder() {
   const [state, setState] = useState<RecorderState>("idle");
   const [error, setError] = useState<string | null>(null);
+  const { t } = useText();
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const done = useRef<((blob: Blob | null) => void) | null>(null);
 
   const release = useCallback(() => {
-    recorder.current?.stream.getTracks().forEach((t) => t.stop());
+    recorder.current?.stream.getTracks().forEach((track) => track.stop());
     recorder.current = null;
   }, []);
 
@@ -62,14 +65,14 @@ export function useRecorder() {
   const start = useCallback(async () => {
     setError(null);
     if (!recordingSupported()) {
-      setError("This browser can't record audio.");
+      setError(t("parent.recorder.unsupported"));
       return false;
     }
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      setError("Microphone access was refused. Allow it in the browser settings to record.");
+      setError(t("parent.recorder.refused"));
       return false;
     }
     const mimeType = pickRecorderMime();
@@ -90,7 +93,7 @@ export function useRecorder() {
     rec.start();
     setState("recording");
     return true;
-  }, [release]);
+  }, [release, t]);
 
   const stop = useCallback(
     () =>

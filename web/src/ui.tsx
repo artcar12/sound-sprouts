@@ -4,16 +4,18 @@ import { mediaUrl } from "./api/client";
 import type { AgeNormFlag, Picture, ReviewRef, ReviewStatus } from "./api/types";
 import { formatAge } from "./reference";
 import { useDisplaySettings } from "./session";
+import { useText } from "./text";
 
 /** Shared parent-mode building blocks. */
 
 export function ErrorBanner({ message, onDismiss }: { message: string | null; onDismiss?: () => void }) {
+  const { t } = useText();
   if (!message) return null;
   return (
     <div role="alert" className="banner error">
       <span>{message}</span>
       {onDismiss && (
-        <button type="button" className="link" onClick={onDismiss} aria-label="Dismiss">
+        <button type="button" className="link" onClick={onDismiss} aria-label={t("common.dismiss")}>
           ✕
         </button>
       )}
@@ -21,8 +23,9 @@ export function ErrorBanner({ message, onDismiss }: { message: string | null; on
   );
 }
 
-export function Loading({ what = "Loading" }: { what?: string }) {
-  return <p className="loading">{what}…</p>;
+export function Loading({ what }: { what?: string }) {
+  const { t } = useText();
+  return <p className="loading">{t("common.ellipsis", { what: what ?? t("common.loading") })}</p>;
 }
 
 /**
@@ -33,14 +36,17 @@ export function Loading({ what = "Loading" }: { what?: string }) {
  */
 export function ReviewBadge({ status, note }: { status: ReviewStatus; note?: string | null | undefined }) {
   const { show_review_badges } = useDisplaySettings();
+  const { t } = useText();
   if (!show_review_badges || status === "reviewed") return null;
   const unreviewed = status === "unreviewed";
   const title = unreviewed
-    ? "Seed reference data your SLP hasn't reviewed yet. Treat it as a starting point."
-    : `Changed after SLP review${note ? `: ${note}` : ""}`;
+    ? t("review.unreviewedTitle")
+    : note
+      ? t("review.changedTitleNote", { note })
+      : t("review.changedTitle");
   return (
     <span className={`badge ${unreviewed ? "unreviewed" : "changed"}`} title={title}>
-      {unreviewed ? "Unreviewed" : "SLP changed"}
+      {unreviewed ? t("review.unreviewed") : t("review.changed")}
     </span>
   );
 }
@@ -52,7 +58,8 @@ export function ReviewBadge({ status, note }: { status: ReviewStatus; note?: str
  */
 export function useReviewSuffix(): (status: ReviewStatus | null | undefined) => string {
   const { show_review_badges } = useDisplaySettings();
-  return (status) => (show_review_badges && status === "unreviewed" ? " (unreviewed)" : "");
+  const { t } = useText();
+  return (status) => (show_review_badges && status === "unreviewed" ? t("review.suffix") : "");
 }
 
 /** A reference entry's name with its review label. */
@@ -66,11 +73,13 @@ export function RefLabel({ entry }: { entry: ReviewRef | null | undefined }) {
 }
 
 export function FlagView({ flag, subject }: { flag: AgeNormFlag; subject: string }) {
-  const norm = flag.norm === "mastery" ? "usually mastered by" : "usually gone by";
-  const text =
-    flag.kind === "typical_for_age"
-      ? `Typical for age: ${subject} is ${norm} ${formatAge(flag.norm_age_months)}, and the child is ${formatAge(flag.child_age_months)}. Many children this age still do this.`
-      : `Past the typical age: ${subject} is ${norm} ${formatAge(flag.norm_age_months)}; the child is ${formatAge(flag.child_age_months)}.`;
+  const { t } = useText();
+  const text = t(`term.flag.${flag.kind}`, {
+    subject,
+    norm: t(`term.flag.${flag.norm}`),
+    normAge: formatAge(t, flag.norm_age_months),
+    childAge: formatAge(t, flag.child_age_months),
+  });
   return (
     <p className={`flag ${flag.kind}`}>
       {text} <ReviewBadge status={flag.review_status} note={flag.review_note} />
@@ -90,7 +99,10 @@ export function PictureView({
   size?: "sm" | "md" | "lg" | "xl";
   decorative?: boolean;
 }) {
-  const a11y = decorative ? { "aria-hidden": true } : { role: "img", "aria-label": picture ? label : `${label}: no picture` };
+  const { t } = useText();
+  const a11y = decorative
+    ? { "aria-hidden": true }
+    : { role: "img", "aria-label": picture ? label : t("picture.missing", { label }) };
   if (!picture) {
     return (
       <span className={`pic pic-${size} pic-missing`} {...a11y}>
@@ -112,7 +124,7 @@ export function PictureView({
 export function ConfirmButton({
   label,
   question,
-  confirmLabel = "Yes",
+  confirmLabel,
   onConfirm,
   disabled,
   danger,
@@ -124,6 +136,7 @@ export function ConfirmButton({
   disabled?: boolean;
   danger?: boolean;
 }) {
+  const { t } = useText();
   const [asking, setAsking] = useState(false);
   if (!asking) {
     return (
@@ -144,10 +157,10 @@ export function ConfirmButton({
             onConfirm();
           }}
         >
-          {confirmLabel}
+          {confirmLabel ?? t("common.yes")}
         </button>
         <button type="button" className="secondary" onClick={() => setAsking(false)}>
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { api, setUnauthorizedHandler } from "./api/client";
 import { ApiError, check, unwrap } from "./api/hooks";
 import type { DisplaySettings, DisplaySettingsPatch, Household, Me, Reference } from "./api/types";
 import { recoverStoredAttempts } from "./kid/outbox";
+import { useText } from "./text";
 
 /**
  * Who is signed in, which household is active, the reference data (loaded once per login) and
@@ -30,6 +31,7 @@ const SessionContext = createContext<SessionValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthState>({ status: "loading" });
   const [tick, setTick] = useState(0);
+  const { t } = useText();
 
   useEffect(() => {
     let live = true;
@@ -38,9 +40,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (!live) return;
         if (data) setAuth({ status: "signed_in", me: data });
         else if (response.status === 401) setAuth({ status: "anon", expired: false });
-        else setAuth({ status: "error", message: `The server answered ${response.status}.` });
+        else setAuth({ status: "error", message: t("error.serverAnswered", { status: response.status }) });
       },
-      () => live && setAuth({ status: "error", message: "Can't reach the server." }),
+      () => live && setAuth({ status: "error", message: t("error.unreachableShort") }),
     );
     return () => {
       live = false;
@@ -58,13 +60,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const me = await unwrap(api.POST("/api/auth/login", { body: { email, password } })).catch(
       (e: unknown) => {
         if (e instanceof ApiError && e.status === 401) {
-          throw new ApiError(401, "That email and password don't match.");
+          throw new ApiError(401, t("error.badLogin"));
         }
         throw e;
       },
     );
     setAuth({ status: "signed_in", me });
-  }, []);
+  }, [t]);
 
   const logout = useCallback(async () => {
     await check(api.POST("/api/auth/logout")).catch(() => undefined);
@@ -73,7 +75,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const retry = useCallback(() => {
     setAuth({ status: "loading" });
-    setTick((t) => t + 1);
+    setTick((n) => n + 1);
   }, []);
 
   return (
@@ -110,6 +112,7 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
   const [display, setDisplay] = useState<{ householdId: number; settings: DisplaySettings } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const { t } = useText();
 
   // Practice attempts a closed tab or a reload left unsent are delivered once a parent is in.
   useEffect(() => recoverStoredAttempts(), [me.id]);
@@ -118,7 +121,8 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
     let live = true;
     unwrap(api.GET("/api/reference")).then(
       (r) => live && setReference(r),
-      (e: unknown) => live && setError(`Couldn't load the reference data: ${e instanceof Error ? e.message : String(e)}`),
+      (e: unknown) =>
+        live && setError(t("error.loadReference", { message: e instanceof Error ? e.message : String(e) })),
     );
     return () => {
       live = false;
@@ -130,7 +134,8 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
     let live = true;
     unwrap(api.GET("/api/households/{household_id}/display-settings", { params: { path: { household_id: householdId } } })).then(
       (settings) => live && setDisplay({ householdId, settings }),
-      (e: unknown) => live && setError(`Couldn't load the household settings: ${e instanceof Error ? e.message : String(e)}`),
+      (e: unknown) =>
+        live && setError(t("error.loadDisplay", { message: e instanceof Error ? e.message : String(e) })),
     );
     return () => {
       live = false;
@@ -155,8 +160,8 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
   if (!household) {
     return (
       <main className="page narrow">
-        <h1>No household</h1>
-        <p>This login doesn't belong to a household yet. Ask the owner to add you.</p>
+        <h1>{t("app.noHousehold.title")}</h1>
+        <p>{t("app.noHousehold.body")}</p>
       </main>
     );
   }
@@ -170,15 +175,15 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
           type="button"
           onClick={() => {
             setError(null);
-            setTick((t) => t + 1);
+            setTick((n) => n + 1);
           }}
         >
-          Try again
+          {t("common.tryAgain")}
         </button>
       </main>
     );
   }
-  if (!reference || display?.householdId !== household.id) return <p className="page loading">Loading…</p>;
+  if (!reference || display?.householdId !== household.id) return <p className="page loading">{t("common.ellipsis", { what: t("common.loading") })}</p>;
   return (
     <HouseholdContext.Provider
       value={{ me, household, setHouseholdId, reference, display: display.settings, updateDisplay }}

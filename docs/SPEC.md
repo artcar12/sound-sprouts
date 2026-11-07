@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.18, 2026-11-06. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.19, 2026-11-06. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -113,10 +113,23 @@ sound-sprouts/
     src/api/schema.d.ts     generated from /openapi.json
     src/activities/         React component per activity id
     src/kid/ src/parent/    the two modes
+    src/text/               text dictionary: every word the UI shows (3.1)
   media/                    uploads + recordings (gitignored; path from env)
   docs/SPEC.md
   Makefile                  dev, test, types, llm-eval, export-reference, build
 ```
+
+### 3.1 Text dictionary
+
+Every word parent mode and kid mode show comes from one dictionary in `web/src/text/`, not from strings inline in components, so wording can change, and be swapped at runtime, in one place. It is typed TypeScript, not JSON fetched at runtime: `tsc` rejects an unknown key, there is no loading state, and no i18n dependency.
+
+- **Parts.** `common.ts` holds wording that does not change with the terms setting: buttons, headings, hints, errors the app writes itself, and all of kid mode (the bigger parent screens keep their entries in `text/parent/*.ts`, spread into `common`). `plain.ts` and `clinical.ts` hold the term-bearing wording: levels, target kinds, positions, activity names, the distortion and other error types, and norm and age-norm flag phrasing. The two term sets have exactly the same keys.
+- **Active dictionary.** `{...common, ...sets[terms]}`, held in React context by `TextProvider`; components read it through `useText()`, which gives `t()`, `tRich()` and `tList()`. Changing the set (the terms toggle below, or a whole other bundle such as another language) re-renders every consumer without a reload. Helpers outside React take `t` as a parameter. A screen rendered outside the provider gets the plain set.
+- **Keys.** Dot paths by area, screen, element in lowerCamel (`parent.childPage.startPractice`, `kid.feedback.praise`). Enum-driven keys end in the stored id (`term.level.isolation`) so code builds them as a template over a known family (`term.level.${level}`); a key is never passed through a variable.
+- **Values.** A string with `{name}` placeholders; a plural `{one, other}` picked from the `count` variable through `Intl.PluralRules`; or a list of strings (kid praise lines). A sentence that holds a link or another element is one value with element slots, filled by `tRich()`, not split into fragments.
+- **Checks.** `text.test.tsx` scans the app's source for every key used (literals, plus each template family expanded over its enum values) and fails if one is missing from `common` or from either term set, if the two term sets differ in keys, if a value is empty, if a plain value and its clinical counterpart use different placeholders, or if `t()` is called with a key that isn't a literal or a known family. Kid feedback lines in the dictionary are checked against `FEEDBACK_BANNED` (10) in every set.
+- **Terms toggle (planned, TASK-34.2).** A household display setting `terms: "plain" | "clinical"` (6), default plain, picks the term set; `TextProvider` reads it, so the switch is immediate and follows the household across devices. Plain and clinical names of processes, approaches and phonemes live with their definitions in `content/*.yaml` and come through the API (5); levels, kinds, positions and activities are term keys here. Until then every screen gets the plain set, and both sets hold the same wording.
+- **Not in the dictionary yet.** Text the server sends: HTTP error details, planner skip reasons and LLM unmapped reasons are shown as sent (kid mode prefixes a skip reason with the dictionary's activity name).
 
 ## 4. Engine overview
 
@@ -935,3 +948,4 @@ flowchart LR
 - 1.16 (2026-11-06): TASK-8 review: the deploy rolls back on a failed restart too; the health check covers the database schema; a pre-migration `VACUUM INTO` snapshot undoes a half-applied migration (DDL is not transactional); the migration is skipped when the database is at a revision the release does not know, so a manual rollback works after a schema change (19). A failed migration blocks the next snapshot and migration until restored or cleared (TASK-8 review round 2).
 - 1.17 (2026-11-06): TASK-31: SLP review labels (Unreviewed, SLP changed) become a household display setting, `show_review_badges`, off by default for new and existing households (2, 5); `Household.display_settings` holds the household's parent-mode display preferences, edited on a parent Settings screen (6).
 - 1.18 (2026-11-06): TASK-30: isolation and syllable levels need a recorded model of one of the target's sounds: drafts may hold them with a warning and a link to record (Words & pictures, Sounds on their own); approval, manual level changes, reactivation and approach-change moves need a level that can run (9.2, 7); practice skips a target that can't run and explains it in plain words (10); schedulers never move a target to a level that can't run (11).
+- 1.19 (2026-11-06): TASK-34.1: all parent- and kid-mode wording comes from a typed text dictionary in `web/src/text` (common part plus plain and clinical term sets, swapped at runtime through React context), with a test that fails on a missing key; the planned `terms` display setting (TASK-34.2) picks the set; server-sent text stays outside it for now (3.1).
