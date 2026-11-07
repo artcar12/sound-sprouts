@@ -1,10 +1,10 @@
 ---
 id: TASK-35
 title: 'Softer, friendlier parent UI visuals (less clinical SaaS look)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-06 19:52'
-updated_date: '2026-11-07 19:32'
+updated_date: '2026-11-07 19:48'
 labels:
   - frontend
   - design
@@ -21,7 +21,7 @@ The parent screens read like a clinical SaaS tool: system-ui font, flat white pa
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A short plan with a before and after of 2 or 3 parent screens is agreed before the full change
+- [x] #1 A short plan with a before and after of 2 or 3 parent screens is agreed before the full change
 - [ ] #2 Warmer palette and softer shapes: rounder corners, fewer hard borders (soft shadows or tinted panels instead), friendlier font or font pairing, more breathing room
 - [ ] #3 Changes are made through the :root tokens and shared classes in web/src/styles.css, not per-component overrides
 - [ ] #4 Text and controls keep WCAG AA contrast and the 44px touch targets
@@ -65,3 +65,9 @@ Split:
 - 35.1 Warm default style through tokens: steps 1, 2, 3 (data-style attribute support in CSS only; the soft block is :root), 5 and 7 (before and after), SPEC 3.2. Parent AC #1 (screenshots and checking it), #2, #3, #4, #5, #6, #9.
 - 35.2 Selectable styles and the Settings picker: step 4, 6, 7 (one after per style), SPEC 6 and 3.2. Parent AC #7, #8; its builder verifies every parent AC and closes TASK-35. Depends on 35.1.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+AC #1: before/after screenshots of the child page, goal review and kid-mode scoring at 390x844 and 1280x800 are in the coordinator notes folder task35-shots/ (listed in TASK-35.1 notes); the plan was pre-approved by the owner.
+<!-- SECTION:NOTES:END -->

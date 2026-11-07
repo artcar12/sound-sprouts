@@ -1,26 +1,67 @@
 /* Sound Sprouts: mobile-first parent mode. Touch targets are at least 44px (Apple HIG). */
 
+/* Look and styles (SPEC 3.2). Every color, radius, shadow, font and spacing the parent UI uses is a
+   token here; no rule below holds a color literal (styles.test.ts). :root is the soft default; a
+   :root[data-style="<id>"] block of token overrides restyles the parent UI when <html> carries that
+   data-style. A missing or unknown data-style shows soft. Kid mode keeps its own child-facing look
+   (tokens on .kid) and reads the shared tokens only for its parent-facing parts. */
 :root {
-  --bg: #f7f8f4;
-  --panel: #ffffff;
-  --ink: #1f2a1f;
-  --muted: #5b6659;
-  --line: #d9ded4;
-  --accent: #2f7d4f;
+  /* Palette */
+  --bg: #faf6ef;
+  --panel: #fffdf9;
+  --panel-tint: #f4eee5;
+  --ink: #2b2622;
+  --muted: #6b6158;
+  --line: #e8dfd2;
+  --field-line: #8f8477;
+  --field-bg: #fffefb;
+  --accent: #2f7350;
   --accent-ink: #ffffff;
-  --warn-bg: #fff4d6;
-  --warn-ink: #6b4b00;
-  --error-bg: #fde7e7;
-  --error-ink: #8a1c1c;
-  --info-bg: #e8f1fb;
-  --info-ink: #1b3f66;
-  --ok-bg: #e5f5ea;
-  --radius: 12px;
+  --accent-soft: #e3efe5;
+  --focus: #4f8f66;
+  --on-danger: #ffffff;
+  --glass: rgb(255 253 249 / 90%);
+  --scrim: rgb(43 38 34 / 45%);
+
+  /* States: each its own hue, with a stronger edge color */
+  --ok-bg: #e3f1e5;
+  --ok-ink: #245c3d;
+  --ok-line: #5e9c74;
+  --warn-bg: #fcf0cc;
+  --warn-ink: #694800;
+  --warn-line: #b08526;
+  --error-bg: #fbe4e4;
+  --error-ink: #8d2a1e;
+  --error-line: #c87064;
+  --info-bg: #e5eef8;
+  --info-ink: #1f4068;
+  --info-line: #6a8fbd;
+  --neutral-bg: #efe9e0;
+
+  /* Shape and depth */
+  --radius: 18px;
+  --radius-control: 14px;
+  --radius-sm: 10px;
+  --shadow-sm: 0 1px 2px rgb(60 45 30 / 6%), 0 2px 8px rgb(60 45 30 / 6%);
+  --shadow: 0 2px 4px rgb(60 45 30 / 5%), 0 8px 24px rgb(60 45 30 / 8%);
+  /* Panels keep a 1px border in this color so forced-colors mode still draws their edges. */
+  --panel-border: transparent;
+
+  /* Type: rounded system fonts, no web font download */
+  --font-body: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: var(--font-body);
+  --heading-weight: 700;
+
+  /* Spacing and touch */
+  --gap: 16px;
+  --pad: 16px 20px;
+  --page-pad: 16px;
   --tap: 44px;
+
   color-scheme: light;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-body);
   font-size: 17px;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--ink);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
@@ -35,6 +76,13 @@ body {
   background: var(--bg);
 }
 
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+}
 h1 {
   font-size: 1.6rem;
   margin: 0.2em 0;
@@ -62,7 +110,7 @@ a {
 .page {
   max-width: 960px;
   margin: 0 auto;
-  padding: 16px;
+  padding: var(--page-pad);
   padding-bottom: calc(24px + env(safe-area-inset-bottom));
 }
 .page.narrow {
@@ -72,7 +120,7 @@ a {
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--gap);
 }
 .stack.tight {
   gap: 4px;
@@ -102,9 +150,9 @@ button,
   min-height: var(--tap);
   min-width: var(--tap);
   padding: 10px 18px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--panel);
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  background: var(--panel-tint);
   color: var(--ink);
   cursor: pointer;
   text-decoration: none;
@@ -124,13 +172,13 @@ button.primary,
 button.secondary,
 .button.secondary {
   background: var(--panel);
-  border-color: var(--accent);
+  border: 1.5px solid var(--accent);
   color: var(--accent);
 }
 button.danger {
   background: var(--error-ink);
   border-color: var(--error-ink);
-  color: #fff;
+  color: var(--on-danger);
 }
 button.small,
 .button.small {
@@ -153,7 +201,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid #7cb38f;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -176,15 +224,17 @@ label.word-pick input {
   width: 24px;
   height: 24px;
   min-height: 0;
+  flex: none;
+  accent-color: var(--accent);
 }
 input,
 select,
 textarea {
   min-height: var(--tap);
   padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fff;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-control);
+  background: var(--field-bg);
   color: var(--ink);
   font-weight: 400;
   width: 100%;
@@ -195,11 +245,12 @@ textarea {
   resize: vertical;
 }
 fieldset {
-  border: 1px solid var(--line);
+  border: 1px solid var(--panel-border);
   border-radius: var(--radius);
-  padding: 12px 16px 16px;
+  padding: var(--pad);
   margin: 0;
   background: var(--panel);
+  box-shadow: var(--shadow-sm);
 }
 legend {
   font-weight: 700;
@@ -219,7 +270,7 @@ input[aria-invalid="true"] {
 .grid2 {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 12px;
+  gap: var(--gap);
 }
 
 /* Text links that are a main way in or out of a screen: full 44px tap height. */
@@ -242,7 +293,8 @@ a.tap-link {
   padding: 8px 16px;
   padding-top: calc(8px + env(safe-area-inset-top));
   background: var(--panel);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--panel-border);
+  box-shadow: var(--shadow-sm);
 }
 .brand {
   font-weight: 800;
@@ -264,13 +316,13 @@ a.tap-link {
   display: inline-flex;
   align-items: center;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   text-decoration: none;
   color: var(--ink);
   white-space: nowrap;
 }
 .topbar nav a[aria-current="page"] {
-  background: var(--ok-bg);
+  background: var(--accent-soft);
   color: var(--accent);
   font-weight: 700;
 }
@@ -294,9 +346,10 @@ a.tap-link {
 }
 .panel {
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid var(--panel-border);
   border-radius: var(--radius);
-  padding: 12px 16px;
+  padding: var(--pad);
+  box-shadow: var(--shadow-sm);
 }
 .panel-head {
   display: flex;
@@ -307,16 +360,17 @@ a.tap-link {
 .cards {
   list-style: none;
   padding: 0;
-  margin: 12px 0;
+  margin: var(--gap) 0;
   display: grid;
   grid-template-columns: 1fr;
-  gap: 12px;
+  gap: var(--gap);
 }
 .card {
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid var(--panel-border);
   border-radius: var(--radius);
-  padding: 12px 16px;
+  padding: var(--pad);
+  box-shadow: var(--shadow-sm);
 }
 .card-title {
   font-size: 1.25rem;
@@ -333,7 +387,7 @@ a.tap-link {
   margin: 6px 0;
 }
 .danger-zone {
-  border-color: #e7b9b9;
+  border-color: var(--error-line);
 }
 
 /* Status, badges, banners */
@@ -349,7 +403,7 @@ a.tap-link {
 .badge.unreviewed {
   background: var(--warn-bg);
   color: var(--warn-ink);
-  border: 1px solid #e8c766;
+  border: 1px solid var(--warn-line);
 }
 .badge.changed,
 .badge.info {
@@ -367,21 +421,24 @@ a.tap-link {
   text-transform: capitalize;
 }
 .status.approved {
-  background: var(--ok-bg);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ok-ink);
 }
 .status.archived {
-  background: #eee;
+  background: var(--neutral-bg);
   color: var(--muted);
 }
+/* States differ by shape as well as hue: a 4px left edge in the state's line color. */
 .banner {
   border-radius: var(--radius);
-  padding: 10px 14px;
+  border-left: 4px solid var(--banner-line, transparent);
+  padding: var(--pad);
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 .banner.error {
+  --banner-line: var(--error-line);
   background: var(--error-bg);
   color: var(--error-ink);
   flex-direction: row;
@@ -389,15 +446,18 @@ a.tap-link {
   align-items: center;
 }
 .banner.info {
+  --banner-line: var(--info-line);
   background: var(--info-bg);
   color: var(--info-ink);
 }
 .banner.warn,
 .banner.notice {
+  --banner-line: var(--warn-line);
   background: var(--warn-bg);
   color: var(--warn-ink);
 }
 .banner.ok {
+  --banner-line: var(--ok-line);
   background: var(--ok-bg);
 }
 .banner h2 {
@@ -420,9 +480,9 @@ a.tap-link {
 }
 .quote {
   white-space: pre-wrap;
-  background: var(--bg);
+  background: var(--panel-tint);
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .settings {
   display: grid;
@@ -438,7 +498,7 @@ a.tap-link {
 }
 .confirm {
   background: var(--warn-bg);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   padding: 8px 12px;
 }
 .chips {
@@ -456,11 +516,11 @@ a.tap-link {
   font-family: ui-monospace, monospace;
 }
 .flag {
-  border-left: 4px solid #b5c9e0;
+  border-left: 4px solid var(--info-line);
   padding-left: 8px;
 }
 .flag.beyond_typical {
-  border-color: #e8a63c;
+  border-color: var(--warn-line);
 }
 .norm {
   color: var(--muted);
@@ -471,8 +531,8 @@ a.tap-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
-  background: var(--bg);
+  border-radius: var(--radius-sm);
+  background: var(--panel-tint);
   object-fit: cover;
   flex: none;
 }
@@ -529,12 +589,13 @@ a.tap-link {
 .word-cards {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 12px;
-  margin-top: 12px;
+  gap: var(--gap);
+  margin-top: var(--gap);
 }
 .word-card {
-  border: 1px solid var(--line);
+  border: 1px solid var(--panel-border);
   border-radius: var(--radius);
+  background: var(--panel-tint);
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -575,13 +636,16 @@ a.tap-link {
 .sticky-actions {
   position: sticky;
   bottom: 0;
-  background: var(--bg);
+  background: var(--panel-tint);
   padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
 }
 
 /* Tablet and up (iPad portrait is 768-834px wide). */
 @media (min-width: 700px) {
+  :root {
+    --page-pad: 24px;
+  }
   .topbar nav {
     order: 0;
     width: auto;
@@ -614,11 +678,19 @@ a.tap-link {
   font-size: calc(var(--pic) * 0.72);
   line-height: 1;
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.7);
+  background: color-mix(in srgb, var(--kid-card) 70%, transparent);
 }
+/* Kid mode's own child-facing colors: one token block, values unchanged by the parent styles. The
+   per-interest --theme-bg and --theme-accent are also set inline from kid/themes.ts. */
 .kid {
   --theme-bg: #fff6d1;
   --theme-accent: #f0b400;
+  --kid-card: #ffffff;
+  --kid-on-accent: #ffffff;
+  --kid-shadow: rgba(0, 0, 0, 0.15);
+  --kid-shadow-soft: rgba(0, 0, 0, 0.12);
+  --kid-font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--kid-font);
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
@@ -650,7 +722,7 @@ a.tap-link {
   flex: 1;
   height: 14px;
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.8);
+  background: color-mix(in srgb, var(--kid-card) 80%, transparent);
   overflow: hidden;
 }
 .progress-bar {
@@ -677,14 +749,14 @@ a.tap-link {
   margin-left: auto;
   font-size: 0.85rem;
   color: var(--muted);
-  background: rgba(255, 255, 255, 0.6);
+  background: color-mix(in srgb, var(--kid-card) 60%, transparent);
   border-color: transparent;
 }
 .hold-fill {
   position: absolute;
   inset: 0;
   width: 0;
-  background: rgba(47, 125, 79, 0.25);
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
 }
 .hold.holding .hold-fill {
   width: 100%;
@@ -715,13 +787,13 @@ a.tap-link {
   border-radius: 48px;
   border: none;
   background: var(--theme-accent);
-  color: #fff;
-  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15);
+  color: var(--kid-on-accent);
+  box-shadow: 0 6px 0 var(--kid-shadow);
 }
 .parent-details {
   max-width: 520px;
   text-align: left;
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--glass);
   border-radius: var(--radius);
   padding: 8px 12px;
 }
@@ -750,7 +822,7 @@ a.tap-link {
   min-height: clamp(140px, 30vh, 240px);
   padding: 16px 32px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--kid-card);
   font-size: clamp(3rem, 12vw, 6rem);
   font-weight: 800;
 }
@@ -776,7 +848,7 @@ a.tap-link {
 }
 .pair-card.intended {
   border-color: var(--theme-accent);
-  background: rgba(255, 255, 255, 0.5);
+  background: color-mix(in srgb, var(--kid-card) 50%, transparent);
 }
 .pair-card figcaption {
   font-size: 1.4rem;
@@ -806,16 +878,16 @@ a.tap-link {
   height: 88px;
   border-radius: 50%;
   font-size: 2.6rem;
-  background: #fff;
+  background: var(--kid-card);
   border: 3px solid var(--theme-accent);
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+  box-shadow: 0 4px 0 var(--kid-shadow-soft);
 }
 .play-problem {
   max-width: 420px;
   font-size: 0.9rem;
   background: var(--warn-bg);
   color: var(--warn-ink);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   padding: 6px 10px;
   text-align: center;
 }
@@ -828,7 +900,7 @@ a.tap-link {
   gap: 10px;
   padding: 12px 20px;
   border-radius: 24px;
-  background: #fff;
+  background: var(--kid-card);
   font-size: clamp(1.3rem, 5vw, 2rem);
   font-weight: 700;
   animation: pop 300ms ease-out;
@@ -842,7 +914,7 @@ a.tap-link {
   position: sticky;
   bottom: 0;
   padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--glass);
   border-top: 1px solid var(--line);
 }
 .parent-line {
@@ -869,16 +941,16 @@ a.tap-link {
   line-height: 1;
 }
 .score-correct {
-  background: #e5f5ea;
-  border-color: #2f7d4f;
+  background: var(--ok-bg);
+  border-color: var(--ok-line);
 }
 .score-close {
-  background: #fff4d6;
-  border-color: #c99a1a;
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
 }
 .score-not_yet {
-  background: #e8f1fb;
-  border-color: #3f74b0;
+  background: var(--info-bg);
+  border-color: var(--info-line);
 }
 .second-tap {
   position: relative;
@@ -920,7 +992,7 @@ a.tap-link {
   gap: 8px;
   border: none;
   border-radius: 0;
-  background: rgba(255, 255, 255, 0.85);
+  background: color-mix(in srgb, var(--kid-card) 85%, transparent);
 }
 .reward-sticker {
   font-size: clamp(120px, 30vh, 220px);
@@ -957,7 +1029,7 @@ a.tap-link {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--scrim);
 }
 .gate {
   width: min(420px, 100%);
@@ -967,6 +1039,7 @@ a.tap-link {
   padding: 20px;
   border-radius: var(--radius);
   background: var(--panel);
+  box-shadow: var(--shadow);
   user-select: text;
   -webkit-user-select: text;
 }
@@ -1044,7 +1117,7 @@ a.tap-link {
 .scoring-tips {
   max-width: 520px;
   text-align: left;
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--glass);
   border-radius: var(--radius);
   padding: 10px 14px;
   font-size: 0.95rem;
