@@ -4,12 +4,12 @@ title: First-run walkthrough for parents (plan first)
 status: To Do
 assignee: []
 created_date: '2026-11-06 18:54'
-updated_date: '2026-11-06 19:03'
+updated_date: '2026-11-07 01:16'
 labels:
   - frontend
   - ux
 dependencies:
-  - TASK-34
+  - TASK-34.1
 ordinal: 32000
 ---
 
