@@ -74,7 +74,7 @@ function RoundView<K extends ActivityId>({
 
 export function KidMode({ childId }: { childId: number }) {
   const reference = useReference();
-  const { t } = useText();
+  const { t, refName } = useText();
   const child = useLoad(
     () => unwrap(api.GET("/api/children/{child_id}", { params: { path: { child_id: childId } } })),
     [childId],
@@ -129,10 +129,10 @@ export function KidMode({ childId }: { childId: number }) {
     const target = targets.data?.find((tg) => String(tg.id) === round.target_id);
     return {
       showText: child.data?.settings.show_text ?? false,
-      errorChoices: errorChoices(t, reference, target),
-      processNames: processNames(reference),
+      errorChoices: errorChoices(t, refName, reference, target),
+      processNames: processNames(refName, reference),
     };
-  }, [session, roundIndex, targets.data, child.data, reference, t]);
+  }, [session, roundIndex, targets.data, child.data, reference, t, refName]);
 
   const finish = useCallback(async (q: AttemptQueue | null) => {
     if (!q) return;

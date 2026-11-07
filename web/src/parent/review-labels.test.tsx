@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { child } from "../test/fixtures";
-import { badgesOn, renderAt, signedInRoutes } from "../test/render";
+import { badgesOn, clinicalTerms, displaySettings, renderAt, signedInRoutes } from "../test/render";
 
 /**
  * TASK-31 review round 1: the "(unreviewed)" suffix on dropdown options is a review label too,
@@ -30,7 +30,7 @@ async function goalFromListsSound(extra: Routes) {
 
 async function goalFromListsPattern(extra: Routes) {
   // Minimal pairs takes the pattern kind.
-  const mp = { id: "minimal_pairs", name: "Minimal pairs", review_status: "reviewed" as const };
+  const mp = { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs that differ by one sound", review_status: "reviewed" as const };
   renderAt("/parent/children/3/goals/new", {
     ...signedInRoutes(),
     "GET /api/children/{child_id}": { body: child({ approach: mp }) },
@@ -44,7 +44,7 @@ async function goalFromListsPattern(extra: Routes) {
 
 async function approachChangeOption(extra: Routes) {
   // On minimal pairs, the switch list offers traditional (unreviewed).
-  const mp = { id: "minimal_pairs", name: "Minimal pairs", review_status: "reviewed" as const };
+  const mp = { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs that differ by one sound", review_status: "reviewed" as const };
   renderAt("/parent/children/3", {
     ...signedInRoutes(),
     "GET /api/children/{child_id}": { body: child({ approach: mp }) },
@@ -55,19 +55,33 @@ async function approachChangeOption(extra: Routes) {
   return optionText(within(section).getByLabelText("Switch to"), "traditional");
 }
 
+const BOTH = displaySettings({ show_review_badges: true, terms: "clinical" });
+
 describe("review labels in dropdown options", () => {
   it("child form: approach option unlabelled by default", async () => {
-    expect(await childFormApproach({})).toBe("Traditional articulation");
+    expect(await childFormApproach({})).toBe("One sound at a time");
   });
   it("child form: approach option labelled with the setting on", async () => {
-    expect(await childFormApproach(badgesOn())).toBe("Traditional articulation (unreviewed)");
+    expect(await childFormApproach(badgesOn())).toBe("One sound at a time (unreviewed)");
+  });
+  it("child form: approach option in clinical terms (TASK-34.2)", async () => {
+    expect(await childFormApproach(clinicalTerms())).toBe("Traditional articulation");
+  });
+  it("child form: approach option in clinical terms with the setting on", async () => {
+    expect(await childFormApproach(BOTH)).toBe("Traditional articulation (unreviewed)");
   });
 
   it("goal from lists: sound option unlabelled by default", async () => {
-    expect(await goalFromListsSound({})).toBe("/k/ (k)");
+    expect(await goalFromListsSound({})).toBe("k");
   });
   it("goal from lists: sound option labelled with the setting on", async () => {
-    expect(await goalFromListsSound(badgesOn())).toBe("/k/ (k) (unreviewed)");
+    expect(await goalFromListsSound(badgesOn())).toBe("k (unreviewed)");
+  });
+  it("goal from lists: sound option in clinical terms (TASK-34.2)", async () => {
+    expect(await goalFromListsSound(clinicalTerms())).toBe("/k/ (k)");
+  });
+  it("goal from lists: sound option in clinical terms with the setting on", async () => {
+    expect(await goalFromListsSound(BOTH)).toBe("/k/ (k) (unreviewed)");
   });
 
   it("goal from lists: pattern option unlabelled by default", async () => {
@@ -78,9 +92,12 @@ describe("review labels in dropdown options", () => {
   });
 
   it("approach change: option unlabelled by default", async () => {
-    expect(await approachChangeOption({})).toBe("Traditional articulation");
+    expect(await approachChangeOption({})).toBe("One sound at a time");
   });
   it("approach change: option labelled with the setting on", async () => {
-    expect(await approachChangeOption(badgesOn())).toBe("Traditional articulation (unreviewed)");
+    expect(await approachChangeOption(badgesOn())).toBe("One sound at a time (unreviewed)");
+  });
+  it("approach change: option in clinical terms (TASK-34.2)", async () => {
+    expect(await approachChangeOption(BOTH)).toBe("Traditional articulation (unreviewed)");
   });
 });

@@ -17,8 +17,12 @@ import { plain } from "./plain";
  *   a plural `{one, other}` chosen by the `count` variable through Intl.PluralRules, or a list
  *   of strings (kid praise lines).
  *
- * Components call `const { t } = useText()`. Helpers outside React take the `t` function as a
- * parameter. The missing-key test (text.test.ts) scans for `t("...")`, `tRich("...")` and
+ * - Names of reference data (processes, approaches, phonemes) come from the API in both forms
+ *   (`name` and `plain_name`, SPEC 5); `refName` (or `useRefName()`) picks one by the terms setting.
+ *
+ * Components call `const { t } = useText()`. Helpers outside React take the `t` function (and
+ * `refName` where they show a reference name) as a parameter. The missing-key test
+ * (text.test.tsx) scans for `t("...")`, `tRich("...")` and
  * `tList("...")` calls, so keys are passed as literals or as a template over a known family
  * (`term.level.${level}`), never through a variable.
  */
@@ -50,11 +54,21 @@ export type TFn = (key: TextKey, vars?: Vars) => string;
 export type TListFn = (key: ListKey) => readonly string[];
 export type TRichFn = (key: TextKey, slots: Record<string, ReactNode>, vars?: Vars) => ReactNode;
 
+/** A reference entry in both forms: a process, an approach or a ReviewRef from the API. */
+export type Named = { name: string; plain_name?: string | null | undefined };
+/** The name to show for an entry under the active terms setting. */
+export type RefNameFn = (entry: Named) => string;
+/** The description to show: the plain one falls back to the clinical one when an entry has none. */
+export type RefDescriptionFn = (entry: { description: string; plain_description?: string | null | undefined }) => string;
+
 export type Text = {
   terms: Terms;
+  bundle: Bundle;
   t: TFn;
   tList: TListFn;
   tRich: TRichFn;
+  refName: RefNameFn;
+  refDescription: RefDescriptionFn;
 };
 
 const pluralRules = new Intl.PluralRules("en");
@@ -101,7 +115,10 @@ export function makeText(terms: Terms, bundle: Bundle = defaultBundle): Text {
       return <Fragment key={i}>{fill(part, vars)}</Fragment>;
     });
   };
-  return { terms, t, tList, tRich };
+  const refName: RefNameFn = (entry) => (terms === "plain" ? entry.plain_name || entry.name : entry.name);
+  const refDescription: RefDescriptionFn = (entry) =>
+    terms === "plain" ? entry.plain_description || entry.description : entry.description;
+  return { terms, bundle, t, tList, tRich, refName, refDescription };
 }
 
 /** The plain set: what a screen outside the provider (and every test rendering one) gets. */
@@ -110,22 +127,25 @@ export const defaultText: Text = makeText("plain");
 const TextContext = createContext<Text>(defaultText);
 
 /**
- * Provides the active dictionary. TODO(TASK-34.2): pass `terms` from useDisplaySettings().terms
- * once the household display setting exists; until then every screen gets the plain set.
+ * Provides the active dictionary. Either prop left out is inherited from the provider above (or
+ * the defaults: plain set, default bundle). App.tsx nests two: an outer one above the session
+ * (login and session errors, plain set) and an inner one inside HouseholdProvider that passes
+ * the household's `terms` display setting, so a change on the Settings screen re-renders every
+ * screen at once.
  */
-export function TextProvider({
-  terms = "plain",
-  bundle = defaultBundle,
-  children,
-}: {
-  terms?: Terms;
-  bundle?: Bundle;
-  children: ReactNode;
-}) {
-  const value = useMemo(() => makeText(terms, bundle), [terms, bundle]);
+export function TextProvider({ terms, bundle, children }: { terms?: Terms; bundle?: Bundle; children: ReactNode }) {
+  const outer = useContext(TextContext);
+  const activeTerms = terms ?? outer.terms;
+  const activeBundle = bundle ?? outer.bundle;
+  const value = useMemo(() => makeText(activeTerms, activeBundle), [activeTerms, activeBundle]);
   return <TextContext.Provider value={value}>{children}</TextContext.Provider>;
 }
 
 export function useText(): Text {
   return useContext(TextContext);
+}
+
+/** Picks `plain_name` or `name` by the active terms setting (TASK-34.2). */
+export function useRefName(): RefNameFn {
+  return useContext(TextContext).refName;
 }

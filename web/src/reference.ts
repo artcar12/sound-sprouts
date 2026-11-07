@@ -3,11 +3,12 @@ import type {
   Child,
   ChildSettings,
   Level,
+  Phoneme,
   Position,
   Reference,
   TargetKind,
 } from "./api/types";
-import type { TFn } from "./text";
+import type { Named, RefNameFn, Terms, TFn } from "./text";
 
 /** Display helpers over the reference data (GET /api/reference). */
 
@@ -22,6 +23,27 @@ export const TARGET_KINDS: readonly TargetKind[] = ["pattern", "sound", "sound_p
 export const ACTIVITY_NAMES = ["say_it", "minimal_pairs", "listening"] as const;
 export type ActivityName = (typeof ACTIVITY_NAMES)[number];
 export const isActivityName = (id: string): id is ActivityName => (ACTIVITY_NAMES as readonly string[]).includes(id);
+
+/**
+ * Scheduler ids and their config keys (app/reference/scheduler_configs.py), each with a display
+ * name (`term.scheduler.*`, `term.schedulerConfig.*`). The server validates approach configs at
+ * startup, so an unknown id or key only shows if the two lists drift; it then shows as written.
+ */
+export const SCHEDULER_IDS = ["accuracy", "time_based"] as const;
+export type SchedulerId = (typeof SCHEDULER_IDS)[number];
+export const isSchedulerId = (id: string): id is SchedulerId => (SCHEDULER_IDS as readonly string[]).includes(id);
+export const SCHEDULER_CONFIG_KEYS = [
+  "threshold",
+  "window_attempts",
+  "step_back_threshold",
+  "close_weight",
+  "rotate_every_sessions",
+  "probe_attempts",
+  "resolved_threshold",
+] as const;
+export type SchedulerConfigKey = (typeof SCHEDULER_CONFIG_KEYS)[number];
+export const isSchedulerConfigKey = (k: string): k is SchedulerConfigKey =>
+  (SCHEDULER_CONFIG_KEYS as readonly string[]).includes(k);
 
 /** Levels some activity in the approach can run (SPEC 9): the only levels a target may sit at. */
 export function supportedLevels(reference: Reference, approachId: string): Level[] {
@@ -103,10 +125,22 @@ export function currentBand(reference: Reference, child: Child): AgeDefaultBand 
   return bandFor(reference.age_defaults, child.age_months);
 }
 
-export function phonemeName(reference: Reference, id: string | null | undefined): string {
+/** A phoneme in both forms: clinical /ipa/, plain `plain_name` (vowels have none and show /ipa/). */
+export function phonemeNamed(p: Phoneme): Named {
+  return { name: `/${p.ipa}/`, plain_name: p.plain_name };
+}
+
+/** A phoneme's name under the active terms setting (pass `refName` from useText or useRefName). */
+export function phonemeName(reference: Reference, id: string | null | undefined, refName: RefNameFn): string {
   if (!id) return "";
   const p = reference.phonemes[id];
-  return p ? `/${p.ipa}/` : id;
+  return p ? refName(phonemeNamed(p)) : id;
+}
+
+/** A sound in a select: "th (as in thin)" in everyday words, "/θ/ (th voiceless)" in clinical terms. */
+export function soundChoice(p: Phoneme, terms: Terms, refName: RefNameFn): string {
+  const name = refName(phonemeNamed(p));
+  return terms === "clinical" ? `${name} (${p.id.replace(/_/g, " ")})` : name;
 }
 
 export function wordLabel(id: string): string {

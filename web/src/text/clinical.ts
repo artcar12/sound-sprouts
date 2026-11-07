@@ -4,8 +4,8 @@ import type { plain } from "./plain";
 export type TermSet = { [K in keyof typeof plain]: (typeof plain)[K] };
 
 /**
- * Term-bearing wording, clinical-terms set (SPEC 3.1). Same keys as plain.ts (tsc checks this). Until
- * the plain-language pass (TASK-34.3) changes the plain set, both hold today's wording.
+ * Term-bearing wording, clinical-terms set (SPEC 3.1), behind the terms toggle on the Settings
+ * screen. Same keys as plain.ts (tsc checks this).
  * Enum-driven keys end in the stored id (`term.level.${Level}`).
  */
 export const clinical: TermSet = {
@@ -14,6 +14,12 @@ export const clinical: TermSet = {
   "term.level.word": "Word",
   "term.level.phrase": "Phrase",
   "term.level.sentence": "Sentence",
+
+  "term.levelShort.isolation": "isolation",
+  "term.levelShort.syllable": "syllable",
+  "term.levelShort.word": "word",
+  "term.levelShort.phrase": "phrase",
+  "term.levelShort.sentence": "sentence",
 
   "term.kind.pattern": "A pattern (phonological process)",
   "term.kind.sound": "A sound, anywhere in the word",
@@ -37,6 +43,16 @@ export const clinical: TermSet = {
   "term.activity.say_it": "Say it",
   "term.activity.minimal_pairs": "Minimal pairs",
   "term.activity.listening": "Listening",
+
+  "term.scheduler.accuracy": "accuracy",
+  "term.scheduler.time_based": "time based",
+  "term.schedulerConfig.threshold": "threshold",
+  "term.schedulerConfig.window_attempts": "window attempts",
+  "term.schedulerConfig.step_back_threshold": "step back threshold",
+  "term.schedulerConfig.close_weight": "close weight",
+  "term.schedulerConfig.rotate_every_sessions": "rotate every sessions",
+  "term.schedulerConfig.probe_attempts": "probe attempts",
+  "term.schedulerConfig.resolved_threshold": "resolved threshold",
 
   "term.errorType.distortion": "Distortion",
   "term.errorType.other": "Something else",

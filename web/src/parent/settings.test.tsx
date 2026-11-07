@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { navigate } from "../router";
 import { goal } from "../test/fixtures";
-import { badgesOn, renderAt, signedInRoutes } from "../test/render";
+import { badgesOn, DEFAULT_DISPLAY, renderAt, signedInRoutes } from "../test/render";
 
 /** TASK-31: review badges follow the household display settings, off by default. */
 
@@ -13,7 +13,7 @@ const PATCH = "PATCH /api/households/{household_id}/display-settings" as const;
 describe("review badges", () => {
   it("are hidden by default", async () => {
     const { api } = renderAt("/parent/goals/11", { ...signedInRoutes(), "GET /api/goals/{goal_id}": { body: goal() } });
-    const target = await screen.findByRole("article", { name: /\/k\/ at the start/i });
+    const target = await screen.findByRole("article", { name: /k at the start/i });
     // The flag text is there; its review label is not.
     expect(within(target).getByText(/past the typical age/i)).toBeTruthy();
     expect(screen.queryByText("Unreviewed")).toBeNull();
@@ -24,7 +24,7 @@ describe("review badges", () => {
 
   it("show as before when the setting is on", async () => {
     renderAt("/parent/goals/11", { ...signedInRoutes(), ...badgesOn(), "GET /api/goals/{goal_id}": { body: goal() } });
-    const target = await screen.findByRole("article", { name: /\/k\/ at the start/i });
+    const target = await screen.findByRole("article", { name: /k at the start/i });
     expect(within(target).getAllByText("Unreviewed").length).toBeGreaterThanOrEqual(2);
   });
 });
@@ -44,7 +44,7 @@ describe("settings screen", () => {
       ...signedInRoutes(),
       [PATCH]: ({ body }) => {
         stored = (body as { show_review_badges: boolean }).show_review_badges;
-        return { body: { show_review_badges: stored } };
+        return { body: { show_review_badges: stored, terms: "plain" } };
       },
       "GET /api/goals/{goal_id}": { body: goal() },
     });
@@ -57,7 +57,7 @@ describe("settings screen", () => {
 
     // Client-side navigation: the new value is used, the settings are not fetched again.
     act(() => navigate("/parent/goals/11"));
-    const target = await screen.findByRole("article", { name: /\/k\/ at the start/i });
+    const target = await screen.findByRole("article", { name: /k at the start/i });
     expect(within(target).getAllByText("Unreviewed").length).toBeGreaterThanOrEqual(2);
     expect(api.callsTo(SETTINGS)).toHaveLength(1);
 
@@ -69,7 +69,7 @@ describe("settings screen", () => {
     await waitFor(() => expect(again.checked).toBe(false));
     expect(stored).toBe(false);
     act(() => navigate("/parent/goals/11"));
-    await screen.findByRole("article", { name: /\/k\/ at the start/i });
+    await screen.findByRole("article", { name: /k at the start/i });
     expect(screen.queryByText("Unreviewed")).toBeNull();
     expect(api.callsTo(SETTINGS)).toHaveLength(1);
   });
@@ -91,7 +91,7 @@ describe("loading the display settings", () => {
     let fail = true;
     renderAt("/parent", {
       ...signedInRoutes(),
-      [SETTINGS]: () => (fail ? { status: 500 } : { body: { show_review_badges: false } }),
+      [SETTINGS]: () => (fail ? { status: 500 } : { body: DEFAULT_DISPLAY }),
     });
     expect((await screen.findByRole("alert")).textContent).toMatch(/settings/i);
     fail = false;

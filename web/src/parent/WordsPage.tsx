@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, mediaUrl } from "../api/client";
 import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
 import type { Level, PairSet, Recording, Word } from "../api/types";
-import { phonemeName } from "../reference";
+import { phonemeName, soundChoice } from "../reference";
 import { navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
 import { useText } from "../text";
@@ -298,7 +298,7 @@ function parseModel(wordId: string): { level: SoundLevel; sound: string; label: 
  * sound by itself. Goal review and the child's page link here with ?sound=&level= preselected.
  */
 function SoundModels({ recordings, onRecordings }: { recordings: Recording[]; onRecordings: () => void }) {
-  const { t } = useText();
+  const { t, terms, refName } = useText();
   const { reference, household } = useHousehold();
   const { search } = useLocation();
   const consonants = Object.values(reference.phonemes).filter((p) => p.kind === "consonant");
@@ -334,13 +334,13 @@ function SoundModels({ recordings, onRecordings }: { recordings: Recording[]; on
         {models.map((m) => (
           <li key={m.recording.id} className="row wrap">
             <span>
-              {t("parent.wordsPage.modelName", { sound: phonemeName(reference, m.sound), how: t(`term.how.${m.level}`) })}
+              {t("parent.wordsPage.modelName", { sound: phonemeName(reference, m.sound, refName), how: t(`term.how.${m.level}`) })}
               {m.label && t("parent.wordsPage.modelLabel", { label: m.label })}
             </span>
             <audio controls preload="none" src={mediaUrl(m.recording.recording_key)} />
             <ConfirmButton
               label={t("parent.wordsPage.delete")}
-              question={t("parent.wordsPage.deleteModelQuestion", { sound: phonemeName(reference, m.sound), how: t(`term.how.${m.level}`) })}
+              question={t("parent.wordsPage.deleteModelQuestion", { sound: phonemeName(reference, m.sound, refName), how: t(`term.how.${m.level}`) })}
               confirmLabel={t("parent.wordsPage.delete")}
               danger
               onConfirm={() => void remove.run(m.recording.id)}
@@ -358,7 +358,7 @@ function SoundModels({ recordings, onRecordings }: { recordings: Recording[]; on
             <option value="">{t("parent.wordsPage.chooseSound")}</option>
             {consonants.map((p) => (
               <option key={p.id} value={p.id}>
-                /{p.ipa}/ ({p.id.replace(/_/g, " ")})
+                {soundChoice(p, terms, refName)}
               </option>
             ))}
           </select>

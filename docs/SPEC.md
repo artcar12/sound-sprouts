@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.19, 2026-11-06. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.20, 2026-11-06. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -128,8 +128,8 @@ Every word parent mode and kid mode show comes from one dictionary in `web/src/t
 - **Keys.** Dot paths by area, screen, element in lowerCamel (`parent.childPage.startPractice`, `kid.feedback.praise`). Enum-driven keys end in the stored id (`term.level.isolation`) so code builds them as a template over a known family (`term.level.${level}`); a key is never passed through a variable.
 - **Values.** A string with `{name}` placeholders; a plural `{one, other}` picked from the `count` variable through `Intl.PluralRules`; or a list of strings (kid praise lines). A sentence that holds a link or another element is one value with element slots, filled by `tRich()`, not split into fragments.
 - **Checks.** `text.test.tsx` scans the app's source for every key used (literals, plus each template family expanded over its enum values) and fails if one is missing from `common` or from either term set, if the two term sets differ in keys, if a value is empty, if a plain value and its clinical counterpart use different placeholders, or if `t()` is called with a key that isn't a literal or a known family. Kid feedback lines in the dictionary are checked against `FEEDBACK_BANNED` (10) in every set.
-- **Terms toggle (planned, TASK-34.2).** A household display setting `terms: "plain" | "clinical"` (6), default plain, picks the term set; `TextProvider` reads it, so the switch is immediate and follows the household across devices. Plain and clinical names of processes, approaches and phonemes live with their definitions in `content/*.yaml` and come through the API (5); levels, kinds, positions and activities are term keys here. Until then every screen gets the plain set, and both sets hold the same wording.
-- **Not in the dictionary yet.** Text the server sends: HTTP error details, planner skip reasons and LLM unmapped reasons are shown as sent (kid mode prefixes a skip reason with the dictionary's activity name).
+- **Terms toggle.** The household display setting `terms: "plain" | "clinical"` (6), default plain, picks the term set, chosen on the Settings screen as Everyday words or Clinical terms. There are two providers: an outer `TextProvider` above the session gives the login screen and session errors the plain set (no household yet, and `SessionProvider` itself reads the dictionary), and an inner one inside `HouseholdProvider` passes the household's `terms`, so a change re-renders every screen at once and follows the household across devices. A `TextProvider` without a prop inherits it from the one above. Plain and clinical names of processes, approaches and phonemes live with their definitions in `content/*.yaml` and come through the API (5); `useText().refName` (or `useRefName()`) picks `plain_name` or `name` for an entry, and `refDescription` picks `plain_description` with a fallback to `description`; every place a reference name shows goes through them (target titles, `RefLabel`, the error-type choices, phoneme names, the approach, pattern and sound selects). Levels, kinds, positions, activities, scheduler names and their config keys are term keys here (`term.level.*` for labels, `term.levelShort.*` inside a sentence, `term.scheduler.*`, `term.schedulerConfig.*`); goal statuses and the session look are common keys (`parent.goalStatus.*`, `parent.settingsList.lookValue.*`), so no stored enum id reaches a parent screen as a word. The plain set holds a first draft that the owner-reviewed wording pass (TASK-34.3) refines.
+- **Not in the dictionary yet.** Text the server sends: HTTP error details, planner skip reasons, recording-need messages and LLM unmapped reasons are shown as sent, so they name sounds and processes in clinical form whatever the terms setting (kid mode prefixes a skip reason with the dictionary's activity name). TASK-34.4 moves them into the dictionary.
 
 ## 4. Engine overview
 
@@ -179,7 +179,9 @@ flowchart TD
 
 All reference data lives in `content/` as YAML, is versioned in git, and is validated by Pydantic at startup. Startup fails loudly on any invalid file or broken cross-reference. Per-child changes are stored in the database as overrides; base files are never edited for one child.
 
-Every clinical entry carries a `source` (citation) and a `review` block so the app can show which values the SLP has checked. Parent mode shows the review labels only when the household's `show_review_badges` display setting is on (section 6); it is off by default.
+Every clinical entry carries a `source` (citation) and a `review` block so the app can show which values the SLP has checked.
+
+Names parents see come in two forms (TASK-34.2): the clinical `name` and an everyday `plain_name`, which parent mode shows by default (the household's `terms` display setting, section 6, switches to the clinical one; 3.1). Processes and approaches require `plain_name` and may add `plain_description`, which falls back to `description`; consonants require `plain_name` ("k", "sh", "th (as in thin)"); vowels may leave it out and show as /ipa/. A missing or empty required plain form fails validation at startup like any other broken entry. Stored ids, the engine, schedulers, LLM prompts (16) and evals use only the ids and clinical names. `ReviewRef` (the `{id, name, plain_name, review_status}` inside children, goals, targets and recording needs) carries both forms, and `make export-reference` shows both. Parent mode shows the review labels only when the household's `show_review_badges` display setting is on (section 6); it is off by default.
 
 ```python
 class Review(BaseModel):
@@ -199,6 +201,7 @@ Shriberg groupings: Early 8 /m b j n w d p h/, Middle 8 /t ŋ k ɡ f v tʃ dʒ/,
 class Phoneme(BaseModel):
     id: str                    # "k", "sh", "th_voiceless", "iy"
     ipa: str                   # "k", "ʃ", "θ", "i"
+    plain_name: str | None     # "k", "sh", "th (as in thin)"; required for consonants, vowels show /ipa/
     kind: Literal["consonant", "vowel"]
     place: Place | None        # consonants: bilabial, alveolar, velar, ...
     manner: Manner | None      # consonants: stop, fricative, affricate, nasal, liquid, glide
@@ -226,8 +229,10 @@ class Substitution(BaseModel):
 
 class Process(BaseModel):
     id: str                                # "fronting"
-    name: str
+    name: str                              # clinical: "Velar fronting"
+    plain_name: str                        # everyday: "Front sounds for back sounds (t for k)"
     description: str                       # parent-friendly
+    plain_description: str | None = None   # falls back to description
     examples: list[Example]                # {target: "key", produced: "tea"}
     elimination_age_months: int | None     # None = no sourced age (e.g. an atypical process); review.note says why
     substitutions: list[Substitution]      # drives pair derivation, error typing, log analysis
@@ -240,8 +245,10 @@ class Process(BaseModel):
 ```python
 class Approach(BaseModel):
     id: str                                # "traditional", "minimal_pairs", "cycles"
-    name: str
+    name: str                              # clinical: "Minimal pairs"
+    plain_name: str                        # everyday: "Word pairs that differ by one sound"
     description: str
+    plain_description: str | None = None   # falls back to description
     activities: list[str]                  # activity ids allowed
     session_template: list[str]            # ordered activity ids per session
     target_kinds: list[TargetKind]         # which target kinds it works with
@@ -544,7 +551,7 @@ Notes:
 - `Literal` fields use SQLAlchemy `Enum(native_enum=False)` so Alembic handles them.
 - Support tables: `AUTH_SESSION` holds server-side logins (section 18), keyed by the SHA-256 of the random cookie token. `MEDIA_FILE` lists every stored file with its owning household and sniffed content type; the media endpoint serves only keys listed there, from `media/<household_id>/<key>`. `PICTURE_UPLOAD` maps a household's uploaded picture to a word id, so it resolves before the word's own picture key (section 17).
 - `Child.settings_band` names the age band (`to_47`, `to_59`, `open`) the settings were last copied from or offered for; it is a band label, not an age. When the child's current band differs, `age_default` settings move to the new band and `custom` settings get an offer (section 7). `Child.settings_moved_from` holds the band an automatic move came from until the parent acknowledges it, so the UI can say the settings changed.
-- `Household.display_settings` holds the household's parent-mode display preferences as one typed object (`DisplaySettings`), read and changed through `GET`/`PATCH /api/households/{id}/display-settings` and edited on the parent Settings screen. They are per household, not per device, so they follow the parent across devices, and the app reads them once after sign-in and applies a change at once. A key missing from the stored JSON reads as its default, so existing households get the default and a new key needs no data migration; a PATCH changes only the keys sent and refuses unknown keys. Keys today: `show_review_badges` (default false): the Unreviewed and SLP changed labels on reference data (section 5). Later display preferences join this object.
+- `Household.display_settings` holds the household's parent-mode display preferences as one typed object (`DisplaySettings`), read and changed through `GET`/`PATCH /api/households/{id}/display-settings` and edited on the parent Settings screen. They are per household, not per device, so they follow the parent across devices, and the app reads them once after sign-in and applies a change at once. A key missing from the stored JSON reads as its default, so existing households get the default and a new key needs no data migration; a PATCH changes only the keys sent and refuses unknown keys. Keys today: `show_review_badges` (default false): the Unreviewed and SLP changed labels on reference data (section 5); `terms` (`"plain"` or `"clinical"`, default `"plain"`): everyday words or clinical terms for reference names, levels, kinds and other term-bearing wording in parent mode (3.1, 5); display only, stored ids and everything the server does stay clinical. Later display preferences join this object.
 - `REDACTION_TERM` is the household's redaction list (section 16): `kind` is `slp`, `clinic`, `school`, `sibling` or `other`. `Child.nicknames` lists other names the child goes by; the redactor strips them with the name.
 - `GOAL.proposal` holds the reviewed targets and word lists, `unmapped` (items the LLM couldn't map, each `{text, reason}`) and `suggested_approach_id` (the LLM's suggestion, never applied by itself) and `notes` (what the app changed in the LLM's proposal: a duplicate target merged, a level moved to one the approach runs); never age-norm flags. `GOAL.input_text` for `slp_text` goals is the redacted text that was sent.
 - `LevelChange.from_status`/`to_status` are set when a manual override or an approach change changes a target's status (mastered, archived); otherwise null.
@@ -846,6 +853,7 @@ Analysis:
   ```
 
   Later: `LLM_MODEL=anthropic/claude-sonnet-5-5` with an Anthropic key.
+- **Names:** prompts list processes, approaches and phonemes by id with their clinical names and IPA; the plain names and the household's `terms` setting never reach a prompt (a test checks).
 - **Calls:** instructor's JSON mode (the schema in the prompt, `response_format: json_object`), which most providers support; at most two retries with the validation errors. The reply schemas require `targets` and `unmapped` even when empty, so a reply that skips the input is retried. Provider failures (connection, auth, quota, timeout) are not retried.
 - **Eval:** `make llm-eval MODEL=...` runs a fixture set of sample SLP goal texts and confusion log entries with expected target IDs and processes, and reports precision and recall per model. A provider change happens only after running it. Cases live in `evals/cases/` (goal texts already in redacted form, with expected target keys including any cluster limit, optional expected levels, and unmapped counts; the report also shows levels right and unmapped items beyond the expected count; confusion entries with expected process ids); `RECORD=1` saves a live run's replies under `evals/recordings/<model>/`, and `make llm-eval REPLAY=evals/recordings/<name>` scores recorded replies with no network, which is how the test suite runs it.
 - **Privacy:** the redactor removes the child's name and nicknames (from the profile), dates of birth and other date-like strings, email addresses and phone numbers, and anything on a per-household redaction list the parent maintains (the SLP's name, clinic, school, siblings). Names match as whole words, ignoring case and accents, with a space, hyphen, apostrophe or nothing between parts; the child's own date of birth is matched in every common rendering as a backstop to the date patterns. It is a pattern pass and misses identifiers it hasn't been told about, so the parent sees the redacted text and can edit it before anything is sent: pasting is two calls, a redaction preview that sends nothing, then the proposal with the parent-approved text, which is redacted again. Fractions such as "4/5 trials", percentages and bare years are clinical wording and stay. The LLM gets age in months, never DOB or name. Prompts and responses are logged locally with the redacted text only (the `app.llm` logger at INFO to stderr, kept by the service journal).
@@ -905,8 +913,8 @@ flowchart LR
 - **Frontend:** Vite, React, TypeScript (strict), Vitest. Needs Node 22.12+ (Vitest 5); on this machine the default Node is 18, so frontend commands put a newer Node on `PATH` per command. npm has no `exclude-newer`, so frontend dependencies are added or refreshed with `npm install --before=<date at least two weeks back>` (`docs/DEPLOY.md`, Dependency updates).
 - **Dev loop:** `make dev` runs uvicorn with reload and the Vite dev server, which proxies `/api` to uvicorn.
 - **API types:** `make types` regenerates `web/src/api/schema.d.ts` from `/openapi.json`; CI fails if it's out of date.
-- **Reference data:** `make export-reference` produces a printable table of norms and processes with sources and review status, for the SLP to mark up.
-- **Tests that matter most:** reference cross-checks, pair derivation, position detection, age-norm flags, scheduler decisions, household isolation, media authorization, attempt idempotency, LLM output validation (with recorded fixtures, no live calls in CI).
+- **Reference data:** `make export-reference` produces a printable table of norms and processes with sources and review status, and each name in its clinical and plain form, for the SLP to mark up.
+- **Tests that matter most:** reference cross-checks (including the required plain names), pair derivation, position detection, age-norm flags, scheduler decisions, household isolation, media authorization, attempt idempotency, LLM output validation (with recorded fixtures, no live calls in CI).
 
 ## 21. Build stages
 
@@ -949,3 +957,4 @@ flowchart LR
 - 1.17 (2026-11-06): TASK-31: SLP review labels (Unreviewed, SLP changed) become a household display setting, `show_review_badges`, off by default for new and existing households (2, 5); `Household.display_settings` holds the household's parent-mode display preferences, edited on a parent Settings screen (6).
 - 1.18 (2026-11-06): TASK-30: isolation and syllable levels need a recorded model of one of the target's sounds: drafts may hold them with a warning and a link to record (Words & pictures, Sounds on their own); approval, manual level changes, reactivation and approach-change moves need a level that can run (9.2, 7); practice skips a target that can't run and explains it in plain words (10); schedulers never move a target to a level that can't run (11).
 - 1.19 (2026-11-06): TASK-34.1: all parent- and kid-mode wording comes from a typed text dictionary in `web/src/text` (common part plus plain and clinical term sets, swapped at runtime through React context), with a test that fails on a missing key; the planned `terms` display setting (TASK-34.2) picks the set; server-sent text stays outside it for now (3.1).
+- 1.20 (2026-11-06): TASK-34.2: processes, approaches and consonants carry an everyday `plain_name` (and processes and approaches an optional `plain_description`) next to the clinical name, required at startup (5); `ReviewRef` carries both; a household `terms` display setting (`plain` by default, or `clinical`) picks which one parent mode shows, from a two-option control on the Settings screen through an inner `TextProvider` (3.1, 6); levels, scheduler names, goal statuses and the session look shown on parent screens now come from the dictionary too (3.1); prompts unchanged (16).

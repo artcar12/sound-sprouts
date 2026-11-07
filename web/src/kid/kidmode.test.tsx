@@ -30,7 +30,7 @@ function kidRoutes(
   const routes: Partial<Record<RouteKey, Handler | Reply>> = {
     ...signedInRoutes(),
     "GET /api/children/{child_id}": { body: child({ settings: { session_minutes: [3, 5], attempt_goal: [3, 4], show_text: false, reward_every: 2, visual_complexity: "game" } }) },
-    "GET /api/children/{child_id}/targets": { body: [target(), target({ id: 22, kind: "pattern", phoneme: null, process: { id: "fronting", name: "Velar fronting", review_status: "unreviewed" } })] },
+    "GET /api/children/{child_id}/targets": { body: [target(), target({ id: 22, kind: "pattern", phoneme: null, process: { id: "fronting", name: "Velar fronting", plain_name: "Front sounds for back sounds (t for k)", review_status: "unreviewed" } })] },
     "POST /api/children/{child_id}/sessions": { status: 201, body: sessionStart(rounds, plan) },
     "POST /api/sessions/{session_id}/attempts": (c) => {
       const b = c.body as Batch;

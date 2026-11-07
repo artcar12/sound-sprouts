@@ -176,21 +176,21 @@ describe("approach change", () => {
     const target = (id: number, kind: "sound" | "sound_position", level: "word" | "phrase") => ({
       id, child_id: 3, goal_id: 1, kind, level, status: "active" as const, in_cluster: null,
       position: kind === "sound" ? null : ("initial" as const), process: null, words: [],
-      phoneme: { id: "k", name: "k", review_status: "unreviewed" as const },
+      phoneme: { id: "k", name: "/k/", plain_name: "k", review_status: "unreviewed" as const },
     });
     const { api } = renderAt("/parent/children/3", {
       ...signedInRoutes(),
       ...badgesOn(),
       "GET /api/children/{child_id}/approach-change": {
         body: {
-          approach: { id: "minimal_pairs", name: "Minimal pairs", review_status: "reviewed" },
+          approach: { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs that differ by one sound", review_status: "reviewed" },
           kept: [target(1, "sound_position", "phrase")],
           level_moves: [{ target_id: 1, from_level: "phrase", to_level: "word" }],
           unsupported: [target(2, "sound", "word")],
         },
       },
       "POST /api/children/{child_id}/approach": {
-        body: child({ approach: { id: "minimal_pairs", name: "Minimal pairs", review_status: "reviewed" } }),
+        body: child({ approach: { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs that differ by one sound", review_status: "reviewed" } }),
       },
     });
     // The current approach is unreviewed and labelled so.
@@ -201,7 +201,7 @@ describe("approach change", () => {
     fireEvent.click(within(section).getByRole("button", { name: "Preview the change" }));
     const preview = await screen.findByRole("region", { name: /what changes/i });
     expect(api.callsTo("GET /api/children/{child_id}/approach-change")[0]?.search.get("approach_id")).toBe("minimal_pairs");
-    expect(preview.textContent).toMatch(/phrase → word/);
+    expect(preview.textContent).toMatch(/phrases → words/);
     expect(preview.textContent).toMatch(/archived/i);
 
     const apply = within(preview).getByRole("button", { name: "Switch approach" }) as HTMLButtonElement;

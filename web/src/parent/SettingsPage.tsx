@@ -32,6 +32,23 @@ export function SettingsPage() {
             <span className="hint">{t("parent.settings.badgesHint")}</span>
           </span>
         </label>
+        <fieldset className="stack">
+          <legend>{t("parent.settings.terms")}</legend>
+          <p className="hint">{t("parent.settings.termsHint")}</p>
+          {(["plain", "clinical"] as const).map((terms) => (
+            <label key={terms} className="check">
+              <input
+                type="radio"
+                name="terms"
+                value={terms}
+                checked={display.terms === terms}
+                disabled={save.busy}
+                onChange={() => void save.run({ terms })}
+              />
+              <span>{terms === "plain" ? t("parent.settings.termsPlain") : t("parent.settings.termsClinical")}</span>
+            </label>
+          ))}
+        </fieldset>
         <ErrorBanner message={save.error} onDismiss={save.clearError} />
       </section>
     </div>

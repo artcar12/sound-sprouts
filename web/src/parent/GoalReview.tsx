@@ -8,7 +8,7 @@ import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, FlagView, Loading, PictureView, RefLabel, ReviewBadge } from "../ui";
-import { NormLine, targetReview, targetTitle } from "./describe";
+import { NormLine, targetReview, targetSubject, targetTitle } from "./describe";
 import { levelOptionLabel, NeedWarning } from "./soundModels";
 import { useWords } from "./words";
 
@@ -94,7 +94,7 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
               ? t("parent.goalReview.title.approved")
               : t("parent.goalReview.title.archived")}
         </h1>
-        <span className={`status ${goal.status}`}>{goal.status}</span>
+        <span className={`status ${goal.status}`}>{t(`parent.goalStatus.${goal.status}`)}</span>
       </div>
       <p data-testid="goal-approach">
         {tRich("parent.goalReview.approach", { ref: <RefLabel entry={goal.approach} /> })}
@@ -232,12 +232,15 @@ function TargetCard({
   onRemove: () => void;
 }) {
   const { reference } = useHousehold();
-  const { t } = useText();
-  const title = targetTitle(t, reference, target);
+  const { t, refName } = useText();
+  const title = targetTitle(t, refName, reference, target);
   const subject =
-    target.kind === "pattern"
-      ? (target.process?.name ?? t("parent.goalReview.thisPattern"))
-      : (title.split(" ")[0] ?? t("parent.goalReview.thisSound"));
+    targetSubject(refName, reference, target) ||
+    (target.kind === "pattern" ? t("parent.goalReview.thisPattern") : t("parent.goalReview.thisSound"));
+  const processName = (id: string) => {
+    const p = reference.processes[id];
+    return p ? refName(p) : id;
+  };
   const targetWords = target.words.filter((w) => w.role === "target");
   // Levels that need the parent's recording first (SPEC 9.2); the server lists every such level.
   const needs = new Map(target.recording_needs.map((n) => [n.level, n]));
@@ -327,7 +330,7 @@ function TargetCard({
                 {p.process_id && (
                   <span className="hint">
                     {" "}
-                    · {reference.processes[p.process_id]?.name ?? p.process_id}{" "}
+                    · {processName(p.process_id)}{" "}
                     <ReviewBadge status={reference.processes[p.process_id]?.review.status ?? "reviewed"} />
                   </span>
                 )}

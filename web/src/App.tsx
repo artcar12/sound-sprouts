@@ -57,6 +57,9 @@ function Shell() {
 }
 
 export function App() {
+  // Outer text provider: the plain set for the login screen and session errors, which come
+  // before any household. HouseholdProvider nests an inner one that follows the household's
+  // terms display setting (SPEC 3.1, TASK-34.2).
   return (
     <TextProvider>
       <SessionProvider>

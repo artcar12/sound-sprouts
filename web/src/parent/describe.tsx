@@ -1,6 +1,6 @@
 import type { ChildSettings, GoalPick, GoalTarget, Reference, ReviewStatus } from "../api/types";
-import { formatAge } from "../reference";
-import { type TFn, useText } from "../text";
+import { formatAge, phonemeName } from "../reference";
+import { type RefNameFn, type TFn, useText } from "../text";
 import { ReviewBadge } from "../ui";
 
 /** How targets, settings and norms read in parent mode. */
@@ -21,21 +21,29 @@ export function targetReview(reference: Reference, t: TargetLike): ReviewStatus 
 
 /** A target's title with its review label. */
 export function TargetName({ reference, target }: { reference: Reference; target: TargetLike }) {
-  const { t } = useText();
+  const { t, refName } = useText();
   return (
     <>
-      {targetTitle(t, reference, target)} <ReviewBadge status={targetReview(reference, target)} />
+      {targetTitle(t, refName, reference, target)} <ReviewBadge status={targetReview(reference, target)} />
     </>
   );
 }
 
-export function targetTitle(t: TFn, reference: Reference, target: TargetLike): string {
+/** The pattern's name, or the target's sound, under the active terms setting. */
+export function targetSubject(refName: RefNameFn, reference: Reference, target: TargetLike): string {
   if (target.kind === "pattern") {
     const id = target.process?.id ?? target.process_id ?? "";
-    return reference.processes[id]?.name ?? target.process?.name ?? id;
+    const p = reference.processes[id] ?? target.process;
+    return p ? refName(p) : id;
   }
   const pid = target.phoneme?.id ?? target.phoneme_id ?? "";
-  const sound = reference.phonemes[pid] ? `/${reference.phonemes[pid].ipa}/` : pid;
+  if (reference.phonemes[pid]) return phonemeName(reference, pid, refName);
+  return target.phoneme ? refName(target.phoneme) : pid;
+}
+
+export function targetTitle(t: TFn, refName: RefNameFn, reference: Reference, target: TargetLike): string {
+  if (target.kind === "pattern") return targetSubject(refName, reference, target);
+  const sound = targetSubject(refName, reference, target);
   const where =
     target.kind === "sound_position" && target.position ? t(`term.where.${target.position}`) : t("term.where.anywhere");
   const cluster =
@@ -91,7 +99,7 @@ export function SettingsList({ settings }: { settings: ChildSettings }) {
       <dt>{t("parent.settingsList.showText")}</dt>
       <dd>{showText(t, settings.show_text)}</dd>
       <dt>{t("parent.settingsList.look")}</dt>
-      <dd>{settings.visual_complexity}</dd>
+      <dd>{t(`parent.settingsList.lookValue.${settings.visual_complexity}`)}</dd>
     </dl>
   );
 }

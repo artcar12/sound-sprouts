@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 
 import { App } from "../App";
+import type { DisplaySettings } from "../api/types";
 import { type Handler, mockApi, type Reply, type RouteKey } from "./api";
 import { child, me, reference, words } from "./fixtures";
 
@@ -17,13 +18,25 @@ export function signedInRoutes(): Partial<Record<RouteKey, Handler | Reply>> {
     "GET /api/households/{household_id}/words/unpicturable": { body: words.filter((w) => !w.picture) },
     "GET /api/households/{household_id}/recordings": { body: [] },
     "GET /api/households/{household_id}/redaction-terms": { body: [] },
-    "GET /api/households/{household_id}/display-settings": { body: { show_review_badges: false } },
+    "GET /api/households/{household_id}/display-settings": { body: DEFAULT_DISPLAY },
   };
+}
+
+export const DEFAULT_DISPLAY: DisplaySettings = { show_review_badges: false, terms: "plain" };
+
+/** Household display settings with some keys changed from the defaults (combine helpers here). */
+export function displaySettings(changes: Partial<DisplaySettings>): Partial<Record<RouteKey, Handler | Reply>> {
+  return { "GET /api/households/{household_id}/display-settings": { body: { ...DEFAULT_DISPLAY, ...changes } } };
 }
 
 /** Household display settings with the SLP review badges turned on (TASK-31). */
 export function badgesOn(): Partial<Record<RouteKey, Handler | Reply>> {
-  return { "GET /api/households/{household_id}/display-settings": { body: { show_review_badges: true } } };
+  return displaySettings({ show_review_badges: true });
+}
+
+/** Household display settings with clinical terms instead of everyday words (TASK-34.2). */
+export function clinicalTerms(): Partial<Record<RouteKey, Handler | Reply>> {
+  return displaySettings({ terms: "clinical" });
 }
 
 /** Render the whole app at a path against a stubbed API. */

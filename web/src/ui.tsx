@@ -4,7 +4,7 @@ import { mediaUrl } from "./api/client";
 import type { AgeNormFlag, Picture, ReviewRef, ReviewStatus } from "./api/types";
 import { formatAge } from "./reference";
 import { useDisplaySettings } from "./session";
-import { useText } from "./text";
+import { useRefName, useText } from "./text";
 
 /** Shared parent-mode building blocks. */
 
@@ -64,10 +64,11 @@ export function useReviewSuffix(): (status: ReviewStatus | null | undefined) => 
 
 /** A reference entry's name with its review label. */
 export function RefLabel({ entry }: { entry: ReviewRef | null | undefined }) {
+  const refName = useRefName();
   if (!entry) return null;
   return (
     <span className="ref">
-      {entry.name} <ReviewBadge status={entry.review_status} />
+      {refName(entry)} <ReviewBadge status={entry.review_status} />
     </span>
   );
 }

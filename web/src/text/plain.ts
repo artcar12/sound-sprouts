@@ -1,18 +1,26 @@
 import type { Entry } from "./index";
 
 /**
- * Term-bearing wording, everyday-words set (SPEC 3.1). Same keys as clinical.ts. Until the
- * plain-language pass (TASK-34.3) it holds today's wording, the same as the clinical set.
+ * Term-bearing wording, everyday-words set (SPEC 3.1), the default. Same keys as clinical.ts.
+ * Levels, target kinds, activities, error types and scheduler names hold a first plain draft
+ * (TASK-34.2); the owner-reviewed plain-language pass (TASK-34.3) refines all of it.
  * Enum-driven keys end in the stored id (`term.level.${Level}`).
  */
 export const plain = {
-  "term.level.isolation": "Isolation (the sound alone)",
-  "term.level.syllable": "Syllable",
-  "term.level.word": "Word",
-  "term.level.phrase": "Phrase",
-  "term.level.sentence": "Sentence",
+  "term.level.isolation": "The sound on its own",
+  "term.level.syllable": "Sound and vowel (like “ka”)",
+  "term.level.word": "Words",
+  "term.level.phrase": "Short phrases",
+  "term.level.sentence": "Sentences",
 
-  "term.kind.pattern": "A pattern (phonological process)",
+  // Short level names inside a sentence ("moves from words to phrases").
+  "term.levelShort.isolation": "sound on its own",
+  "term.levelShort.syllable": "sound and vowel",
+  "term.levelShort.word": "words",
+  "term.levelShort.phrase": "phrases",
+  "term.levelShort.sentence": "sentences",
+
+  "term.kind.pattern": "A sound pattern (like t for k)",
   "term.kind.sound": "A sound, anywhere in the word",
   "term.kind.sound_position": "A sound at one position",
 
@@ -28,14 +36,24 @@ export const plain = {
 
   "term.how.isolation": "on its own",
   "term.how.syllable": "in a syllable",
-  "term.target.inClusters": ", in clusters",
-  "term.target.notInClusters": ", not in clusters",
+  "term.target.inClusters": ", in blends (like st, bl)",
+  "term.target.notInClusters": ", not in blends",
 
   "term.activity.say_it": "Say it",
-  "term.activity.minimal_pairs": "Minimal pairs",
+  "term.activity.minimal_pairs": "Word pairs",
   "term.activity.listening": "Listening",
 
-  "term.errorType.distortion": "Distortion",
+  "term.scheduler.accuracy": "how often your child gets it right",
+  "term.scheduler.time_based": "a set number of sessions",
+  "term.schedulerConfig.threshold": "right this often to move up",
+  "term.schedulerConfig.window_attempts": "tries counted",
+  "term.schedulerConfig.step_back_threshold": "step back below",
+  "term.schedulerConfig.close_weight": "a close try counts as",
+  "term.schedulerConfig.rotate_every_sessions": "change pattern every (sessions)",
+  "term.schedulerConfig.probe_attempts": "check tries",
+  "term.schedulerConfig.resolved_threshold": "done when right this often",
+
+  "term.errorType.distortion": "Sounds a bit off",
   "term.errorType.other": "Something else",
 
   "term.norm.none": "No typical age to compare with",

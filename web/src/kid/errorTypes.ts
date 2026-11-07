@@ -1,6 +1,6 @@
 import type { ErrorChoice } from "../activities/types";
 import type { Reference, Target } from "../api/types";
-import type { TFn } from "../text";
+import type { RefNameFn, TFn } from "../text";
 
 /**
  * Error types for the optional second tap (SPEC 10, Scoring): the processes relevant to this
@@ -8,7 +8,12 @@ import type { TFn } from "../text";
  * sound target, every process with a substitution whose `from` covers the sound (its id, place
  * or manner) is.
  */
-export function errorChoices(t: TFn, reference: Reference, target: Target | undefined): ErrorChoice[] {
+export function errorChoices(
+  t: TFn,
+  refName: RefNameFn,
+  reference: Reference,
+  target: Target | undefined,
+): ErrorChoice[] {
   const ids: string[] = [];
   if (target?.process) ids.push(target.process.id);
   const phoneme = target?.phoneme ? reference.phonemes[target.phoneme.id] : undefined;
@@ -21,12 +26,15 @@ export function errorChoices(t: TFn, reference: Reference, target: Target | unde
     }
   }
   return [
-    ...ids.map((id) => ({ id, label: reference.processes[id]?.name ?? id })),
+    ...ids.map((id) => {
+      const p = reference.processes[id];
+      return { id, label: p ? refName(p) : id };
+    }),
     { id: "distortion", label: t("term.errorType.distortion") },
     { id: "other", label: t("term.errorType.other") },
   ];
 }
 
-export function processNames(reference: Reference): Record<string, string> {
-  return Object.fromEntries(Object.values(reference.processes).map((p) => [p.id, p.name]));
+export function processNames(refName: RefNameFn, reference: Reference): Record<string, string> {
+  return Object.fromEntries(Object.values(reference.processes).map((p) => [p.id, refName(p)]));
 }

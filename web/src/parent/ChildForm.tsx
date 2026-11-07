@@ -56,7 +56,7 @@ export function ChildForm({ childId }: { childId?: number }) {
 function ChildFormBody({ initial }: { initial: Child | null }) {
   const { household, reference } = useHousehold();
   const reviewSuffix = useReviewSuffix();
-  const { t } = useText();
+  const { t, refName, refDescription } = useText();
   const [child, setChild] = useState<Child | null>(initial);
   const [name, setName] = useState(initial?.name ?? "");
   const [dob, setDob] = useState(initial?.dob ?? "");
@@ -163,7 +163,7 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
                 const a = reference.approaches[id];
                 return (
                   <option key={id} value={id}>
-                    {a?.name ?? id}
+                    {a ? refName(a) : id}
                     {reviewSuffix(a?.review.status)}
                   </option>
                 );
@@ -172,7 +172,7 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
           </label>
           {approach && (
             <p className="hint">
-              {approach.description} <ReviewBadge status={approach.review.status} note={approach.review.note} />
+              {refDescription(approach)} <ReviewBadge status={approach.review.status} note={approach.review.note} />
             </p>
           )}
           <p className="hint">

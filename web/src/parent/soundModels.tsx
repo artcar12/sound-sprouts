@@ -57,8 +57,8 @@ export function either(t: TFn, names: string[]): string {
 
 /** A warning with what to record and a link to record it. `message` is the server's text when there is one. */
 export function RecordingWarning({ reference, need, message }: { reference: Reference; need: { level: Level; sounds: string[] }; message?: string }) {
-  const { t } = useText();
-  const sounds = either(t, need.sounds.map((s) => phonemeName(reference, s))) || t("parent.soundModel.theSound");
+  const { t, refName } = useText();
+  const sounds = either(t, need.sounds.map((s) => phonemeName(reference, s, refName))) || t("parent.soundModel.theSound");
   const how = need.level === "isolation" ? t("term.how.isolation") : t("term.how.syllable");
   return (
     <div className="banner warn" role="note">

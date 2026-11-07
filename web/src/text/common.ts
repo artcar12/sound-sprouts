@@ -10,7 +10,7 @@ import { wordsPageText } from "./parent/wordsPage";
 /**
  * Wording that does not change with the terms setting (SPEC 3.1): buttons, headings, hints,
  * errors the app itself writes, and all of kid mode. The bigger parent screens keep their
- * entries in text/parent/*.ts, spread in here; no key may appear in two parts (text.test.ts).
+ * entries in text/parent/*.ts, spread in here; no key may appear in two parts (text.test.tsx).
  */
 
 const app = {
@@ -79,6 +79,11 @@ const parent = {
   "parent.settings.badges": "Show SLP review labels",
   "parent.settings.badgesHint":
     "Marks sound norms, processes and approach defaults your SLP hasn't checked yet as “Unreviewed”, and ones they changed as “SLP changed”.",
+  "parent.settings.terms": "Names for sounds and patterns",
+  "parent.settings.termsHint":
+    "Everyday words say what you would hear. Clinical terms are the names a speech-language pathologist uses.",
+  "parent.settings.termsPlain": "Everyday words",
+  "parent.settings.termsClinical": "Clinical terms",
 
   "parent.children.title": "Children",
   "parent.children.add": "Add a child",
@@ -94,6 +99,12 @@ const parent = {
   "parent.settingsList.rewardValue": "every {n} tries",
   "parent.settingsList.showText": "Show words as text",
   "parent.settingsList.look": "Look",
+  "parent.settingsList.lookValue.simple": "simple",
+  "parent.settingsList.lookValue.game": "game",
+
+  "parent.goalStatus.draft": "draft",
+  "parent.goalStatus.approved": "approved",
+  "parent.goalStatus.archived": "archived",
   "parent.showText.optional": "optional",
   "parent.showText.yes": "yes",
   "parent.showText.no": "no",

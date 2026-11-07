@@ -3,7 +3,15 @@ import { useState } from "react";
 import { api } from "../api/client";
 import { check, unwrap, useAction, useLoad } from "../api/hooks";
 import type { ApproachChangePreview, Child, Goal, Target } from "../api/types";
-import { bandLabel, currentBand, formatAge, matchBand } from "../reference";
+import {
+  bandLabel,
+  currentBand,
+  formatAge,
+  isActivityName,
+  isSchedulerConfigKey,
+  isSchedulerId,
+  matchBand,
+} from "../reference";
 import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
 import { type TFn, useText } from "../text";
@@ -180,7 +188,7 @@ function BandOffer({ child, onDone }: { child: Child; onDone: (c: Child) => void
 function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Child) => void }) {
   const { reference } = useHousehold();
   const reviewSuffix = useReviewSuffix();
-  const { t, tRich } = useText();
+  const { t, tRich, refName, refDescription } = useText();
   const current = reference.approaches[child.approach.id];
   const others = Object.values(reference.approaches).filter((a) => a.id !== child.approach.id);
   const [next, setNext] = useState(others[0]?.id ?? "");
@@ -221,15 +229,15 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
       </p>
       {current && (
         <>
-          <p className="hint">{current.description}</p>
+          <p className="hint">{refDescription(current)}</p>
           <p className="hint">
             {t("parent.childPage.approachDetails", {
-              activities: current.session_template.map((a) => a.replace(/_/g, " ")).join(", "),
-              scheduler: current.scheduler.id.replace(/_/g, " "),
+              activities: current.session_template.map((a) => (isActivityName(a) ? t(`term.activity.${a}`) : a)).join(", "),
+              scheduler: isSchedulerId(current.scheduler.id) ? t(`term.scheduler.${current.scheduler.id}`) : current.scheduler.id,
               config:
                 Object.keys(current.scheduler.config ?? {}).length > 0
                   ? ` (${Object.entries(current.scheduler.config ?? {})
-                      .map(([k, v]) => `${k.replace(/_/g, " ")} ${String(v)}`)
+                      .map(([k, v]) => `${isSchedulerConfigKey(k) ? t(`term.schedulerConfig.${k}`) : k} ${String(v)}`)
                       .join(", ")})`
                   : "",
             })}
@@ -249,7 +257,7 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
             >
               {others.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name}
+                  {refName(a)}
                   {reviewSuffix(a.review.status)}
                 </option>
               ))}
@@ -277,8 +285,11 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
                     <li key={tg.id}>
                       <TargetName reference={reference} target={tg} />:{" "}
                       {m
-                        ? t("parent.childPage.levelMoves", { from: m.from_level, to: m.to_level })
-                        : t("parent.childPage.staysAt", { level: tg.level })}
+                        ? t("parent.childPage.levelMoves", {
+                            from: t(`term.levelShort.${m.from_level}`),
+                            to: t(`term.levelShort.${m.to_level}`),
+                          })
+                        : t("parent.childPage.staysAt", { level: t(`term.levelShort.${tg.level}`) })}
                     </li>
                   );
                 })}
@@ -291,7 +302,7 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
               <ul>
                 {preview.unsupported.map((tg) => (
                   <li key={tg.id}>
-                    <TargetName reference={reference} target={tg} /> ({tg.level})
+                    <TargetName reference={reference} target={tg} /> ({t(`term.levelShort.${tg.level}`)})
                   </li>
                 ))}
               </ul>
@@ -356,7 +367,7 @@ function GoalsSection({ childId, goals, error, loading }: { childId: number; goa
             <Link to={`/parent/goals/${g.id}`} className="tap-link">
               {goalSource(t, g.source)}, {new Date(g.created_at).toLocaleDateString()}
             </Link>{" "}
-            <span className={`status ${g.status}`}>{g.status}</span> · {t("parent.childPage.goalTargets", { count: g.targets.length })}
+            <span className={`status ${g.status}`}>{t(`parent.goalStatus.${g.status}`)}</span> · {t("parent.childPage.goalTargets", { count: g.targets.length })}
           </li>
         ))}
       </ul>
@@ -382,7 +393,7 @@ function TargetsSection({ targets, error, loading }: { targets: Target[] | undef
       <ul className="list">
         {live.map((tg) => (
           <li key={tg.id}>
-            <TargetName reference={reference} target={tg} /> · {tg.level}
+            <TargetName reference={reference} target={tg} /> · {t(`term.levelShort.${tg.level}`)}
             {tg.status === "mastered" && <span className="status approved">{t("parent.childPage.mastered")}</span>} ·{" "}
             {t("parent.childPage.wordCount", { count: tg.words.filter((w) => w.role === "target").length })}
             {tg.status === "active" &&

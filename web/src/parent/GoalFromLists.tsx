@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { GoalPick, Level, Position, TargetKind } from "../api/types";
-import { formatAge, POSITIONS, supportedLevels } from "../reference";
+import { formatAge, POSITIONS, soundChoice, supportedLevels } from "../reference";
 import { navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
 import { useText } from "../text";
@@ -16,7 +16,7 @@ const KINDS: TargetKind[] = ["sound", "sound_position", "pattern"];
 /** Goal source 1 (SPEC 8): pick processes, sounds or sound + position; no LLM. */
 export function GoalFromLists({ childId }: { childId: number }) {
   const { reference, household } = useHousehold();
-  const { t, tRich } = useText();
+  const { t, tRich, terms, refName, refDescription } = useText();
   const reviewSuffix = useReviewSuffix();
   const { search } = useLocation();
   const replaces = Number(search.get("replaces")) || null;
@@ -130,7 +130,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
               <option value="">{t("parent.goalFromLists.choosePattern")}</option>
               {processes.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name}
+                  {refName(p)}
                   {p.elimination_age_months !== null ? t("term.norm.goneByInline", { age: formatAge(t, p.elimination_age_months) }) : ""}
                   {reviewSuffix(p.review.status)}
                 </option>
@@ -144,7 +144,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
               <option value="">{t("parent.goalFromLists.chooseSound")}</option>
               {consonants.map((p) => (
                 <option key={p.id} value={p.id}>
-                  /{p.ipa}/ ({p.id.replace(/_/g, " ")})
+                  {soundChoice(p, terms, refName)}
                   {reviewSuffix(p.review.status)}
                 </option>
               ))}
@@ -153,7 +153,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
         )}
         {effectiveKind === "pattern" && processId && (
           <>
-            <p className="hint">{reference.processes[processId]?.description}</p>
+            {reference.processes[processId] && <p className="hint">{refDescription(reference.processes[processId])}</p>}
             <NormLine reference={reference} target={{ kind: "pattern", process_id: processId }} />
           </>
         )}
@@ -216,7 +216,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
           {picks.map((p, i) => (
             <li key={i} className="row between">
               <span>
-                <TargetName reference={reference} target={p} /> · {p.level}
+                <TargetName reference={reference} target={p} /> · {t(`term.levelShort.${p.level}`)}
                 {pickNeed(reference, p, p.level, recordings.data) && <span className="hint">{t("parent.goalFromLists.needsRecordingFirst")}</span>}
               </span>
               <button type="button" className="link" onClick={() => setPicks((all) => all.filter((_, j) => j !== i))}>

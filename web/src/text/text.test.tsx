@@ -6,11 +6,11 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import { Feedback, ScoreBar } from "../activities/shared";
-import type { AgeNormFlag, ChildSettings } from "../api/types";
+import type { AgeNormFlag, ChildSettings, Goal, Level, Position, TargetKind } from "../api/types";
 import { FEEDBACK_BANNED, type Result } from "../kid/feedback";
 import { NormLine, SettingsList } from "../parent/describe";
 import { RecordingWarning, SOUND_LEVELS } from "../parent/soundModels";
-import { ACTIVITY_NAMES, LEVELS, POSITIONS, TARGET_KINDS } from "../reference";
+import { ACTIVITY_NAMES, LEVELS, POSITIONS, SCHEDULER_CONFIG_KEYS, SCHEDULER_IDS, TARGET_KINDS } from "../reference";
 import { reference } from "../test/fixtures";
 import { FlagView } from "../ui";
 import { clinical } from "./clinical";
@@ -25,8 +25,18 @@ import { plain } from "./plain";
 
 const SRC = join(__dirname, "..");
 
-// Every enum a template-literal key is built over. `satisfies Record<...>` makes tsc fail
-// when the enum gains a value, so a new level or activity can't slip past this test.
+// Every enum a template-literal key is built over. Where the enum comes from the API types,
+// `satisfies Record<...>` makes tsc fail when it gains a value, so a new level, kind, position,
+// goal status or look can't slip past this test (the template key would also fail tsc). Activity
+// names and scheduler ids/keys come from the lists in reference.ts that the app itself uses.
+const LEVEL_SET = { isolation: true, syllable: true, word: true, phrase: true, sentence: true } satisfies Record<
+  Level,
+  true
+>;
+const KIND_SET = { pattern: true, sound: true, sound_position: true } satisfies Record<TargetKind, true>;
+const POSITION_SET = { initial: true, medial: true, final: true } satisfies Record<Position, true>;
+const GOAL_STATUS_SET = { draft: true, approved: true, archived: true } satisfies Record<Goal["status"], true>;
+const LOOK_SET = { simple: true, game: true } satisfies Record<ChildSettings["visual_complexity"], true>;
 const FLAG_PARTS = {
   typical_for_age: true,
   beyond_typical: true,
@@ -36,12 +46,17 @@ const FLAG_PARTS = {
 const RESULTS = { correct: true, close: true, not_yet: true } satisfies Record<Result, true>;
 
 const FAMILIES: Record<string, readonly string[]> = {
-  "term.level.": LEVELS,
-  "term.kind.": TARGET_KINDS,
-  "term.position.": POSITIONS,
-  "term.where.": POSITIONS,
+  "term.level.": Object.keys(LEVEL_SET),
+  "term.levelShort.": Object.keys(LEVEL_SET),
+  "term.kind.": Object.keys(KIND_SET),
+  "term.position.": Object.keys(POSITION_SET),
+  "term.where.": Object.keys(POSITION_SET),
   "term.how.": SOUND_LEVELS,
   "term.activity.": ACTIVITY_NAMES,
+  "term.scheduler.": SCHEDULER_IDS,
+  "term.schedulerConfig.": SCHEDULER_CONFIG_KEYS,
+  "parent.goalStatus.": Object.keys(GOAL_STATUS_SET),
+  "parent.settingsList.lookValue.": Object.keys(LOOK_SET),
   "term.flag.": Object.keys(FLAG_PARTS),
   "activity.score.": Object.keys(RESULTS),
 };
@@ -110,6 +125,12 @@ describe("text dictionary keys (TASK-34)", () => {
       .uses.filter(({ key }) => !(key in common) && !(key in plain && key in clinical))
       .map(({ file, line, key }) => `${file}:${line} ${key}`);
     expect(missing).toEqual([]);
+  });
+
+  it("uses app lists that cover their whole enum", () => {
+    expect([...LEVELS].sort()).toEqual(Object.keys(LEVEL_SET).sort());
+    expect([...TARGET_KINDS].sort()).toEqual(Object.keys(KIND_SET).sort());
+    expect([...POSITIONS].sort()).toEqual(Object.keys(POSITION_SET).sort());
   });
 
   it("gives the plain and clinical sets the same keys, none of them also in common", () => {

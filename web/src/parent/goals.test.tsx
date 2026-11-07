@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { goal } from "../test/fixtures";
-import { badgesOn, renderAt, signedInRoutes } from "../test/render";
+import { badgesOn, clinicalTerms, displaySettings, renderAt, signedInRoutes } from "../test/render";
 
 const preview = {
   text: "[CHILD] fronts /k/ at the start of words. [CHILD] sees [SLP] weekly.",
@@ -107,9 +107,13 @@ describe("paste SLP goals: redaction preview", () => {
   });
 });
 
+// These goal-review tests check the clinical names (/k/, Velar fronting); the plain default is
+// covered in terms.test.tsx (TASK-34.2).
+const CLINICAL_WITH_BADGES = displaySettings({ show_review_badges: true, terms: "clinical" });
+
 describe("goal review", () => {
   it("shows targets, flags, unmapped items, notes and the suggested approach with review labels", async () => {
-    renderAt("/parent/goals/11", { ...signedInRoutes(), ...badgesOn(), "GET /api/goals/{goal_id}": { body: goal() } });
+    renderAt("/parent/goals/11", { ...signedInRoutes(), ...CLINICAL_WITH_BADGES, "GET /api/goals/{goal_id}": { body: goal() } });
     const target = await screen.findByRole("article", { name: /\/k\/ at the start/i });
     expect(within(target).getAllByText("Unreviewed").length).toBeGreaterThanOrEqual(2); // phoneme norm + flag
     expect(within(target).getByText(/past the typical age/i)).toBeTruthy();
@@ -134,6 +138,7 @@ describe("goal review", () => {
   it("edits a level and a word list, then approves", async () => {
     const { api } = renderAt("/parent/goals/11", {
       ...signedInRoutes(),
+      ...clinicalTerms(),
       "GET /api/goals/{goal_id}": { body: goal() },
       "PUT /api/goals/{goal_id}/targets": ({ body }) => ({ body: goal({ targets: [{ ...goal().targets[0]!, ...((body as { targets: object[] }).targets[0] as object) }] }) }),
       "POST /api/goals/{goal_id}/approve": { body: goal({ status: "approved", approved_at: "2026-11-02T10:00:00Z", target_ids: [5] }) },
@@ -158,7 +163,7 @@ describe("goal review", () => {
       ...k,
       kind: "sound" as const,
       phoneme_id: "s",
-      phoneme: { id: "s", name: "s", review_status: "reviewed" as const },
+      phoneme: { id: "s", name: "/s/", plain_name: "s", review_status: "reviewed" as const },
       position: null,
       in_cluster: null,
       words: [
@@ -170,6 +175,7 @@ describe("goal review", () => {
     };
     const { api } = renderAt("/parent/goals/11", {
       ...signedInRoutes(),
+      ...clinicalTerms(),
       "GET /api/goals/{goal_id}": { body: goal({ targets: [k, s] }) },
       "PUT /api/goals/{goal_id}/targets": { body: goal({ targets: [s] }) },
     });
@@ -193,7 +199,7 @@ describe("goal review", () => {
       words: [...k.words, { word_id: "tea", role: "contrast" as const, pair_set_id: "p1" }],
       pair_sets: [{ id: "p1", word_a: "key", word_b: "tea", contrast: { from: "k", to: "t" }, position: "initial" as const, in_cluster: false, process_id: "fronting", source: "manual" as const }],
     };
-    renderAt("/parent/goals/11", { ...signedInRoutes(), ...badgesOn(), "GET /api/goals/{goal_id}": { body: goal({ targets: [withPair] }) } });
+    renderAt("/parent/goals/11", { ...signedInRoutes(), ...CLINICAL_WITH_BADGES, "GET /api/goals/{goal_id}": { body: goal({ targets: [withPair] }) } });
     const target = await screen.findByRole("article", { name: /\/k\/ at the start/i });
     const pair = within(target).getByText(/Velar fronting/).closest("li")!;
     expect(within(pair).getByText("Unreviewed")).toBeTruthy();

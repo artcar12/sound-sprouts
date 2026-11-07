@@ -4,7 +4,7 @@ import { api, setUnauthorizedHandler } from "./api/client";
 import { ApiError, check, unwrap } from "./api/hooks";
 import type { DisplaySettings, DisplaySettingsPatch, Household, Me, Reference } from "./api/types";
 import { recoverStoredAttempts } from "./kid/outbox";
-import { useText } from "./text";
+import { TextProvider, useText } from "./text";
 
 /**
  * Who is signed in, which household is active, the reference data (loaded once per login) and
@@ -188,7 +188,9 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
     <HouseholdContext.Provider
       value={{ me, household, setHouseholdId, reference, display: display.settings, updateDisplay }}
     >
-      {children}
+      {/* The inner text provider (SPEC 3.1): everything under the household follows its terms
+          setting, and a change from the Settings screen re-renders every screen at once. */}
+      <TextProvider terms={display.settings.terms === "clinical" ? "clinical" : "plain"}>{children}</TextProvider>
     </HouseholdContext.Provider>
   );
 }
@@ -211,4 +213,4 @@ export function useDisplaySettings(): DisplaySettings {
   return useContext(HouseholdContext)?.display ?? DEFAULT_DISPLAY;
 }
 
-const DEFAULT_DISPLAY: DisplaySettings = { show_review_badges: false };
+const DEFAULT_DISPLAY: DisplaySettings = { show_review_badges: false, terms: "plain" };
