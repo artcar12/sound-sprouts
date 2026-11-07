@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.24, 2026-11-07. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.25, 2026-11-07. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -745,6 +745,7 @@ sequenceDiagram
 - **Parent scoring, one-handed:** three large buttons, `correct`, `close`, `not yet`, at the bottom edge of the screen. An optional second tap picks an error type from a short list: the processes relevant to this target first, then `distortion` and `other`. In everyday words each process is labelled by what you would hear (`plain_heard`, or a line for the target's own sound; 3.1, 5.2); clinical terms show the process name.
 - **Child-facing feedback is always praise or neutral encouragement.** Words like "wrong" or "no" never appear, and no sound plays that signals failure. `not yet` gets "Good try! Let's say it again."
 - **Close** counts as `close_weight` (default 0.5) in accuracy calculations.
+- **First-session explainer (TASK-32.2):** while getting-started tips are on and `"scoring"` is not in `walkthrough_seen` (6), the kid-mode start screen shows a "For grown-ups" card above Let's play, not in its way. It explains the three buttons with the score bar's own labels and icons, says a "What did you hear?" choice may follow Close or Not yet and is optional (tap one, Skip, or let it close by itself), and that the child only ever hears praise or encouragement. Got it, or starting the session while the card shows, adds `"scoring"` to `walkthrough_seen`, so the card shows once per household; its Hide tips link saves `walkthrough: false`. In the session started while the card showed, the first "What did you hear?" panel adds a one-line hint that it is optional and waits instead of closing by itself; later panels, and every other session, close after 6 seconds as before. Turning tips back on in Settings clears `walkthrough_seen`, so the card shows again at the next start. The card is parent-facing text on the start screen, never shown mid-session.
 
 ### Parent gate
 
@@ -965,3 +966,4 @@ flowchart LR
 - 1.22 (2026-11-07): TASK-34.3 fix round 1: a sound target's heard line names every sound the process swaps it for (Says “w” or “y” for “l” under gliding), and a process that both swaps and drops the sound uses `plain_heard` (3.1). Section 5 wording: the `description` fallback belongs to `plain_description`; `plain_heard` is required and has none.
 - 1.23 (2026-11-07): TASK-34.4: server text a parent can see goes through the dictionary. HTTP errors a parent sees answer `{detail, code, params}`; planner skips, goal unmapped items and recording needs carry `code` and `params` beside their English, and goal notes become `{text, code, params}`; codes are registered in `app/messages.py` and generated into `web/src/api/serverCodes.ts` by `make types`; the frontend words each `server.<code>` in the active term set, and API errors are worded when shown rather than when caught (3.1, 10, 16, 20).
 - 1.24 (2026-11-07): TASK-32.1: household display settings gain `walkthrough` (getting-started tips, default true) and `walkthrough_seen` (one-time tips seen, default empty); the child page shows a next-step panel (make a goal, or check and approve the newest draft) until a goal is approved, with Start practice secondary meanwhile, and an approved goal's review points on to Start practice; tips hide from a Hide tips link and come back from Settings (6).
+- 1.25 (2026-11-07): TASK-32.2: the kid-mode start screen shows a one-time "For grown-ups" scoring card (the three buttons, the optional "What did you hear?" choice, praise only) while tips are on and `"scoring"` is unseen; Got it or starting marks it seen, and the first "What did you hear?" panel of that session shows an optional hint and does not close by itself (10).

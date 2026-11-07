@@ -65,6 +65,7 @@ const FAMILIES: Record<string, readonly string[]> = {
   "parent.settingsList.lookValue.": Object.keys(LOOK_SET),
   "term.flag.": Object.keys(FLAG_PARTS),
   "activity.score.": Object.keys(RESULTS),
+  "kid.scoringTips.score.": Object.keys(RESULTS),
 };
 
 function sourceFiles(dir: string): string[] {

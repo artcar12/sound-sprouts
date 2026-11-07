@@ -1,10 +1,9 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { DisplaySettings } from "../api/types";
 import { navigate } from "../router";
 import { goal } from "../test/fixtures";
-import { DEFAULT_DISPLAY, renderAt, signedInRoutes, walkthroughOff } from "../test/render";
+import { DEFAULT_DISPLAY, renderAt, signedInRoutes, storedSettings, walkthroughOff } from "../test/render";
 
 /** TASK-32.1: the next-step prompts on the child page and the goal review, and their tips. */
 
@@ -17,15 +16,6 @@ const START_TIP = /practice picks from the sounds and words you approved/i;
 
 const approved = (overrides = {}) =>
   goal({ status: "approved", approved_at: "2026-11-02T10:00:00Z", target_ids: [5], ...overrides });
-
-/** A PATCH handler that keeps what was sent, like the server. */
-function storedSettings(start: DisplaySettings = DEFAULT_DISPLAY) {
-  let stored = { ...start };
-  return ({ body }: { body: unknown }) => {
-    stored = { ...stored, ...(body as Partial<DisplaySettings>) };
-    return { body: stored };
-  };
-}
 
 function startPractice(): HTMLElement {
   const head = document.querySelector(".page-head") as HTMLElement;

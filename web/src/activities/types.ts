@@ -20,6 +20,13 @@ export type ActivityEnv = {
   processNames: Record<string, string>;
   /** How long the optional error-type second tap waits before it logs without one. */
   secondTapMs?: number;
+  /**
+   * The next second tap says it is optional and waits instead of timing out: on for the
+   * session started while the kid-mode scoring tips showed, until a panel has shown it (TASK-32.2).
+   */
+  secondTapTip?: boolean;
+  /** A second tap has shown that hint; kid mode turns `secondTapTip` off. */
+  onSecondTapTip?: () => void;
   /** How long child-facing feedback shows before the next item. */
   feedbackMs?: number;
 };

@@ -1,18 +1,21 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AttemptIn, Round } from "../api/types";
+import type { AttemptIn, DisplaySettings, Round } from "../api/types";
 import { activityRegistry } from "../activities/registry";
 import type { Handler, Reply, RouteKey } from "../test/api";
 import { child, pairsRound, sayItRound, sessionStart, sessionSummary, target } from "../test/fixtures";
 import { mockMediaPlay, mockSpeech } from "../test/media";
-import { renderAt, signedInRoutes } from "../test/render";
+import { navigate } from "../router";
+import { DEFAULT_DISPLAY, displaySettings, renderAt, signedInRoutes, storedSettings } from "../test/render";
 import { resetAudioForTests } from "./audio";
 import { FEEDBACK_BANNED } from "./feedback";
 import { LEASE_MS, TAB_ID } from "./attemptQueue";
 import { resetOutboxForTests } from "./outbox";
 
 type Batch = { attempts: AttemptIn[] };
+
+const PATCH = "PATCH /api/households/{household_id}/display-settings" as const;
 
 function words(n: number): Round {
   const all = ["key", "cup", "kite", "cake", "car", "cow"];
@@ -40,6 +43,7 @@ function kidRoutes(
       return { body: { accepted: fresh.map((a) => a.client_id), duplicates: b.attempts.filter((a) => seen.has(a.client_id)).map((a) => a.client_id) } };
     },
     "POST /api/sessions/{session_id}/end": () => ({ body: sessionSummary(logged.length) }),
+    [PATCH]: storedSettings(),
     ...extra,
   };
   return { routes, logged };
@@ -418,5 +422,170 @@ describe("attempt delivery across sessions and page loads (SPEC 10)", () => {
     await act(() => vi.advanceTimersByTimeAsync(1500)); // MISMATCH_MS = 3 s
     expect(screen.getByRole("region", { name: "All done" })).toBeTruthy();
     await vi.waitFor(() => expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1));
+  });
+});
+
+describe("scoring tips for grown-ups (SPEC 10, TASK-32.2)", () => {
+  const CARD = "Scoring tips for grown-ups";
+  const HINT = /optional: tap what you heard, or skip/i;
+
+  /** The household starts with these display settings, and a PATCH keeps what was sent. */
+  function household(settings: Partial<DisplaySettings> = {}) {
+    const start = { ...DEFAULT_DISPLAY, ...settings };
+    return { ...displaySettings(start), [PATCH]: storedSettings(start) };
+  }
+
+  it("explains the three buttons with the score bar's own labels and icons, above Let's play", async () => {
+    mockSpeech();
+    const { routes } = kidRoutes([words(2)]);
+    renderAt("/kid/3", routes);
+    const card = await screen.findByRole("region", { name: CARD });
+    const play = screen.getByRole("button", { name: /let's play/i });
+    expect(card.compareDocumentPosition(play) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(card).getByRole("heading", { name: "For grown-ups" })).toBeTruthy();
+    const lines = within(card).getAllByRole("listitem").map((li) => li.textContent ?? "");
+    expect(lines).toHaveLength(3);
+    expect(within(card).getByText(/what did you hear/i).textContent).toMatch(/optional/i);
+    expect(within(card).getByText(/what did you hear/i).textContent).toMatch(/skip/i);
+    expect(within(card).getByText(/close by itself/i)).toBeTruthy();
+    expect(within(card).getByText(/only hears praise or encouragement/i)).toBeTruthy();
+
+    // The same label and icon as each score bar button, in the same order.
+    fireEvent.click(play);
+    const bar = await screen.findByRole("group", { name: /score/i });
+    const buttons = within(bar).getAllByRole("button").map((b) => b.textContent ?? "");
+    expect(buttons).toEqual(["✓Correct", "≈Close", "↻Not yet"]);
+    buttons.forEach((b, i) => {
+      const [, icon, label] = /^(\W+)(.+)$/.exec(b) ?? [];
+      expect(lines[i]).toContain(icon);
+      expect(lines[i]).toContain(label);
+    });
+  });
+
+  it("does not show once seen, or with tips off", async () => {
+    mockSpeech();
+    const { routes } = kidRoutes([words(2)], {}, household({ walkthrough_seen: ["scoring"] }));
+    const { unmount } = renderAt("/kid/3", routes);
+    expect(await screen.findByRole("button", { name: /let's play/i })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: CARD })).toBeNull();
+    unmount();
+
+    const off = kidRoutes([words(2)], {}, household({ walkthrough: false }));
+    renderAt("/kid/3", off.routes);
+    expect(await screen.findByRole("button", { name: /let's play/i })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: CARD })).toBeNull();
+  });
+
+  it("Got it saves the tip as seen and hides it; that session's panels close by themselves", async () => {
+    mockSpeech();
+    const { routes } = kidRoutes([words(4)]);
+    const { api } = renderAt("/kid/3", routes);
+    const card = await screen.findByRole("region", { name: CARD });
+    fireEvent.click(within(card).getByRole("button", { name: "Got it" }));
+    await vi.waitFor(() => expect(screen.queryByRole("region", { name: CARD })).toBeNull());
+    expect(api.callsTo(PATCH).map((c) => c.body)).toEqual([{ walkthrough_seen: ["scoring"] }]);
+
+    await startSession();
+    expect(api.callsTo(PATCH)).toHaveLength(1); // already seen: nothing more to save
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByText(HINT)).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    expect(screen.queryByRole("group", { name: /what did you hear/i })).toBeNull();
+  });
+
+  it("Hide tips turns every tip off at once", async () => {
+    mockSpeech();
+    const { routes } = kidRoutes([words(2)]);
+    const { api } = renderAt("/kid/3", routes);
+    const card = await screen.findByRole("region", { name: CARD });
+    fireEvent.click(within(card).getByRole("button", { name: "Hide tips" }));
+    await vi.waitFor(() => expect(screen.queryByRole("region", { name: CARD })).toBeNull());
+    expect(api.callsTo(PATCH).map((c) => c.body)).toEqual([{ walkthrough: false }]);
+    expect(screen.getByRole("button", { name: /let's play/i })).toBeTruthy();
+  });
+
+  it("starting while it shows saves it as seen; only that session's first panel waits, with the hint", async () => {
+    mockSpeech();
+    const { routes, logged } = kidRoutes([words(4)], { attempt_goal: 3 });
+    const { api } = renderAt("/kid/3", routes);
+    await screen.findByRole("region", { name: CARD });
+    await startSession();
+    await vi.waitFor(() => expect(api.callsTo(PATCH).map((c) => c.body)).toEqual([{ walkthrough_seen: ["scoring"] }]));
+    expect(screen.queryByRole("region", { name: CARD })).toBeNull();
+
+    // First panel: the hint, and no timeout.
+    fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+    const first = screen.getByRole("group", { name: /what did you hear/i });
+    expect(within(first).getByText(HINT)).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(screen.getByRole("group", { name: /what did you hear/i })).toBe(first);
+    fireEvent.click(within(first).getByRole("button", { name: "Skip" }));
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+
+    // Later panels close by themselves as before.
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByText(HINT)).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    expect(screen.queryByRole("group", { name: /what did you hear/i })).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    await score("Correct");
+    expect(screen.getByRole("region", { name: "All done" })).toBeTruthy();
+    expect(logged.map((a) => a.result)).toEqual(["not_yet", "close", "correct"]);
+
+    // The next session: no card, and its first panel closes by itself.
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    expect(await screen.findByRole("button", { name: /let's play/i })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: CARD })).toBeNull();
+    await startSession();
+    fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+    expect(screen.queryByText(HINT)).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    expect(screen.queryByRole("group", { name: /what did you hear/i })).toBeNull();
+    expect(api.callsTo(PATCH)).toHaveLength(1);
+  });
+
+  it("skip then reopen: after Hide tips, turning tips back on in Settings brings the card back", async () => {
+    mockSpeech();
+    const { routes } = kidRoutes([words(2)]);
+    const { api } = renderAt("/kid/3", routes);
+    fireEvent.click(within(await screen.findByRole("region", { name: CARD })).getByRole("button", { name: "Hide tips" }));
+    await vi.waitFor(() => expect(screen.queryByRole("region", { name: CARD })).toBeNull());
+
+    const menu = await passGate();
+    fireEvent.click(within(menu).getByRole("button", { name: "Back to the parent area" }));
+    await vi.waitFor(() => expect(window.location.pathname).toBe("/parent/children/3"));
+    act(() => navigate("/parent/settings"));
+    const box = (await screen.findByRole("checkbox", { name: /show getting-started tips/i })) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    fireEvent.click(box);
+    await vi.waitFor(() => expect(box.checked).toBe(true));
+    expect(api.callsTo(PATCH).map((c) => c.body)).toEqual([{ walkthrough: false }, { walkthrough: true, walkthrough_seen: [] }]);
+
+    act(() => navigate("/kid/3"));
+    expect(await screen.findByRole("region", { name: CARD })).toBeTruthy();
+  });
+
+  it("skip then reopen: after Got it, turning tips off and on in Settings brings the card back", async () => {
+    mockSpeech();
+    const { routes } = kidRoutes([words(2)]);
+    const { api } = renderAt("/kid/3", routes);
+    fireEvent.click(within(await screen.findByRole("region", { name: CARD })).getByRole("button", { name: "Got it" }));
+    await vi.waitFor(() => expect(screen.queryByRole("region", { name: CARD })).toBeNull());
+
+    act(() => navigate("/parent/settings"));
+    const box = (await screen.findByRole("checkbox", { name: /show getting-started tips/i })) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    await vi.waitFor(() => expect(box.checked).toBe(false));
+    fireEvent.click(box);
+    await vi.waitFor(() => expect(box.checked).toBe(true));
+    expect(api.callsTo(PATCH).map((c) => c.body)).toEqual([
+      { walkthrough_seen: ["scoring"] },
+      { walkthrough: false },
+      { walkthrough: true, walkthrough_seen: [] },
+    ]);
+
+    act(() => navigate("/kid/3"));
+    expect(await screen.findByRole("region", { name: CARD })).toBeTruthy();
   });
 });

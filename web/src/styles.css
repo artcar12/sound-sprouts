@@ -1039,3 +1039,41 @@ a.tap-link {
 .next-step .tip .hint {
   color: inherit;
 }
+
+/* Kid mode scoring tips (TASK-32.2): a card for the parent above Let's play. */
+.scoring-tips {
+  max-width: 520px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: 0.95rem;
+}
+.scoring-tips h2 {
+  font-size: 1.05rem;
+  margin: 0 0 4px;
+}
+.scoring-tips p,
+.scoring-tips ul {
+  margin: 4px 0;
+}
+.scoring-tips ul {
+  padding-left: 0;
+  list-style: none;
+}
+.scoring-tips .score-icon {
+  display: inline-block;
+  width: 1.4em;
+  text-align: center;
+  font-weight: 700;
+}
+.scoring-tips-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+.second-tap-tip {
+  margin: 0 4px 6px;
+}

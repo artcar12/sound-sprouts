@@ -44,6 +44,15 @@ export function walkthroughOff(): Partial<Record<RouteKey, Handler | Reply>> {
   return displaySettings({ walkthrough: false });
 }
 
+/** A display-settings PATCH handler that keeps what was sent, like the server (TASK-32). */
+export function storedSettings(start: DisplaySettings = DEFAULT_DISPLAY): Handler {
+  let stored = { ...start };
+  return ({ body }) => {
+    stored = { ...stored, ...(body as Partial<DisplaySettings>) };
+    return { body: stored };
+  };
+}
+
 /** Render the whole app at a path against a stubbed API. */
 export function renderAt(path: string, routes: Partial<Record<RouteKey, Handler | Reply>>) {
   window.history.replaceState(null, "", path);

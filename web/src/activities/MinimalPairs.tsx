@@ -179,6 +179,8 @@ export function MinimalPairs({ round, env, onAttempt, onItemEnd, onDone }: Activ
           <SecondTap
             options={options(phase.result)}
             ms={env.secondTapMs ?? SECOND_TAP_MS}
+            tip={env.secondTapTip}
+            onTipShown={env.onSecondTapTip}
             onPick={(c) => {
               if (c.onPick) c.onPick();
               else {

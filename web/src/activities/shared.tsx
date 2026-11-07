@@ -50,7 +50,8 @@ export function PlayButton({ model, label }: { model: Model; label?: string }) {
   );
 }
 
-const SCORES: { result: Result; icon: string }[] = [
+/** The score buttons in order, with their icons; the kid-mode scoring tips show the same (TASK-32.2). */
+export const SCORE_BUTTONS: readonly { result: Result; icon: string }[] = [
   { result: "correct", icon: "✓" },
   { result: "close", icon: "≈" },
   { result: "not_yet", icon: "↻" },
@@ -61,7 +62,7 @@ export function ScoreBar({ onScore, disabled = false }: { onScore: (r: Result) =
   const { t } = useText();
   return (
     <div className="scorebar" role="group" aria-label={t("activity.score.label")}>
-      {SCORES.map((s) => (
+      {SCORE_BUTTONS.map((s) => (
         <button
           key={s.result}
           type="button"
@@ -83,29 +84,44 @@ export type SecondTapOption = ErrorChoice & { onPick?: () => void };
 
 /**
  * The optional error-type second tap. It replaces the score bar in the same thumb area; Skip or
- * the timeout logs the attempt without an error type.
+ * the timeout logs the attempt without an error type. With `tip` on when it opens (the first
+ * panel of the session the scoring tips were shown for, TASK-32.2) it says it is optional and
+ * waits instead of timing out, then reports through `onTipShown` so later panels don't.
  */
 export function SecondTap({
   options,
   onPick,
   onSkip,
   ms = SECOND_TAP_MS,
+  tip = false,
+  onTipShown,
 }: {
   options: SecondTapOption[];
   onPick: (choice: SecondTapOption) => void;
   onSkip: () => void;
   ms?: number;
+  tip?: boolean | undefined;
+  onTipShown?: (() => void) | undefined;
 }) {
   const { t } = useText();
+  // Fixed for this panel: the hint stays even after kid mode lets go of it.
+  const [explained] = useState(tip);
   const skip = useRef(onSkip);
   skip.current = onSkip;
+  const shown = useRef(onTipShown);
+  shown.current = onTipShown;
   useEffect(() => {
+    if (explained) {
+      shown.current?.();
+      return;
+    }
     const timer = setTimeout(() => skip.current(), ms);
     return () => clearTimeout(timer);
-  }, [ms]);
+  }, [ms, explained]);
   return (
     <div className="second-tap" role="group" aria-label={t("activity.secondTap.title")}>
       <p className="second-tap-title">{t("activity.secondTap.title")}</p>
+      {explained && <p className="second-tap-tip">{t("activity.secondTap.tip", { skip: t("activity.secondTap.skip") })}</p>}
       <div className="second-tap-options">
         {options.map((o) => (
           <button key={o.id} type="button" onClick={() => onPick(o)}>
@@ -116,7 +132,7 @@ export function SecondTap({
           {t("activity.secondTap.skip")}
         </button>
       </div>
-      <span className="second-tap-timer" style={{ ["--ms" as string]: `${ms}ms` }} aria-hidden="true" />
+      {!explained && <span className="second-tap-timer" style={{ ["--ms" as string]: `${ms}ms` }} aria-hidden="true" />}
     </div>
   );
 }

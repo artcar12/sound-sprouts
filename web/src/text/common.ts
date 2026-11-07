@@ -165,6 +165,19 @@ const kid = {
   "kid.menu.keepPractising": "Keep practising",
   "kid.menu.close": "Close",
 
+  // The one-time scoring tips on the start screen (TASK-32.2), for the parent, not the child.
+  "kid.scoringTips.label": "Scoring tips for grown-ups",
+  "kid.scoringTips.title": "For grown-ups",
+  "kid.scoringTips.intro": "After each try, tap one button at the bottom:",
+  "kid.scoringTips.score.correct": "{label}: your child said it right.",
+  "kid.scoringTips.score.close": "{label}: nearly right. It counts as part of a right answer.",
+  "kid.scoringTips.score.not_yet": "{label}: not right this time.",
+  "kid.scoringTips.heard":
+    "After {close} or {notYet}, “What did you hear?” may come up. It's optional: tap what you heard, tap {skip}, or let it close by itself.",
+  "kid.scoringTips.praiseOnly": "Whatever you tap, your child only hears praise or encouragement.",
+  "kid.scoringTips.gotIt": "Got it",
+  "kid.scoringTips.hideTips": "Hide tips",
+
   "kid.gate.title": "For grown-ups",
   "kid.gate.holdHint": "Press and hold the button for 2 seconds.",
   "kid.gate.holdHere": "Hold here",
@@ -184,6 +197,7 @@ const kid = {
   "activity.score.not_yet": "Not yet",
   "activity.secondTap.title": "What did you hear? (optional)",
   "activity.secondTap.skip": "Skip",
+  "activity.secondTap.tip": "Optional: tap what you heard, or {skip}. Next time this closes by itself.",
   "activity.next": "Next",
   "activity.sound": "Sound: {label}",
   "activity.model": "Model: {text}",

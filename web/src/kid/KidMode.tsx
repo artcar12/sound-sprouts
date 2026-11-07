@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { activityRegistry } from "../activities/registry";
+import { SCORE_BUTTONS } from "../activities/shared";
 import type { ActivityComponent, ActivityEnv, ActivityRegistry, AttemptEvent } from "../activities/types";
 import { api } from "../api/client";
-import { ApiError, errorText, unwrap, useErrorText, useLoad } from "../api/hooks";
+import { ApiError, errorText, unwrap, useAction, useErrorText, useLoad } from "../api/hooks";
 import { type Coded, type ServerTextFn, useServerText } from "../api/serverText";
 import type { ActivityId, Child, Round, RoundOf, Target } from "../api/types";
 import { isActivityName } from "../reference";
 import { useReference } from "../session";
 import { type TFn, useText } from "../text";
+import { ErrorBanner } from "../ui";
+import { useWalkthrough } from "../walkthrough";
 import { primeAudio, stopAudio } from "./audio";
 import type { AttemptQueue, QueueStatus } from "./attemptQueue";
 import { finishSession, queueFor } from "./outbox";
@@ -65,6 +68,50 @@ function emptyReasons(t: TFn, server: ServerTextFn, skipped: Skip[]): string[] {
   return [...new Set(reasons)];
 }
 
+/**
+ * The one-time scoring tips (TASK-32.2): a card for the parent on the start screen, above
+ * Let's play and not in its way, that explains the score buttons with their own labels and
+ * icons, the optional "What did you hear?" choice, and that the child only hears praise.
+ */
+function ScoringTips() {
+  const { t } = useText();
+  const walkthrough = useWalkthrough();
+  const gotIt = useAction(() => walkthrough.markSeen("scoring"));
+  const hide = useAction(walkthrough.hide);
+  const score = (result: (typeof SCORE_BUTTONS)[number]["result"]) => t(`activity.score.${result}`);
+  return (
+    <section className="scoring-tips" aria-label={t("kid.scoringTips.label")}>
+      <h2>{t("kid.scoringTips.title")}</h2>
+      <p>{t("kid.scoringTips.intro")}</p>
+      <ul>
+        {SCORE_BUTTONS.map((s) => (
+          <li key={s.result}>
+            <span aria-hidden="true" className="score-icon">{s.icon}</span>{" "}
+            {t(`kid.scoringTips.score.${s.result}`, { label: score(s.result) })}
+          </li>
+        ))}
+      </ul>
+      <p>
+        {t("kid.scoringTips.heard", {
+          close: score("close"),
+          notYet: score("not_yet"),
+          skip: t("activity.secondTap.skip"),
+        })}
+      </p>
+      <p>{t("kid.scoringTips.praiseOnly")}</p>
+      <div className="scoring-tips-actions">
+        <button type="button" className="secondary" disabled={gotIt.busy || hide.busy} onClick={() => void gotIt.run()}>
+          {t("kid.scoringTips.gotIt")}
+        </button>
+        <button type="button" className="link" disabled={gotIt.busy || hide.busy} onClick={() => void hide.run()}>
+          {t("kid.scoringTips.hideTips")}
+        </button>
+      </div>
+      <ErrorBanner message={gotIt.error ?? hide.error} onDismiss={() => { gotIt.clearError(); hide.clearError(); }} />
+    </section>
+  );
+}
+
 function RoundView<K extends ActivityId>({
   round,
   env,
@@ -88,6 +135,8 @@ export function KidMode({ childId }: { childId: number }) {
   const { t, refName, terms } = useText();
   const server = useServerText();
   const sayError = useErrorText();
+  const walkthrough = useWalkthrough();
+  const scoringTips = walkthrough.on && !walkthrough.seen("scoring");
   const child = useLoad(
     () => unwrap(api.GET("/api/children/{child_id}", { params: { path: { child_id: childId } } })),
     [childId],
@@ -119,6 +168,11 @@ export function KidMode({ childId }: { childId: number }) {
   // finishes showing that item (feedback, or the minimal-pairs mismatch picture).
   const endDue = useRef(false);
   const live = useRef(true);
+  // The scoring tips showed when Let's play was tapped: the session that starts gets the
+  // waiting, explained first "What did you hear?" panel (TASK-32.2). Kept across a failed start.
+  const explainNext = useRef(false);
+  const [secondTapTip, setSecondTapTip] = useState(false);
+  const onSecondTapTip = useCallback(() => setSecondTapTip(false), []);
 
   const { leaveTo } = useHistoryGuard(() => {
     setMenu(false);
@@ -144,8 +198,10 @@ export function KidMode({ childId }: { childId: number }) {
       showText: child.data?.settings.show_text ?? false,
       errorChoices: errorChoices({ t, refName, terms }, reference, target),
       processNames: processNames({ t, refName, terms }, reference, target),
+      secondTapTip,
+      onSecondTapTip,
     };
-  }, [session, roundIndex, targets.data, child.data, reference, t, refName, terms]);
+  }, [session, roundIndex, targets.data, child.data, reference, t, refName, terms, secondTapTip, onSecondTapTip]);
 
   const finish = useCallback(async (q: AttemptQueue | null) => {
     if (!q) return;
@@ -186,6 +242,11 @@ export function KidMode({ childId }: { childId: number }) {
   const start = async () => {
     // Same gesture, before any await: iOS Safari only speaks after a user gesture (SPEC 17).
     primeAudio();
+    if (scoringTips) {
+      // Starting counts as seen: the session's first panel explains itself instead.
+      explainNext.current = true;
+      void walkthrough.markSeen("scoring").catch(() => undefined); // shows again next time
+    }
     setScreen({ kind: "starting" });
     let result;
     try {
@@ -222,6 +283,8 @@ export function KidMode({ childId }: { childId: number }) {
     setStickers([]);
     setSummary(null);
     setTimeUp(false);
+    setSecondTapTip(explainNext.current);
+    explainNext.current = false;
     setScreen({ kind: "play" });
   };
 
@@ -299,6 +362,7 @@ export function KidMode({ childId }: { childId: number }) {
       {screen.kind === "start" && (
         <section className="kid-center start-screen">
           <h1 className="kid-hello">{t("kid.hello", { name: c.name })}</h1>
+          {scoringTips && <ScoringTips />}
           <button type="button" className="big-start" onClick={() => void start()}>
             <span aria-hidden="true">{theme.stickers[0]}</span> {t("kid.letsPlay")}
           </button>

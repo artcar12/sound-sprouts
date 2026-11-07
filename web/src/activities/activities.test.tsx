@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RoundOf } from "../api/types";
@@ -263,5 +264,77 @@ describe("minimal pairs (SPEC 9.1)", () => {
     expect(ends).toEqual([1]);
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(ends).toEqual([1, 2]);
+  });
+});
+
+describe("first-session second-tap hint (SPEC 10, TASK-32.2)", () => {
+  const HINT = /optional: tap what you heard, or skip/i;
+
+  /** Kid mode's part: the hint is armed for the session and let go once a panel has shown it. */
+  function Harness({ events, shown }: { events: AttemptEvent[]; shown: () => void }) {
+    const [tip, setTip] = useState(true);
+    const round = say(
+      sayItRound({
+        items: ["key", "cup", "kite"].map((w) => ({ word_id: w, label: w, text: w, carrier_id: null, picture: { kind: "emoji", value: "🔑" }, model_recording_key: null })),
+      }),
+    );
+    return (
+      <SayIt
+        round={round}
+        env={{ ...env, secondTapTip: tip, onSecondTapTip: () => { shown(); setTip(false); } }}
+        onAttempt={(e) => events.push(e)}
+        onItemEnd={() => undefined}
+        onDone={() => undefined}
+      />
+    );
+  }
+
+  it("the first panel shows the optional hint and waits; the next one closes by itself", async () => {
+    mockSpeech();
+    const events: AttemptEvent[] = [];
+    const shown = vi.fn();
+    render(<Harness events={events} shown={shown} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    const first = screen.getByRole("group", { name: /what did you hear/i });
+    expect(within(first).getByText(HINT)).toBeTruthy();
+    expect(first.querySelector(".second-tap-timer")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(20_000)); // well past the timeout: still waiting
+    expect(screen.getByRole("group", { name: /what did you hear/i })).toBe(first);
+    expect(within(first).getByText(HINT)).toBeTruthy();
+    expect(events).toEqual([]);
+    expect(shown).toHaveBeenCalled();
+    fireEvent.click(within(first).getByRole("button", { name: "Skip" }));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+    const second = screen.getByRole("group", { name: /what did you hear/i });
+    expect(within(second).queryByText(HINT)).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(3000)); // env.secondTapMs: closes by itself
+    expect(screen.queryByRole("group", { name: /what did you hear/i })).toBeNull();
+    expect(events.map((e) => [e.word_id, e.result, e.error_process_id])).toEqual([
+      ["key", "close", null],
+      ["cup", "not_yet", null],
+    ]);
+  });
+
+  it("shows on a minimal pair's panel too, and never without the hint armed", async () => {
+    mockSpeech();
+    const shown = vi.fn();
+    const { unmount } = render(
+      <MinimalPairs round={pairs()} env={{ ...env, secondTapTip: true, onSecondTapTip: shown }} onAttempt={() => undefined} onItemEnd={() => undefined} onDone={() => undefined} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+    expect(within(screen.getByRole("group", { name: /what did you hear/i })).getByText(HINT)).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByRole("group", { name: /what did you hear/i })).toBeTruthy();
+    expect(shown).toHaveBeenCalled();
+    unmount();
+
+    render(<MinimalPairs round={pairs()} env={env} onAttempt={() => undefined} onItemEnd={() => undefined} onDone={() => undefined} />);
+    fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+    expect(screen.queryByText(HINT)).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(screen.queryByRole("group", { name: /what did you hear/i })).toBeNull();
   });
 });

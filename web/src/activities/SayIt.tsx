@@ -79,6 +79,8 @@ export function SayIt({ round, env, onAttempt, onItemEnd, onDone }: ActivityProp
           <SecondTap
             options={env.errorChoices}
             ms={env.secondTapMs ?? SECOND_TAP_MS}
+            tip={env.secondTapTip}
+            onTipShown={env.onSecondTapTip}
             onPick={(c) => log(phase.result, c.id)}
             onSkip={() => log(phase.result, null)}
           />
