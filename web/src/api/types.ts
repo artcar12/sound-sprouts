@@ -40,6 +40,7 @@ export type RedactionKind = RedactionTermIn["kind"];
 export type Word = S["WordOut"];
 export type Picture = S["Picture"];
 export type Recording = S["RecordingOut"];
+export type ConfusionEntry = S["ConfusionEntryOut"];
 export type Level = GoalPick["level"];
 export type TargetKind = GoalPick["kind"];
 export type Position = NonNullable<GoalPick["position"]>;

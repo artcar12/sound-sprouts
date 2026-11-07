@@ -4,6 +4,7 @@ import type { Route } from "../router";
 import { ChildForm } from "./ChildForm";
 import { ChildPage } from "./ChildPage";
 import { ChildrenPage } from "./ChildrenPage";
+import { ConfusionPage } from "./ConfusionPage";
 import { GoalFromLists } from "./GoalFromLists";
 import { GoalFromText } from "./GoalFromText";
 import { GoalReview } from "./GoalReview";
@@ -23,6 +24,7 @@ const page = (node: ReactNode) => <ParentLayout>{node}</ParentLayout>;
  *   /parent/children/:id/edit            edit profile and settings
  *   /parent/children/:id/goals/new       goal from lists (?replaces=<goal id> to regenerate)
  *   /parent/children/:id/goals/paste     goal from SLP text (?replaces=<goal id>)
+ *   /parent/children/:id/confusion       confusion log quick-add and recent entries
  *   /parent/goals/:id                    review, edit, approve, regenerate
  *   /parent/words                        pictures, model recordings, missing pictures (?q=)
  *   /parent/privacy                      household redaction list
@@ -35,6 +37,7 @@ export const parentRoutes: Route[] = [
   { path: "/parent/children/:id/edit", render: (p) => page(<ChildForm key={p.id} childId={id(p.id)} />) },
   { path: "/parent/children/:id/goals/new", render: (p) => page(<GoalFromLists key={p.id} childId={id(p.id)} />) },
   { path: "/parent/children/:id/goals/paste", render: (p) => page(<GoalFromText key={p.id} childId={id(p.id)} />) },
+  { path: "/parent/children/:id/confusion", render: (p) => page(<ConfusionPage key={p.id} childId={id(p.id)} />) },
   { path: "/parent/goals/:id", render: (p) => page(<GoalReview key={p.id} goalId={id(p.id)} />) },
   { path: "/parent/words", render: () => page(<WordsPage />) },
   { path: "/parent/privacy", render: () => page(<PrivacyPage />) },

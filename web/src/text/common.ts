@@ -1,6 +1,7 @@
 import type { Entry } from "./index";
 import { childFormText } from "./parent/childForm";
 import { childPageText } from "./parent/childPage";
+import { confusionText } from "./parent/confusion";
 import { goalFromListsText } from "./parent/goalFromLists";
 import { goalFromTextText } from "./parent/goalFromText";
 import { goalReviewText } from "./parent/goalReview";
@@ -230,6 +231,7 @@ export const commonParts: Record<string, Record<string, Entry>> = {
   parent,
   kid,
   childPageText,
+  confusionText,
   childFormText,
   goalReviewText,
   goalFromListsText,
@@ -244,6 +246,7 @@ export const common = {
   ...parent,
   ...kid,
   ...childPageText,
+  ...confusionText,
   ...childFormText,
   ...goalReviewText,
   ...goalFromListsText,

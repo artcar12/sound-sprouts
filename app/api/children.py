@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
+from app.api.confusion import child_entries, delete_entry_audio
 from app.api.deps import (
     ChildDep,
     ReferenceDep,
@@ -236,7 +237,10 @@ def update_child(
 @router.delete("/children/{child_id}", operation_id="deleteChild", status_code=204)
 def delete_child(child: ChildDep, db: DbDep, settings: SettingsDep) -> None:
     """Deletes the child and everything recorded for them (goals, targets, sessions, attempts
-    and attempt recordings). Household recordings and pictures stay."""
+    and attempt recordings, confusion entries and their recordings). Household recordings and
+    pictures stay."""
+    for entry in child_entries(db, child.id or 0):
+        delete_entry_audio(db, settings.media_dir, child.household_id, entry.audio_key)
     keys = db.exec(
         select(Attempt.recording_key)
         .join(PracticeSession, PracticeSession.id == Attempt.session_id)  # type: ignore[arg-type]

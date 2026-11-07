@@ -1,0 +1,218 @@
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ConfusionEntry } from "../api/types";
+import type { Call } from "../test/api";
+import { child } from "../test/fixtures";
+import { clinicalTerms, renderAt, signedInRoutes } from "../test/render";
+
+/** TASK-9: the confusion log quick-add (SPEC 12). Fake child and entries only. */
+
+const LOG = "/parent/children/3/confusion";
+const POST = "POST /api/children/{child_id}/confusion" as const;
+
+function entry(overrides: Partial<ConfusionEntry> = {}): ConfusionEntry {
+  return { id: 1, child_id: 3, meant: "cookie", heard: "tootie", audio_key: null, created_at: "2026-11-05T12:00:00Z", ...overrides };
+}
+
+/** A POST handler that answers like the server: the fields sent, an id and a time. */
+function storesEntry(): (call: Call) => { status: number; body: ConfusionEntry } {
+  let next = 50;
+  return ({ body }) => {
+    const text = String(body);
+    const field = (name: string) => new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]*)`).exec(text)?.[1] ?? "";
+    const hasFile = /name="file"/.test(text);
+    return { status: 201, body: entry({ id: next++, meant: field("meant"), heard: field("heard"), audio_key: hasFile ? "k".repeat(24) : null }) };
+  };
+}
+
+class FakeRecorder {
+  static isTypeSupported = () => true;
+  state = "inactive";
+  mimeType = "audio/webm";
+  stream = { getTracks: () => [] };
+  ondataavailable: ((e: { data: Blob }) => void) | null = null;
+  onstop: (() => void) | null = null;
+  start() {
+    this.state = "recording";
+  }
+  stop() {
+    this.state = "inactive";
+    this.ondataavailable?.({ data: new Blob(["said it"], { type: "audio/webm" }) });
+    this.onstop?.();
+  }
+}
+
+function microphone(getUserMedia: () => Promise<unknown> = async () => ({ getTracks: () => [] })) {
+  vi.stubGlobal("MediaRecorder", FakeRecorder);
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+}
+
+const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+// jsdom has no object URLs; the clip preview needs one.
+const objectUrls = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+beforeEach(() => {
+  URL.createObjectURL = () => "blob:clip";
+  URL.revokeObjectURL = () => undefined;
+});
+
+afterEach(() => {
+  URL.createObjectURL = objectUrls.create;
+  URL.revokeObjectURL = objectUrls.revoke;
+  cleanup();
+  vi.unstubAllGlobals();
+  delete (navigator as { mediaDevices?: unknown }).mediaDevices;
+});
+
+describe("confusion log on the child page", () => {
+  it("shows the newest entries with play controls and a way to the quick-add", async () => {
+    const { api } = renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}/confusion": {
+        body: [entry({ id: 2, meant: "spoon", heard: "poon", audio_key: "a".repeat(24) }), entry()],
+      },
+    });
+    const section = await screen.findByRole("region", { name: "Mix-ups" });
+    expect(await within(section).findByText("“spoon” sounded like “poon”")).toBeTruthy();
+    const items = within(section).getAllByRole("listitem");
+    expect(items[0]?.textContent).toMatch(/spoon/);
+    expect(items[1]?.textContent).toMatch(/cookie/);
+    expect(within(section).getByLabelText("Play “spoon”").getAttribute("src")).toBe(`/api/media/${"a".repeat(24)}`);
+    expect(within(section).queryByLabelText("Play “cookie”")).toBeNull();
+    expect(within(section).queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(within(section).getByRole("link", { name: "Log a mix-up" }).getAttribute("href")).toBe(LOG);
+    expect(api.callsTo("GET /api/children/{child_id}/confusion")[0]?.search.get("limit")).toBe("3");
+  });
+
+  it("is called the confusion log in clinical terms", async () => {
+    renderAt("/parent/children/3", { ...signedInRoutes(), ...clinicalTerms() });
+    expect(await screen.findByRole("region", { name: "Confusion log" })).toBeTruthy();
+  });
+});
+
+describe("confusion log quick-add", () => {
+  it("has the child preselected and saves without audio in one tap", async () => {
+    const { api } = renderAt(LOG, { ...signedInRoutes(), [POST]: storesEntry() });
+    expect(await screen.findByRole("heading", { name: "Mix-ups: Testy" })).toBeTruthy();
+    expect(screen.getByText("Nothing logged yet.")).toBeTruthy();
+    const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+
+    type(/what they meant/i, " cookie ");
+    type(/what it sounded like/i, "   ");
+    expect(save.disabled).toBe(true);
+    type(/what it sounded like/i, "tootie");
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+
+    await waitFor(() => expect(api.callsTo(POST)).toHaveLength(1));
+    const call = api.callsTo(POST)[0];
+    expect(call?.params.child_id).toBe("3");
+    expect(String(call?.body)).toMatch(/name="meant"\r\n\r\ncookie\r\n/);
+    expect(String(call?.body)).toMatch(/name="heard"\r\n\r\ntootie\r\n/);
+    expect(String(call?.body)).not.toMatch(/name="file"/);
+    expect(String(call?.body)).not.toMatch(/created_at|child_id/);
+
+    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Saved: “cookie” sounded like “tootie”.");
+    const recent = screen.getByRole("region", { name: "Recent entries" });
+    expect(within(recent).getByText("“cookie” sounded like “tootie”")).toBeTruthy();
+    expect((screen.getByLabelText(/what they meant/i) as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText(/what it sounded like/i) as HTMLInputElement).value).toBe("");
+    expect(document.activeElement).toBe(screen.getByLabelText(/what they meant/i));
+  });
+
+  it("records while the button is held and sends the clip with the entry", async () => {
+    microphone();
+    const { api } = renderAt(LOG, { ...signedInRoutes(), [POST]: storesEntry() });
+    const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
+    fireEvent.pointerDown(hold);
+    const recording = await screen.findByRole("button", { name: "Recording… let go to stop" });
+    fireEvent.pointerUp(recording);
+    expect(await screen.findByLabelText("Your recording")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /hold to record/i })).toBeNull();
+
+    type(/what they meant/i, "cookie");
+    type(/what it sounded like/i, "tootie");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.callsTo(POST)).toHaveLength(1));
+    // jsdom's FormData drops the file name, so only the field and its type are checked here.
+    expect(String(api.callsTo(POST)[0]?.body)).toMatch(/name="file"; filename="[^"]*"\r\nContent-Type: audio\/webm/);
+
+    const recent = await screen.findByRole("region", { name: "Recent entries" });
+    expect((await within(recent).findByLabelText("Play “cookie”")).getAttribute("src")).toBe(`/api/media/${"k".repeat(24)}`);
+    // The clip is gone after saving: the next entry starts without one.
+    expect(screen.getByRole("button", { name: "Hold to record (optional)" })).toBeTruthy();
+  });
+
+  it("can drop a clip before saving", async () => {
+    microphone();
+    const { api } = renderAt(LOG, { ...signedInRoutes(), [POST]: storesEntry() });
+    const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
+    fireEvent.pointerDown(hold);
+    fireEvent.pointerUp(await screen.findByRole("button", { name: /let go to stop/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove recording" }));
+    type(/what they meant/i, "cup");
+    type(/what it sounded like/i, "tup");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.callsTo(POST)).toHaveLength(1));
+    expect(String(api.callsTo(POST)[0]?.body)).not.toMatch(/name="file"/);
+  });
+
+  it("keeps nothing when released before the microphone started", async () => {
+    let allow: (s: unknown) => void = () => undefined;
+    microphone(() => new Promise((resolve) => (allow = resolve)));
+    renderAt(LOG, { ...signedInRoutes(), [POST]: storesEntry() });
+    const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
+    fireEvent.pointerDown(hold);
+    fireEvent.pointerUp(hold);
+    await act(async () => allow({ getTracks: () => [] }));
+    expect(await screen.findByText("Hold the button down while your child says it.")).toBeTruthy();
+    expect(screen.queryByLabelText("Your recording")).toBeNull();
+  });
+
+  it("lists entries newest first, plays audio and deletes after asking", async () => {
+    const { api } = renderAt(LOG, {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}/confusion": {
+        body: [entry({ id: 2, meant: "spoon", heard: "poon", audio_key: "a".repeat(24) }), entry()],
+      },
+      "DELETE /api/confusion/{entry_id}": { status: 204 },
+    });
+    const recent = await screen.findByRole("region", { name: "Recent entries" });
+    const items = await within(recent).findAllByRole("listitem");
+    expect(items.map((li) => li.querySelector("strong")?.textContent)).toEqual(["“spoon” sounded like “poon”", "“cookie” sounded like “tootie”"]);
+    expect(items[0]?.querySelector("time")?.getAttribute("dateTime")).toBe("2026-11-05T12:00:00Z");
+    expect(within(items[0] as HTMLElement).getByLabelText("Play “spoon”").getAttribute("src")).toBe(`/api/media/${"a".repeat(24)}`);
+
+    fireEvent.click(within(items[0] as HTMLElement).getByRole("button", { name: "Delete" }));
+    expect(within(items[0] as HTMLElement).getByText("Delete this entry and its recording?")).toBeTruthy();
+    fireEvent.click(within(within(items[0] as HTMLElement).getByRole("group")).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(api.callsTo("DELETE /api/confusion/{entry_id}")).toHaveLength(1));
+    expect(api.callsTo("DELETE /api/confusion/{entry_id}")[0]?.params.entry_id).toBe("2");
+    await waitFor(() => expect(within(recent).queryByText(/spoon/)).toBeNull());
+    expect(within(recent).getByText("“cookie” sounded like “tootie”")).toBeTruthy();
+  });
+
+  it("shows the server's error and keeps what was typed", async () => {
+    renderAt(LOG, {
+      ...signedInRoutes(),
+      [POST]: { status: 415, body: { detail: "expected an audio recording", code: "expected_audio", params: {} } },
+    });
+    await screen.findByLabelText(/what they meant/i);
+    type(/what they meant/i, "cookie");
+    type(/what it sounded like/i, "tootie");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect((screen.getByLabelText(/what they meant/i) as HTMLInputElement).value).toBe("cookie");
+  });
+
+  it("uses the child from the path", async () => {
+    renderAt("/parent/children/4/confusion", {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}": { body: child({ id: 4, name: "Fakey" }) },
+    });
+    expect(await screen.findByRole("heading", { name: "Mix-ups: Fakey" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to Fakey" }).getAttribute("href")).toBe("/parent/children/4");
+  });
+});

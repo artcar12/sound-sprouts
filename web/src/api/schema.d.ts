@@ -87,7 +87,8 @@ export interface paths {
         /**
          * Delete Child
          * @description Deletes the child and everything recorded for them (goals, targets, sessions, attempts
-         *     and attempt recordings). Household recordings and pictures stay.
+         *     and attempt recordings, confusion entries and their recordings). Household recordings and
+         *     pictures stay.
          */
         delete: operations["deleteChild"];
         options?: never;
@@ -149,6 +150,30 @@ export interface paths {
         get: operations["previewApproachChange"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/children/{child_id}/confusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Entries
+         * @description The child's confusion log, newest first (at most `limit` entries).
+         */
+        get: operations["listConfusionEntries"];
+        put?: never;
+        /**
+         * Add Entry
+         * @description Log what the child meant and what it sounded like, with an optional recording.
+         */
+        post: operations["addConfusionEntry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -265,6 +290,26 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/confusion/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Entry
+         * @description Delete an entry and its recording.
+         */
+        delete: operations["deleteConfusionEntry"];
         options?: never;
         head?: never;
         patch?: never;
@@ -855,6 +900,15 @@ export interface components {
             /** Word Id */
             word_id: string;
         };
+        /** Body_addConfusionEntry */
+        Body_addConfusionEntry: {
+            /** File */
+            file?: string | null;
+            /** Heard */
+            heard: string;
+            /** Meant */
+            meant: string;
+        };
         /** Body_uploadPicture */
         Body_uploadPicture: {
             /** File */
@@ -976,6 +1030,24 @@ export interface components {
              * @enum {string}
              */
             visual_complexity: "simple" | "game";
+        };
+        /** ConfusionEntryOut */
+        ConfusionEntryOut: {
+            /** Audio Key */
+            audio_key: string | null;
+            /** Child Id */
+            child_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Heard */
+            heard: string;
+            /** Id */
+            id: number;
+            /** Meant */
+            meant: string;
         };
         /** Contrast */
         Contrast: {
@@ -2267,6 +2339,81 @@ export interface operations {
             };
         };
     };
+    listConfusionEntries: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfusionEntryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    addConfusionEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_addConfusionEntry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfusionEntryOut"];
+                };
+            };
+            /** @description Not an audio recording */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listGoals: {
         parameters: {
             query?: never;
@@ -2507,6 +2654,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TargetOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteConfusionEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

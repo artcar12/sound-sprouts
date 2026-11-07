@@ -113,6 +113,8 @@ class World:
     recording_key: str
     picture_key: str
     attempt_client_id: str
+    entry_id: int
+    confusion_key: str
 
     def ids(self) -> dict[str, Any]:
         return {
@@ -124,6 +126,7 @@ class World:
             "recording_id": self.recording_id,
             "key": self.recording_key,
             "word_id": "key",
+            "entry_id": self.entry_id,
         }
 
 
@@ -175,6 +178,12 @@ def build_world(app: FastAPI, db: Session, name: str) -> World:
         json={"attempts": [attempt_body(client_id, target_id)]},
     )
     assert r.status_code == 200, r.text
+    entry = client.post(
+        f"/api/children/{child['id']}/confusion",
+        data={"meant": "cookie", "heard": "tootie"},
+        files={"file": ("said.webm", WEBM, "audio/webm")},
+    )
+    assert entry.status_code == 201, entry.text
     assert household.id is not None
     return World(
         client=client,
@@ -187,6 +196,8 @@ def build_world(app: FastAPI, db: Session, name: str) -> World:
         recording_key=rec.json()["recording_key"],
         picture_key=pic.json()["picture"]["value"],
         attempt_client_id=client_id,
+        entry_id=entry.json()["id"],
+        confusion_key=entry.json()["audio_key"],
     )
 
 

@@ -19,7 +19,11 @@ import { type TFn, useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading, RefLabel, useReviewSuffix } from "../ui";
 import { WalkthroughTip } from "../walkthrough";
 import { SettingsList, TargetName } from "./describe";
+import { EntryList } from "./ConfusionPage";
 import { NeedWarning } from "./soundModels";
+
+/** How many confusion log entries the child page shows; the log's own page has the rest. */
+const RECENT_CONFUSION = 3;
 
 export function ChildPage({ childId }: { childId: number }) {
   const path = { params: { path: { child_id: childId } } };
@@ -79,6 +83,8 @@ export function ChildPage({ childId }: { childId: number }) {
       <GoalsSection childId={c.id} goals={goals.data} error={goals.error} loading={goals.loading} />
 
       <TargetsSection targets={targets.data} error={targets.error} loading={targets.loading} />
+
+      <ConfusionSection childId={c.id} />
 
       <section aria-label={t("parent.childPage.removeAria")} className="panel danger-zone">
         <h2>{t("parent.childPage.removeTitle", { name: c.name })}</h2>
@@ -490,5 +496,34 @@ function DeleteChild({ child }: { child: Child }) {
         disabled={del.busy}
       />
     </>
+  );
+}
+
+/** The confusion log on the child page (SPEC 12, TASK-9): the way in to the quick-add, and the newest entries. */
+function ConfusionSection({ childId }: { childId: number }) {
+  const { t } = useText();
+  const recent = useLoad(
+    () => unwrap(api.GET("/api/children/{child_id}/confusion", { params: { path: { child_id: childId }, query: { limit: RECENT_CONFUSION } } })),
+    [childId],
+  );
+  const logPath = `/parent/children/${childId}/confusion`;
+  return (
+    <section aria-label={t("term.confusionLog")} className="panel">
+      <div className="panel-head">
+        <h2>{t("term.confusionLog")}</h2>
+        <Link to={logPath} className="button primary small">
+          {t("parent.confusion.logOne")}
+        </Link>
+      </div>
+      <p className="hint">{t("parent.confusion.sectionHint")}</p>
+      <ErrorBanner message={recent.error} />
+      {recent.loading && <Loading />}
+      {recent.data && <EntryList entries={recent.data} />}
+      {recent.data && recent.data.length > 0 && (
+        <Link to={logPath} className="tap-link">
+          {t("parent.confusion.seeAll")}
+        </Link>
+      )}
+    </section>
   );
 }

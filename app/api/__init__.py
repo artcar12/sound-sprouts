@@ -7,9 +7,31 @@ SPEC 18). Routes that read or change household data take a membership dependency
 
 from fastapi import APIRouter, Depends
 
-from app.api import auth, children, goals, health, households, media, reference, sessions, targets
+from app.api import (
+    auth,
+    children,
+    confusion,
+    goals,
+    health,
+    households,
+    media,
+    reference,
+    sessions,
+    targets,
+)
 from app.api.deps import require_csrf_header
 
 api_router = APIRouter(prefix="/api", dependencies=[Depends(require_csrf_header)])
-for module in (health, auth, reference, households, children, goals, targets, sessions, media):
+for module in (
+    health,
+    auth,
+    reference,
+    households,
+    children,
+    goals,
+    targets,
+    sessions,
+    confusion,
+    media,
+):
     api_router.include_router(module.router)

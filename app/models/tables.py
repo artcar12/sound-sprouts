@@ -7,7 +7,8 @@ endpoint serves only keys listed here) and `picture_upload` (a household's pictu
 Reference ids (phoneme, process, word, approach, activity) are plain strings into the YAML; the
 startup check in `app.models.integrity` reports rows whose ids no longer resolve. Nothing here
 stores an age or an age-norm flag: ages come from `Child.dob`, flags are recomputed on display.
-Stage 2 to 4 tables (confusion, probes, ratings, suggestions) exist with no routes yet.
+Stage 2 to 4 tables (confusion analysis, probes, ratings, suggestions) exist with no routes
+yet; confusion entries have routes in `app.api.confusion` (TASK-9).
 """
 
 import uuid
