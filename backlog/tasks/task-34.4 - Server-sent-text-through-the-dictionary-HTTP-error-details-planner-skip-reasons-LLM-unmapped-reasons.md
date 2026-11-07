@@ -3,11 +3,11 @@ id: TASK-34.4
 title: >-
   Server-sent text through the dictionary (HTTP error details, planner skip
   reasons, LLM unmapped reasons)
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-07 01:33'
-updated_date: '2026-11-07 18:13'
+updated_date: '2026-11-07 18:14'
 labels:
   - frontend
   - backend
@@ -57,6 +57,8 @@ Decisions (TASK-34.4):
 - Removed the unused error.invalid key (old FastAPI list fallback now reads 'invalid' as raw English for old servers only).
 - New plain wording for server.* keys is a builder draft, not owner-reviewed (34.3's review covered the client strings).
 Validation: make test green: ruff clean, 862 pytest, tsc clean, vitest 17 files / 145 tests. make types: schema.d.ts updated, serverCodes.ts generated.
+
+Committed af7f911.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

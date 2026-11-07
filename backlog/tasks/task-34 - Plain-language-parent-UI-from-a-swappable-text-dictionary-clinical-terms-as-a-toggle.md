@@ -3,11 +3,11 @@ id: TASK-34
 title: >-
   Plain-language parent UI from a swappable text dictionary, clinical terms as a
   toggle
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-06 19:03'
-updated_date: '2026-11-07 01:33'
+updated_date: '2026-11-07 18:14'
 labels:
   - frontend
   - ux
@@ -24,12 +24,12 @@ From the TASK-8 phone walkthrough (2026-11-06). The parent side reads like a too
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A written plan (dictionary format and location, how YAML-sourced names get plain and clinical forms, where the toggle lives, wording review approach) is agreed with the user before implementation
-- [ ] #2 Every user-facing string in parent mode comes from the dictionary; none are left inline in components
-- [ ] #3 Reference-data names and descriptions shown to parents (processes, approaches, levels, target kinds, phonemes) have a plain-language form and a clinical form
-- [ ] #4 Plain language is the default; a toggle switches to clinical terms immediately, without a reload, and the choice persists
-- [ ] #5 Plain-language labels for error types say what the parent would hear (for example says t for k, tat for cat)
-- [ ] #6 A test fails if a dictionary key used in the UI is missing from either the plain or clinical set
-- [ ] #7 SPEC.md describes the dictionary and the toggle, with a changelog entry
+- [x] #2 Every user-facing string in parent mode comes from the dictionary; none are left inline in components
+- [x] #3 Reference-data names and descriptions shown to parents (processes, approaches, levels, target kinds, phonemes) have a plain-language form and a clinical form
+- [x] #4 Plain language is the default; a toggle switches to clinical terms immediately, without a reload, and the choice persists
+- [x] #5 Plain-language labels for error types say what the parent would hear (for example says t for k, tat for cat)
+- [x] #6 A test fails if a dictionary key used in the UI is missing from either the plain or clinical set
+- [x] #7 SPEC.md describes the dictionary and the toggle, with a changelog entry
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -80,4 +80,18 @@ Cut notes: SPEC AC #7 stays in 34a as agreed, so 34a documents the toggle as des
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-06: the owner approved the plan as written (AC #1).
+
+2026-11-07: children done, AC #2 to #7 checked against the code at af7f911 (not only the child reports).
+- #2 every parent-mode string from the dictionary: TASK-34.1 moved all client wording into web/src/text (scan in text.test.tsx), TASK-34.2 moved the remaining raw enum ids (levels, scheduler names, goal statuses, session look), TASK-34.4 moved server-sent text (errors, skip reasons, unmapped reasons, notes, recording needs) to server.<code> keys. A grep of parent, kid and shared components finds no inline JSX text or attribute literals.
+- #3 plain and clinical reference names: TASK-34.2 (plain_name required on processes, approaches and consonants in app/reference/models.py; 13 processes, 3 approaches, 24 phonemes in content/*.yaml carry it; levels and kinds are term.* keys in both sets).
+- #4 plain default, immediate toggle, persisted: TASK-34.2 (display_settings terms default plain, Settings radio, inner TextProvider; terms.test.tsx 'switches to clinical terms at once, without reloading, and saves it for the household'); TASK-34.4 made errors already on screen follow the switch too.
+- #5 what-you-hear error labels: TASK-34.3 (plain_heard on all 13 processes, sound-specific heardLabel in web/src/kid/errorTypes.ts).
+- #6 missing-key test: TASK-34.1 (text.test.tsx), extended by TASK-34.4 to every server code (vitest, tsc and pytest).
+- #7 SPEC: 3.1 Text dictionary, changelog 1.19 (34.1), 1.20 (34.2), 1.21 and 1.22 (34.3), 1.23 (34.4).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Plain-language parent UI from a swappable text dictionary with a clinical-terms toggle, delivered in four children: 34.1 dictionary infrastructure, 34.2 plain and clinical reference names plus the terms setting, 34.3 owner-reviewed plain wording and what-you-hear labels, 34.4 server-sent text through the dictionary. All ACs verified against the code.
+<!-- SECTION:FINAL_SUMMARY:END -->
