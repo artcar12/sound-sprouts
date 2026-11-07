@@ -81,6 +81,12 @@ export function fill(template: string, vars?: Vars): string {
   );
 }
 
+/** "a, b or c". */
+export function either(t: TFn, names: string[]): string {
+  if (names.length <= 1) return names.join("");
+  return t("common.listOr", { rest: names.slice(0, -1).join(t("common.listSep")), last: names[names.length - 1] ?? "" });
+}
+
 function isPlural(e: Entry | undefined): e is Plural {
   return typeof e === "object" && e !== null && !Array.isArray(e);
 }

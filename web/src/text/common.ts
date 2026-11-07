@@ -180,8 +180,8 @@ const kid = {
   "activity.model": "Model: {text}",
   "activity.heard": "Heard “{word}”",
   "activity.heardProcess": "Heard “{word}” ({process})",
-  // Everyday words, a sound target: what you would hear for one substitution (errorTypes.ts).
-  // The sound names arrive quoted (soundInText).
+  // Everyday words, a sound target: what you would hear for its substitutions (errorTypes.ts).
+  // The sound names arrive quoted (soundInText); {to} may be a list (common.listOr).
   "activity.heardSwap": "Says {to} for {from}",
   "activity.heardDrop": "Leaves out {from}",
   "activity.heardDropBlend": "Drops {from} from a blend",

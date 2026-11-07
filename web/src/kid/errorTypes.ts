@@ -1,7 +1,7 @@
 import type { ErrorChoice } from "../activities/types";
 import type { Reference, Target } from "../api/types";
 import { phonemeInText } from "../reference";
-import type { RefNameFn, Terms, TFn } from "../text";
+import { either, type RefNameFn, type Terms, type TFn } from "../text";
 
 /** What the error-type labels need from the active text (useText()). */
 export type ErrorText = { t: TFn; refName: RefNameFn; terms: Terms };
@@ -10,23 +10,29 @@ type Process = Reference["processes"][string];
 
 /**
  * A process as the "What did you hear?" panel names it (SPEC 10, TASK-34.3). Clinical terms
- * show the process name. Everyday words say what you would hear: for a sound target, when the
- * process has a substitution for exactly that sound (and turns it into a consonant or drops it),
- * a line built from it ("Says “t” for “s”"); otherwise the process's `plain_heard`.
+ * show the process name. Everyday words say what you would hear: for a sound target, the
+ * process's substitutions for exactly that sound that turn it into a consonant or drop it. All
+ * swaps give one line naming every sound it becomes ("Says “w” or “y” for “l”"); all drops of
+ * one kind give the drop line; anything else (none, or swaps mixed with drops) the process's
+ * `plain_heard`.
  */
 function heardLabel(text: ErrorText, reference: Reference, p: Process, target: Target | undefined): string {
   const { t, refName, terms } = text;
   if (terms === "clinical") return refName(p);
   const sound = target?.phoneme?.id;
-  const sub = sound ? p.substitutions.find((s) => s.from === sound) : undefined;
-  if (sub && sound) {
-    const from = phonemeInText(t, reference, sound, refName);
-    if (sub.to === null) {
-      return sub.in_cluster === true ? t("activity.heardDropBlend", { from }) : t("activity.heardDrop", { from });
-    }
-    if (reference.phonemes[sub.to]?.kind === "consonant") {
-      return t("activity.heardSwap", { from, to: phonemeInText(t, reference, sub.to, refName) });
-    }
+  if (!sound) return p.plain_heard;
+  const subs = p.substitutions.filter(
+    (s) => s.from === sound && (s.to === null || reference.phonemes[s.to]?.kind === "consonant"),
+  );
+  const from = () => phonemeInText(t, reference, sound, refName);
+  const swaps = [...new Set(subs.flatMap((s) => (s.to === null ? [] : [s.to])))];
+  if (subs.length > 0 && swaps.length > 0 && subs.every((s) => s.to !== null)) {
+    const to = either(t, swaps.map((id) => phonemeInText(t, reference, id, refName)));
+    return t("activity.heardSwap", { from: from(), to });
+  }
+  const blend = new Set(subs.map((s) => s.in_cluster === true));
+  if (subs.length > 0 && swaps.length === 0 && blend.size === 1) {
+    return blend.has(true) ? t("activity.heardDropBlend", { from: from() }) : t("activity.heardDrop", { from: from() });
   }
   return p.plain_heard;
 }

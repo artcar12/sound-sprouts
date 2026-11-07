@@ -139,6 +139,38 @@ describe("terms setting: names on screen", () => {
     expect(processNames(makeText("plain"), ref, s).stopping).toBe("Says “t” for “s”");
   });
 
+  it("names every sound a process swaps the target's sound for, in one line", () => {
+    // Gliding has l to w and l to y: an l target names both. A vowel substitution listed first
+    // doesn't hide the consonant ones, and a swap mixed with a drop falls back to plain_heard.
+    const fronting = reference.processes.fronting!;
+    const proc = (id: string, substitutions: typeof fronting.substitutions) => ({
+      ...fronting, id, name: `Clinical ${id}`, plain_heard: `Heard ${id} (example)`, substitutions,
+    });
+    const consonant = (id: string) => ({ ...reference.phonemes.k!, id, ipa: id, plain_name: id, place: "alveolar" as const });
+    const ref = {
+      ...reference,
+      phonemes: {
+        ...reference.phonemes,
+        l: consonant("l"), w: consonant("w"), y: consonant("y"), d: consonant("d"),
+        ow: { ...reference.phonemes.k!, id: "ow", ipa: "o", plain_name: null, kind: "vowel" as const, place: null, manner: null },
+      },
+      processes: {
+        gliding: proc("gliding", [{ from: "r", to: "w" }, { from: "l", to: "w" }, { from: "l", to: "y" }]),
+        vowel_first: proc("vowel_first", [{ from: "l", to: "ow" }, { from: "l", to: "d" }]),
+        three: proc("three", [{ from: "l", to: "w" }, { from: "l", to: "y" }, { from: "l", to: "d" }, { from: "l", to: "w", positions: ["final"] }]),
+        mixed: proc("mixed", [{ from: "l", to: "w" }, { from: "l", to: null }]),
+      },
+    };
+    const l = target({ phoneme: { id: "l", name: "/l/", plain_name: "l", review_status: "reviewed" } });
+    expect(errorChoices(makeText("plain"), ref, l).map((c) => c.label).slice(0, 4)).toEqual([
+      "Says “w” or “y” for “l”",
+      "Says “d” for “l”",
+      "Says “w”, “y” or “d” for “l”",
+      "Heard mixed (example)",
+    ]);
+    expect(processNames(makeText("clinical"), ref, l).gliding).toBe("Clinical gliding");
+  });
+
   it("quotes a sound's letters inside a sentence in everyday words only", () => {
     const plain = makeText("plain");
     expect(soundInText(plain.t, "s")).toBe("“s”");

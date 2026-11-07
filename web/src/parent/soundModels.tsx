@@ -1,7 +1,7 @@
 import type { GoalPick, Level, Recording, RecordingNeed, Reference } from "../api/types";
 import { phonemeInText } from "../reference";
 import { Link } from "../router";
-import { type TFn, useText } from "../text";
+import { either, type TFn, useText } from "../text";
 
 /**
  * Isolation and syllable say-it levels need the parent's own recording of the sound (SPEC 9.2,
@@ -47,12 +47,6 @@ export function pickNeed(reference: Reference, pick: Pick<GoalPick, "phoneme_id"
 export function levelOptionLabel(t: TFn, level: Level, needsRecording: boolean): string {
   const name = t(`term.level.${level}`);
   return needsRecording ? t("parent.soundModel.levelNeedsRecording", { level: name }) : name;
-}
-
-/** "a, b or c". */
-export function either(t: TFn, names: string[]): string {
-  if (names.length <= 1) return names.join("");
-  return t("common.listOr", { rest: names.slice(0, -1).join(t("common.listSep")), last: names[names.length - 1] ?? "" });
 }
 
 /**

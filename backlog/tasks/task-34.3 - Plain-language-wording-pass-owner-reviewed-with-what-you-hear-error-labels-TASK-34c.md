@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-07 01:16'
-updated_date: '2026-11-07 17:29'
+updated_date: '2026-11-07 17:44'
 labels:
   - frontend
   - ux
@@ -61,10 +61,16 @@ Decisions:
 Validation: make test green (ruff, pytest, tsc, vitest 131), make types regenerated (schema.d.ts +plain_heard). Not checked in a running dev server.
 
 make test: exit 0, ruff clean, 847 passed, tsc clean, vitest 131 passed.
+
+Fix round 1 (reviewer findings): heardLabel filters the substitutions for exactly the target's sound into a consonant or null first (a vowel substitution listed earlier no longer hides a consonant one). All swaps give one line naming every distinct to sound with either() (Says “w” or “y” for “l” under gliding); all drops of one kind give the drop or blend-drop line; swaps mixed with drops, or drops of both kinds, use plain_heard. either() moved from parent/soundModels.tsx to text/index.tsx so kid code can use it without importing a parent screen module; it uses the existing common.listOr/listSep keys, so no new dictionary key (the heard keys live in common, plain-mode only). terms.test.tsx gains a case with two substitutions from one sound, a leading vowel substitution, three swaps with a duplicate, and a swap plus drop. SPEC 1.22: 3.1 wording, and section 5 now attaches the description fallback to plain_description.
+
+Fix round 1 validation: make test green (ruff clean, 847 pytest, tsc clean, 132 vitest).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 Applied the owner-reviewed plain-language wording (165 rows, all accepted) to the plain term set, parent screen text and content YAML plain fields. Processes gain a required plain_heard (what a parent would hear, with an example) that labels error types on the What did you hear? panel in everyday words, with sound-specific lines for sound targets; clinical terms keep process names. Plain mode quotes sound letters in sentences, shows scheduler fractions as percentages, uses the dictionary recording warning instead of the server's /ipa/ text, and drops the process from a word pair's heard option; 11 screen strings naming clinical ideas moved into the term sets. Kid-mode text unchanged. SPEC 1.21. Verified with make test (847 pytest, 131 vitest, tsc, ruff) and make types.
+
+Fix round 1: heard lines for a sound target name every consonant the process swaps it for (Says “w” or “y” for “l” under gliding), a leading vowel substitution no longer hides a consonant one, and swaps mixed with drops use plain_heard; new terms.test case; SPEC 1.22 (3.1 wording, section 5 fallback sentence). Verified with make test (847 pytest, 132 vitest, tsc, ruff).
 <!-- SECTION:FINAL_SUMMARY:END -->
