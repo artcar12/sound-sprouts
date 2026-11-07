@@ -1,10 +1,10 @@
 ---
 id: TASK-32
 title: First-run walkthrough for parents (plan first)
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-06 18:54'
-updated_date: '2026-11-07 18:37'
+updated_date: '2026-11-07 19:19'
 labels:
   - frontend
   - ux
@@ -22,11 +22,11 @@ From the TASK-8 phone walkthrough (2026-11-06). A first-time parent gets stuck: 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A written plan for the walkthrough (steps, where it appears, how it is dismissed and reopened) is agreed with the user before implementation
-- [ ] #2 After adding a child with no approved goals, the child page tells the parent the next step and links straight to making a goal
-- [ ] #3 After approving a goal, the parent is pointed to Start practice
-- [ ] #4 The first session explains the scoring buttons and the optional What did you hear panel
-- [ ] #5 The walkthrough can be skipped and reopened later
-- [ ] #6 Tests cover the no-goal child page, the post-approve prompt and skip and reopen
+- [x] #2 After adding a child with no approved goals, the child page tells the parent the next step and links straight to making a goal
+- [x] #3 After approving a goal, the parent is pointed to Start practice
+- [x] #4 The first session explains the scoring buttons and the optional What did you hear panel
+- [x] #5 The walkthrough can be skipped and reopened later
+- [x] #6 Tests cover the no-goal child page, the post-approve prompt and skip and reopen
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -72,4 +72,18 @@ Cut notes: AC #5's machinery (keys, Hide tips, Settings reopen) lands in 32.1 be
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-07: owner approved all six plan decisions as proposed (prompts always show; two display-settings keys walkthrough/walkthrough_seen with Settings reopen; scoring card on kid start screen; first SecondTap hint without auto-skip; builder drafts wording, reviewer checks; Start practice secondary while panel shows).
+
+2026-11-07: closed after children 32.1 (f15cdc9) and 32.2 (b5f91e4). Each AC checked against main with make test green (867 pytest, 167 vitest):
+- #2: ChildPage NextStep panel (make a goal with links to Pick from lists and Paste SLP goals; check and approve the newest draft), Start practice secondary meanwhile; parent/walkthrough.test.tsx.
+- #3: GoalReview approved state shows Next: start practice with a link to /kid/:childId, after Approve and when opened later; parent/walkthrough.test.tsx.
+- #4: kid-mode start screen 'For grown-ups' scoring card (buttons with the bar's labels and icons, optional What did you hear?, praise only), and the first second-tap panel of that session shows an optional hint and waits; kid/kidmode.test.tsx, activities/activities.test.tsx.
+- #5: walkthrough / walkthrough_seen display settings, Hide tips on every tip and on the card, Settings 'Show getting-started tips' reopens (clears seen); end to end in kidmode.test.tsx (Hide tips then reopen, Got it then off/on) and walkthrough.test.tsx.
+- #6: tests above, plus pytest for the two keys in tests/api/test_display_settings.py.
+SPEC: 6 (1.24) and 10 (1.25).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+First-run walkthrough for parents, in two children: 32.1 added the walkthrough display settings, the child page next-step panel, the post-approve Start practice prompt and the Settings reopen; 32.2 added the one-time kid-mode scoring card and the waiting, explained first 'What did you hear?' panel, with skip and reopen tested end to end. All ACs verified on main with make test (867 pytest, 167 vitest).
+<!-- SECTION:FINAL_SUMMARY:END -->
