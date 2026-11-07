@@ -1,10 +1,10 @@
 ---
 id: TASK-35
 title: 'Softer, friendlier parent UI visuals (less clinical SaaS look)'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-06 19:52'
-updated_date: '2026-11-07 19:48'
+updated_date: '2026-11-07 20:30'
 labels:
   - frontend
   - design
@@ -22,14 +22,14 @@ The parent screens read like a clinical SaaS tool: system-ui font, flat white pa
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A short plan with a before and after of 2 or 3 parent screens is agreed before the full change
-- [ ] #2 Warmer palette and softer shapes: rounder corners, fewer hard borders (soft shadows or tinted panels instead), friendlier font or font pairing, more breathing room
-- [ ] #3 Changes are made through the :root tokens and shared classes in web/src/styles.css, not per-component overrides
-- [ ] #4 Text and controls keep WCAG AA contrast and the 44px touch targets
-- [ ] #5 Error, warning and info states still read clearly and are distinct from each other
-- [ ] #6 Checked on a phone-width screen and on desktop
-- [ ] #7 Several selectable visual styles (for example soft default, playful, calm or plain), each a set of :root token values switched by an attribute on the root element, with no framework or rebuild needed
-- [ ] #8 The chosen style is picked in parent settings (the same settings place as TASK-31 and TASK-34), applies at once and persists
-- [ ] #9 Hard-coded colors outside :root in styles.css (about 17 today) move to tokens so every style covers the whole parent UI
+- [x] #2 Warmer palette and softer shapes: rounder corners, fewer hard borders (soft shadows or tinted panels instead), friendlier font or font pairing, more breathing room
+- [x] #3 Changes are made through the :root tokens and shared classes in web/src/styles.css, not per-component overrides
+- [x] #4 Text and controls keep WCAG AA contrast and the 44px touch targets
+- [x] #5 Error, warning and info states still read clearly and are distinct from each other
+- [x] #6 Checked on a phone-width screen and on desktop
+- [x] #7 Several selectable visual styles (for example soft default, playful, calm or plain), each a set of :root token values switched by an attribute on the root element, with no framework or rebuild needed
+- [x] #8 The chosen style is picked in parent settings (the same settings place as TASK-31 and TASK-34), applies at once and persists
+- [x] #9 Hard-coded colors outside :root in styles.css (about 17 today) move to tokens so every style covers the whole parent UI
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -70,4 +70,20 @@ Split:
 
 <!-- SECTION:NOTES:BEGIN -->
 AC #1: before/after screenshots of the child page, goal review and kid-mode scoring at 390x844 and 1280x800 are in the coordinator notes folder task35-shots/ (listed in TASK-35.1 notes); the plan was pre-approved by the owner.
+
+Closing check (TASK-35.2 builder) on main at 0028c4f, make test green (ruff, pytest 872, tsc, vitest 352):
+- AC #2 warmer palette and softer shapes: soft default on :root in web/src/styles.css (35.1, 7f2a7b0): cream --bg, off-white --panel, --radius 18px / --radius-control 14px, --shadow-sm instead of grey borders (transparent --panel-border), rounded system font stack, --gap 16px and --pad 16px 20px. Visible in task35-shots/*-after.png and *-soft.png.
+- AC #3 tokens and shared classes: every value is a token; styles.test.ts checks no color literal outside token blocks, every var() declared, :root[data-style] blocks token-only. Components gained no inline style or per-component color (35.1 review).
+- AC #4 AA contrast and 44px: styles.test.ts checks the text (4.5:1) and non-text (3:1) pair table and --tap 44px (set only on :root) in all four styles; screenshot 44px audit in each style found nothing under 44px except checkboxes/radios inside 44px labels.
+- AC #5 error, warning, info distinct: hue gaps of 40 degrees (accent 30 from error and warn) tested per style; banners have a 4px left edge in their state line color (tested); badges and pills keep text labels.
+- AC #6 phone and desktop: screenshots at 390x844 and 1280x800 for every style (35.1 before/after, 35.2 per style) in task35-shots/.
+- AC #7 selectable styles: :root[data-style=playful|calm|plain] token blocks (35.2, 0028c4f) switched by data-style on <html>; soft is :root; styles.test.ts checks the blocks by name against STYLE_IDS.
+- AC #8 picked in settings, applies at once, persists: display setting style (app/display_settings.py, GET/PATCH display-settings, per household), Settings > Display > Look radios, HouseholdProvider sets data-style on load and change; tests/api/test_display_settings.py and web/src/parent/style.test.tsx.
+- AC #9 hard-coded colors moved to tokens: 35.1 mapped every literal (plan step 2); the no-literals test passes.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Parent mode now looks like a warm home app instead of a clinical dashboard, and each household can choose how it looks. 35.1 moved every color, radius, shadow, font and spacing value in web/src/styles.css to tokens on :root, shipped the warm soft default, isolated kid mode's child-facing look on .kid, and added web/src/styles.test.ts (AA contrast pairs, 44px --tap, state hue gaps, no literals, a kid-mode cascade check). 35.2 added playful, calm and plain as :root[data-style] token blocks, a per-household style display setting (default soft) picked from a Look choice in Settings, and HouseholdProvider setting data-style on <html>. SPEC 3.2 and 6, version 1.28. Verified with make test (pytest 872, vitest 352) and before/after and per-style screenshots at 390 and 1280 in the coordinator notes folder task35-shots/.
+<!-- SECTION:FINAL_SUMMARY:END -->

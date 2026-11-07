@@ -1,11 +1,11 @@
 ---
 id: TASK-35.2
 title: Selectable styles and the Settings picker (TASK-35b)
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-07 19:33'
-updated_date: '2026-11-07 20:28'
+updated_date: '2026-11-07 20:30'
 labels:
   - frontend
   - backend
@@ -34,7 +34,7 @@ Second step of TASK-35 (read its implementation plan first; the owner has approv
 - [x] #7 After screenshots of the child page, a goal review and kid-mode scoring in each style at 390x844 and 1280x800 are saved under the coordinator notes folder task35-shots/ and listed in this ticket's notes, with anything that looked wrong fixed or recorded
 - [x] #8 Tests: pytest in tests/api/test_display_settings.py for the style default, a missing key, a stored unknown value read as soft, patching it alone, and 422 on an unknown value and on null; vitest for the Settings picker (reflects the key, PATCHes {style}) and HouseholdProvider setting data-style at load, after a change and clearing it on unmount (in the settings suite or a new web/src/parent/style.test.tsx); make test passes
 - [x] #9 SPEC section 6 lists the style key and its values, section 3.2 lists the four styles and what each changes, version bumped with a changelog entry
-- [ ] #10 TASK-35 is closed: each parent AC verified against main with make test green, noted in TASK-35 with where it is met, parent ACs checked, a final summary written and TASK-35 set Done
+- [x] #10 TASK-35 is closed: each parent AC verified against main with make test green, noted in TASK-35 with where it is met, parent ACs checked, a final summary written and TASK-35 set Done
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -65,3 +65,9 @@ Frontend: HouseholdProvider effect sets document.documentElement.dataset.style f
 Tests: 6 new pytest cases (+ asserts in the read-helper and migration tests); web/src/parent/style.test.tsx (7: data-style at load, soft default, removed on unmount and on sign-out; picker lists four with hints and reflects the key, PATCHes {style} and restyles at once across navigation without refetch, keeps the old style on a failed save). make test green: ruff, pytest 872, tsc, vitest 352.
 Screenshots (Chrome via playwright-core from the session scratchpad, make dev on a throwaway SQLite + media folder in the scratchpad, scripts/seed.py with parent@example.test, made-up child Robin 4y3m, fronting goal approved + stopping draft; style set by PATCH, data-style asserted on every page): task35-shots/<screen>-<width>-<style>.png for child-page, goal-review, kid-scoring, plus settings, at 390 and 1280, styles soft, playful, calm, plain (32 files). 44px audit: nothing under 44px except checkboxes and radios inside 44px labels. Nothing looked broken. Observed, not changed: in playful the Approved pill is green text on the violet --accent-soft (plan step 2 mapping; contrast passes). Chrome on macOS has no ui-rounded, so soft/playful/calm render in system-ui there.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Added playful, calm and plain styles as token-only :root[data-style] blocks (plain's --accent-soft lightened to pass contrast; new --radius-field keeps inputs from turning into pills in playful), a style display setting (soft default, unknown stored value reads as soft, PATCH 422 on unknown or null), HouseholdProvider setting data-style on <html>, and a Look choice with one-line hints in Settings. Tests: pytest style cases, web/src/parent/style.test.tsx, styles.test.ts by-name check; make test green (pytest 872, vitest 352). 32 per-style screenshots in task35-shots/. SPEC 1.28. TASK-35 verified and closed.
+<!-- SECTION:FINAL_SUMMARY:END -->
