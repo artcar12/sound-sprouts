@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { activityRegistry } from "../activities/registry";
 import type { ActivityComponent, ActivityEnv, ActivityRegistry, AttemptEvent } from "../activities/types";
 import { api } from "../api/client";
-import { errorMessage, unwrap, useLoad } from "../api/hooks";
+import { ApiError, errorText, unwrap, useErrorText, useLoad } from "../api/hooks";
+import { type Coded, type ServerTextFn, useServerText } from "../api/serverText";
 import type { ActivityId, Child, Round, RoundOf, Target } from "../api/types";
 import { isActivityName } from "../reference";
 import { useReference } from "../session";
@@ -32,23 +33,33 @@ type Summary = { attempts: number; correct: number; close: number; notYet: numbe
 type Screen =
   | { kind: "start" }
   | { kind: "starting" }
-  | { kind: "empty"; reasons: string[] }
-  | { kind: "error"; message: string }
+  | { kind: "empty"; skipped: Skip[] }
+  | { kind: "error"; error: ApiError }
   | { kind: "play" }
   | { kind: "done" };
 
-/** The plan's skip reasons for the parent, in plain words (no activity ids, TASK-30). */
-function emptyReasons(t: TFn, error: unknown): string[] {
+/** A planner skip as the server sends it (SPEC 10): English `reason`, plus `code` and `params`. */
+type Skip = Coded & { activity_id?: unknown; reason?: unknown };
+
+function skipsOf(error: unknown): Skip[] {
   const detail = (error as { detail?: unknown } | undefined)?.detail;
   const skipped = (detail as { skipped?: unknown } | undefined)?.skipped;
-  if (!Array.isArray(skipped)) return [];
+  return Array.isArray(skipped) ? (skipped as Skip[]) : [];
+}
+
+/**
+ * The plan's skip reasons for the parent (no activity ids, TASK-30), worded from the
+ * dictionary in the active term set at render time (TASK-34.4).
+ */
+function emptyReasons(t: TFn, server: ServerTextFn, skipped: Skip[]): string[] {
   const reasons = skipped
-    .map((s: { reason?: unknown; activity_id?: unknown }) => {
+    .map((s) => {
       if (typeof s.reason !== "string") return "";
+      const reason = server(s, s.reason);
       const id = typeof s.activity_id === "string" && s.activity_id !== "*" ? s.activity_id : null;
-      if (!id) return s.reason;
+      if (!id) return reason;
       const activity = isActivityName(id) ? t(`term.activity.${id}`) : id.replace(/_/g, " ");
-      return t("kid.empty.reason", { activity, reason: s.reason });
+      return t("kid.empty.reason", { activity, reason });
     })
     .filter(Boolean);
   return [...new Set(reasons)];
@@ -75,6 +86,8 @@ function RoundView<K extends ActivityId>({
 export function KidMode({ childId }: { childId: number }) {
   const reference = useReference();
   const { t, refName, terms } = useText();
+  const server = useServerText();
+  const sayError = useErrorText();
   const child = useLoad(
     () => unwrap(api.GET("/api/children/{child_id}", { params: { path: { child_id: childId } } })),
     [childId],
@@ -178,16 +191,16 @@ export function KidMode({ childId }: { childId: number }) {
     try {
       result = await api.POST("/api/children/{child_id}/sessions", { params: { path: { child_id: childId } } });
     } catch {
-      setScreen({ kind: "error", message: t("error.unreachable") });
+      setScreen({ kind: "error", error: new ApiError(0, { kind: "key", key: "unreachable" }) });
       return;
     }
     const { data, error, response } = result;
     if (response.status === 409) {
-      setScreen({ kind: "empty", reasons: emptyReasons(t, error) });
+      setScreen({ kind: "empty", skipped: skipsOf(error) });
       return;
     }
     if (!data) {
-      setScreen({ kind: "error", message: errorMessage(error, response) });
+      setScreen({ kind: "error", error: new ApiError(response.status, errorText(error, response)) });
       return;
     }
     // The previous session's queue keeps draining in the outbox; only this screen lets go of it.
@@ -269,6 +282,8 @@ export function KidMode({ childId }: { childId: number }) {
   const round = session?.rounds[roundIndex];
   const style = { ["--theme-bg" as string]: theme.colors[0], ["--theme-accent" as string]: theme.colors[1] };
 
+  const reasons = screen.kind === "empty" ? emptyReasons(t, server, screen.skipped) : [];
+
   return (
     <main className={`kid theme-${theme.id}`} style={style}>
       <header className="kid-top">
@@ -292,7 +307,7 @@ export function KidMode({ childId }: { childId: number }) {
       {screen.kind === "starting" && <section className="kid-center"><p className="loading">{t("kid.gettingReady")}</p></section>}
       {screen.kind === "error" && (
         <section className="kid-center">
-          <p role="alert" className="banner error">{screen.message}</p>
+          <p role="alert" className="banner error">{sayError(screen.error)}</p>
           <button type="button" className="big-start" onClick={() => void start()}>{t("common.tryAgain")}</button>
         </section>
       )}
@@ -300,10 +315,10 @@ export function KidMode({ childId }: { childId: number }) {
         <section className="kid-center empty-screen">
           <p className="kid-text">{t("kid.empty.title")}</p>
           <p>{t("kid.empty.body")}</p>
-          {screen.reasons.length > 0 && (
+          {reasons.length > 0 && (
             <details className="parent-details">
               <summary>{t("kid.empty.why")}</summary>
-              <ul>{screen.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+              <ul>{reasons.map((r) => <li key={r}>{r}</li>)}</ul>
             </details>
           )}
         </section>

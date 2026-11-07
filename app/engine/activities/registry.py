@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from app.engine.inputs import ChildSettings, RecentAttempt, RecordedModel, TargetSpec
 from app.engine.wordbank import WordBank
+from app.messages import Said, say
 from app.reference import Reference
 from app.reference.models import Level, PairSet, Word
 
@@ -73,10 +74,14 @@ class RoundBuilder(ABC):
     def can_build(self, ctx: RoundContext) -> bool:
         return ctx.level in self.available_levels(ctx)
 
-    def why_not(self, ctx: RoundContext) -> str | None:
+    def why_not(self, ctx: RoundContext) -> Said | None:
         """Why this context can't make a round (the planner reports it), or None if it can."""
         if not self.can_build(ctx):
-            return f"this activity doesn't practise the {ctx.level} level"
+            return say(
+                "activity_level",
+                f"this activity doesn't practise the {ctx.level} level",
+                level=ctx.level,
+            )
         return None
 
     @abstractmethod

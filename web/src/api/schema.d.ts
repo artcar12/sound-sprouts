@@ -1052,7 +1052,7 @@ export interface components {
             /** Input Text */
             input_text: string | null;
             /** Notes */
-            notes: string[];
+            notes: components["schemas"]["Said"][];
             /**
              * Source
              * @enum {string}
@@ -1069,7 +1069,7 @@ export interface components {
             /** Targets */
             targets: components["schemas"]["GoalTargetOut"][];
             /** Unmapped */
-            unmapped: components["schemas"]["UnmappedItem"][];
+            unmapped: components["schemas"]["Unmapped"][];
             /** Unpicturable Words */
             unpicturable_words: string[];
         };
@@ -1421,6 +1421,8 @@ export interface components {
          *     place with the first sound and the level preselected.
          */
         RecordingNeed: {
+            /** Code */
+            code: string;
             /**
              * Level
              * @enum {string}
@@ -1428,6 +1430,10 @@ export interface components {
             level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
             /** Message */
             message: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
             /** Sounds */
             sounds: components["schemas"]["ReviewRef"][];
         };
@@ -1552,6 +1558,20 @@ export interface components {
              * @enum {string}
              */
             review_status: "unreviewed" | "reviewed" | "changed";
+        };
+        /**
+         * Said
+         * @description One piece of server text: its code and parameters, and the English for logs.
+         */
+        Said: {
+            /** Code */
+            code?: string | null;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /** Text */
+            text: string;
         };
         /** SayItItem */
         SayItItem: {
@@ -1687,6 +1707,12 @@ export interface components {
         SkippedEntry: {
             /** Activity Id */
             activity_id: string;
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
             /** Reason */
             reason: string;
             /** Target Id */
@@ -1792,10 +1818,18 @@ export interface components {
             word_id: string;
         };
         /**
-         * UnmappedItem
-         * @description Part of the input the LLM couldn't map onto reference ids, shown to the parent.
+         * Unmapped
+         * @description Input that didn't become a target, as stored and shown: `reason` is English (for logs
+         *     and old clients), `code` and `params` render it from the dictionary (SPEC 3.1). The LLM's
+         *     own reason is code `llm_reason`; items stored before codes existed have none.
          */
-        UnmappedItem: {
+        Unmapped: {
+            /** Code */
+            code?: string | null;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
             /**
              * Reason
              * @description Why it could not be mapped.

@@ -2,13 +2,14 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, HTTPException, Response
+from fastapi import APIRouter, Cookie, Response
 from pydantic import BaseModel
 from sqlmodel import select
 
 from app.api.deps import SettingsDep, UserDep
 from app.auth import COOKIE_NAME, authenticate, end_session, start_session
 from app.db import ClockDep, DbDep
+from app.messages import Problem
 from app.models import Household, Membership
 from app.models.types import MembershipRole
 
@@ -52,7 +53,7 @@ def login(
 ) -> Me:
     user = authenticate(db, body.email, body.password)
     if user is None:
-        raise HTTPException(401, "wrong email or password")
+        raise Problem(401, "bad_login", "wrong email or password")
     token, _row = start_session(db, user, clock.now(), settings.session_days)
     response.set_cookie(
         COOKIE_NAME,

@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import { Feedback, ScoreBar } from "../activities/shared";
 import type { AgeNormFlag, ChildSettings, Goal, Level, Position, TargetKind } from "../api/types";
+import { CLIENT_ERRORS } from "../api/hooks";
+import { SERVER_CODES } from "../api/serverCodes";
 import { FEEDBACK_BANNED, type Result } from "../kid/feedback";
 import { NormLine, SettingsList } from "../parent/describe";
 import { RecordingWarning, SOUND_LEVELS } from "../parent/soundModels";
@@ -49,6 +51,10 @@ const FAMILIES: Record<string, readonly string[]> = {
   "term.level.": Object.keys(LEVEL_SET),
   "term.levelShort.": Object.keys(LEVEL_SET),
   "term.kind.": Object.keys(KIND_SET),
+  "term.kindShort.": Object.keys(KIND_SET),
+  // Every code the server sends (app/messages.py, generated into api/serverCodes.ts, TASK-34.4).
+  "server.": SERVER_CODES,
+  "error.": CLIENT_ERRORS,
   "term.position.": Object.keys(POSITION_SET),
   "term.where.": Object.keys(POSITION_SET),
   "term.how.": SOUND_LEVELS,
@@ -125,6 +131,15 @@ describe("text dictionary keys (TASK-34)", () => {
       .uses.filter(({ key }) => !(key in common) && !(key in plain && key in clinical))
       .map(({ file, line, key }) => `${file}:${line} ${key}`);
     expect(missing).toEqual([]);
+  });
+
+  it("has a key in both term sets for every code the server sends (TASK-34.4)", () => {
+    expect(SERVER_CODES.length).toBeGreaterThan(40);
+    const missing = SERVER_CODES.filter((c) => !(`server.${c}` in common) && !(`server.${c}` in plain && `server.${c}` in clinical));
+    expect(missing).toEqual([]);
+    const known = new Set<string>(SERVER_CODES);
+    const stale = Object.keys(plain).filter((k) => /^server\.\w+$/.test(k) && !known.has(k.slice("server.".length)));
+    expect(stale, "a server.<code> key for a code the server no longer sends").toEqual([]);
   });
 
   it("uses app lists that cover their whole enum", () => {

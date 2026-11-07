@@ -1,6 +1,7 @@
 """Response models shared by several routers."""
 
 from collections.abc import Sequence
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -36,7 +37,9 @@ class RecordingNeed(BaseModel):
 
     level: Level
     sounds: list[ReviewRef]  # a model of any one of these is enough
-    message: str  # what to record and where, in plain words
+    message: str  # what to record and where (English, for logs and old clients)
+    code: str  # `needs_recording`: the dictionary renders it with `params` (SPEC 3.1)
+    params: dict[str, Any]
 
 
 class TargetOut(BaseModel):
@@ -89,10 +92,16 @@ def recording_needs(
     if approach is None:
         return []
     sounds = [r for p in model_sounds(ref, target) if (r := phoneme_ref(ref, p))]
-    return [
-        RecordingNeed(level=lv, sounds=sounds, message=missing_model_reason(ref, target, lv))
-        for lv in missing_recording_levels(ref, approach, target, models)
-    ]
+    needs = []
+    for lv in missing_recording_levels(ref, approach, target, models):
+        said = missing_model_reason(ref, target, lv)
+        assert said.code is not None
+        needs.append(
+            RecordingNeed(
+                level=lv, sounds=sounds, message=said.text, code=said.code, params=said.params
+            )
+        )
+    return needs
 
 
 def target_out(

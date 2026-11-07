@@ -5,7 +5,7 @@ to one household and goes through `HouseholdDep`."""
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, UploadFile
 from pydantic import BaseModel, Field, StringConstraints
 from sqlmodel import Session, select
 
@@ -22,6 +22,7 @@ from app.engine.wordbank import WordBank
 from app.household_data import MODEL_PREFIX, build_bank, parse_model_id
 from app.llm.redact import RedactionKind
 from app.media import remove_file, store_upload
+from app.messages import Problem
 from app.models import (
     Household,
     MediaFile,
@@ -117,7 +118,7 @@ async def upload_picture(
     assert household.id is not None
     bank = build_bank(db, ref, household.id)
     if bank.get(word_id) is None:
-        raise HTTPException(404, f"unknown word {word_id!r}")
+        raise Problem(404, "unknown_word", f"unknown word {word_id!r}", word=word_id)
     media = await store_upload(db, settings.media_dir, household.id, "picture", file, clock.now())
     old = _picture_upload(db, household.id, word_id)
     old_media = db.get(MediaFile, old.media_key) if old else None
@@ -148,7 +149,7 @@ def delete_picture(household: HouseholdDep, word_id: str, db: DbDep, settings: S
     assert household.id is not None
     row = _picture_upload(db, household.id, word_id)
     if row is None:
-        raise HTTPException(404, "no uploaded picture for this word")
+        raise Problem(404, "no_uploaded_picture", "no uploaded picture for this word")
     media = db.get(MediaFile, row.media_key)
     db.delete(row)
     db.flush()
@@ -181,12 +182,13 @@ def check_recording_word_id(ref: Reference, bank: WordBank, word_id: str) -> Non
         parsed = parse_model_id(word_id)
         phoneme = ref.phonemes.get(parsed[1]) if parsed else None
         if phoneme is None or phoneme.kind != "consonant":
-            raise HTTPException(
+            raise Problem(
                 422,
+                "bad_model_id",
                 "a sound model id is model:<isolation|syllable>:<consonant id>:<label>",
             )
     elif bank.get(word_id) is None:
-        raise HTTPException(422, f"unknown word {word_id!r}")
+        raise Problem(422, "unknown_word", f"unknown word {word_id!r}", word=word_id)
 
 
 @router.post(
@@ -233,7 +235,7 @@ def delete_recording(
 ) -> None:
     row = db.get(WordRecording, recording_id)
     if row is None or row.household_id != household.id:
-        raise HTTPException(404, "Not Found")
+        raise Problem(404, "not_found", "Not Found")
     media = db.get(MediaFile, row.recording_key)
     db.delete(row)
     db.flush()

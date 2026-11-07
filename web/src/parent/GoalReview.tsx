@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
+import { useServerText } from "../api/serverText";
 import type { Goal, GoalTarget, Level, ProposalTarget, Word } from "../api/types";
 import { supportedLevels } from "../reference";
 import { Link, navigate } from "../router";
@@ -40,6 +41,7 @@ export function GoalReview({ goalId }: { goalId: number }) {
 function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Word> | undefined; onChange: (g: Goal) => void }) {
   const { reference } = useHousehold();
   const { t, tRich } = useText();
+  const server = useServerText();
   // Every load (first render, save, approve) gets fresh keys, so cards remount with the server's words.
   const loads = useRef(0);
   const entries = (g: Goal): Entry[] => {
@@ -132,7 +134,7 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
           <h2>{t("parent.goalReview.changed")}</h2>
           <ul>
             {goal.notes.map((n, i) => (
-              <li key={i}>{n}</li>
+              <li key={i}>{server(n, n.text)}</li>
             ))}
           </ul>
         </section>
@@ -146,7 +148,7 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
             {goal.unmapped.map((u, i) => (
               <li key={i}>
                 <q>{u.text}</q>
-                {u.reason && <span className="hint"> · {u.reason}</span>}
+                {u.reason && <span className="hint"> · {server(u, u.reason)}</span>}
               </li>
             ))}
           </ul>

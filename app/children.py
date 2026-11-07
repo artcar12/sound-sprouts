@@ -25,6 +25,7 @@ from app.engine.inputs import (
     age_in_months,
     band_for_age,
 )
+from app.messages import Said, say
 from app.models import Child, Target
 from app.models import TargetWord as TargetWordRow
 from app.reference import Reference
@@ -166,14 +167,20 @@ def unrunnable_level_reason(
     target: TargetSpec,
     level: Level,
     models: Sequence[RecordedModel],
-) -> str | None:
-    """Why this target can't sit at `level` (None if it can), in words for the parent."""
+) -> Said | None:
+    """Why this target can't sit at `level` (None if it can), for the parent."""
     if level in runnable_levels(ref, approach, target, models):
         return None
     if level in supported_levels(approach):
         return missing_model_reason(ref, target, level)
-    runs = ", ".join(lv for lv in LEVEL_ORDER if lv in supported_levels(approach))
-    return f"{approach.name} doesn't practise the {level} level (it runs {runs or 'none'})"
+    runs = [lv for lv in LEVEL_ORDER if lv in supported_levels(approach)]
+    return say(
+        "level_not_in_approach",
+        f"{approach.name} doesn't practise the {level} level (it runs {', '.join(runs) or 'none'})",
+        approach=approach.id,
+        level=level,
+        levels=runs,
+    )
 
 
 def nearest_supported_level(level: Level, supported: frozenset[Level]) -> Level | None:

@@ -1,13 +1,11 @@
-import type { ChildSettings, GoalPick, GoalTarget, Reference, ReviewStatus } from "../api/types";
-import { formatAge, phonemeInText, soundInText } from "../reference";
-import { type RefNameFn, type TFn, useText } from "../text";
+import type { ChildSettings, Reference, ReviewStatus } from "../api/types";
+import { formatAge, type TargetLike, targetSubject, targetTitle } from "../reference";
+import { type TFn, useText } from "../text";
 import { ReviewBadge } from "../ui";
 
 /** How targets, settings and norms read in parent mode. */
 
-/** Anything shaped like a target: a pick, a draft target or a live target (all generated types). */
-type TargetLike = Pick<GoalPick, "kind" | "process_id" | "phoneme_id" | "position" | "in_cluster"> &
-  Partial<Pick<GoalTarget, "process" | "phoneme">>;
+export { targetSubject, targetTitle };
 
 /** Review status of the process or phoneme a target is built on (SPEC 2, Clinical review). */
 export function targetReview(reference: Reference, t: TargetLike): ReviewStatus {
@@ -27,35 +25,6 @@ export function TargetName({ reference, target }: { reference: Reference; target
       {targetTitle(t, refName, reference, target)} <ReviewBadge status={targetReview(reference, target)} />
     </>
   );
-}
-
-/**
- * The pattern's name, or the target's sound, under the active terms setting. A sound reads
- * inside a sentence, so its letters are quoted in everyday words (`soundInText`).
- */
-export function targetSubject(t: TFn, refName: RefNameFn, reference: Reference, target: TargetLike): string {
-  if (target.kind === "pattern") {
-    const id = target.process?.id ?? target.process_id ?? "";
-    const p = reference.processes[id] ?? target.process;
-    return p ? refName(p) : id;
-  }
-  const pid = target.phoneme?.id ?? target.phoneme_id ?? "";
-  if (reference.phonemes[pid]) return phonemeInText(t, reference, pid, refName);
-  return target.phoneme ? soundInText(t, refName(target.phoneme)) : pid;
-}
-
-export function targetTitle(t: TFn, refName: RefNameFn, reference: Reference, target: TargetLike): string {
-  if (target.kind === "pattern") return targetSubject(t, refName, reference, target);
-  const sound = targetSubject(t, refName, reference, target);
-  const where =
-    target.kind === "sound_position" && target.position ? t(`term.where.${target.position}`) : t("term.where.anywhere");
-  const cluster =
-    target.in_cluster === true
-      ? t("term.target.inClusters")
-      : target.in_cluster === false
-        ? t("term.target.notInClusters")
-        : "";
-  return t("term.target.sound", { sound, where, cluster });
 }
 
 /** The developmental norm behind a target, with its review label (SPEC 5.1, 5.2). */

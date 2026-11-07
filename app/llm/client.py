@@ -57,9 +57,19 @@ class LLMNotConfigured(LLMError):
 class LLMUnavailable(LLMError):
     """The provider couldn't be reached or refused the call (network, auth, quota, timeout)."""
 
+    def __init__(self, cause: BaseException) -> None:
+        # The class name says what went wrong (AuthenticationError, RateLimitError, Timeout)
+        # without echoing provider messages, which can include request details.
+        self.cause = type(cause).__name__
+        super().__init__(f"the LLM provider is unavailable ({self.cause})")
+
 
 class LLMInvalidReply(LLMError):
     """Every reply failed validation, including the retries."""
+
+    def __init__(self, retries: int) -> None:
+        self.retries = retries
+        super().__init__(f"the LLM's reply didn't match the schema after {retries} retries")
 
 
 def litellm_completion() -> Completion:
@@ -153,14 +163,12 @@ class LLMClient:
             cause = e.__cause__ or e.__context__
             if isinstance(cause, _unavailable_types()) or _is_unavailable(e):
                 log.warning("llm unavailable model=%s error=%s", model, type(cause).__name__)
-                raise LLMUnavailable(_describe(cause or e)) from e
+                raise LLMUnavailable(cause or e) from e
             log.warning("llm invalid reply model=%s attempts=%s", model, e.n_attempts)
-            raise LLMInvalidReply(
-                f"the LLM's reply didn't match the schema after {MAX_RETRIES} retries"
-            ) from e
+            raise LLMInvalidReply(MAX_RETRIES) from e
         except _unavailable_types() as e:
             log.warning("llm unavailable model=%s error=%s", model, type(e).__name__)
-            raise LLMUnavailable(_describe(e)) from e
+            raise LLMUnavailable(e) from e
 
 
 def _is_unavailable(e: BaseException) -> bool:
@@ -172,12 +180,6 @@ def _is_unavailable(e: BaseException) -> bool:
             return True
         cur = cur.__cause__ or cur.__context__
     return False
-
-
-def _describe(e: BaseException) -> str:
-    # The class name says what went wrong (AuthenticationError, RateLimitError, Timeout) without
-    # echoing provider messages, which can include request details.
-    return f"the LLM provider is unavailable ({type(e).__name__})"
 
 
 class ReplayCompletion:

@@ -12,7 +12,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, Field, TypeAdapter
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -39,6 +39,7 @@ from app.household_data import (
     recorded_models,
 )
 from app.media import AUDIO_KINDS
+from app.messages import Problem
 from app.models import Attempt, Child, HouseholdWord, MediaFile, PracticeSession, Target
 from app.models.integrity import ERROR_TYPES
 from app.models.types import AttemptScorer, SuggestionKind
@@ -225,8 +226,11 @@ def start_session(child: ChildDep, db: DbDep, ref: ReferenceDep, clock: ClockDep
 
     approach = ref.approaches.get(child.approach_id)
     if approach is None:
-        raise HTTPException(
-            409, f"approach {child.approach_id!r} is no longer in the reference data"
+        raise Problem(
+            409,
+            "approach_gone",
+            f"approach {child.approach_id!r} is no longer in the reference data",
+            approach=child.approach_id,
         )
     rows = child_targets(db, child.id, status="active")
     words = target_words(db, [t.id for t in rows if t.id is not None])
@@ -236,9 +240,11 @@ def start_session(child: ChildDep, db: DbDep, ref: ReferenceDep, clock: ClockDep
     models = recorded_models(db, child.household_id)
     plan = plan_session(profile, approach, specs, bank, models)
     if not plan.activities:
-        raise HTTPException(
+        raise Problem(
             409,
-            {
+            "nothing_to_practice",
+            "nothing to practice",
+            detail={
                 "message": "nothing to practice",
                 "skipped": [s.model_dump() for s in plan.skipped],
             },
@@ -347,7 +353,7 @@ def log_attempts(
         if (msg := _validate(db, ref, child, a, words, targets))  # type: ignore[arg-type]
     ]
     if problems:
-        raise HTTPException(422, problems)
+        raise Problem(422, "invalid_attempts", "; ".join(problems), detail=problems)
 
     for _try in range(2):
         ids = [a.client_id for a in body.attempts]
@@ -388,7 +394,7 @@ def log_attempts(
             return AttemptBatchResult(accepted=accepted, duplicates=duplicates)
         except IntegrityError:  # a concurrent retry of the same batch won the race
             db.rollback()
-    raise HTTPException(409, "attempt batch conflicted twice; retry")
+    raise Problem(409, "attempt_conflict", "attempt batch conflicted twice; retry")
 
 
 @router.get("/sessions/{session_id}/attempts", operation_id="listAttempts")

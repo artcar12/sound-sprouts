@@ -2,13 +2,14 @@
 
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlmodel import select
 
 from app.api.deps import ChildDep, ReferenceDep, TargetDep
 from app.api.schemas import TargetOut, target_out
 from app.children import (
+    LEVEL_ORDER,
     child_targets,
     supported_levels,
     target_spec,
@@ -18,6 +19,7 @@ from app.children import (
 from app.db import ClockDep, DbDep
 from app.engine.inputs import TargetStatus
 from app.household_data import recorded_models
+from app.messages import Problem
 from app.models import LevelChange
 from app.models.types import LevelChangeReason
 from app.reference.models import Level
@@ -89,23 +91,30 @@ def update_target(
     allowed = supported_levels(approach) if approach else frozenset()
     reactivating = new_status == "active" and target.status != "active"
     if reactivating and (approach is None or target.kind not in approach.target_kinds):
-        raise HTTPException(
+        raise Problem(
             422,
+            "reactivate_kind",
             f"approach {child.approach_id!r} doesn't practise {target.kind!r} targets, "
             "so this target can't be made active",
+            approach=child.approach_id,
+            kind=target.kind,
         )
     level_changes = body.level is not None and body.level != target.level
     if (level_changes or reactivating) and new_level not in allowed:
-        raise HTTPException(
+        raise Problem(
             422,
+            "level_not_in_approach",
             f"no activity in approach {child.approach_id!r} supports level "
             f"{new_level!r}; supported: {', '.join(sorted(allowed)) or 'none'}",
+            approach=child.approach_id,
+            level=new_level,
+            levels=[lv for lv in LEVEL_ORDER if lv in allowed],
         )
     models = recorded_models(db, child.household_id)
     if (level_changes or reactivating) and approach is not None:
         spec = target_spec(target, []).model_copy(update={"level": new_level})
         if reason := unrunnable_level_reason(ref, approach, spec, new_level, models):
-            raise HTTPException(422, reason)
+            raise Problem.of(422, reason)
     if new_level != target.level or new_status != target.status:
         db.add(
             LevelChange(

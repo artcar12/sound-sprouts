@@ -127,8 +127,16 @@ export function goal(overrides: Partial<Goal> = {}): Goal {
         recording_needs: [],
       },
     ],
-    unmapped: [{ text: "Improve narrative retell", reason: "Language goal, not a speech sound" }],
-    notes: ["Moved /s/ from isolation to word: the approach has no activity at isolation."],
+    unmapped: [
+      {
+        text: "Improve narrative retell",
+        reason: "Language goal, not a speech sound",
+        code: "llm_reason",
+        params: { reason: "Language goal, not a speech sound" },
+      },
+    ],
+    // A note stored before notes had codes (TASK-34.4): shown as sent.
+    notes: [{ text: "Moved /s/ from isolation to word: the approach has no activity at isolation.", code: null, params: {} }],
     suggested_approach: { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs that differ by one sound", review_status: "reviewed" },
     target_ids: [],
     unpicturable_words: ["kite"],

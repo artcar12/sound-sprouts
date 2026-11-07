@@ -14,8 +14,9 @@ child's current age and the household's current pictures.
 
 from collections.abc import Sequence
 from datetime import date, datetime
+from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlmodel import Session, select
 
@@ -54,6 +55,7 @@ from app.llm.redact import RedactionTerm as Term
 from app.llm.redact import Redactor, Replacement
 from app.llm.schemas import GoalProposalShape, ProposedTargetBase, UnmappedItem
 from app.llm.tasks import propose_goals
+from app.messages import Problem, Said, say, target_param
 from app.models import Child, Goal, Target
 from app.models import TargetWord as TargetWordRow
 from app.models.types import GoalSource, GoalStatus
@@ -97,16 +99,40 @@ class ProposalTarget(BaseModel):
         )
 
 
+class Unmapped(UnmappedItem):
+    """Input that didn't become a target, as stored and shown: `reason` is English (for logs
+    and old clients), `code` and `params` render it from the dictionary (SPEC 3.1). The LLM's
+    own reason is code `llm_reason`; items stored before codes existed have none."""
+
+    code: str | None = None
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+def unmapped_from_llm(item: UnmappedItem) -> Unmapped:
+    if not item.reason:
+        return Unmapped(text=item.text)
+    said = say("llm_reason", item.reason, reason=item.reason)
+    return Unmapped(text=item.text, reason=said.text, code=said.code, params=said.params)
+
+
 class StoredProposal(BaseModel):
     targets: list[ProposalTarget]
-    unmapped: list[UnmappedItem] = []  # input the LLM couldn't map, shown to the parent
+    unmapped: list[Unmapped] = []  # input the LLM couldn't map, shown to the parent
     suggested_approach_id: str | None = None  # the LLM's suggestion; never applied by itself
     # What the app changed in the LLM's proposal: merged duplicates, moved levels.
-    notes: list[str] = []
+    notes: list[Said] = []
 
     @field_validator("unmapped", mode="before")
     @classmethod
     def _plain_strings(cls, value: object) -> object:
+        if isinstance(value, list):
+            return [{"text": v} if isinstance(v, str) else v for v in value]
+        return value
+
+    @field_validator("notes", mode="before")
+    @classmethod
+    def _plain_notes(cls, value: object) -> object:
+        # Notes stored before TASK-34.4 are English strings with no code: shown as sent.
         if isinstance(value, list):
             return [{"text": v} if isinstance(v, str) else v for v in value]
         return value
@@ -134,8 +160,8 @@ class GoalOut(BaseModel):
     approach: ReviewRef
     targets: list[GoalTargetOut]
     unpicturable_words: list[str]
-    unmapped: list[UnmappedItem]
-    notes: list[str]  # changes the app made to the LLM's proposal (merged, level moved)
+    unmapped: list[Unmapped]
+    notes: list[Said]  # changes the app made to the LLM's proposal (merged, level moved)
     # The approach the LLM suggested (SLP-text goals); switching is the parent's call.
     suggested_approach: ReviewRef | None
     target_ids: list[int]  # targets created on approval
@@ -172,10 +198,15 @@ class ProposalEdit(BaseModel):
 def _check_level(ref: Reference, child: Child, level: Level) -> None:
     approach = ref.approaches.get(child.approach_id)
     if approach is not None and level not in supported_levels(approach):
-        raise HTTPException(
+        supported = supported_levels(approach)
+        raise Problem(
             422,
+            "level_not_in_approach",
             f"level {level!r} has no activity in approach {approach.id!r} "
-            f"(supported: {', '.join(sorted(supported_levels(approach)))})",
+            f"(supported: {', '.join(sorted(supported))})",
+            approach=approach.id,
+            level=level,
+            levels=[lv for lv in LEVEL_ORDER if lv in supported],
         )
 
 
@@ -184,10 +215,14 @@ def _check_kind(ref: Reference, child: Child, kind: TargetKind) -> None:
     approach = ref.approaches.get(child.approach_id)
     if approach is not None and kind not in approach.target_kinds:
         takers = sorted(a.id for a in ref.approaches.values() if kind in a.target_kinds)
-        raise HTTPException(
+        raise Problem(
             422,
+            "kind_not_in_approach",
             f"approach {approach.id!r} doesn't practise {kind!r} targets "
             f"(approaches that do: {', '.join(takers) or 'none'})",
+            approach=approach.id,
+            kind=kind,
+            approaches=takers,
         )
 
 
@@ -195,25 +230,34 @@ def check_proposal_target(ref: Reference, bank: WordBank, child: Child, t: Propo
     try:
         pick = t.pick()
     except ValidationError as e:
-        raise HTTPException(422, f"invalid target: {e.errors()[0]['msg']}") from None
+        msg = e.errors()[0]["msg"]
+        raise Problem(422, "invalid_target", f"invalid target: {msg}", message=msg) from None
     try:
         check_pick(ref, pick)
     except GoalError as e:
-        raise HTTPException(422, str(e)) from None
+        raise Problem.of(422, e.said) from None
     _check_kind(ref, child, t.kind)
     _check_level(ref, child, t.level)
     if not any(w.role == "target" for w in t.words):
-        raise HTTPException(422, "each target needs at least one word to practise")
+        raise Problem(422, "target_needs_word", "each target needs at least one word to practise")
     for w in t.words:
         word = bank.get(w.word_id)
         if word is None:
-            raise HTTPException(422, f"unknown word {w.word_id!r}")
+            raise Problem(422, "unknown_word", f"unknown word {w.word_id!r}", word=w.word_id)
         if not bank.is_picturable(word):
-            raise HTTPException(422, f"word {w.word_id!r} has no picture yet")
+            raise Problem(
+                422, "word_no_picture", f"word {w.word_id!r} has no picture yet", word=w.word_id
+            )
         if w.role == "contrast" or w.pair_set_id is not None:
             pair = bank.pair(w.pair_set_id or "")
             if pair is None or w.word_id not in (pair.word_a, pair.word_b):
-                raise HTTPException(422, f"unknown pair set {w.pair_set_id!r} for {w.word_id!r}")
+                raise Problem(
+                    422,
+                    "unknown_pair_set",
+                    f"unknown pair set {w.pair_set_id!r} for {w.word_id!r}",
+                    pair_set=w.pair_set_id,
+                    word=w.word_id,
+                )
 
 
 def check_runnable(
@@ -225,7 +269,7 @@ def check_runnable(
     if approach is None:
         return
     if reason := unrunnable_level_reason(ref, approach, t.spec(), t.level, models):
-        raise HTTPException(422, reason)
+        raise Problem.of(422, reason)
 
 
 def _proposal(goal: Goal) -> StoredProposal:
@@ -316,9 +360,9 @@ def save_draft(
     now: datetime,
     *,
     input_text: str | None = None,
-    unmapped: Sequence[UnmappedItem] = (),
+    unmapped: Sequence[Unmapped] = (),
     suggested_approach_id: str | None = None,
-    notes: Sequence[str] = (),
+    notes: Sequence[Said] = (),
     replaces: Goal | None = None,
 ) -> Goal:
     """Store a draft goal (the TASK-5 seam). `targets` must already be flag-free."""
@@ -327,7 +371,12 @@ def save_draft(
         # The LLM call can take a while: the draft may have been approved or archived since.
         db.refresh(replaces)
         if replaces.status != "draft":
-            raise HTTPException(409, f"the goal being replaced is now {replaces.status}")
+            raise Problem(
+                409,
+                "goal_replaced_status",
+                f"the goal being replaced is now {replaces.status}",
+                status=replaces.status,
+            )
         replaces.status = "archived"
         db.add(replaces)
     goal = Goal(
@@ -375,7 +424,7 @@ def create_from_lists(
             bank, body.picks, child_age(child, now.date()), child.interests
         )
     except GoalError as e:
-        raise HTTPException(422, str(e)) from None
+        raise Problem.of(422, e.said) from None
     goal = save_draft(db, child, "lists", stored_targets(draft), now, replaces=replaces)
     return goal_out(db, ref, bank, goal, child, now.date())
 
@@ -386,9 +435,9 @@ def _replaced_draft(db: Session, child: Child, goal_id: int | None) -> Goal | No
         return None
     goal = db.get(Goal, goal_id)
     if goal is None or goal.child_id != child.id:
-        raise HTTPException(404, "Not Found")
+        raise Problem(404, "not_found", "Not Found")
     if goal.status != "draft":
-        raise HTTPException(409, "only a draft can be replaced")
+        raise Problem(409, "only_draft_replaced", "only a draft can be replaced")
     return goal
 
 
@@ -410,6 +459,10 @@ def preview_redaction(
         age_months=child_age(child, clock.now().date()),
         llm_configured=llm.configured,
     )
+
+
+def _target_param(pick: GoalPick) -> dict[str, Any]:
+    return target_param(pick.kind, pick.process_id, pick.phoneme_id, pick.position, pick.in_cluster)
 
 
 def _describe(ref: Reference, t: ProposedTargetBase) -> str:
@@ -449,21 +502,32 @@ def draft_from_proposal(
     """
     approach = ref.approaches.get(child.approach_id)
     supported = supported_levels(approach) if approach else frozenset(LEVEL_ORDER)
-    runs = ", ".join(lv for lv in LEVEL_ORDER if lv in supported)
-    unmapped = list(proposal.unmapped)
+    runs_list = [lv for lv in LEVEL_ORDER if lv in supported]
+    runs = ", ".join(runs_list)
+    unmapped = [unmapped_from_llm(u) for u in proposal.unmapped]
     targets: list[ProposalTarget] = []
-    notes: list[str] = []
+    notes: list[Said] = []
     seen: dict[tuple[object, ...], ProposalTarget] = {}
     for t in proposal.targets:
         pick = t.pick()
         if approach is not None and pick.kind not in approach.target_kinds:
             takers = sorted(a.id for a in ref.approaches.values() if pick.kind in a.target_kinds)
+            said = say(
+                "unmapped_kind",
+                f"maps to {_describe(ref, t)}, a {pick.kind} target, which approach "
+                f"{approach.id!r} doesn't practise (approaches that do: "
+                f"{', '.join(takers) or 'none'})",
+                target=_target_param(pick),
+                kind=pick.kind,
+                approach=approach.id,
+                approaches=takers,
+            )
             unmapped.append(
-                UnmappedItem(
+                Unmapped(
                     text=t.source_text or _describe(ref, t),
-                    reason=f"maps to {_describe(ref, t)}, a {pick.kind} target, which approach "
-                    f"{approach.id!r} doesn't practise (approaches that do: "
-                    f"{', '.join(takers) or 'none'})",
+                    reason=said.text,
+                    code=said.code,
+                    params=said.params,
                 )
             )
             continue
@@ -473,14 +537,30 @@ def draft_from_proposal(
         key = (pick.kind, pick.process_id, pick.phoneme_id, pick.position, pick.in_cluster)
         if key in seen:
             notes.append(
-                f"{what}{quoted} at {pick.level} level was merged with the {what} target "
-                f"already in this draft (level {seen[key].level})"
+                say(
+                    "note_merged",
+                    f"{what}{quoted} at {pick.level} level was merged with the {what} target "
+                    f"already in this draft (level {seen[key].level})",
+                    target=_target_param(pick),
+                    source=t.source_text,
+                    level=pick.level,
+                    kept_level=seen[key].level,
+                )
             )
             continue
         if level != pick.level:
             notes.append(
-                f"{what}{quoted}: level {pick.level} moved to {level}; approach "
-                f"{child.approach_id!r} runs {runs}"
+                say(
+                    "note_level_moved",
+                    f"{what}{quoted}: level {pick.level} moved to {level}; approach "
+                    f"{child.approach_id!r} runs {runs}",
+                    target=_target_param(pick),
+                    source=t.source_text,
+                    level=pick.level,
+                    to_level=level,
+                    approach=child.approach_id,
+                    levels=runs_list,
+                )
             )
         pick = GoalPick(**(pick.model_dump() | {"level": level}))
         draft = draft_target(bank, pick, age_months, child.interests)
@@ -526,15 +606,22 @@ def create_from_slp_text(
     try:
         proposal = propose_goals(llm, ref, text, age)  # redacted text and age in months only
     except LLMNotConfigured:
-        raise HTTPException(
-            503, "The LLM is not configured on this server. Pick goals from the lists instead."
+        raise Problem(
+            503,
+            "llm_not_configured",
+            "The LLM is not configured on this server. Pick goals from the lists instead.",
         ) from None
     except LLMUnavailable as e:
-        raise HTTPException(
-            503, f"{str(e).capitalize()}. Try again later, or pick goals from the lists."
+        raise Problem(
+            503,
+            "llm_unavailable",
+            f"{str(e).capitalize()}. Try again later, or pick goals from the lists.",
+            cause=e.cause,
         ) from None
     except LLMInvalidReply as e:
-        raise HTTPException(502, f"{str(e).capitalize()}. Try again.") from None
+        raise Problem(
+            502, "llm_invalid_reply", f"{str(e).capitalize()}. Try again.", retries=e.retries
+        ) from None
     bank = build_bank(db, ref, child.household_id)
     targets, unmapped, notes = draft_from_proposal(ref, bank, child, proposal, age)
     goal = save_draft(
@@ -560,7 +647,9 @@ def get_goal(ctx: GoalDep, db: DbDep, ref: ReferenceDep, clock: ClockDep) -> Goa
 
 def _require_draft(goal: Goal) -> None:
     if goal.status != "draft":
-        raise HTTPException(409, f"goal is {goal.status}, not a draft")
+        raise Problem(
+            409, "goal_not_draft", f"goal is {goal.status}, not a draft", status=goal.status
+        )
 
 
 @router.put("/goals/{goal_id}/targets", operation_id="editGoalTargets")
@@ -591,7 +680,7 @@ def approve_goal(ctx: GoalDep, db: DbDep, ref: ReferenceDep, clock: ClockDep) ->
     bank = build_bank(db, ref, child.household_id)
     proposal = _proposal(goal)
     if not proposal.targets:
-        raise HTTPException(422, "the draft has no targets")
+        raise Problem(422, "draft_no_targets", "the draft has no targets")
     models = recorded_models(db, child.household_id)
     for t in proposal.targets:
         check_proposal_target(ref, bank, child, t)

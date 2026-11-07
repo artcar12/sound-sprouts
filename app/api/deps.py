@@ -8,13 +8,14 @@ a 404, the same as a row that doesn't exist, so ids of other households can't be
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Cookie, Depends, HTTPException, Request
+from fastapi import Cookie, Depends, Request
 from sqlmodel import Session, select
 
 from app.auth import COOKIE_NAME, session_user
 from app.config import Settings
 from app.db import ClockDep, DbDep
 from app.llm import LLMClient
+from app.messages import Problem
 from app.models import Child, Goal, Household, Membership, PracticeSession, Target, User
 from app.reference import Reference
 
@@ -53,7 +54,7 @@ def require_csrf_header(request: Request) -> None:
     Read from the request directly so it doesn't appear as a parameter in the OpenAPI schema.
     """
     if request.method not in SAFE_METHODS and not request.headers.get(CSRF_HEADER):
-        raise HTTPException(403, f"missing {CSRF_HEADER} header")
+        raise Problem(403, "csrf_missing", f"missing {CSRF_HEADER} header", header=CSRF_HEADER)
 
 
 def current_user(
@@ -63,7 +64,7 @@ def current_user(
 ) -> User:
     user = session_user(db, token, clock.now()) if token else None
     if user is None:
-        raise HTTPException(401, "not signed in")
+        raise Problem(401, "not_signed_in", "not signed in")
     return user
 
 
@@ -78,14 +79,14 @@ def require_member(db: Session, user: User, household_id: int) -> None:
     """404 unless the user belongs to the household."""
     row = db.get(Membership, (user.id, household_id))
     if row is None:
-        raise HTTPException(404, "Not Found")
+        raise Problem(404, "not_found", "Not Found")
 
 
 def get_household(household_id: int, db: DbDep, user: UserDep) -> Household:
     require_member(db, user, household_id)
     household = db.get(Household, household_id)
     if household is None:  # pragma: no cover - membership implies the household exists
-        raise HTTPException(404, "Not Found")
+        raise Problem(404, "not_found", "Not Found")
     return household
 
 
@@ -95,7 +96,7 @@ HouseholdDep = Annotated[Household, Depends(get_household)]
 def load_child(db: Session, user: User, child_id: int) -> Child:
     child = db.get(Child, child_id)
     if child is None:
-        raise HTTPException(404, "Not Found")
+        raise Problem(404, "not_found", "Not Found")
     require_member(db, user, child.household_id)
     return child
 
@@ -116,7 +117,7 @@ class GoalCtx:
 def get_goal(goal_id: int, db: DbDep, user: UserDep) -> GoalCtx:
     goal = db.get(Goal, goal_id)
     if goal is None:
-        raise HTTPException(404, "Not Found")
+        raise Problem(404, "not_found", "Not Found")
     return GoalCtx(goal, load_child(db, user, goal.child_id))
 
 
@@ -132,7 +133,7 @@ class TargetCtx:
 def get_target(target_id: int, db: DbDep, user: UserDep) -> TargetCtx:
     target = db.get(Target, target_id)
     if target is None:
-        raise HTTPException(404, "Not Found")
+        raise Problem(404, "not_found", "Not Found")
     return TargetCtx(target, load_child(db, user, target.child_id))
 
 
@@ -148,7 +149,7 @@ class SessionCtx:
 def get_practice_session(session_id: int, db: DbDep, user: UserDep) -> SessionCtx:
     session = db.get(PracticeSession, session_id)
     if session is None:
-        raise HTTPException(404, "Not Found")
+        raise Problem(404, "not_found", "Not Found")
     return SessionCtx(session, load_child(db, user, session.child_id))
 
 

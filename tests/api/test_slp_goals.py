@@ -34,6 +34,8 @@ K_INITIAL = {
 }
 FRONTING = {"kind": "pattern", "process_id": "fronting", "source_text": "reduce fronting"}
 WH = {"text": "answer wh- questions", "reason": "a language goal"}
+# As stored and shown: the LLM's reason renders through the dictionary (TASK-34.4).
+WH_OUT = WH | {"code": "llm_reason", "params": {"reason": "a language goal"}}
 
 
 def reply(targets: Sequence[dict[str, Any]] = (), unmapped=(), approach=None) -> str:
@@ -141,9 +143,13 @@ def test_proposal_builds_draft(parent, replay: Replay, db: Session) -> None:
     assert "spaceship" not in words  # not a /k/-initial bank word: ignored
     assert len(words) > 10  # the rest of the engine's list
     assert [f["kind"] for f in k["flags"]] == ["beyond_typical"]
-    assert goal["unmapped"][0] == WH
+    assert goal["unmapped"][0] == WH_OUT
     fronting = goal["unmapped"][1]
     assert fronting["text"] == "reduce fronting"
+    assert fronting["code"] == "unmapped_kind"
+    assert fronting["params"]["target"]["process_id"] == "fronting"
+    assert fronting["params"]["approach"] == "traditional"
+    assert "minimal_pairs" in fronting["params"]["approaches"]
     assert "pattern" in fronting["reason"] and "traditional" in fronting["reason"]
     assert "minimal_pairs" in fronting["reason"]
     assert goal["suggested_approach"]["id"] == "minimal_pairs"
@@ -152,7 +158,7 @@ def test_proposal_builds_draft(parent, replay: Replay, db: Session) -> None:
     stored = db.get(Goal, goal["id"])
     assert stored is not None
     assert "flags" not in json.dumps(stored.proposal)
-    assert stored.proposal["unmapped"][0] == WH
+    assert stored.proposal["unmapped"][0] == WH_OUT
 
     # The LLM got the redacted text and the age in months, never the name or DOB.
     sent = json.dumps(completion.calls[0]["messages"])
@@ -200,8 +206,14 @@ def test_level_moves_to_one_the_approach_runs_and_duplicates_drop(
     assert any(w["role"] == "contrast" for w in targets[0]["words"])  # pair sets from the engine
     notes = r.json()["notes"]
     assert len(notes) == 2
-    assert "level sentence moved to word" in notes[0] and "minimal_pairs" in notes[0]
-    assert "merged with the Velar fronting target" in notes[1] and "(level word)" in notes[1]
+    assert "level sentence moved to word" in notes[0]["text"]
+    assert "minimal_pairs" in notes[0]["text"]
+    assert notes[0]["code"] == "note_level_moved"
+    assert notes[0]["params"]["level"] == "sentence" and notes[0]["params"]["to_level"] == "word"
+    assert notes[0]["params"]["levels"] == ["word"]
+    assert "merged with the Velar fronting target" in notes[1]["text"]
+    assert "(level word)" in notes[1]["text"]
+    assert notes[1]["code"] == "note_merged" and notes[1]["params"]["kept_level"] == "word"
 
 
 def test_same_target_at_two_levels_is_merged_with_a_note(parent, replay: Replay) -> None:
@@ -212,8 +224,16 @@ def test_same_target_at_two_levels_is_merged_with_a_note(parent, replay: Replay)
     goal = _propose(c, child["id"], "STG and LTG").json()
     assert [t["level"] for t in goal["targets"]] == ["word"]
     [note] = goal["notes"]
-    assert "LTG: /k/ initial in sentences" in note and "sentence level" in note
-    assert "(level word)" in note
+    assert "LTG: /k/ initial in sentences" in note["text"] and "sentence level" in note["text"]
+    assert "(level word)" in note["text"]
+    assert note["params"]["source"] == "LTG: /k/ initial in sentences"
+    assert note["params"]["target"] == {
+        "kind": "sound_position",
+        "process_id": None,
+        "phoneme_id": "k",
+        "position": "initial",
+        "in_cluster": None,
+    }
 
 
 def test_proposal_can_be_approved(parent, replay: Replay) -> None:
@@ -230,7 +250,7 @@ def test_nothing_mapped_is_still_a_draft_with_unmapped(parent, replay: Replay) -
     replay(reply([], [WH]))
     r = _propose(c, child["id"], "answer wh- questions")
     assert r.status_code == 201
-    assert r.json()["targets"] == [] and r.json()["unmapped"] == [WH]
+    assert r.json()["targets"] == [] and r.json()["unmapped"] == [WH_OUT]
 
 
 def test_invalid_reply_retried_then_accepted(parent, replay: Replay) -> None:

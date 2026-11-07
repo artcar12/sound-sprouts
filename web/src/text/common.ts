@@ -23,6 +23,12 @@ const app = {
   "common.dismiss": "Dismiss",
   "common.listOr": "{rest} or {last}",
   "common.listSep": ", ",
+  "common.listAnd": "{rest} and {last}",
+
+  // Pieces the server-text renderer fills in (web/src/api/serverText.ts, TASK-34.4).
+  "server.param.none": "none",
+  "server.param.thisTarget": "this target",
+  "server.param.source": " (“{source}”)",
 
   "common.age.years": { one: "{count} year", other: "{count} years" },
   "common.age.months": { one: "{count} month", other: "{count} months" },
@@ -39,7 +45,6 @@ const app = {
   "error.unreachable": "Can't reach the server. Check the connection and try again.",
   "error.unreachableShort": "Can't reach the server.",
   "error.serverAnswered": "The server answered {status}.",
-  "error.invalid": "invalid",
   "error.badLogin": "That email and password don't match.",
   "error.loadReference": "Couldn't load the reference data: {message}",
   "error.loadDisplay": "Couldn't load the household settings: {message}",

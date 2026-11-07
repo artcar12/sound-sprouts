@@ -11,8 +11,22 @@ const S_ISO_NEED: RecordingNeed = {
   level: "isolation",
   sounds: [{ id: "s", name: "/s/", plain_name: "s", review_status: "reviewed" }],
   message: "Isolation level for /s/ needs your own recording of /s/ said on its own: the computer voice can't say a sound by itself. Record one in Words & pictures, under Sounds on their own, or choose the word level.",
+  code: "needs_recording",
+  params: {
+    target: { kind: "sound", process_id: null, phoneme_id: "s", position: null, in_cluster: null },
+    level: "isolation",
+    sounds: ["s"],
+  },
 };
-const S_SYL_NEED: RecordingNeed = { ...S_ISO_NEED, level: "syllable", message: "Syllable level for /s/ needs your own recording." };
+const S_SYL_NEED: RecordingNeed = {
+  ...S_ISO_NEED,
+  level: "syllable",
+  message: "Syllable level for /s/ needs your own recording.",
+  params: { ...S_ISO_NEED.params, level: "syllable" },
+};
+// Clinical terms word the server's need from the dictionary (server.needs_recording, TASK-34.4).
+const S_ISO_CLINICAL =
+  "The isolation level for /s/ anywhere in the word needs your own recording of /s/ said on its own: the computer voice can't say a sound by itself. Record one in Words & pictures, under Sounds on their own, or choose the word level.";
 
 const sModel: Recording = { id: 8, word_id: "model:isolation:s:sss", recording_key: "rec0000000000000008", created_at: "2026-11-01T10:00:00Z" };
 
@@ -97,7 +111,7 @@ describe("goal review: levels that need a recording", () => {
 
     renderAt("/parent/goals/11", { ...signedInRoutes(), ...clinicalTerms(), "GET /api/goals/{goal_id}": { body: goal({ targets: [s] }) } });
     const clinical = within(await screen.findByRole("article")).getByRole("note");
-    expect(clinical.textContent).toContain(S_ISO_NEED.message);
+    expect(clinical.textContent).toContain(S_ISO_CLINICAL);
     expect(recordLink(clinical)).toBe("/parent/words?level=isolation&sound=s#sound-models");
   });
 

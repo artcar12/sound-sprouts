@@ -7,7 +7,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
 from sqlmodel import Session
 
@@ -17,6 +18,7 @@ from app.db import Clock, make_engine
 from app.engine.activities import check_activity_ids
 from app.llm import LLMClient
 from app.llm.client import configure_logging
+from app.messages import Problem, problem_handler, validation_handler
 from app.models.integrity import report_dangling_ids
 from app.reference import load_reference
 
@@ -34,8 +36,8 @@ CACHE_REVALIDATE = "no-cache"
 CACHE_NONE = "no-store"
 
 
-def _not_found(detail: str = "Not Found") -> HTTPException:
-    return HTTPException(status_code=404, detail=detail, headers={"Cache-Control": CACHE_NONE})
+def _not_found(detail: str = "Not Found") -> Problem:
+    return Problem(404, "not_found", detail, headers={"Cache-Control": CACHE_NONE})
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -72,6 +74,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging()
     app.state.dangling_ids = []
     app.include_router(api_router)
+    # Parent-facing errors carry a code and parameters next to `detail` (SPEC 3.1).
+    app.add_exception_handler(Problem, problem_handler)
+    app.add_exception_handler(RequestValidationError, validation_handler)
 
     # Registered after the real routers, so it only catches unknown /api paths and keeps
     # them from falling through to the SPA.

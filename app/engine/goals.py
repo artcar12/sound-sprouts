@@ -16,6 +16,7 @@ from app.engine.inputs import TargetWord
 from app.engine.phonology import has_sound, process_applies
 from app.engine.selection import interest_rank
 from app.engine.wordbank import WordBank
+from app.messages import Said, say
 from app.reference import Reference
 from app.reference.models import (
     Level,
@@ -33,7 +34,11 @@ WEAK_VOWELS = frozenset({"ax", "axr"})
 
 
 class GoalError(ValueError):
-    """A goal pick that doesn't fit the reference data."""
+    """A goal pick that doesn't fit the reference data; `said` is its parent-facing text."""
+
+    def __init__(self, said: Said) -> None:
+        super().__init__(said.text)
+        self.said = said
 
 
 # --- Age-norm flags --------------------------------------------------------------------------
@@ -147,13 +152,31 @@ class DraftGoal(BaseModel):
 
 def check_pick(ref: Reference, pick: GoalPick) -> None:
     if pick.process_id is not None and pick.process_id not in ref.processes:
-        raise GoalError(f"unknown process id {pick.process_id!r}")
+        raise GoalError(
+            say(
+                "unknown_process",
+                f"unknown process id {pick.process_id!r}",
+                process_id=pick.process_id,
+            )
+        )
     if pick.phoneme_id is not None:
         phoneme = ref.phonemes.get(pick.phoneme_id)
         if phoneme is None:
-            raise GoalError(f"unknown phoneme id {pick.phoneme_id!r}")
+            raise GoalError(
+                say(
+                    "unknown_phoneme",
+                    f"unknown phoneme id {pick.phoneme_id!r}",
+                    phoneme_id=pick.phoneme_id,
+                )
+            )
         if phoneme.kind != "consonant":
-            raise GoalError(f"{pick.phoneme_id!r} is a vowel; vowels are not targets (SPEC 5.1)")
+            raise GoalError(
+                say(
+                    "vowel_target",
+                    f"{pick.phoneme_id!r} is a vowel; vowels are not targets (SPEC 5.1)",
+                    phoneme_id=pick.phoneme_id,
+                )
+            )
 
 
 def target_flags(ref: Reference, pick: GoalPick, age_months: int) -> tuple[AgeNormFlag, ...]:

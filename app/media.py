@@ -14,9 +14,10 @@ import secrets
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import HTTPException, UploadFile
+from fastapi import UploadFile
 from sqlmodel import Session
 
+from app.messages import Problem
 from app.models import MediaFile
 from app.models.types import MediaKind
 
@@ -74,13 +75,15 @@ async def store_upload(
     limit = MAX_AUDIO_BYTES if is_audio else MAX_IMAGE_BYTES
     data = await upload.read(limit + 1)
     if len(data) > limit:
-        raise HTTPException(413, f"file is larger than {limit // (1024 * 1024)} MB")
+        mb = limit // (1024 * 1024)
+        raise Problem(413, "file_too_large", f"file is larger than {mb} MB", mb=mb)
     if not data:
-        raise HTTPException(422, "file is empty")
+        raise Problem(422, "file_empty", "file is empty")
     content_type = sniff(data)
     if content_type is None or content_type.startswith("image/") == is_audio:
-        wanted = "an audio recording" if is_audio else "a PNG, JPEG, WebP or GIF image"
-        raise HTTPException(415, f"expected {wanted}")
+        if is_audio:
+            raise Problem(415, "expected_audio", "expected an audio recording")
+        raise Problem(415, "expected_image", "expected a PNG, JPEG, WebP or GIF image")
     key = secrets.token_urlsafe(24)
     folder = household_dir(media_dir, household_id)
     folder.mkdir(parents=True, exist_ok=True)

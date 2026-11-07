@@ -1,5 +1,6 @@
 import type { GoalPick, Level, Recording, RecordingNeed, Reference } from "../api/types";
 import { phonemeInText } from "../reference";
+import { type Coded, useServerText } from "../api/serverText";
 import { Link } from "../router";
 import { either, type TFn, useText } from "../text";
 
@@ -50,16 +51,25 @@ export function levelOptionLabel(t: TFn, level: Level, needsRecording: boolean):
 }
 
 /**
- * A warning with what to record and a link to record it. `message` is the server's text when
- * there is one; it names sounds as /ipa/, so only clinical terms show it (TASK-34.3) and
- * everyday words always use the dictionary sentence with plain sound names. TASK-34.4 moves the
- * server's text into the dictionary.
+ * A warning with what to record and a link to record it. A server-reported need (`coded`, code
+ * `needs_recording`) reads in clinical terms from the dictionary's `server.needs_recording`,
+ * which names the target and level (TASK-34.4); everyday words always use the owner-reviewed
+ * dictionary sentence with plain sound names (TASK-34.3).
  */
-export function RecordingWarning({ reference, need, message }: { reference: Reference; need: { level: Level; sounds: string[] }; message?: string }) {
+export function RecordingWarning({
+  reference,
+  need,
+  coded,
+}: {
+  reference: Reference;
+  need: { level: Level; sounds: string[] };
+  coded?: Coded & { message: string };
+}) {
   const { t, refName, terms } = useText();
+  const server = useServerText();
   const sounds = either(t, need.sounds.map((s) => phonemeInText(t, reference, s, refName))) || t("parent.soundModel.theSound");
   const how = need.level === "isolation" ? t("term.how.isolation") : t("term.how.syllable");
-  const serverText = terms === "clinical" ? message : undefined;
+  const serverText = terms === "clinical" && coded ? server(coded, coded.message) : undefined;
   return (
     <div className="banner warn" role="note">
       <p>{serverText ?? t("parent.soundModel.warning", { sounds, how })}</p>
@@ -70,5 +80,5 @@ export function RecordingWarning({ reference, need, message }: { reference: Refe
 
 /** A server-reported need as the warning above. */
 export function NeedWarning({ reference, need }: { reference: Reference; need: RecordingNeed }) {
-  return <RecordingWarning reference={reference} need={{ level: need.level, sounds: need.sounds.map((s) => s.id) }} message={need.message} />;
+  return <RecordingWarning reference={reference} need={{ level: need.level, sounds: need.sounds.map((s) => s.id) }} coded={need} />;
 }

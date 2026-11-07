@@ -20,13 +20,15 @@ such a session and show the reasons.
 
 import random
 from collections.abc import Mapping, Sequence
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.engine.activities import RoundContext, get_activity
 from app.engine.activities.registry import NOT_YET_IMPLEMENTED
 from app.engine.inputs import ChildProfile, RecentAttempt, RecordedModel, TargetSpec
 from app.engine.wordbank import WordBank
+from app.messages import Said, say
 from app.reference.models import Approach, Level
 
 
@@ -44,7 +46,20 @@ class SkippedEntry(BaseModel):
 
     activity_id: str
     target_id: str | None
-    reason: str
+    reason: str  # English, for logs and old clients
+    code: str  # the dictionary renders `server.<code>` with `params` (SPEC 3.1)
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+def _skip(activity_id: str, target_id: str | None, said: Said) -> SkippedEntry:
+    assert said.code is not None
+    return SkippedEntry(
+        activity_id=activity_id,
+        target_id=target_id,
+        reason=said.text,
+        code=said.code,
+        params=said.params,
+    )
 
 
 class SessionPlan(BaseModel):
@@ -93,12 +108,12 @@ def plan_session(
     template: list[str] = []
     for activity_id in approach.session_template:
         if get_activity(activity_id) is None:
-            reason = (
-                "not implemented yet (Stage 2)"
+            said = (
+                say("activity_not_built", "not implemented yet (Stage 2)", activity=activity_id)
                 if activity_id in NOT_YET_IMPLEMENTED
-                else "not registered"
+                else say("activity_unknown", "not registered", activity=activity_id)
             )
-            skipped.append(SkippedEntry(activity_id=activity_id, target_id=None, reason=reason))
+            skipped.append(_skip(activity_id, None, said))
         else:
             template.append(activity_id)
 
@@ -107,27 +122,25 @@ def plan_session(
         if target.status != "active":
             continue
         if target.kind not in approach.target_kinds:
-            skipped.append(
-                SkippedEntry(
-                    activity_id="*",
-                    target_id=target.id,
-                    reason=f"approach {approach.id!r} doesn't take {target.kind!r} targets",
-                )
+            said = say(
+                "approach_skips_kind",
+                f"approach {approach.id!r} doesn't take {target.kind!r} targets",
+                approach=approach.id,
+                kind=target.kind,
             )
+            skipped.append(_skip("*", target.id, said))
             continue
         for activity_id in template:
             builder = get_activity(activity_id)
             assert builder is not None
             ctx = _context(target, child, bank, recorded_models=recorded_models)
             if reason := builder.why_not(ctx):
-                skipped.append(
-                    SkippedEntry(activity_id=activity_id, target_id=target.id, reason=reason)
-                )
+                skipped.append(_skip(activity_id, target.id, reason))
                 continue
             pairs.append((activity_id, target))
 
     if not any(t.status == "active" for t in targets):
-        skipped.append(SkippedEntry(activity_id="*", target_id=None, reason="no active targets"))
+        skipped.append(_skip("*", None, say("no_active_targets", "no active targets")))
 
     attempt_goal = child.settings.attempt_goal[1]
     planned: list[PlannedActivity] = []
@@ -136,13 +149,12 @@ def plan_session(
         for i, (activity_id, target) in enumerate(pairs):
             count = base + (1 if i < extra else 0)
             if not count:
-                skipped.append(
-                    SkippedEntry(
-                        activity_id=activity_id,
-                        target_id=target.id,
-                        reason=f"attempt goal {attempt_goal} is used up by earlier entries",
-                    )
+                said = say(
+                    "attempt_goal_used",
+                    f"attempt goal {attempt_goal} is used up by earlier entries",
+                    goal=attempt_goal,
                 )
+                skipped.append(_skip(activity_id, target.id, said))
             else:
                 planned.append(
                     PlannedActivity(

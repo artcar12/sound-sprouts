@@ -1,7 +1,8 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 
 import { api, setUnauthorizedHandler } from "./api/client";
-import { ApiError, check, unwrap } from "./api/hooks";
+import { ApiError, check, unwrap, useErrorText } from "./api/hooks";
+import { ServerTextReference } from "./api/serverText";
 import type { DisplaySettings, DisplaySettingsPatch, Household, Me, Reference } from "./api/types";
 import { recoverStoredAttempts } from "./kid/outbox";
 import { TextProvider, useText } from "./text";
@@ -60,13 +61,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const me = await unwrap(api.POST("/api/auth/login", { body: { email, password } })).catch(
       (e: unknown) => {
         if (e instanceof ApiError && e.status === 401) {
-          throw new ApiError(401, t("error.badLogin"));
+          throw new ApiError(401, { kind: "key", key: "badLogin" });
         }
         throw e;
       },
     );
     setAuth({ status: "signed_in", me });
-  }, [t]);
+  }, []);
 
   const logout = useCallback(async () => {
     await check(api.POST("/api/auth/logout")).catch(() => undefined);
@@ -110,9 +111,11 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
   const [reference, setReference] = useState<Reference | null>(null);
   // Tagged with the household they belong to, so a switch never shows the old household's.
   const [display, setDisplay] = useState<{ householdId: number; settings: DisplaySettings } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // What failed to load, worded at render time from the active dictionary.
+  const [error, setError] = useState<{ key: "error.loadReference" | "error.loadDisplay"; cause: unknown } | null>(null);
   const [tick, setTick] = useState(0);
   const { t } = useText();
+  const sayError = useErrorText();
 
   // Practice attempts a closed tab or a reload left unsent are delivered once a parent is in.
   useEffect(() => recoverStoredAttempts(), [me.id]);
@@ -121,8 +124,7 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
     let live = true;
     unwrap(api.GET("/api/reference")).then(
       (r) => live && setReference(r),
-      (e: unknown) =>
-        live && setError(t("error.loadReference", { message: e instanceof Error ? e.message : String(e) })),
+      (e: unknown) => live && setError({ key: "error.loadReference", cause: e }),
     );
     return () => {
       live = false;
@@ -134,8 +136,7 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
     let live = true;
     unwrap(api.GET("/api/households/{household_id}/display-settings", { params: { path: { household_id: householdId } } })).then(
       (settings) => live && setDisplay({ householdId, settings }),
-      (e: unknown) =>
-        live && setError(t("error.loadDisplay", { message: e instanceof Error ? e.message : String(e) })),
+      (e: unknown) => live && setError({ key: "error.loadDisplay", cause: e }),
     );
     return () => {
       live = false;
@@ -169,7 +170,9 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
     return (
       <main className="page narrow">
         <p role="alert" className="error">
-          {error}
+          {error.key === "error.loadReference"
+            ? t("error.loadReference", { message: sayError(error.cause) })
+            : t("error.loadDisplay", { message: sayError(error.cause) })}
         </p>
         <button
           type="button"
@@ -190,7 +193,9 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
     >
       {/* The inner text provider (SPEC 3.1): everything under the household follows its terms
           setting, and a change from the Settings screen re-renders every screen at once. */}
-      <TextProvider terms={display.settings.terms === "clinical" ? "clinical" : "plain"}>{children}</TextProvider>
+      <ServerTextReference.Provider value={reference}>
+        <TextProvider terms={display.settings.terms === "clinical" ? "clinical" : "plain"}>{children}</TextProvider>
+      </ServerTextReference.Provider>
     </HouseholdContext.Provider>
   );
 }

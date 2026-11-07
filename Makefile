@@ -14,6 +14,7 @@ NPM := $(NODE_PATH_PREFIX) npm --prefix web
 API_PORT ?= 8000
 OPENAPI_JSON := build/openapi.json
 SCHEMA_TS := web/src/api/schema.d.ts
+CODES_TS := web/src/api/serverCodes.ts
 
 .PHONY: help install dev test lint format pytest web-typecheck web-test types types-check \
 	build llm-eval export-reference migrate migration seed
@@ -25,7 +26,7 @@ help:
 	@echo "make migration MSG=..  autogenerate a migration from the models"
 	@echo "make seed              create a household + login (SEED_EMAIL/SEED_HOUSEHOLD/SEED_PASSWORD or prompts)"
 	@echo "make test              ruff + pytest + tsc + vitest"
-	@echo "make types             regenerate $(SCHEMA_TS) from /openapi.json"
+	@echo "make types             regenerate $(SCHEMA_TS) from /openapi.json and $(CODES_TS)"
 	@echo "make types-check       fail if $(SCHEMA_TS) is out of date (CI)"
 	@echo "make build             vite build -> web/dist"
 	@echo "make llm-eval MODEL=.. LLM eval, live: precision/recall per model (needs LLM_API_KEY)"
@@ -65,11 +66,12 @@ types:
 	@mkdir -p $(dir $(OPENAPI_JSON))
 	uv run python scripts/export_openapi.py > $(OPENAPI_JSON)
 	$(NPM) run types
+	uv run python scripts/export_server_codes.py
 
 types-check: types
-	@if [ -n "$$(git status --porcelain -- $(SCHEMA_TS))" ]; then \
-		git --no-pager diff -- $(SCHEMA_TS); \
-		echo "$(SCHEMA_TS) is out of date or uncommitted: run 'make types' and commit it."; \
+	@if [ -n "$$(git status --porcelain -- $(SCHEMA_TS) $(CODES_TS))" ]; then \
+		git --no-pager diff -- $(SCHEMA_TS) $(CODES_TS); \
+		echo "$(SCHEMA_TS) or $(CODES_TS) is out of date or uncommitted: run 'make types' and commit it."; \
 		exit 1; \
 	fi
 

@@ -16,6 +16,7 @@ from app.engine.activities.registry import (
     register_activity,
 )
 from app.engine.selection import interest_rank, order_items, take
+from app.messages import Said, say
 from app.pictures import Picture
 from app.reference.models import Contrast, Level, PairSet, Position
 
@@ -77,11 +78,11 @@ class MinimalPairsBuilder(RoundBuilder):
                 out.append((pair, sides[0], sides[1]))
         return out
 
-    def why_not(self, ctx: RoundContext) -> str | None:
+    def why_not(self, ctx: RoundContext) -> Said | None:
         if reason := super().why_not(ctx):
             return reason
         if not self._usable(ctx):
-            return "no pair sets with pictures"
+            return say("no_pair_pictures", "no pair sets with pictures")
         return None
 
     def build(self, ctx: RoundContext) -> MinimalPairsRound:

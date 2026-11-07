@@ -20,6 +20,7 @@ from app.engine.activities.registry import (
 from app.engine.inputs import RecordedModel, TargetSpec
 from app.engine.phonology import competing_sounds, target_sounds
 from app.engine.selection import interest_rank, order_items, take
+from app.messages import Said, say, target_param
 from app.pictures import Picture
 from app.reference import Reference
 from app.reference.models import CARRIER_BLANK, Carrier, Level
@@ -55,20 +56,30 @@ def _either(items: list[str]) -> str:
     return ", ".join(items[:-1]) + " or " + items[-1]
 
 
-def missing_model_reason(ref: Reference, target: TargetSpec, level: Level) -> str:
+def missing_model_reason(ref: Reference, target: TargetSpec, level: Level) -> Said:
     """What the parent reads when a sound level has no recorded model: what to record, where,
-    and the other way out. Plain words only: no activity ids, no quoted level names."""
-    sounds = _either([_ipa(ref, p) for p in model_sounds(ref, target)]) or "the sound"
+    and the other way out (code `needs_recording`; the English names sounds as /ipa/)."""
+    ids = model_sounds(ref, target)
+    sounds = _either([_ipa(ref, p) for p in ids]) or "the sound"
     if target.process_id and target.process_id in ref.processes:
         what = ref.processes[target.process_id].name
     elif target.phoneme_id:
         what = _ipa(ref, target.phoneme_id)
     else:
         what = "this target"
-    return (
+    text = (
         f"{level.capitalize()} level for {what} needs your own recording of {sounds} said "
         f"{_HOW_SAID.get(level, 'on its own')}: the computer voice can't say a sound by itself. "
         f"Record one in {RECORDING_PLACE}, or choose the word level."
+    )
+    return say(
+        "needs_recording",
+        text,
+        target=target_param(
+            target.kind, target.process_id, target.phoneme_id, target.position, target.in_cluster
+        ),
+        level=level,
+        sounds=ids,
     )
 
 
@@ -121,13 +132,13 @@ class SayItBuilder(RoundBuilder):
             if lvl not in SOUND_LEVELS or sound_models(ref, target, models, lvl)
         )
 
-    def why_not(self, ctx: RoundContext) -> str | None:
+    def why_not(self, ctx: RoundContext) -> Said | None:
         if ctx.level in SOUND_LEVELS and not self.can_build(ctx):
             return missing_model_reason(ctx.ref, ctx.target, ctx.level)
         if reason := super().why_not(ctx):
             return reason
         if ctx.level not in SOUND_LEVELS and not any(ctx.bank.is_picturable(w) for w in ctx.words):
-            return "no picturable words"
+            return say("no_picturable_words", "no picturable words")
         return None
 
     def build(self, ctx: RoundContext) -> SayItRound:

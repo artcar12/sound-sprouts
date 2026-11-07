@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
@@ -34,6 +34,7 @@ from app.db import ClockDep, DbDep
 from app.engine.inputs import ChildSettings
 from app.household_data import recorded_models
 from app.media import remove_file
+from app.messages import Problem
 from app.models import Attempt, Child, LevelChange, MediaFile, PracticeSession, Target
 from app.models.types import SettingsSource
 from app.reference import Reference
@@ -138,12 +139,14 @@ def child_out(ref: Reference, child: Child, today: date) -> ChildOut:
 
 def _check_dob(dob: date, today: date) -> None:
     if dob > today:
-        raise HTTPException(422, "date of birth is in the future")
+        raise Problem(422, "dob_future", "date of birth is in the future")
 
 
 def _check_approach(ref: Reference, approach_id: str) -> None:
     if approach_id not in ref.approaches:
-        raise HTTPException(422, f"unknown approach {approach_id!r}")
+        raise Problem(
+            422, "unknown_approach", f"unknown approach {approach_id!r}", approach=approach_id
+        )
 
 
 @router.get("/children", operation_id="listChildren")
@@ -168,7 +171,9 @@ def create_child(
     if body.household_id is None:
         ids = member_household_ids(db, user)
         if len(ids) != 1:
-            raise HTTPException(422, "household_id is required (you belong to several)")
+            raise Problem(
+                422, "household_required", "household_id is required (you belong to several)"
+            )
         household_id = ids[0]
     else:
         require_member(db, user, body.household_id)
@@ -333,10 +338,13 @@ def change_approach(
         return child_out(ref, child, today)
     kept, unsupported = _split_targets(db, ref, child, body.approach_id)
     if unsupported and not body.archive_unsupported:
-        raise HTTPException(
+        raise Problem(
             409,
+            "approach_change_confirm",
             f"{len(unsupported)} target(s) are of a kind {body.approach_id!r} doesn't support; "
             "preview the change and confirm with archive_unsupported=true",
+            count=len(unsupported),
+            approach=body.approach_id,
         )
     now = clock.now()
     moves = {m.target_id: m.to_level for m in _level_moves(db, ref, child, body.approach_id, kept)}
