@@ -680,17 +680,31 @@ a.tap-link {
   border-radius: 24px;
   background: color-mix(in srgb, var(--kid-card) 70%, transparent);
 }
-/* Kid mode's own child-facing colors: one token block, values unchanged by the parent styles. The
-   per-interest --theme-bg and --theme-accent are also set inline from kid/themes.ts. */
+.pic-xl.pic-missing {
+  color: var(--kid-muted);
+  border: 2px dashed var(--kid-line);
+}
+/* Kid mode's own child-facing look: one token block that no style changes. The per-interest
+   --theme-bg and --theme-accent are also set inline from kid/themes.ts. Child-facing rules read only
+   these (styles.test.ts checks it, shared rules such as h1 and button included). .kid sets the text
+   color and font itself and re-declares the heading tokens, so nothing a style sets on :root is
+   inherited by the child's screens; the parent-facing parts (parent zone, parent cards, gate) set
+   color: var(--ink) again. */
 .kid {
   --theme-bg: #fff6d1;
   --theme-accent: #f0b400;
   --kid-card: #ffffff;
+  --kid-ink: #2b2622;
+  --kid-muted: #6b6158;
+  --kid-line: #e8dfd2;
   --kid-on-accent: #ffffff;
   --kid-shadow: rgba(0, 0, 0, 0.15);
   --kid-shadow-soft: rgba(0, 0, 0, 0.12);
   --kid-font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: var(--kid-font);
+  --heading-weight: 700;
   font-family: var(--kid-font);
+  color: var(--kid-ink);
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
@@ -793,6 +807,7 @@ a.tap-link {
 .parent-details {
   max-width: 520px;
   text-align: left;
+  color: var(--ink);
   background: var(--glass);
   border-radius: var(--radius);
   padding: 8px 12px;
@@ -879,6 +894,7 @@ a.tap-link {
   border-radius: 50%;
   font-size: 2.6rem;
   background: var(--kid-card);
+  color: var(--kid-ink);
   border: 3px solid var(--theme-accent);
   box-shadow: 0 4px 0 var(--kid-shadow-soft);
 }
@@ -887,7 +903,7 @@ a.tap-link {
   font-size: 0.9rem;
   background: var(--warn-bg);
   color: var(--warn-ink);
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   padding: 6px 10px;
   text-align: center;
 }
@@ -914,6 +930,7 @@ a.tap-link {
   position: sticky;
   bottom: 0;
   padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  color: var(--ink);
   background: var(--glass);
   border-top: 1px solid var(--line);
 }
@@ -992,6 +1009,7 @@ a.tap-link {
   gap: 8px;
   border: none;
   border-radius: 0;
+  color: var(--kid-ink);
   background: color-mix(in srgb, var(--kid-card) 85%, transparent);
 }
 .reward-sticker {
@@ -1038,6 +1056,7 @@ a.tap-link {
   gap: 12px;
   padding: 20px;
   border-radius: var(--radius);
+  color: var(--ink);
   background: var(--panel);
   box-shadow: var(--shadow);
   user-select: text;
@@ -1117,6 +1136,7 @@ a.tap-link {
 .scoring-tips {
   max-width: 520px;
   text-align: left;
+  color: var(--ink);
   background: var(--glass);
   border-radius: var(--radius);
   padding: 10px 14px;

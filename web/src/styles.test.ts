@@ -13,6 +13,8 @@ import { describe, expect, it } from "vitest";
  *   a token block: :root, :root[data-style] and the .kid block (kid mode's child-facing colors).
  * - A :root[data-style] block holds token overrides only, and every var() a rule reads is a token
  *   some token block declares, so overriding tokens restyles the whole parent UI.
+ * - Kid mode keeps its own look: no style token reaches a child-facing element (see the kid mode
+ *   suite at the end).
  */
 
 const CSS = readFileSync(join(__dirname, "styles.css"), "utf8");
@@ -198,12 +200,27 @@ const TEXT_PAIRS: [string, string][] = [
   ["--error-ink", "--panel"],
   ["--info-ink", "--info-bg"],
   ["--info-ink", "--panel"],
+  // Body text inside state surfaces (.banner.ok, .confirm and the like) and hints on them.
+  ["--ink", "--ok-bg"],
+  ["--ink", "--warn-bg"],
+  ["--ink", "--error-bg"],
+  ["--ink", "--info-bg"],
+  ["--muted", "--ok-bg"],
+  ["--muted", "--warn-bg"],
+  ["--muted", "--error-bg"],
+  ["--muted", "--info-bg"],
 ];
 const NON_TEXT_PAIRS: [string, string][] = [
   ["--field-line", "--field-bg"],
+  // WCAG 1.4.11 is against adjacent colors: inputs sit on panels and on the tinted sticky bar.
+  ["--field-line", "--panel"],
+  ["--field-line", "--panel-tint"],
   ["--focus", "--bg"],
   ["--focus", "--panel"],
   ["--accent", "--panel"],
+  // Secondary buttons and the focus ring also sit on --panel-tint (nested sections, sticky bar).
+  ["--accent", "--panel-tint"],
+  ["--focus", "--panel-tint"],
   ["--ok-line", "--panel"],
   ["--warn-line", "--panel"],
   ["--error-line", "--panel"],
@@ -322,5 +339,218 @@ describe("styles.css token blocks", () => {
       expect(decls, sel).toContainEqual({ prop: "box-shadow", value: "var(--shadow-sm)" });
       expect(decls.some((d) => d.prop.startsWith("border") && d.value.includes("var(--panel-border)")), sel).toBe(true);
     }
+  });
+});
+
+/*
+ * Kid mode keeps its own look (SPEC 3.2): no :root[data-style] block may restyle what the child sees.
+ *
+ * Kid mode mixes two kinds of element. Child-facing ones (the start, empty and end screens, the
+ * activity stage, pictures, feedback, reward) must read only tokens declared on .kid, which no style
+ * changes. Parent-facing ones read the shared tokens on purpose: the grown-ups' hold button (.hold,
+ * .hold-fill, .hold-label), the parent zone (.parent-zone, .parent-line), the score bar (.scorebar,
+ * .score, .score-*), the second tap (.second-tap*), .parent-details, the scoring tips (.scoring-tips*),
+ * the gate (.gate*), and the shared parent classes kid mode borrows (.banner, .loading, .stack,
+ * button.primary/.secondary/.link).
+ *
+ * CHILD_FACING lists every child-facing element as its tag and classes. For each one the test finds
+ * every rule that can match it (shared element rules such as h1 and button included, ancestors
+ * ignored so it over-matches rather than misses), works out which declarations win the cascade
+ * (specificity, then source order, with shorthands such as border and background covering their
+ * longhands), and checks that every var() a winning declaration reads is kid-safe: declared on
+ * .kid, a per-rule knob that no token block declares (--pic, --ms), or --tap (44px, set only on
+ * :root and never overridden). Inherited values come through .kid, which must set color and
+ * font-family itself so :root's never reach the child. Rules for states (:focus-visible, :disabled,
+ * [aria-disabled]) are left out: the focus ring is for keyboard users, and child-facing controls
+ * are never disabled.
+ *
+ * A second check classifies every class kid mode and its activities render, so a new child-facing
+ * class cannot slip in unlisted.
+ */
+
+type El = { tag: string; classes: string[] };
+const el = (tag: string, ...classes: string[]): El => ({ tag, classes });
+const CHILD_FACING: El[] = [
+  el("main", "kid", "kid-center"),
+  el("header", "kid-top"),
+  el("div", "progress"),
+  el("span", "progress-bar"),
+  el("p", "last-one"),
+  el("section", "kid-center", "start-screen"),
+  el("section", "kid-center", "empty-screen"),
+  el("section", "kid-center", "end-screen"),
+  el("h1", "kid-hello"),
+  el("button", "big-start"),
+  el("p", "kid-text"),
+  el("p", "kid-subtext"),
+  el("p", "end-trophy"),
+  el("p", "sticker-row"),
+  el("span", "sticker"),
+  el("button", "reward"),
+  el("span", "reward-sticker"),
+  el("span", "reward-text"),
+  el("section", "activity", "say-it"),
+  el("section", "activity", "minimal-pairs"),
+  el("div", "stage"),
+  el("div", "mismatch"),
+  el("div", "pair"),
+  el("figure", "pair-card", "intended"),
+  el("figcaption"),
+  el("span", "intended-mark"),
+  el("span", "sound-bubble"),
+  el("span", "pic", "pic-xl", "pic-missing"),
+  el("img", "pic", "pic-xl"),
+  el("div", "play"),
+  el("button", "play-button"),
+  el("p", "play-problem"),
+  el("div", "feedback", "feedback-praise"),
+  el("div", "feedback", "feedback-encourage"),
+  el("span", "feedback-icon"),
+  el("span", "feedback-text"),
+];
+const PARENT_FACING_CLASSES = new Set(
+  (
+    "hold holding corner hold-fill hold-label parent-zone parent-line scorebar score score-icon score-correct " +
+    "score-close score-not_yet second-tap second-tap-title second-tap-tip second-tap-options second-tap-timer skip " +
+    "parent-details scoring-tips scoring-tips-actions gate gate-backdrop gate-hint banner error warn loading stack " +
+    "primary secondary link"
+  ).split(" "),
+);
+// A status line the grown-up reads, shown on the child's stage: it keeps the warning colors so it
+// reads as a warning in every style, while its shape is kid mode's own.
+const CHILD_FACING_ALLOWED: Record<string, string[]> = { "play-problem": ["--warn-bg", "--warn-ink"] };
+
+const SHORTHANDS: Record<string, string[]> = (() => {
+  const sides = ["top", "right", "bottom", "left"];
+  const parts = ["color", "width", "style"];
+  return {
+    border: [...sides.map((s) => `border-${s}`), ...parts.map((p) => `border-${p}`), ...sides.flatMap((s) => parts.map((p) => `border-${s}-${p}`))],
+    ...Object.fromEntries(sides.map((s) => [`border-${s}`, parts.map((p) => `border-${s}-${p}`)])),
+    ...Object.fromEntries(parts.map((p) => [`border-${p}`, sides.map((s) => `border-${s}-${p}`)])),
+    background: ["background-color", "background-image", "background-position", "background-size", "background-repeat"],
+    font: ["font-family", "font-size", "font-weight", "font-style", "line-height"],
+    outline: ["outline-color", "outline-width", "outline-style"],
+  };
+})();
+const covers = (prop: string, key: string) => prop === key || (SHORTHANDS[prop]?.includes(key) ?? false);
+
+function specificity(part: string): number {
+  const ids = (part.match(/#[\w-]+/g) ?? []).length;
+  const cls = (part.match(/\.[\w-]+|\[[^\]]*\]|:(?!:)[\w-]+/g) ?? []).length;
+  const tags = (part.match(/(^|[\s>+~])[a-z][\w-]*/gi) ?? []).length;
+  return ids * 10000 + cls * 100 + tags;
+}
+
+/** The highest specificity of a selector part that matches the element, or null (state rules skipped). */
+function matchSpecificity(selector: string, e: El): number | null {
+  let best: number | null = null;
+  for (const part of selector.split(",").map((p) => p.trim())) {
+    const compound = part.split(/\s*[\s>+~]\s*/).pop() as string;
+    if (/[:[]/.test(compound)) continue;
+    const tag = /^[a-z][\w-]*/i.exec(compound)?.[0];
+    const classes = (compound.match(/\.[\w-]+/g) ?? []).map((c) => c.slice(1));
+    if (tag && tag !== e.tag) continue;
+    if (!classes.every((c) => e.classes.includes(c))) continue;
+    const s = specificity(part);
+    if (best === null || s > best) best = s;
+  }
+  return best;
+}
+
+type Win = { selector: string; prop: string; value: string };
+
+/** The declarations that win the cascade for the element on at least one property. */
+function winning(rules: Rule[], e: El): Win[] {
+  const cands: { spec: number; order: number; w: Win }[] = [];
+  rules.forEach((r, order) => {
+    if (r.media?.startsWith("@keyframes") || r.selector === ":root" || STYLE_SELECTOR.test(r.selector)) return;
+    const spec = matchSpecificity(r.selector, e);
+    if (spec === null) return;
+    for (const d of r.decls) cands.push({ spec, order, w: { selector: r.selector, prop: d.prop, value: d.value } });
+  });
+  const beats = (a: (typeof cands)[0], b: (typeof cands)[0]) => a.spec > b.spec || (a.spec === b.spec && a.order > b.order);
+  return cands
+    .filter((c) =>
+      [c.w.prop, ...(SHORTHANDS[c.w.prop] ?? [])].some((key) => !cands.some((o) => o !== c && covers(o.w.prop, key) && beats(o, c))),
+    )
+    .map((c) => c.w);
+}
+
+function kidSafe(rules: Rule[]): Set<string> {
+  const root = rules.filter((r) => r.selector === ":root");
+  const rootTokens = new Set(Object.keys(tokensOf(root)));
+  const safe = new Set([...Object.keys(tokensOf(rules.filter((r) => r.selector === ".kid" && r.media === null))), "--tap"]);
+  for (const r of rules)
+    if (!isTokenBlock(r)) for (const d of r.decls) if (d.prop.startsWith("--") && !rootTokens.has(d.prop)) safe.add(d.prop);
+  for (const r of rules.filter((x) => STYLE_SELECTOR.test(x.selector))) for (const d of r.decls) if (!rootTokens.has(d.prop)) safe.delete(d.prop);
+  return safe;
+}
+
+/** Every var() a child-facing element reads that a style could change, as "<el> <selector> { prop: value }". */
+function kidLeaks(rules: Rule[]): string[] {
+  const safe = kidSafe(rules);
+  const leaks: string[] = [];
+  for (const e of CHILD_FACING) {
+    const allowed = new Set(e.classes.flatMap((c) => CHILD_FACING_ALLOWED[c] ?? []));
+    for (const w of winning(rules, e))
+      for (const m of w.value.matchAll(/var\((--[\w-]+)/g)) {
+        const name = m[1] as string;
+        if (!safe.has(name) && !allowed.has(name)) leaks.push(`${e.tag}.${e.classes.join(".")} ${w.selector} { ${w.prop}: ${w.value} }`);
+      }
+  }
+  // Inherited: whatever :root sets through a token and .kid does not set again reaches the child.
+  const kidDecls = rules.filter((r) => r.selector === ".kid" && r.media === null).flatMap((r) => r.decls);
+  for (const d of rules.filter((r) => r.selector === ":root" && r.media === null).flatMap((r) => r.decls))
+    if (!d.prop.startsWith("--") && /var\(/.test(d.value) && !kidDecls.some((k) => k.prop === d.prop))
+      leaks.push(`.kid inherits ${d.prop}: ${d.value} from :root`);
+  for (const d of kidDecls)
+    if (!d.prop.startsWith("--"))
+      for (const m of d.value.matchAll(/var\((--[\w-]+)/g)) if (!safe.has(m[1] as string)) leaks.push(`.kid { ${d.prop}: ${d.value} }`);
+  return leaks;
+}
+
+const KID_SOURCES = ["kid/KidMode.tsx", "activities/shared.tsx", "activities/MinimalPairs.tsx", "activities/SayIt.tsx"].map((f) => ({
+  file: f,
+  text: readFileSync(join(__dirname, f), "utf8"),
+}));
+
+describe("kid mode keeps its own look", () => {
+  it("lets no style reach a child-facing element", () => {
+    expect(kidLeaks(RULES)).toEqual([]);
+  });
+
+  it("catches a leak (the check above is not vacuous)", () => {
+    // A child-facing rule reading a parent token.
+    expect(kidLeaks(parse(CSS + ".kid-text { color: var(--ink); }"))).toContain("p.kid-text .kid-text { color: var(--ink) }");
+    // A shared element rule reaching the child's greeting when .kid stops re-declaring the heading tokens.
+    const bare = parse(CSS).map((r) =>
+      r.selector === ".kid" ? { ...r, decls: r.decls.filter((d) => d.prop !== "--font-heading" && d.prop !== "--heading-weight") } : r,
+    );
+    expect(kidLeaks(bare)).toContain("h1.kid-hello h1, h2, h3, h4 { font-family: var(--font-heading) }");
+    // A token a style overrides is never kid-safe, even when a rule sets it for itself.
+    expect(kidLeaks(parse(CSS + ':root[data-style="probe"] { --pic: 1px; }'))).not.toEqual([]);
+    // A losing declaration is not a leak: .kid-hello's own weight beats the shared h1 rule.
+    expect(winning(RULES, el("h1", "kid-hello")).filter((w) => w.prop === "font-weight").map((w) => w.selector)).toEqual([".kid-hello, .kid-text"]);
+  });
+
+  it("finds every child-facing element in the kid mode source", () => {
+    const all = KID_SOURCES.map((s) => s.text).join("\n");
+    for (const e of CHILD_FACING.filter((x) => x.classes.length && !x.classes.includes("pic"))) {
+      const first = e.classes[0] as string;
+      expect(all, `${e.tag}.${first}`).toMatch(new RegExp(`<${e.tag}\\b[^>]*className=[^>]*\\b${first}\\b`));
+    }
+  });
+
+  it("classifies every class kid mode renders as child-facing or parent-facing", () => {
+    const child = new Set(CHILD_FACING.flatMap((e) => e.classes));
+    const unknown: string[] = [];
+    for (const { file, text } of KID_SOURCES)
+      for (const m of text.matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)) {
+        const raw = (m[1] ?? m[2] ?? "").replace(/\$\{[^}]*\}/g, "");
+        for (const c of raw.split(/\s+/).filter(Boolean))
+          // A prefix with a dynamic suffix (theme-, score-, feedback-): its members are listed above.
+          if (!child.has(c) && !PARENT_FACING_CLASSES.has(c) && !c.endsWith("-")) unknown.push(`${file}: ${c}`);
+      }
+    expect(unknown).toEqual([]);
   });
 });

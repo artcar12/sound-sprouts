@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-07 19:33'
-updated_date: '2026-11-07 19:48'
+updated_date: '2026-11-07 20:03'
 labels:
   - frontend
   - design
@@ -71,6 +71,14 @@ Decisions:
 44px audit (script lists visible button, a, input, select, textarea, summary under 44px tall): none on child page, kid start, kid scoring or What did you hear at 390 and 1280. Goal review: the 24px word checkboxes, each inside a label.check that is 44px tall (the label is the tap target), so no exception. Fixed: at 390px some of those checkboxes were squeezed to 13 to 21px wide by flex shrink (seen in the before audit); label.check input now has flex: none (all 24x24 after).
 Phone/desktop check: compared before/after at 390 and 1280; nothing looked wrong. Note: Chrome on macOS does not support ui-rounded, so the screenshots show system-ui; Safari on iPhone/iPad picks SF Pro Rounded.
 Validation: make test green (ruff, pytest 867, tsc, vitest 205 incl. 38 in styles.test.ts).
+
+Fix round 1 (reviewer findings):
+- Finding 1 (h1 rule reached the child's greeting): .kid now re-declares --font-heading: var(--kid-font) and --heading-weight: 700, and sets color: var(--kid-ink) itself, so neither the shared h1/button rules nor inheritance from :root carry a style into the child's screens. The new test also found three more leaks of the same kind, fixed the same way: .reward and .play-button took color --ink from the shared button rule (now --kid-ink), and the missing-picture placeholder at xl size took --muted and --line from .pic-missing (new .pic-xl.pic-missing rule on --kid-muted and --kid-line). New .kid tokens --kid-ink #2b2622, --kid-muted #6b6158, --kid-line #e8dfd2 equal today's soft values, so nothing looks different. Parent-facing kid parts (.parent-zone, .parent-details, .scoring-tips, .gate) set color: var(--ink) again so they still follow the styles. Headings inside parent-facing kid parts (scoring tips, gate) now use the kid font and weight; kid mode uses the rounded font on its own (SPEC 3.2), so this is intended.
+- Finding 2: .play-problem border-radius is a literal 10px (kid mode's shape). Decision: it keeps --warn-bg/--warn-ink, since it is a status line the grown-up reads and should read as a warning in every style; the test allows exactly those two tokens for it.
+- Test: styles.test.ts gains a kid mode suite. CHILD_FACING lists every child-facing element (tag and classes); for each, the test matches every rule (shared element rules included, ancestors ignored so it over-matches), computes the cascade winners (specificity, source order, shorthands covering longhands) and fails on any var() that is not declared on .kid, a per-rule knob no token block declares, or --tap. .kid must set color and font-family itself. State rules (:focus-visible, :disabled, [aria-disabled]) are out of scope (keyboard focus ring; child controls never disabled). It also fails if KidMode.tsx or the activities render a class not classified as child- or parent-facing, checks each listed element exists in the source, and proves itself non-vacuous (injected leak, .kid without the heading tokens, a style overriding a knob).
+- Finding 3: contrast pairs added: --ink and --muted on each of --ok-bg, --warn-bg, --error-bg, --info-bg (text); --field-line on --panel and --panel-tint, --accent and --focus on --panel-tint (non-text). All pass for soft.
+- SPEC 1.27: 3.2 kid mode bullet says how isolation is guaranteed (and the play-problem exception), checks bullet describes the kid suite; changelog line.
+- Validation: make test green (ruff, pytest, tsc, vitest 221 incl. 54 in styles.test.ts).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
