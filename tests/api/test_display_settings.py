@@ -1,4 +1,4 @@
-"""Household display settings (SPEC 6, TASK-31, TASK-34.2): defaults, PATCH, isolation,
+"""Household display settings (SPEC 6, TASK-31, TASK-34.2, TASK-32.1): defaults, PATCH, isolation,
 the migration."""
 
 from pathlib import Path
@@ -18,7 +18,12 @@ from tests.api.conftest import World
 BEFORE_DISPLAY_SETTINGS = "ef2f69dfdd87"
 
 
-DEFAULTS = {"show_review_badges": False, "terms": "plain"}
+DEFAULTS = {
+    "show_review_badges": False,
+    "terms": "plain",
+    "walkthrough": True,
+    "walkthrough_seen": [],
+}
 
 
 def _url(hid: int) -> str:
@@ -45,9 +50,9 @@ def test_patch_switches_terms_and_it_persists(signed_in) -> None:
     assert c.get(_url(hid)).json() == {**DEFAULTS, "terms": "clinical"}
     # Changing another key leaves terms alone.
     c.patch(_url(hid), json={"show_review_badges": True})
-    assert c.get(_url(hid)).json() == {"show_review_badges": True, "terms": "clinical"}
+    assert c.get(_url(hid)).json() == {**DEFAULTS, "show_review_badges": True, "terms": "clinical"}
     r = c.patch(_url(hid), json={"terms": "plain"})
-    assert r.json() == {"show_review_badges": True, "terms": "plain"}
+    assert r.json() == {**DEFAULTS, "show_review_badges": True, "terms": "plain"}
 
 
 def test_patch_refuses_unknown_terms(signed_in) -> None:
@@ -62,6 +67,64 @@ def test_terms_are_per_household(world_a: World, world_b: World) -> None:
     assert r.status_code == 200
     assert world_b.client.get(_url(world_b.household_id)).json()["terms"] == "plain"
     assert world_a.client.get(_url(world_a.household_id)).json()["terms"] == "clinical"
+
+
+def test_new_household_shows_tips_with_nothing_seen(signed_in) -> None:
+    c, hid = signed_in()
+    body = c.get(_url(hid)).json()
+    assert body["walkthrough"] is True
+    assert body["walkthrough_seen"] == []
+
+
+def test_patch_hides_tips_and_changes_nothing_else(signed_in) -> None:
+    c, hid = signed_in()
+    c.patch(_url(hid), json={"terms": "clinical", "walkthrough_seen": ["scoring"]})
+    r = c.patch(_url(hid), json={"walkthrough": False})
+    assert r.status_code == 200, r.text
+    expected = {
+        **DEFAULTS,
+        "terms": "clinical",
+        "walkthrough": False,
+        "walkthrough_seen": ["scoring"],
+    }
+    assert r.json() == expected
+    assert c.get(_url(hid)).json() == expected
+
+
+def test_patch_marks_a_step_seen_and_reopen_clears_it(signed_in) -> None:
+    c, hid = signed_in()
+    r = c.patch(_url(hid), json={"walkthrough_seen": ["scoring"]})
+    assert r.status_code == 200, r.text
+    assert r.json() == {**DEFAULTS, "walkthrough_seen": ["scoring"]}
+    # A repeated id is stored once.
+    r = c.patch(_url(hid), json={"walkthrough_seen": ["scoring", "scoring"]})
+    assert r.json()["walkthrough_seen"] == ["scoring"]
+    c.patch(_url(hid), json={"walkthrough": False})
+    # Reopen from Settings: tips on and the one-time ones unseen again, in one PATCH.
+    r = c.patch(_url(hid), json={"walkthrough": True, "walkthrough_seen": []})
+    assert r.json() == DEFAULTS
+    assert c.get(_url(hid)).json() == DEFAULTS
+
+
+def test_patch_refuses_unknown_step_ids_and_bad_values(signed_in) -> None:
+    c, hid = signed_in()
+    assert c.patch(_url(hid), json={"walkthrough_seen": ["tour"]}).status_code == 422
+    assert c.patch(_url(hid), json={"walkthrough_seen": ["scoring", "tour"]}).status_code == 422
+    assert c.patch(_url(hid), json={"walkthrough_seen": "scoring"}).status_code == 422
+    assert c.patch(_url(hid), json={"walkthrough_seen": None}).status_code == 422
+    assert c.patch(_url(hid), json={"walkthrough": None}).status_code == 422
+    assert c.patch(_url(hid), json={"walkthrough": "maybe"}).status_code == 422
+    assert c.get(_url(hid)).json() == DEFAULTS
+
+
+def test_stored_unknown_step_ids_are_dropped_on_read(signed_in, db: Session) -> None:
+    c, hid = signed_in()
+    household = db.get(Household, hid)
+    assert household is not None
+    household.display_settings = {"walkthrough_seen": ["retired_tip", "scoring"]}
+    db.add(household)
+    db.commit()
+    assert c.get(_url(hid)).json() == {**DEFAULTS, "walkthrough_seen": ["scoring"]}
 
 
 def test_patch_turns_badges_on_and_off(signed_in) -> None:
@@ -128,6 +191,9 @@ def test_read_helper_fills_defaults() -> None:
     # A household stored before the terms key existed reads as plain (no migration).
     old = Household(name="Fake", display_settings={"show_review_badges": True})
     assert read_display_settings(old).terms == "plain"
+    # And one stored before the walkthrough keys shows the tips, nothing seen.
+    assert read_display_settings(old).walkthrough is True
+    assert read_display_settings(old).walkthrough_seen == []
 
 
 def test_migration_gives_an_existing_household_the_default(tmp_path: Path) -> None:

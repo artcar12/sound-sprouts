@@ -11,7 +11,7 @@ reads the object once per household after sign-in (`web/src/session.tsx`) and th
 screen (`web/src/parent/SettingsPage.tsx`) edits it.
 """
 
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, field_validator
 from pydantic.json_schema import SkipJsonSchema
@@ -19,6 +19,13 @@ from pydantic.json_schema import SkipJsonSchema
 from app.models import Household
 
 Terms = Literal["plain", "clinical"]
+# One-time getting-started tips (TASK-32) that record themselves once seen. A later one-time
+# tip is a new value here, not a new key.
+WalkthroughStep = Literal["scoring"]
+
+
+def _dedupe(steps: list[str]) -> list[str]:
+    return list(dict.fromkeys(steps))
 
 
 class DisplaySettings(BaseModel):
@@ -31,6 +38,20 @@ class DisplaySettings(BaseModel):
     # Which names parent mode shows (TASK-34.2): everyday words or clinical terms. Only the
     # display changes; stored ids, the engine and LLM prompts stay clinical.
     terms: Terms = "plain"
+    # Getting-started tips (TASK-32): the explaining lines under the next-step prompts and the
+    # one-time tips. Off hides them all; the prompts themselves always show.
+    walkthrough: bool = True
+    # One-time tips already seen. Turning walkthrough back on in Settings clears this list.
+    walkthrough_seen: list[WalkthroughStep] = []
+
+    @field_validator("walkthrough_seen", mode="before")
+    @classmethod
+    def _known_seen(cls, v: Any) -> Any:
+        # A stored step id this version doesn't know (a retired tip) is dropped on read, like a
+        # retired key, rather than breaking every read.
+        if not isinstance(v, list):
+            return []
+        return _dedupe([s for s in v if s in get_args(WalkthroughStep)])
 
 
 class DisplaySettingsPatch(BaseModel):
@@ -43,6 +64,9 @@ class DisplaySettingsPatch(BaseModel):
 
     show_review_badges: bool | SkipJsonSchema[None] = None
     terms: Terms | SkipJsonSchema[None] = None
+    walkthrough: bool | SkipJsonSchema[None] = None
+    # Replaces the whole list (the client sends the list it wants); unknown step ids are refused.
+    walkthrough_seen: list[WalkthroughStep] | SkipJsonSchema[None] = None
 
     @field_validator("*", mode="before")
     @classmethod
@@ -50,6 +74,11 @@ class DisplaySettingsPatch(BaseModel):
         if v is None:
             raise ValueError("can't be null; leave the key out to keep the current value")
         return v
+
+    @field_validator("walkthrough_seen", mode="after")
+    @classmethod
+    def _unique_seen(cls, v: list[str] | None) -> list[str] | None:
+        return None if v is None else _dedupe(v)
 
 
 def read_display_settings(household: Household) -> DisplaySettings:

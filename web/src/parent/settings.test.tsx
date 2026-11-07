@@ -44,7 +44,7 @@ describe("settings screen", () => {
       ...signedInRoutes(),
       [PATCH]: ({ body }) => {
         stored = (body as { show_review_badges: boolean }).show_review_badges;
-        return { body: { show_review_badges: stored, terms: "plain" } };
+        return { body: { ...DEFAULT_DISPLAY, show_review_badges: stored } };
       },
       "GET /api/goals/{goal_id}": { body: goal() },
     });

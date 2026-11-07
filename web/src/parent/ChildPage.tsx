@@ -17,6 +17,7 @@ import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
 import { type TFn, useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading, RefLabel, useReviewSuffix } from "../ui";
+import { WalkthroughTip } from "../walkthrough";
 import { SettingsList, TargetName } from "./describe";
 import { NeedWarning } from "./soundModels";
 
@@ -31,6 +32,7 @@ export function ChildPage({ childId }: { childId: number }) {
   if (child.loading) return <Loading />;
   if (!child.data) return <ErrorBanner message={child.error ?? t("parent.childPage.notFound")} />;
   const c = child.data;
+  const next = nextStep(goals.data);
   const refreshAll = (updated: Child) => {
     child.setData(updated);
     goals.reload();
@@ -41,7 +43,8 @@ export function ChildPage({ childId }: { childId: number }) {
     <div className="stack">
       <div className="page-head">
         <h1>{c.name}</h1>
-        <Link to={`/kid/${c.id}`} className="button primary">
+        {/* Nothing to practise yet: the next-step panel is the way on, not this (TASK-32). */}
+        <Link to={`/kid/${c.id}`} className={next ? "button secondary" : "button primary"}>
           {t("parent.childPage.startPractice")}
         </Link>
       </div>
@@ -53,6 +56,8 @@ export function ChildPage({ childId }: { childId: number }) {
 
       {c.settings_moved_from && <MovedNotice child={c} onDone={child.setData} />}
       {c.band_offer && <BandOffer child={c} onDone={child.setData} />}
+
+      {next && <NextStep childId={c.id} next={next} />}
 
       <section aria-label={t("parent.childPage.settingsAria")} className="panel">
         <div className="panel-head">
@@ -82,6 +87,55 @@ export function ChildPage({ childId }: { childId: number }) {
     </div>
   );
 
+}
+
+type Next = { step: "makeGoal" } | { step: "approveDraft"; goalId: number };
+
+/**
+ * What a parent has to do before there is anything to practise (TASK-32): make a goal, or
+ * approve the draft they made. Null once a goal is approved, or while the goals are loading.
+ */
+function nextStep(goals: Goal[] | undefined): Next | null {
+  if (!goals || goals.some((g) => g.status === "approved")) return null;
+  const drafts = goals.filter((g) => g.status === "draft");
+  const newest = drafts.reduce<Goal | null>(
+    (a, g) => (a === null || g.created_at > a.created_at || (g.created_at === a.created_at && g.id > a.id) ? g : a),
+    null,
+  );
+  return newest ? { step: "approveDraft", goalId: newest.id } : { step: "makeGoal" };
+}
+
+/** The next-step panel: its title and links always show; the line under them is a tip. */
+function NextStep({ childId, next }: { childId: number; next: Next }) {
+  const { t } = useText();
+  return (
+    <section aria-label={t("parent.walkthrough.nextAria")} className="banner info next-step">
+      {next.step === "makeGoal" ? (
+        <>
+          <h2>{t("parent.walkthrough.next.makeGoal.title")}</h2>
+          <WalkthroughTip>{t("parent.walkthrough.next.makeGoal.tip")}</WalkthroughTip>
+          <div className="row wrap">
+            <Link to={`/parent/children/${childId}/goals/new`} className="button primary">
+              {t("parent.childPage.pickFromLists")}
+            </Link>
+            <Link to={`/parent/children/${childId}/goals/paste`} className="button primary">
+              {t("parent.childPage.pasteSlpGoals")}
+            </Link>
+          </div>
+        </>
+      ) : (
+        <>
+          <h2>{t("parent.walkthrough.next.approveDraft.title")}</h2>
+          <WalkthroughTip>{t("parent.walkthrough.next.approveDraft.tip")}</WalkthroughTip>
+          <div className="row wrap">
+            <Link to={`/parent/goals/${next.goalId}`} className="button primary">
+              {t("parent.walkthrough.next.approveDraft.open")}
+            </Link>
+          </div>
+        </>
+      )}
+    </section>
+  );
 }
 
 function useBandText() {

@@ -22,7 +22,7 @@ export function signedInRoutes(): Partial<Record<RouteKey, Handler | Reply>> {
   };
 }
 
-export const DEFAULT_DISPLAY: DisplaySettings = { show_review_badges: false, terms: "plain" };
+export const DEFAULT_DISPLAY: DisplaySettings = { show_review_badges: false, terms: "plain", walkthrough: true, walkthrough_seen: [] };
 
 /** Household display settings with some keys changed from the defaults (combine helpers here). */
 export function displaySettings(changes: Partial<DisplaySettings>): Partial<Record<RouteKey, Handler | Reply>> {
@@ -37,6 +37,11 @@ export function badgesOn(): Partial<Record<RouteKey, Handler | Reply>> {
 /** Household display settings with clinical terms instead of everyday words (TASK-34.2). */
 export function clinicalTerms(): Partial<Record<RouteKey, Handler | Reply>> {
   return displaySettings({ terms: "clinical" });
+}
+
+/** Household display settings with the getting-started tips turned off (TASK-32). */
+export function walkthroughOff(): Partial<Record<RouteKey, Handler | Reply>> {
+  return displaySettings({ walkthrough: false });
 }
 
 /** Render the whole app at a path against a stubbed API. */

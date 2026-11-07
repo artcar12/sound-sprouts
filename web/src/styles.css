@@ -1025,3 +1025,17 @@ a.tap-link {
     font-size: 1.2rem;
   }
 }
+
+/* Getting-started tips (TASK-32): the explaining line under a next-step prompt. */
+.tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.tip p {
+  margin: 0;
+}
+.next-step .tip .hint {
+  color: inherit;
+}

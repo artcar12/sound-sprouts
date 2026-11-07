@@ -218,4 +218,4 @@ export function useDisplaySettings(): DisplaySettings {
   return useContext(HouseholdContext)?.display ?? DEFAULT_DISPLAY;
 }
 
-const DEFAULT_DISPLAY: DisplaySettings = { show_review_badges: false, terms: "plain" };
+const DEFAULT_DISPLAY: DisplaySettings = { show_review_badges: false, terms: "plain", walkthrough: true, walkthrough_seen: [] };

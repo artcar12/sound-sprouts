@@ -1000,6 +1000,16 @@ export interface components {
              * @enum {string}
              */
             terms: "plain" | "clinical";
+            /**
+             * Walkthrough
+             * @default true
+             */
+            walkthrough: boolean;
+            /**
+             * Walkthrough Seen
+             * @default []
+             */
+            walkthrough_seen: "scoring"[];
         };
         /**
          * DisplaySettingsPatch
@@ -1013,6 +1023,10 @@ export interface components {
              * @enum {string}
              */
             terms?: "plain" | "clinical";
+            /** Walkthrough */
+            walkthrough?: boolean;
+            /** Walkthrough Seen */
+            walkthrough_seen?: "scoring"[];
         };
         /** Example */
         Example: {

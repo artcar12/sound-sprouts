@@ -5,6 +5,7 @@ import { goalFromListsText } from "./parent/goalFromLists";
 import { goalFromTextText } from "./parent/goalFromText";
 import { goalReviewText } from "./parent/goalReview";
 import { privacyPageText } from "./parent/privacyPage";
+import { walkthroughText } from "./parent/walkthrough";
 import { wordsPageText } from "./parent/wordsPage";
 
 /**
@@ -90,6 +91,9 @@ const parent = {
     "Everyday words say what you would hear. Clinical terms are the names your SLP uses.",
   "parent.settings.termsPlain": "Everyday words",
   "parent.settings.termsClinical": "Clinical terms",
+  "parent.settings.walkthrough": "Show getting-started tips",
+  "parent.settings.walkthroughHint":
+    "Short tips that say why each step is needed, from making a goal to scoring practice. Turning them on again also brings back the tips you have already seen.",
 
   "parent.children.title": "Children",
   "parent.children.add": "Add a child",
@@ -208,6 +212,7 @@ export const commonParts: Record<string, Record<string, Entry>> = {
   goalFromTextText,
   wordsPageText,
   privacyPageText,
+  walkthroughText,
 };
 
 export const common = {
@@ -221,4 +226,5 @@ export const common = {
   ...goalFromTextText,
   ...wordsPageText,
   ...privacyPageText,
+  ...walkthroughText,
 };

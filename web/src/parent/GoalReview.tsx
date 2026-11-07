@@ -9,6 +9,7 @@ import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, FlagView, Loading, PictureView, RefLabel, ReviewBadge } from "../ui";
+import { WalkthroughTip } from "../walkthrough";
 import { NormLine, targetReview, targetSubject, targetTitle } from "./describe";
 import { levelOptionLabel, NeedWarning } from "./soundModels";
 import { useWords } from "./words";
@@ -210,9 +211,17 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
       )}
       {editable && dirty && <p className="hint">{t("parent.goalReview.saveFirst")}</p>}
       {goal.status === "approved" && (
-        <p className="banner info">
-          {t("parent.goalReview.approvedNote", { count: goal.target_ids.length })}
-        </p>
+        // Right after Approve and whenever an approved goal is opened: point on to practice (TASK-32).
+        <section aria-label={t("parent.walkthrough.nextAria")} className="banner info next-step">
+          <p>{t("parent.goalReview.approvedNote", { count: goal.target_ids.length })}</p>
+          <h2>{t("parent.walkthrough.next.startPractice.title")}</h2>
+          <WalkthroughTip>{t("parent.walkthrough.next.startPractice.tip")}</WalkthroughTip>
+          <div className="row wrap">
+            <Link to={`/kid/${goal.child_id}`} className="button primary">
+              {t("parent.walkthrough.next.startPractice.link")}
+            </Link>
+          </div>
+        </section>
       )}
     </div>
   );

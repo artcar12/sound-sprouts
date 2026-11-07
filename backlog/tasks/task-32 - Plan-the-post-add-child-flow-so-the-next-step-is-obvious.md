@@ -1,10 +1,10 @@
 ---
 id: TASK-32
 title: First-run walkthrough for parents (plan first)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-06 18:54'
-updated_date: '2026-11-07 18:31'
+updated_date: '2026-11-07 18:37'
 labels:
   - frontend
   - ux
@@ -21,7 +21,7 @@ From the TASK-8 phone walkthrough (2026-11-06). A first-time parent gets stuck: 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A written plan for the walkthrough (steps, where it appears, how it is dismissed and reopened) is agreed with the user before implementation
+- [x] #1 A written plan for the walkthrough (steps, where it appears, how it is dismissed and reopened) is agreed with the user before implementation
 - [ ] #2 After adding a child with no approved goals, the child page tells the parent the next step and links straight to making a goal
 - [ ] #3 After approving a goal, the parent is pointed to Start practice
 - [ ] #4 The first session explains the scoring buttons and the optional What did you hear panel
@@ -67,3 +67,9 @@ Split (each child is one builder session plus review):
 - 32.2 First-session scoring explainer with skip and reopen: the kid-mode card, the first-panel hint and timer change, skip and reopen tests end to end, SPEC 10 and changelog. Depends on 32.1 (keys, hook, tip component, Settings control). Parent AC #4, #5, and the skip-and-reopen part of #6.
 Cut notes: AC #5's machinery (keys, Hide tips, Settings reopen) lands in 32.1 because 32.1's tips need it too; 32.2 owns proving skip and reopen end to end on the step the AC is really about. AC #1 stays on the parent.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-07: owner approved all six plan decisions as proposed (prompts always show; two display-settings keys walkthrough/walkthrough_seen with Settings reopen; scoring card on kid start screen; first SecondTap hint without auto-skip; builder drafts wording, reviewer checks; Start practice secondary while panel shows).
+<!-- SECTION:NOTES:END -->

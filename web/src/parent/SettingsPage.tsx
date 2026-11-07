@@ -32,6 +32,20 @@ export function SettingsPage() {
             <span className="hint">{t("parent.settings.badgesHint")}</span>
           </span>
         </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={display.walkthrough}
+            disabled={save.busy}
+            // Turning tips back on also clears the one-time tips already seen (TASK-32).
+            onChange={(e) => void save.run(e.target.checked ? { walkthrough: true, walkthrough_seen: [] } : { walkthrough: false })}
+          />
+          <span>
+            {t("parent.settings.walkthrough")}
+            <br />
+            <span className="hint">{t("parent.settings.walkthroughHint")}</span>
+          </span>
+        </label>
         <fieldset className="stack">
           <legend>{t("parent.settings.terms")}</legend>
           <p className="hint">{t("parent.settings.termsHint")}</p>
