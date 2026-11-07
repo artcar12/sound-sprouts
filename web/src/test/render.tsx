@@ -22,7 +22,13 @@ export function signedInRoutes(): Partial<Record<RouteKey, Handler | Reply>> {
   };
 }
 
-export const DEFAULT_DISPLAY: DisplaySettings = { show_review_badges: false, terms: "plain", walkthrough: true, walkthrough_seen: [] };
+export const DEFAULT_DISPLAY: DisplaySettings = {
+  show_review_badges: false,
+  terms: "plain",
+  walkthrough: true,
+  walkthrough_seen: [],
+  style: "soft",
+};
 
 /** Household display settings with some keys changed from the defaults (combine helpers here). */
 export function displaySettings(changes: Partial<DisplaySettings>): Partial<Record<RouteKey, Handler | Reply>> {

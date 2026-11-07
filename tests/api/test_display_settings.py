@@ -23,6 +23,7 @@ DEFAULTS = {
     "terms": "plain",
     "walkthrough": True,
     "walkthrough_seen": [],
+    "style": "soft",
 }
 
 
@@ -127,6 +128,53 @@ def test_stored_unknown_step_ids_are_dropped_on_read(signed_in, db: Session) -> 
     assert c.get(_url(hid)).json() == {**DEFAULTS, "walkthrough_seen": ["scoring"]}
 
 
+def test_new_household_defaults_to_the_soft_style(signed_in) -> None:
+    c, hid = signed_in()
+    assert c.get(_url(hid)).json()["style"] == "soft"
+
+
+def test_patch_sets_the_style_alone_and_it_persists(signed_in) -> None:
+    c, hid = signed_in()
+    c.patch(_url(hid), json={"terms": "clinical", "walkthrough": False})
+    for style in ("playful", "calm", "plain", "soft"):
+        r = c.patch(_url(hid), json={"style": style})
+        assert r.status_code == 200, r.text
+        expected = {**DEFAULTS, "terms": "clinical", "walkthrough": False, "style": style}
+        assert r.json() == expected
+        assert c.get(_url(hid)).json() == expected
+
+
+def test_patch_refuses_an_unknown_style_and_null(signed_in) -> None:
+    c, hid = signed_in()
+    c.patch(_url(hid), json={"style": "calm"})
+    assert c.patch(_url(hid), json={"style": "dark"}).status_code == 422
+    assert c.patch(_url(hid), json={"style": None}).status_code == 422
+    assert c.patch(_url(hid), json={"style": ""}).status_code == 422
+    assert c.get(_url(hid)).json()["style"] == "calm"
+
+
+def test_style_is_per_household(world_a: World, world_b: World) -> None:
+    r = world_a.client.patch(_url(world_a.household_id), json={"style": "playful"})
+    assert r.status_code == 200
+    assert world_b.client.get(_url(world_b.household_id)).json()["style"] == "soft"
+
+
+def test_stored_unknown_style_reads_as_soft(signed_in, db: Session) -> None:
+    """A style a later version added (or one since retired) shows the default, not an error."""
+    c, hid = signed_in()
+    household = db.get(Household, hid)
+    assert household is not None
+    household.display_settings = {"style": "neon", "terms": "clinical"}
+    db.add(household)
+    db.commit()
+    assert c.get(_url(hid)).json() == {**DEFAULTS, "terms": "clinical"}
+    # The next write stores a known value.
+    r = c.patch(_url(hid), json={"show_review_badges": True})
+    assert r.json() == {**DEFAULTS, "terms": "clinical", "show_review_badges": True}
+    db.refresh(household)
+    assert household.display_settings["style"] == "soft"
+
+
 def test_patch_turns_badges_on_and_off(signed_in) -> None:
     c, hid = signed_in()
     r = c.patch(_url(hid), json={"show_review_badges": True})
@@ -194,6 +242,11 @@ def test_read_helper_fills_defaults() -> None:
     # And one stored before the walkthrough keys shows the tips, nothing seen.
     assert read_display_settings(old).walkthrough is True
     assert read_display_settings(old).walkthrough_seen == []
+    # And one stored before the style key reads as soft.
+    assert read_display_settings(old).style == "soft"
+    for stored in (None, 3, "neon", ""):
+        fake = Household(name="Fake", display_settings={"style": stored})
+        assert read_display_settings(fake).style == "soft"
 
 
 def test_migration_gives_an_existing_household_the_default(tmp_path: Path) -> None:
@@ -215,6 +268,7 @@ def test_migration_gives_an_existing_household_the_default(tmp_path: Path) -> No
         assert household.display_settings == {}
         assert read_display_settings(household).show_review_badges is False
         assert read_display_settings(household).terms == "plain"
+        assert read_display_settings(household).style == "soft"
     engine.dispose()
 
     # And back down: the column goes, the household stays.

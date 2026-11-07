@@ -6,7 +6,7 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import { Feedback, ScoreBar } from "../activities/shared";
-import type { AgeNormFlag, ChildSettings, Goal, Level, Position, TargetKind } from "../api/types";
+import type { AgeNormFlag, ChildSettings, DisplaySettings, Goal, Level, Position, TargetKind } from "../api/types";
 import { CLIENT_ERRORS } from "../api/hooks";
 import { SERVER_CODES } from "../api/serverCodes";
 import { FEEDBACK_BANNED, type Result } from "../kid/feedback";
@@ -39,6 +39,7 @@ const KIND_SET = { pattern: true, sound: true, sound_position: true } satisfies 
 const POSITION_SET = { initial: true, medial: true, final: true } satisfies Record<Position, true>;
 const GOAL_STATUS_SET = { draft: true, approved: true, archived: true } satisfies Record<Goal["status"], true>;
 const LOOK_SET = { simple: true, game: true } satisfies Record<ChildSettings["visual_complexity"], true>;
+const STYLE_SET = { soft: true, playful: true, calm: true, plain: true } satisfies Record<DisplaySettings["style"], true>;
 const FLAG_PARTS = {
   typical_for_age: true,
   beyond_typical: true,
@@ -63,6 +64,8 @@ const FAMILIES: Record<string, readonly string[]> = {
   "term.schedulerConfig.": SCHEDULER_CONFIG_KEYS,
   "parent.goalStatus.": Object.keys(GOAL_STATUS_SET),
   "parent.settingsList.lookValue.": Object.keys(LOOK_SET),
+  "parent.settings.styleName.": Object.keys(STYLE_SET),
+  "parent.settings.styleHint.": Object.keys(STYLE_SET),
   "term.flag.": Object.keys(FLAG_PARTS),
   "activity.score.": Object.keys(RESULTS),
   "kid.scoringTips.score.": Object.keys(RESULTS),

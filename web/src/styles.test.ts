@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { STYLE_IDS } from "./session";
+
 /**
  * The look lives in styles.css as tokens (SPEC 3.2). This suite parses the stylesheet and checks
  * every style block: :root (the soft default) and each :root[data-style="<id>"] override block.
@@ -233,6 +235,19 @@ describe("styles.css token blocks", () => {
   it("has the soft default on :root", () => {
     expect(ROOT).toHaveLength(1);
     expect(Object.keys(STYLES)).toContain("soft");
+  });
+
+  it("has a block for each style the household can pick, and no other (SPEC 3.2, SPEC 6 style)", () => {
+    // Soft is :root itself; every other style is exactly one :root[data-style] block, outside media.
+    const blocks = RULES.flatMap((r) => {
+      const m = STYLE_SELECTOR.exec(r.selector);
+      return m ? [{ id: m[1] as string, media: r.media }] : [];
+    });
+    expect(blocks.map((b) => b.id).sort()).toEqual(STYLE_IDS.filter((id) => id !== "soft").sort());
+    expect(blocks.every((b) => b.media === null)).toBe(true);
+    expect(Object.keys(STYLES).sort()).toEqual([...STYLE_IDS].sort());
+    // Selectors that look like a style switch but are not the exact form would be silently ignored.
+    expect(RULES.filter((r) => r.selector.includes("data-style") && !STYLE_SELECTOR.test(r.selector)).map((r) => r.selector)).toEqual([]);
   });
 
   describe.each(Object.entries(STYLES))("style %s", (_id, tokens) => {

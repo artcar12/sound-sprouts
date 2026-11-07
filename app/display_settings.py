@@ -22,6 +22,9 @@ Terms = Literal["plain", "clinical"]
 # One-time getting-started tips (TASK-32) that record themselves once seen. A later one-time
 # tip is a new value here, not a new key.
 WalkthroughStep = Literal["scoring"]
+# The parent UI's look (TASK-35.2, SPEC 3.2): soft is the :root default in web/src/styles.css,
+# the others are :root[data-style="<id>"] token blocks there.
+Style = Literal["soft", "playful", "calm", "plain"]
 
 
 def _dedupe(steps: list[str]) -> list[str]:
@@ -43,6 +46,14 @@ class DisplaySettings(BaseModel):
     walkthrough: bool = True
     # One-time tips already seen. Turning walkthrough back on in Settings clears this list.
     walkthrough_seen: list[WalkthroughStep] = []
+    # Which look parent mode uses (TASK-35.2). Kid mode's child-facing look never changes.
+    style: Style = "soft"
+
+    @field_validator("style", mode="before")
+    @classmethod
+    def _known_style(cls, v: Any) -> Any:
+        # A stored style this version doesn't know (added later or retired) reads as the default.
+        return v if v in get_args(Style) else "soft"
 
     @field_validator("walkthrough_seen", mode="before")
     @classmethod
@@ -67,6 +78,7 @@ class DisplaySettingsPatch(BaseModel):
     walkthrough: bool | SkipJsonSchema[None] = None
     # Replaces the whole list (the client sends the list it wants); unknown step ids are refused.
     walkthrough_seen: list[WalkthroughStep] | SkipJsonSchema[None] = None
+    style: Style | SkipJsonSchema[None] = None
 
     @field_validator("*", mode="before")
     @classmethod

@@ -143,6 +143,19 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
     };
   }, [householdId, tick]);
 
+  // The household's look (SPEC 3.2): <html data-style> switches the :root[data-style] token block in
+  // styles.css. Set at load and on every change (a PATCH result replaces display), removed when the
+  // provider goes away, so sign-out and the login screen show the soft default.
+  const style = display?.householdId === householdId ? display.settings.style : undefined;
+  useEffect(() => {
+    if (style === undefined) return;
+    const root = document.documentElement;
+    root.dataset.style = style;
+    return () => {
+      delete root.dataset.style;
+    };
+  }, [style]);
+
   const updateDisplay = useCallback(
     async (patch: DisplaySettingsPatch) => {
       if (householdId === null) return;
@@ -218,4 +231,20 @@ export function useDisplaySettings(): DisplaySettings {
   return useContext(HouseholdContext)?.display ?? DEFAULT_DISPLAY;
 }
 
-const DEFAULT_DISPLAY: DisplaySettings = { show_review_badges: false, terms: "plain", walkthrough: true, walkthrough_seen: [] };
+const DEFAULT_DISPLAY: DisplaySettings = {
+  show_review_badges: false,
+  terms: "plain",
+  walkthrough: true,
+  walkthrough_seen: [],
+  style: "soft",
+};
+
+/**
+ * The looks a household can pick (SPEC 3.2), in the order Settings offers them. soft is the
+ * :root default in styles.css; each other one is a :root[data-style] block there
+ * (styles.test.ts checks the two lists match).
+ */
+export const STYLE_IDS = ["soft", "playful", "calm", "plain"] as const satisfies readonly DisplaySettings["style"][];
+// Fails to compile if the API gains a style this list leaves out.
+const _everyStyle: Exclude<DisplaySettings["style"], (typeof STYLE_IDS)[number]> extends never ? true : never = true;
+void _everyStyle;

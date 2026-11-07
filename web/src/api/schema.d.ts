@@ -995,6 +995,12 @@ export interface components {
              */
             show_review_badges: boolean;
             /**
+             * Style
+             * @default soft
+             * @enum {string}
+             */
+            style: "soft" | "playful" | "calm" | "plain";
+            /**
              * Terms
              * @default plain
              * @enum {string}
@@ -1018,6 +1024,11 @@ export interface components {
         DisplaySettingsPatch: {
             /** Show Review Badges */
             show_review_badges?: boolean;
+            /**
+             * Style
+             * @enum {string}
+             */
+            style?: "soft" | "playful" | "calm" | "plain";
             /**
              * Terms
              * @enum {string}

@@ -1,5 +1,5 @@
 import { useAction } from "../api/hooks";
-import { useHousehold } from "../session";
+import { STYLE_IDS, useHousehold } from "../session";
 import { useText } from "../text";
 import { ErrorBanner } from "../ui";
 
@@ -63,8 +63,30 @@ export function SettingsPage() {
             </label>
           ))}
         </fieldset>
+        <fieldset className="stack">
+          <legend>{t("parent.settings.style")}</legend>
+          <p className="hint">{t("parent.settings.styleIntro")}</p>
+          {STYLE_IDS.map((style) => (
+            <label key={style} className="check">
+              <input
+                type="radio"
+                name="style"
+                value={style}
+                checked={display.style === style}
+                disabled={save.busy}
+                onChange={() => void save.run({ style })}
+              />
+              <span>
+                {t(`parent.settings.styleName.${style}`)}
+                <br />
+                <span className="hint">{t(`parent.settings.styleHint.${style}`)}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
         <ErrorBanner message={save.error} onDismiss={save.clearError} />
       </section>
     </div>
   );
 }
+

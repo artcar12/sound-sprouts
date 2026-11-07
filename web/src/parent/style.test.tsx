@@ -1,0 +1,89 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { navigate } from "../router";
+import { displaySettings, renderAt, signedInRoutes, storedSettings } from "../test/render";
+
+/**
+ * TASK-35.2: the household's look (SPEC 3.2, SPEC 6 style key). HouseholdProvider puts the
+ * chosen style on <html data-style>, which switches the :root[data-style] token block in
+ * styles.css; the Settings screen picks it.
+ */
+
+const SETTINGS = "GET /api/households/{household_id}/display-settings" as const;
+const PATCH = "PATCH /api/households/{household_id}/display-settings" as const;
+
+const rootStyle = () => document.documentElement.getAttribute("data-style");
+
+describe("data-style on the root element", () => {
+  it("is set from the household's style when the settings load", async () => {
+    renderAt("/parent", { ...signedInRoutes(), ...displaySettings({ style: "calm" }) });
+    await screen.findByRole("navigation", { name: "Parent" });
+    expect(rootStyle()).toBe("calm");
+  });
+
+  it("is soft by default", async () => {
+    renderAt("/parent", signedInRoutes());
+    await screen.findByRole("navigation", { name: "Parent" });
+    expect(rootStyle()).toBe("soft");
+  });
+
+  it("is removed when the household provider unmounts (sign-out shows soft)", async () => {
+    const { unmount } = renderAt("/parent", { ...signedInRoutes(), ...displaySettings({ style: "playful" }) });
+    await screen.findByRole("navigation", { name: "Parent" });
+    expect(rootStyle()).toBe("playful");
+    unmount();
+    expect(rootStyle()).toBeNull();
+  });
+
+  it("is removed on sign-out", async () => {
+    renderAt("/parent", { ...signedInRoutes(), ...displaySettings({ style: "plain" }), "POST /api/auth/logout": { status: 204 } });
+    await screen.findByRole("navigation", { name: "Parent" });
+    expect(rootStyle()).toBe("plain");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(rootStyle()).toBeNull());
+  });
+});
+
+describe("Look picker in Settings", () => {
+  it("offers the four styles, each with a hint, and reflects the stored one", async () => {
+    renderAt("/parent/settings", { ...signedInRoutes(), ...displaySettings({ style: "calm" }) });
+    const look = await screen.findByRole("group", { name: "Look" });
+    const radios = within(look).getAllByRole("radio") as HTMLInputElement[];
+    expect(radios.map((r) => r.value)).toEqual(["soft", "playful", "calm", "plain"]);
+    expect(radios.filter((r) => r.checked).map((r) => r.value)).toEqual(["calm"]);
+    for (const name of [/^Soft/, /^Playful/, /^Calm/, /^Plain/]) expect(within(look).getByRole("radio", { name })).toBeTruthy();
+    for (const label of look.querySelectorAll("label")) expect(label.querySelector(".hint")?.textContent).toBeTruthy();
+  });
+
+  it("PATCHes {style} and restyles at once, without reloading", async () => {
+    const { api } = renderAt("/parent/settings", { ...signedInRoutes(), [PATCH]: storedSettings() });
+    const look = await screen.findByRole("group", { name: "Look" });
+    expect(rootStyle()).toBe("soft");
+    fireEvent.click(within(look).getByRole("radio", { name: /^Playful/ }));
+    await waitFor(() => expect(api.callsTo(PATCH)).toHaveLength(1));
+    expect(api.callsTo(PATCH)[0]?.body).toEqual({ style: "playful" });
+    await waitFor(() => expect(rootStyle()).toBe("playful"));
+    expect((within(look).getByRole("radio", { name: /^Playful/ }) as HTMLInputElement).checked).toBe(true);
+
+    // Other screens keep it, and the settings are not fetched again.
+    act(() => navigate("/parent"));
+    await screen.findByRole("heading", { name: "Children" });
+    expect(rootStyle()).toBe("playful");
+    expect(api.callsTo(SETTINGS)).toHaveLength(1);
+
+    act(() => navigate("/parent/settings"));
+    fireEvent.click(within(await screen.findByRole("group", { name: "Look" })).getByRole("radio", { name: /^Plain/ }));
+    await waitFor(() => expect(rootStyle()).toBe("plain"));
+    expect(api.callsTo(PATCH)[1]?.body).toEqual({ style: "plain" });
+  });
+
+  it("keeps the old style and says so when saving fails", async () => {
+    renderAt("/parent/settings", { ...signedInRoutes(), [PATCH]: { status: 500, body: { detail: "Database is locked" } } });
+    const look = await screen.findByRole("group", { name: "Look" });
+    fireEvent.click(within(look).getByRole("radio", { name: /^Calm/ }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Database is locked/);
+    expect(rootStyle()).toBe("soft");
+    expect((within(look).getByRole("radio", { name: /^Soft/ }) as HTMLInputElement).checked).toBe(true);
+  });
+});

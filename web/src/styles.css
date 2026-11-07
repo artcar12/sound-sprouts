@@ -41,6 +41,8 @@
   /* Shape and depth */
   --radius: 18px;
   --radius-control: 14px;
+  /* Inputs, selects and text areas; follows the control radius unless a style rounds buttons into pills. */
+  --radius-field: var(--radius-control);
   --radius-sm: 10px;
   --shadow-sm: 0 1px 2px rgb(60 45 30 / 6%), 0 2px 8px rgb(60 45 30 / 6%);
   --shadow: 0 2px 4px rgb(60 45 30 / 5%), 0 8px 24px rgb(60 45 30 / 8%);
@@ -65,6 +67,76 @@
   color: var(--ink);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
+}
+
+/* Selectable styles (SPEC 3.2, TASK-35.2): token overrides only, picked per household in Settings
+   and set on <html data-style> by HouseholdProvider. Anything a block leaves out stays soft. */
+:root[data-style="playful"] {
+  --bg: #fff7ec;
+  --panel-tint: #fdecd9;
+  --line: #f0dfc8;
+  --accent: #6447b8;
+  --accent-soft: #ece6fa;
+  --focus: #7a5fd0;
+  --radius: 24px;
+  --radius-control: 999px;
+  --radius-field: 16px;
+  --radius-sm: 14px;
+  --shadow-sm: 0 1px 3px rgb(60 45 30 / 8%), 0 4px 12px rgb(60 45 30 / 8%);
+  --shadow: 0 3px 6px rgb(60 45 30 / 7%), 0 12px 32px rgb(60 45 30 / 11%);
+  --heading-weight: 800;
+}
+
+:root[data-style="calm"] {
+  --bg: #f2f5f4;
+  --panel: #fbfcfc;
+  --panel-tint: #e9efee;
+  --ink: #233130;
+  --muted: #586664;
+  --line: #dbe3e1;
+  --field-line: #7b8987;
+  --field-bg: #ffffff;
+  --accent: #2d6a6e;
+  --accent-soft: #e1eeee;
+  --focus: #4a8a8e;
+  --glass: rgb(251 252 252 / 90%);
+  --scrim: rgb(35 49 48 / 45%);
+  --ok-bg: #e7f0e9;
+  --warn-bg: #f6efd9;
+  --error-bg: #f6e7e7;
+  --info-bg: #e7edf3;
+  --neutral-bg: #e9eeed;
+  --radius: 16px;
+  --radius-control: 12px;
+  --shadow-sm: 0 1px 2px rgb(30 45 45 / 4%), 0 2px 6px rgb(30 45 45 / 4%);
+  --shadow: 0 2px 4px rgb(30 45 45 / 4%), 0 6px 18px rgb(30 45 45 / 6%);
+}
+
+:root[data-style="plain"] {
+  --bg: #f7f8f4;
+  --panel: #ffffff;
+  --panel-tint: #f1f3ee;
+  --ink: #1f2a1f;
+  --muted: #5b6659;
+  --line: #d9ded4;
+  --field-line: #858e82;
+  --field-bg: #ffffff;
+  --accent: #2f7d4f;
+  --accent-soft: #edf5ef;
+  --focus: #4f8f66;
+  --glass: rgb(255 255 255 / 90%);
+  --scrim: rgb(0 0 0 / 45%);
+  --neutral-bg: #eeeeee;
+  --radius: 12px;
+  --radius-control: 10px;
+  --radius-sm: 8px;
+  --shadow-sm: none;
+  --shadow: none;
+  --panel-border: var(--line);
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --heading-weight: 700;
+  --gap: 12px;
+  --pad: 12px 16px;
 }
 
 * {
@@ -233,7 +305,7 @@ textarea {
   min-height: var(--tap);
   padding: 8px 12px;
   border: 1px solid var(--field-line);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-field);
   background: var(--field-bg);
   color: var(--ink);
   font-weight: 400;
