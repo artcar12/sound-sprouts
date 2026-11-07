@@ -6,7 +6,7 @@ import type { Child, ChildPatch, ChildSettings } from "../api/types";
 import { ageInMonths, bandFor, bandLabel, currentBand, matchBand, sameSettings } from "../reference";
 import { navigate } from "../router";
 import { useHousehold } from "../session";
-import { ErrorBanner, Loading, ReviewBadge, splitList } from "../ui";
+import { ErrorBanner, Loading, ReviewBadge, splitList, useReviewSuffix } from "../ui";
 
 /** The number fields, held as text while editing so a parent can clear one and retype it. */
 type NumKey = "minutesLo" | "minutesHi" | "triesLo" | "triesHi" | "reward";
@@ -54,6 +54,7 @@ export function ChildForm({ childId }: { childId?: number }) {
 
 function ChildFormBody({ initial }: { initial: Child | null }) {
   const { household, reference } = useHousehold();
+  const reviewSuffix = useReviewSuffix();
   const [child, setChild] = useState<Child | null>(initial);
   const [name, setName] = useState(initial?.name ?? "");
   const [dob, setDob] = useState(initial?.dob ?? "");
@@ -161,7 +162,7 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
                 return (
                   <option key={id} value={id}>
                     {a?.name ?? id}
-                    {a?.review.status === "unreviewed" ? " (unreviewed)" : ""}
+                    {reviewSuffix(a?.review.status)}
                   </option>
                 );
               })}

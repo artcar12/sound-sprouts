@@ -6,7 +6,7 @@ import type { ApproachChangePreview, Child, Goal, Target } from "../api/types";
 import { bandLabel, currentBand, formatAge, matchBand } from "../reference";
 import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
-import { ConfirmButton, ErrorBanner, Loading, RefLabel } from "../ui";
+import { ConfirmButton, ErrorBanner, Loading, RefLabel, useReviewSuffix } from "../ui";
 import { SettingsList, TargetName } from "./describe";
 
 export function ChildPage({ childId }: { childId: number }) {
@@ -166,6 +166,7 @@ function BandOffer({ child, onDone }: { child: Child; onDone: (c: Child) => void
 
 function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Child) => void }) {
   const { reference } = useHousehold();
+  const reviewSuffix = useReviewSuffix();
   const current = reference.approaches[child.approach.id];
   const others = Object.values(reference.approaches).filter((a) => a.id !== child.approach.id);
   const [next, setNext] = useState(others[0]?.id ?? "");
@@ -232,7 +233,7 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
               {others.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
-                  {a.review.status === "unreviewed" ? " (unreviewed)" : ""}
+                  {reviewSuffix(a.review.status)}
                 </option>
               ))}
             </select>

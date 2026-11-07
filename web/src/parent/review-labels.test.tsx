@@ -1,0 +1,86 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { child } from "../test/fixtures";
+import { badgesOn, renderAt, signedInRoutes } from "../test/render";
+
+/**
+ * TASK-31 review round 1: the "(unreviewed)" suffix on dropdown options is a review label too,
+ * so it follows the household's show_review_badges setting like ReviewBadge (SPEC 5, AC #3).
+ * Fixtures: approach traditional, phoneme k and process fronting are unreviewed.
+ */
+
+type Routes = ReturnType<typeof signedInRoutes>;
+
+function optionText(select: HTMLElement, value: string): string {
+  return (select.querySelector(`option[value="${value}"]`) as HTMLOptionElement).textContent ?? "";
+}
+
+async function childFormApproach(extra: Routes) {
+  renderAt("/parent/children/new", { ...signedInRoutes(), ...extra });
+  return optionText(await screen.findByLabelText("Approach"), "traditional");
+}
+
+async function goalFromListsSound(extra: Routes) {
+  renderAt("/parent/children/3/goals/new", { ...signedInRoutes(), ...extra });
+  const kind = await screen.findByLabelText("What to practise");
+  fireEvent.change(kind, { target: { value: "sound_position" } });
+  return optionText(screen.getByLabelText("Sound"), "k");
+}
+
+async function goalFromListsPattern(extra: Routes) {
+  // Minimal pairs takes the pattern kind.
+  const mp = { id: "minimal_pairs", name: "Minimal pairs", review_status: "reviewed" as const };
+  renderAt("/parent/children/3/goals/new", {
+    ...signedInRoutes(),
+    "GET /api/children/{child_id}": { body: child({ approach: mp }) },
+    "GET /api/children": { body: [child({ approach: mp })] },
+    ...extra,
+  });
+  const kind = await screen.findByLabelText("What to practise");
+  fireEvent.change(kind, { target: { value: "pattern" } });
+  return optionText(screen.getByLabelText("Pattern"), "fronting");
+}
+
+async function approachChangeOption(extra: Routes) {
+  // On minimal pairs, the switch list offers traditional (unreviewed).
+  const mp = { id: "minimal_pairs", name: "Minimal pairs", review_status: "reviewed" as const };
+  renderAt("/parent/children/3", {
+    ...signedInRoutes(),
+    "GET /api/children/{child_id}": { body: child({ approach: mp }) },
+    "GET /api/children": { body: [child({ approach: mp })] },
+    ...extra,
+  });
+  const section = await screen.findByRole("region", { name: "Approach" });
+  return optionText(within(section).getByLabelText("Switch to"), "traditional");
+}
+
+describe("review labels in dropdown options", () => {
+  it("child form: approach option unlabelled by default", async () => {
+    expect(await childFormApproach({})).toBe("Traditional articulation");
+  });
+  it("child form: approach option labelled with the setting on", async () => {
+    expect(await childFormApproach(badgesOn())).toBe("Traditional articulation (unreviewed)");
+  });
+
+  it("goal from lists: sound option unlabelled by default", async () => {
+    expect(await goalFromListsSound({})).toBe("/k/ (k)");
+  });
+  it("goal from lists: sound option labelled with the setting on", async () => {
+    expect(await goalFromListsSound(badgesOn())).toBe("/k/ (k) (unreviewed)");
+  });
+
+  it("goal from lists: pattern option unlabelled by default", async () => {
+    expect(await goalFromListsPattern({})).not.toMatch(/unreviewed/i);
+  });
+  it("goal from lists: pattern option labelled with the setting on", async () => {
+    expect(await goalFromListsPattern(badgesOn())).toMatch(/\(unreviewed\)$/);
+  });
+
+  it("approach change: option unlabelled by default", async () => {
+    expect(await approachChangeOption({})).toBe("Traditional articulation");
+  });
+  it("approach change: option labelled with the setting on", async () => {
+    expect(await approachChangeOption(badgesOn())).toBe("Traditional articulation (unreviewed)");
+  });
+});

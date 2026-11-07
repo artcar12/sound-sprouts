@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-06 18:52'
-updated_date: '2026-11-06 23:43'
+updated_date: '2026-11-07 00:06'
 labels:
   - frontend
   - ux
@@ -55,6 +55,8 @@ Decisions:
 - SPEC: the Unreviewed-label sentence is in section 2 (Decisions, Clinical review row), not section 1; changed there, in 5 and in 6.
 
 Validation: make test green (ruff All checks passed; 818 pytest passed; tsc clean; vitest 12 files / 86 tests passed). make types regenerated schema.d.ts with the two display-settings operations and schemas. New tests: tests/api/test_display_settings.py (default off, PATCH on/off, empty patch, 422 on unknown key/bad value/null, CSRF, per-household + cross-household 404, retired keys ignored, migration upgrade/downgrade on an existing household); web/src/parent/settings.test.tsx (hidden by default, shown when on, nav link, toggle applies on client-side navigation with one settings fetch, save failure keeps value, load failure retry).
+
+Review round 1 fix: three screens appended " (unreviewed)" as plain text in select options (ChildForm approach, GoalFromLists pattern and sound, ChildPage approach switch), bypassing ReviewBadge, so the label still showed with the setting off. Added useReviewSuffix() in web/src/ui.tsx next to ReviewBadge: it reads useDisplaySettings() and returns " (unreviewed)" only for an unreviewed entry while show_review_badges is on; all four options use it. Rule for later call sites: rendered review status goes through ReviewBadge, or useReviewSuffix where only text fits. Swept web/src for other review-status text (unreviewed, SLP changed, review_status/review.status/note): none outside these two helpers, apart from the Settings screen's own description of the toggle. New web/src/parent/review-labels.test.tsx: each of the four options unlabelled by default and labelled with badgesOn(). make test green (818 pytest, 13 files / 94 vitest, tsc clean); make types no diff.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

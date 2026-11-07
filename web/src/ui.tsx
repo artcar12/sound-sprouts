@@ -45,6 +45,16 @@ export function ReviewBadge({ status, note }: { status: ReviewStatus; note?: str
   );
 }
 
+/**
+ * The plain-text form of ReviewBadge, for places that can only hold text (a select's options).
+ * Returns a function giving " (unreviewed)" for an unreviewed entry while the household shows
+ * review labels, and "" otherwise, so every text label follows the same setting (TASK-31).
+ */
+export function useReviewSuffix(): (status: ReviewStatus | null | undefined) => string {
+  const { show_review_badges } = useDisplaySettings();
+  return (status) => (show_review_badges && status === "unreviewed" ? " (unreviewed)" : "");
+}
+
 /** A reference entry's name with its review label. */
 export function RefLabel({ entry }: { entry: ReviewRef | null | undefined }) {
   if (!entry) return null;

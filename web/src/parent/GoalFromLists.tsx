@@ -6,7 +6,7 @@ import type { GoalPick, Level, Position, TargetKind } from "../api/types";
 import { formatAge, KIND_LABEL, LEVEL_LABEL, POSITIONS, supportedLevels } from "../reference";
 import { navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
-import { ErrorBanner, Loading, RefLabel } from "../ui";
+import { ErrorBanner, Loading, RefLabel, useReviewSuffix } from "../ui";
 import { NormLine, POSITION_LABEL, TargetName } from "./describe";
 
 const KINDS: TargetKind[] = ["sound", "sound_position", "pattern"];
@@ -14,6 +14,7 @@ const KINDS: TargetKind[] = ["sound", "sound_position", "pattern"];
 /** Goal source 1 (SPEC 8): pick processes, sounds or sound + position; no LLM. */
 export function GoalFromLists({ childId }: { childId: number }) {
   const { reference } = useHousehold();
+  const reviewSuffix = useReviewSuffix();
   const { search } = useLocation();
   const replaces = Number(search.get("replaces")) || null;
   const child = useLoad(() => unwrap(api.GET("/api/children/{child_id}", { params: { path: { child_id: childId } } })), [childId]);
@@ -114,7 +115,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
                 <option key={p.id} value={p.id}>
                   {p.name}
                   {p.elimination_age_months !== null ? `, usually gone by ${formatAge(p.elimination_age_months)}` : ""}
-                  {p.review.status === "unreviewed" ? " (unreviewed)" : ""}
+                  {reviewSuffix(p.review.status)}
                 </option>
               ))}
             </select>
@@ -127,7 +128,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
               {consonants.map((p) => (
                 <option key={p.id} value={p.id}>
                   /{p.ipa}/ ({p.id.replace(/_/g, " ")})
-                  {p.review.status === "unreviewed" ? " (unreviewed)" : ""}
+                  {reviewSuffix(p.review.status)}
                 </option>
               ))}
             </select>
