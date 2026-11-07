@@ -19,19 +19,22 @@ describe("data-style on the root element", () => {
   it("is set from the household's style when the settings load", async () => {
     renderAt("/parent", { ...signedInRoutes(), ...displaySettings({ style: "calm" }) });
     await screen.findByRole("navigation", { name: "Parent" });
-    expect(rootStyle()).toBe("calm");
+    // The attribute is set in an effect, which can run just after the first paint.
+    await waitFor(() => expect(rootStyle()).toBe("calm"));
   });
 
   it("is soft by default", async () => {
     renderAt("/parent", signedInRoutes());
     await screen.findByRole("navigation", { name: "Parent" });
-    expect(rootStyle()).toBe("soft");
+    // The attribute is set in an effect, which can run just after the first paint.
+    await waitFor(() => expect(rootStyle()).toBe("soft"));
   });
 
   it("is removed when the household provider unmounts (sign-out shows soft)", async () => {
     const { unmount } = renderAt("/parent", { ...signedInRoutes(), ...displaySettings({ style: "playful" }) });
     await screen.findByRole("navigation", { name: "Parent" });
-    expect(rootStyle()).toBe("playful");
+    // The attribute is set in an effect, which can run just after the first paint.
+    await waitFor(() => expect(rootStyle()).toBe("playful"));
     unmount();
     expect(rootStyle()).toBeNull();
   });
@@ -39,7 +42,8 @@ describe("data-style on the root element", () => {
   it("is removed on sign-out", async () => {
     renderAt("/parent", { ...signedInRoutes(), ...displaySettings({ style: "plain" }), "POST /api/auth/logout": { status: 204 } });
     await screen.findByRole("navigation", { name: "Parent" });
-    expect(rootStyle()).toBe("plain");
+    // The attribute is set in an effect, which can run just after the first paint.
+    await waitFor(() => expect(rootStyle()).toBe("plain"));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(rootStyle()).toBeNull());
   });
@@ -59,7 +63,7 @@ describe("Look picker in Settings", () => {
   it("PATCHes {style} and restyles at once, without reloading", async () => {
     const { api } = renderAt("/parent/settings", { ...signedInRoutes(), [PATCH]: storedSettings() });
     const look = await screen.findByRole("group", { name: "Look" });
-    expect(rootStyle()).toBe("soft");
+    await waitFor(() => expect(rootStyle()).toBe("soft"));
     fireEvent.click(within(look).getByRole("radio", { name: /^Playful/ }));
     await waitFor(() => expect(api.callsTo(PATCH)).toHaveLength(1));
     expect(api.callsTo(PATCH)[0]?.body).toEqual({ style: "playful" });
@@ -69,7 +73,7 @@ describe("Look picker in Settings", () => {
     // Other screens keep it, and the settings are not fetched again.
     act(() => navigate("/parent"));
     await screen.findByRole("heading", { name: "Children" });
-    expect(rootStyle()).toBe("playful");
+    await waitFor(() => expect(rootStyle()).toBe("playful"));
     expect(api.callsTo(SETTINGS)).toHaveLength(1);
 
     act(() => navigate("/parent/settings"));

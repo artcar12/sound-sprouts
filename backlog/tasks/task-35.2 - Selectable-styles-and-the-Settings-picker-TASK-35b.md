@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-07 19:33'
-updated_date: '2026-11-07 20:30'
+updated_date: '2026-11-07 20:39'
 labels:
   - frontend
   - backend
@@ -64,6 +64,8 @@ Backend: app/display_settings.py Style Literal, DisplaySettings.style default so
 Frontend: HouseholdProvider effect sets document.documentElement.dataset.style from the active household's settings (soft included, explicit) and deletes it on cleanup (unmount, sign-out, household switch while loading). Settings, Display: Look fieldset with an intro hint and four radios, each name + one-line hint; keys parent.settings.style, .styleIntro, .styleName.<id>, .styleHint.<id> as template families registered in text.test.tsx (STYLE_SET satisfies Record<DisplaySettings["style"], true>).
 Tests: 6 new pytest cases (+ asserts in the read-helper and migration tests); web/src/parent/style.test.tsx (7: data-style at load, soft default, removed on unmount and on sign-out; picker lists four with hints and reflects the key, PATCHes {style} and restyles at once across navigation without refetch, keeps the old style on a failed save). make test green: ruff, pytest 872, tsc, vitest 352.
 Screenshots (Chrome via playwright-core from the session scratchpad, make dev on a throwaway SQLite + media folder in the scratchpad, scripts/seed.py with parent@example.test, made-up child Robin 4y3m, fronting goal approved + stopping draft; style set by PATCH, data-style asserted on every page): task35-shots/<screen>-<width>-<style>.png for child-page, goal-review, kid-scoring, plus settings, at 390 and 1280, styles soft, playful, calm, plain (32 files). 44px audit: nothing under 44px except checkboxes and radios inside 44px labels. Nothing looked broken. Observed, not changed: in playful the Approved pill is green text on the violet --accent-soft (plan step 2 mapping; contrast passes). Chrome on macOS has no ui-rounded, so soft/playful/calm render in system-ui there.
+
+Follow-up (coordinator note from the 35.1 round-2 review): SPEC 3.2 kid bullet now states that parent cards inside kid mode (gate, scoring-tips card, parent details) keep the kid font and heading tokens, so a style changes their colors and shapes but not --font-body, --font-heading, --heading-weight; folded into the 1.28 changelog line. Also fixed a race in web/src/parent/style.test.tsx found under make test load: data-style is set in an effect that can run just after the first paint, so the attribute checks after findByRole now waitFor (10/10 isolated runs and make test green: pytest 872, vitest 352).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
