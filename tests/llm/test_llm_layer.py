@@ -279,6 +279,7 @@ def test_prompts_use_clinical_names_only(ref: Reference) -> None:
         assert "Velar fronting" in system
         for plain in (
             ref.processes["fronting"].plain_name,
+            ref.processes["fronting"].plain_heard,
             ref.approaches["minimal_pairs"].plain_name,
             ref.phonemes["th_voiceless"].plain_name,
         ):

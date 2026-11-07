@@ -2,6 +2,7 @@
 - id: fake_fronting
   name: Fake fronting
   plain_name: Fake front sounds for back sounds
+  plain_heard: Fake says t for k (tat for cat)
   description: Fake description for tests.
   examples:
     - { target: fakekee, produced: faketee }

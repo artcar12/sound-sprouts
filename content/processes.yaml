@@ -13,6 +13,7 @@
 - id: final_consonant_deletion
   name: Final consonant deletion
   plain_name: "Leaving off the last sound"
+  plain_heard: "Leaves off the last sound (ca for cat)"
   description: >-
     Leaving off the last sound of a word, so "boat" sounds like "bow" and "cat" like "ca".
   examples:
@@ -33,7 +34,8 @@
 
 - id: fronting
   name: Velar fronting
-  plain_name: "Front sounds for back sounds (t for k)"
+  plain_name: "Saying t for k and d for g"
+  plain_heard: "Says t for k or d for g (tat for cat)"
   description: >-
     Saying sounds made at the back of the mouth (k, g, ng) at the front instead (t, d, n), so
     "key" sounds like "tea" and "go" like "doe".
@@ -51,7 +53,8 @@
 
 - id: stopping
   name: Stopping
-  plain_name: "Short popping sounds for long sounds (t for s)"
+  plain_name: "Saying popping sounds for longer ones (t for s, p for f)"
+  plain_heard: "Says t, d, p or b for a longer sound (tun for sun)"
   description: >-
     Replacing long, airy sounds (s, f, sh, th, v, z) and "ch"/"j" with short, popping sounds
     (t, d, p, b), so "sun" sounds like "tun" and "shoe" like "two".
@@ -79,10 +82,14 @@
 
 - id: cluster_reduction
   name: Cluster reduction
-  plain_name: "Dropping a sound from a blend (top for stop)"
+  plain_name: "Dropping a sound from a blend (poon for spoon)"
+  plain_heard: "Drops a sound from a blend (poon for spoon)"
   description: >-
     Dropping one sound when two consonants come together, so "spoon" sounds like "poon",
     "snow" like "no" and "frog" like "fog".
+  plain_description: >-
+    Dropping one sound where two come together (a blend), so "spoon" sounds like "poon", "snow"
+    like "no" and "frog" like "fog".
   examples:
     - { target: spoon, produced: poon }
     - { target: snow, produced: "no" }
@@ -98,7 +105,8 @@
 
 - id: gliding
   name: Gliding of liquids
-  plain_name: "w or y for r and l"
+  plain_name: "Saying w or y for r and l"
+  plain_heard: "Says w or y for r or l (wabbit for rabbit)"
   description: >-
     Saying "w" or "y" for "r" and "l", so "rabbit" sounds like "wabbit" and "leg" like "weg".
   examples:
@@ -115,7 +123,8 @@
 
 - id: weak_syllable_deletion
   name: Weak syllable deletion
-  plain_name: "Leaving out a quiet part of a word"
+  plain_name: "Leaving out part of a longer word (nana for banana)"
+  plain_heard: "Leaves out part of a long word (nana for banana)"
   description: >-
     Leaving out the quiet part of a longer word, so "banana" sounds like "nana" and "potato"
     like "tato".
@@ -137,6 +146,7 @@
 - id: consonant_harmony
   name: Consonant harmony (assimilation)
   plain_name: "Copying one sound onto another (gog for dog)"
+  plain_heard: "Copies another sound in the word (gog for dog)"
   description: >-
     Changing one sound to match another sound in the same word, so "dog" sounds like "gog" and
     "top" like "pop".
@@ -158,10 +168,14 @@
 
 - id: prevocalic_voicing
   name: Prevocalic voicing
-  plain_name: "Buzzy sounds at the start of a word (b for p)"
+  plain_name: "Saying b for p and d for t at the start of words"
+  plain_heard: "Says b for p or d for t at the start (big for pig)"
   description: >-
     Using a "buzzy" (voiced) sound instead of a quiet one at the start of a word, so "pig"
     sounds like "big" and "two" like "do".
+  plain_description: >-
+    Using a buzzy sound instead of a quiet one at the start of a word, so "pig" sounds like
+    "big" and "two" like "do".
   examples:
     - { target: pig, produced: big }
     - { target: two, produced: do }
@@ -180,10 +194,14 @@
 
 - id: devoicing
   name: Final devoicing
-  plain_name: "Quiet sounds at the end of a word (p for b)"
+  plain_name: "Saying p for b and t for d at the end of words"
+  plain_heard: "Says p for b or t for d at the end (pick for pig)"
   description: >-
     Using a quiet (voiceless) sound instead of a "buzzy" one at the end of a word, so "bag"
     sounds like "back" and "pig" like "pick".
+  plain_description: >-
+    Using a quiet sound instead of a buzzy one at the end of a word, so "bag" sounds like
+    "back" and "pig" like "pick".
   examples:
     - { target: bag, produced: back }
     - { target: pig, produced: pick }
@@ -203,6 +221,7 @@
 - id: initial_consonant_deletion
   name: Initial consonant deletion
   plain_name: "Leaving off the first sound"
+  plain_heard: "Leaves off the first sound (at for hat)"
   description: >-
     Leaving off the first sound of a word, so "hat" sounds like "at" and "sun" like "un".
   examples:
@@ -226,7 +245,8 @@
 
 - id: backing
   name: Backing
-  plain_name: "Back sounds for front sounds (k for t)"
+  plain_name: "Saying k for t and g for d"
+  plain_heard: "Says k for t or g for d (key for tea)"
   description: >-
     Saying front sounds (t, d) at the back of the mouth (k, g), so "tea" sounds like "key" and
     "door" like "gore".
@@ -245,10 +265,14 @@
 
 - id: deaffrication
   name: Deaffrication
-  plain_name: "sh or s for ch and j"
+  plain_name: "Saying sh for ch"
+  plain_heard: "Says sh for ch (share for chair)"
   description: >-
     Saying "sh" for "ch" (and the "zh" sound for "j"), so "chair" sounds like "share" and
     "watch" like "wash".
+  plain_description: >-
+    Saying "sh" for "ch", so "chair" sounds like "share" and "watch" like "wash". It can also
+    turn "j" into the soft sound in "measure".
   examples:
     - { target: chair, produced: share }
     - { target: watch, produced: wash }
@@ -264,10 +288,14 @@
 
 - id: vocalization
   name: Vocalization
-  plain_name: "A vowel sound for r or l at the end"
+  plain_name: "Saying a vowel for l or r at the end (botto for bottle)"
+  plain_heard: "Says a vowel for l or r at the end (botto for bottle)"
   description: >-
     Saying a vowel for "l" or "r" after a vowel, so "bottle" sounds like "botto" and "car" like
     "cah".
+  plain_description: >-
+    Saying a vowel sound instead of "l" or "r" near the end of a word, so "bottle" sounds like
+    "botto" and "car" like "cah".
   examples:
     - { target: bottle, produced: botto }
     - { target: car, produced: cah }

@@ -62,6 +62,15 @@ def test_parent_facing_entries_have_plain_names(ref: Reference) -> None:
     assert ref.phonemes["th_voiceless"].plain_name == "th (as in thin)"
 
 
+def test_every_process_says_what_a_parent_would_hear(ref: Reference) -> None:
+    # SPEC 5.2 / TASK-34.3: plain_heard says what you would hear, with an example in brackets.
+    for p in ref.processes.values():
+        assert p.plain_heard.strip(), p.id
+        assert p.plain_heard != p.name and p.plain_heard != p.plain_name, p.id
+        assert "(" in p.plain_heard and p.plain_heard.endswith(")"), p.id
+    assert ref.processes["fronting"].plain_heard == "Says t for k or d for g (tat for cat)"
+
+
 def test_consonants_have_shriberg_groups_and_sourced_ages(ref: Reference) -> None:
     consonants = {p.id: p for p in ref.phonemes.values() if p.kind == "consonant"}
     assert set(consonants) == set().union(*SHRIBERG.values())
@@ -227,11 +236,17 @@ def test_export_reference_prints_norms_processes_and_approaches(ref: Reference) 
     assert "| th_voiceless | /θ/ | th (as in thin) |" in out
     assert "| s | /s/ | s | alveolar | fricative | no | late | 5;0 (60 mo) |" in out
     # Both forms of each name, so the SLP sees what parents see (SPEC 5, TASK-34.2).
-    assert "| Velar fronting | Front sounds for back sounds (t for k) |" in out
-    assert "| Minimal pairs | Word pairs that differ by one sound |" in out
+    # And what a parent would hear for each process (TASK-34.3).
+    assert (
+        "| Velar fronting | Saying t for k and d for g | Says t for k or d for g (tat for cat) |"
+        in out
+    )
+    assert "| Minimal pairs | Word pairs (key and tea) |" in out
     assert "Velar fronting" in out and "Crowe, K., & McLeod, S. (2020)" in out
     assert "unreviewed" in out
     # Unsourced processes show a blank age and their note, for the SLP to fill in.
     backing = next(line for line in out.splitlines() if line.startswith("| Backing |"))
-    assert backing.startswith("| Backing | Back sounds for front sounds (k for t) |  |")
+    assert backing.startswith(
+        "| Backing | Saying k for t and g for d | Says k for t or g for d (key for tea) |  |"
+    )
     assert "No citable elimination age" in backing

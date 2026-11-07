@@ -2,11 +2,11 @@ import type { Entry } from "../index";
 
 /** Wording of parent/PrivacyPage.tsx (SPEC 3.1). Keys: parent.privacyPage.* */
 export const privacyPageText = {
-  "parent.privacyPage.title": "Redaction list",
+  "parent.privacyPage.title": "Names to take out",
   "parent.privacyPage.intro":
-    "Before pasted SLP text goes to the language model, the app takes out the child's name and nicknames, dates, emails, phone numbers, and every name on this list.",
+    "Before pasted SLP goals go to the AI, the app takes out your child's name and nicknames, dates, emails, phone numbers, and every name on this list.",
   "parent.privacyPage.note":
-    "The app stores only your child's first name. Add the child's surname and the parents' names here (kind \"Other\"), along with the SLP, clinic, school and siblings, so they are removed too.",
+    "The app stores only your child's first name. Add your family's surname and the parents' names here (kind \"Other\"), along with the SLP, clinic, school and siblings, so they are taken out too.",
   "parent.privacyPage.kind": "Kind",
   "parent.privacyPage.kindSlp": "SLP",
   "parent.privacyPage.kindClinic": "Clinic",

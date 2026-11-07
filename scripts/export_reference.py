@@ -88,6 +88,7 @@ def render(ref: Reference) -> str:
         [
             "Process",
             "Plain name",
+            "What you hear",
             "Typically gone by",
             "Example",
             "Substitutions",
@@ -99,6 +100,7 @@ def render(ref: Reference) -> str:
             [
                 pr.name,
                 pr.plain_name,
+                pr.plain_heard,
                 months(pr.elimination_age_months, blank=""),
                 "; ".join(f"{e.target} -> {e.produced}" for e in pr.examples),
                 "; ".join(_substitution(s) for s in pr.substitutions) or "(none listed; see notes)",

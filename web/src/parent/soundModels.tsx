@@ -1,5 +1,5 @@
 import type { GoalPick, Level, Recording, RecordingNeed, Reference } from "../api/types";
-import { phonemeName } from "../reference";
+import { phonemeInText } from "../reference";
 import { Link } from "../router";
 import { type TFn, useText } from "../text";
 
@@ -55,17 +55,20 @@ export function either(t: TFn, names: string[]): string {
   return t("common.listOr", { rest: names.slice(0, -1).join(t("common.listSep")), last: names[names.length - 1] ?? "" });
 }
 
-/** A warning with what to record and a link to record it. `message` is the server's text when there is one. */
+/**
+ * A warning with what to record and a link to record it. `message` is the server's text when
+ * there is one; it names sounds as /ipa/, so only clinical terms show it (TASK-34.3) and
+ * everyday words always use the dictionary sentence with plain sound names. TASK-34.4 moves the
+ * server's text into the dictionary.
+ */
 export function RecordingWarning({ reference, need, message }: { reference: Reference; need: { level: Level; sounds: string[] }; message?: string }) {
-  const { t, refName } = useText();
-  const sounds = either(t, need.sounds.map((s) => phonemeName(reference, s, refName))) || t("parent.soundModel.theSound");
+  const { t, refName, terms } = useText();
+  const sounds = either(t, need.sounds.map((s) => phonemeInText(t, reference, s, refName))) || t("parent.soundModel.theSound");
   const how = need.level === "isolation" ? t("term.how.isolation") : t("term.how.syllable");
+  const serverText = terms === "clinical" ? message : undefined;
   return (
     <div className="banner warn" role="note">
-      <p>
-        {message ??
-          t("parent.soundModel.warning", { level: t(`term.level.${need.level}`), sounds, how })}
-      </p>
+      <p>{serverText ?? t("parent.soundModel.warning", { sounds, how })}</p>
       <Link to={recordPath(need.sounds[0], need.level)}>{t("parent.soundModel.record", { sounds, how })}</Link>
     </div>
   );

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, mediaUrl } from "../api/client";
 import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
 import type { Level, PairSet, Recording, Word } from "../api/types";
-import { phonemeName, soundChoice } from "../reference";
+import { phonemeInText, soundChoice } from "../reference";
 import { navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
 import { useText } from "../text";
@@ -334,13 +334,13 @@ function SoundModels({ recordings, onRecordings }: { recordings: Recording[]; on
         {models.map((m) => (
           <li key={m.recording.id} className="row wrap">
             <span>
-              {t("parent.wordsPage.modelName", { sound: phonemeName(reference, m.sound, refName), how: t(`term.how.${m.level}`) })}
+              {t("parent.wordsPage.modelName", { sound: phonemeInText(t, reference, m.sound, refName), how: t(`term.how.${m.level}`) })}
               {m.label && t("parent.wordsPage.modelLabel", { label: m.label })}
             </span>
             <audio controls preload="none" src={mediaUrl(m.recording.recording_key)} />
             <ConfirmButton
               label={t("parent.wordsPage.delete")}
-              question={t("parent.wordsPage.deleteModelQuestion", { sound: phonemeName(reference, m.sound, refName), how: t(`term.how.${m.level}`) })}
+              question={t("parent.wordsPage.deleteModelQuestion", { sound: phonemeInText(t, reference, m.sound, refName), how: t(`term.how.${m.level}`) })}
               confirmLabel={t("parent.wordsPage.delete")}
               danger
               onConfirm={() => void remove.run(m.recording.id)}

@@ -23,10 +23,13 @@
 
 - id: minimal_pairs
   name: Minimal pairs
-  plain_name: "Word pairs that differ by one sound"
+  plain_name: "Word pairs (key and tea)"
   description: >-
     Practice with two pictures whose words differ by one sound (key and tea), so the child hears
     and feels that saying the wrong sound changes the meaning.
+  plain_description: >-
+    Two pictures whose words differ by one sound (key and tea). Your child learns that saying a
+    different sound changes the word.
   activities: [minimal_pairs, listening]
   session_template: [listening, minimal_pairs]
   target_kinds: [pattern, sound, sound_position]
@@ -42,10 +45,13 @@
 
 - id: cycles
   name: Cycles
-  plain_name: "Taking turns through sound patterns"
+  plain_name: "Sound patterns in turns"
   description: >-
     Work on each sound pattern for a short time, then move to the next one on a schedule,
     starting and ending each session with listening to many target words.
+  plain_description: >-
+    Work on one sound pattern for a few sessions, then move to the next. Each session starts
+    and ends with your child listening to lots of practice words.
   activities: [listening, say_it]
   session_template: [listening, say_it, listening]
   target_kinds: [pattern]

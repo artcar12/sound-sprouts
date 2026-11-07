@@ -29,13 +29,13 @@ def test_draft_from_lists(signed_in) -> None:
     assert target["process"]["review_status"] == "unreviewed"
     # Both forms of the name travel with the ref; the UI picks by the terms setting.
     assert target["process"]["name"] == "Velar fronting"
-    assert target["process"]["plain_name"] == "Front sounds for back sounds (t for k)"
+    assert target["process"]["plain_name"] == "Saying t for k and d for g"
     assert target["words"]
     assert {p["id"] for p in target["pair_sets"]} == {"derived:fronting:key:tea"}
     assert goal["approach"] == {
         "id": "minimal_pairs",
         "name": "Minimal pairs",
-        "plain_name": "Word pairs that differ by one sound",
+        "plain_name": "Word pairs (key and tea)",
         "review_status": "unreviewed",
     }
 
@@ -179,9 +179,10 @@ def test_reference_carries_plain_and_clinical_forms(client: TestClient, signed_i
     c, _ = signed_in()
     ref = c.get("/api/reference").json()
     assert ref["processes"]["fronting"]["name"] == "Velar fronting"
-    assert ref["processes"]["fronting"]["plain_name"] == "Front sounds for back sounds (t for k)"
+    assert ref["processes"]["fronting"]["plain_name"] == "Saying t for k and d for g"
     assert ref["processes"]["fronting"]["plain_description"] is None  # falls back in the UI
-    assert ref["approaches"]["cycles"]["plain_name"] == "Taking turns through sound patterns"
+    assert ref["processes"]["fronting"]["plain_heard"] == "Says t for k or d for g (tat for cat)"
+    assert ref["approaches"]["cycles"]["plain_name"] == "Sound patterns in turns"
     assert ref["phonemes"]["th_voiceless"]["plain_name"] == "th (as in thin)"
     assert ref["phonemes"]["iy"]["plain_name"] is None  # vowels show as /ipa/
 

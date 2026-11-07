@@ -279,12 +279,13 @@ describe("swapping the dictionary at runtime (TASK-34.1 AC #3)", () => {
     const bundle: Bundle = { ...defaultBundle, clinical: mark("C:", defaultBundle.clinical) };
     const { container } = render(<Harness bundle={bundle} />);
     expect(container.textContent).not.toContain("C:");
-    expect(container.textContent).toContain("Usually mastered by 3 years 6 months");
+    expect(container.textContent).toContain("Most children say it by 3 years 6 months");
+    expect(container.textContent).toContain("To practise “k” on its own");
 
     act(() => swap({ terms: "clinical" }));
     expect(container.textContent).toContain("C:Typical for age: Velar fronting is C:usually gone by 3 years 6 months");
     expect(container.textContent).toContain("C:Usually mastered by 3 years 6 months");
-    expect(container.textContent).toContain("C:Isolation (the sound alone) needs your own recording of /k/ said C:on its own");
+    expect(container.textContent).toContain("To practise /k/ C:on its own");
     // Terms-neutral wording stays as it was.
     expect(screen.getByRole("button", { name: /^Correct$/ })).toBeTruthy();
 
@@ -305,7 +306,7 @@ describe("swapping the dictionary at runtime (TASK-34.1 AC #3)", () => {
     expect(screen.getByRole("button", { name: /§Correct/ })).toBeTruthy();
     expect(screen.getByText("§Session length")).toBeTruthy();
     expect(screen.getByText("§every 5 tries")).toBeTruthy();
-    expect(container.textContent).toContain("§Typical for age");
-    expect(container.textContent).toContain("§Usually mastered by §§3 years §6 months") // age is itself two marked entries;
+    expect(container.textContent).toContain("§Common at this age");
+    expect(container.textContent).toContain("§Most children say it by §§3 years §6 months") // age is itself two marked entries;
   });
 });

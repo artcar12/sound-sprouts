@@ -36,7 +36,7 @@ export const reference: Reference = {
     minimal_pairs: {
       id: "minimal_pairs",
       name: "Minimal pairs",
-      plain_name: "Word pairs that differ by one sound",
+      plain_name: "Word pairs (key and tea)",
       description: "Contrast word pairs.",
       activities: ["minimal_pairs"],
       session_template: ["minimal_pairs"],
@@ -56,7 +56,8 @@ export const reference: Reference = {
     fronting: {
       id: "fronting",
       name: "Velar fronting",
-      plain_name: "Front sounds for back sounds (t for k)",
+      plain_name: "Saying t for k and d for g",
+      plain_heard: "Says t for k or d for g (tat for cat)",
       description: "Back sounds come out at the front: key becomes tea.",
       examples: [{ target: "key", produced: "tea" }],
       elimination_age_months: 42,

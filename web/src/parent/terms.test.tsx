@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react
 import { describe, expect, it } from "vitest";
 
 import type { DisplaySettings, Goal } from "../api/types";
-import { errorChoices } from "../kid/errorTypes";
+import { errorChoices, processNames } from "../kid/errorTypes";
+import { schedulerConfigValue, soundInText } from "../reference";
 import { navigate } from "../router";
 import { goal, reference, target } from "../test/fixtures";
 import { clinicalTerms, DEFAULT_DISPLAY, renderAt, signedInRoutes } from "../test/render";
@@ -12,8 +13,9 @@ import { makeText } from "../text";
  * TASK-34.2: reference names in everyday words by default, clinical terms behind the terms
  * display setting, applied at once from the Settings screen and kept per household.
  * Fixtures: approach traditional ("One sound at a time" / "Traditional articulation"),
- * process fronting ("Front sounds for back sounds (t for k)" / "Velar fronting"), phoneme k
- * ("k" / "/k/").
+ * process fronting ("Saying t for k and d for g" / "Velar fronting", heard "Says t for k or d
+ * for g (tat for cat)"), phoneme k ("k", quoted “k” inside a sentence / "/k/"). TASK-34.3 adds
+ * the reviewed plain wording: heard labels, quoted sounds, config values as percentages.
  */
 
 const SETTINGS = "GET /api/households/{household_id}/display-settings" as const;
@@ -28,7 +30,7 @@ function twoTargets(): Goal {
     phoneme_id: null,
     phoneme: null,
     process_id: "fronting",
-    process: { id: "fronting", name: "Velar fronting", plain_name: "Front sounds for back sounds (t for k)", review_status: "unreviewed" as const },
+    process: { id: "fronting", name: "Velar fronting", plain_name: "Saying t for k and d for g", review_status: "unreviewed" as const },
     position: null,
     in_cluster: null,
     pairs_needing_picture: [],
@@ -40,8 +42,8 @@ function twoTargets(): Goal {
 describe("terms setting: names on screen", () => {
   it("shows everyday words by default", async () => {
     renderAt("/parent/goals/11", { ...signedInRoutes(), "GET /api/goals/{goal_id}": { body: twoTargets() } });
-    expect(await screen.findByRole("article", { name: /^k at the start/ })).toBeTruthy();
-    expect(screen.getByRole("article", { name: /^Front sounds for back sounds \(t for k\)/ })).toBeTruthy();
+    expect(await screen.findByRole("article", { name: /^“k” at the start/ })).toBeTruthy();
+    expect(screen.getByRole("article", { name: /^Saying t for k and d for g/ })).toBeTruthy();
     expect(screen.getByTestId("goal-approach").textContent).toMatch(/One sound at a time/);
     expect(screen.queryByText(/Velar fronting/)).toBeNull();
     expect(screen.queryByText(/Traditional articulation/)).toBeNull();
@@ -63,14 +65,16 @@ describe("terms setting: names on screen", () => {
     };
     renderAt("/parent/children/3", routes);
     const approach = await screen.findByRole("region", { name: "Approach" });
-    expect(approach.textContent).toMatch(/Practises: Say it\. Moves on by how often your child gets it right \(right this often to move up 0\.8\)/);
+    expect(approach.textContent).toMatch(
+      /Each session: Say it\. Your child moves up a level based on how often your child gets it right \(moves up at 80% right\)\. These are the app's starting settings\./,
+    );
     const targets = await screen.findByRole("region", { name: "Targets" });
-    await waitFor(() => expect(targets.textContent).toMatch(/k at the start, not in blends\s+· phrases/));
+    await waitFor(() => expect(targets.textContent).toMatch(/“k” at the start, not in blends\s+· phrases/));
     cleanup();
 
     renderAt("/parent/children/3", { ...routes, ...clinicalTerms() });
     const clinical = await screen.findByRole("region", { name: "Approach" });
-    expect(clinical.textContent).toMatch(/Moves on by accuracy \(threshold 0\.8\)/);
+    expect(clinical.textContent).toMatch(/based on accuracy \(threshold 0\.8\)/);
     expect(clinical.textContent).toMatch(/Traditional articulation/);
     const clinicalTargets = await screen.findByRole("region", { name: "Targets" });
     await waitFor(() => expect(clinicalTargets.textContent).toMatch(/\/k\/ at the start, not in clusters\s+· phrase /));
@@ -80,16 +84,74 @@ describe("terms setting: names on screen", () => {
     const pattern = target({ kind: "pattern", phoneme: null, position: null, process: twoTargets().targets[1]!.process });
     const plain = makeText("plain");
     const clinical = makeText("clinical");
-    expect(errorChoices(plain.t, plain.refName, reference, pattern).map((c) => c.label)).toEqual([
-      "Front sounds for back sounds (t for k)",
-      "Sounds a bit off",
+    // Everyday words say what you would hear (plain_heard); clinical terms name the process.
+    expect(errorChoices(plain, reference, pattern).map((c) => c.label)).toEqual([
+      "Says t for k or d for g (tat for cat)",
+      "Right sound, but not clear (like a lisp)",
       "Something else",
     ]);
-    expect(errorChoices(clinical.t, clinical.refName, reference, pattern).map((c) => c.label)).toEqual([
+    expect(errorChoices(clinical, reference, pattern).map((c) => c.label)).toEqual([
       "Velar fronting",
       "Distortion",
       "Something else",
     ]);
+  });
+
+  it("names a sound target's error types from the substitution for that sound", () => {
+    // A reference where s has its own substitutions: s to t (a swap), s dropped from a blend,
+    // s to a vowel, and a class-based one (fricative dropped at the end).
+    const fronting = reference.processes.fronting!;
+    const proc = (id: string, substitutions: typeof fronting.substitutions) => ({
+      ...fronting, id, name: `Clinical ${id}`, plain_heard: `Heard ${id} (example)`, substitutions,
+    });
+    const ref = {
+      ...reference,
+      phonemes: {
+        ...reference.phonemes,
+        t: { ...reference.phonemes.k!, id: "t", ipa: "t", plain_name: "t", place: "alveolar" as const },
+        iy: { ...reference.phonemes.k!, id: "iy", ipa: "i", plain_name: null, kind: "vowel" as const, place: null, manner: null },
+      },
+      processes: {
+        stopping: proc("stopping", [{ from: "s", to: "t" }]),
+        cluster_reduction: proc("cluster_reduction", [{ from: "s", to: null, in_cluster: true }]),
+        initial: proc("initial", [{ from: "s", to: null, positions: ["initial"] }]),
+        vowel: proc("vowel", [{ from: "s", to: "iy" }]),
+        final_drop: proc("final_drop", [{ from: "fricative", to: null, positions: ["final"] }]),
+      },
+    };
+    const s = target({ phoneme: { id: "s", name: "/s/", plain_name: "s", review_status: "reviewed" } });
+    expect(errorChoices(makeText("plain"), ref, s).map((c) => c.label)).toEqual([
+      "Says “t” for “s”",
+      "Drops “s” from a blend",
+      "Leaves out “s”",
+      "Heard vowel (example)", // a vowel isn't named as a letter: the general line instead
+      "Heard final_drop (example)", // a class (fricative), not the sound itself
+      "Right sound, but not clear (like a lisp)",
+      "Something else",
+    ]);
+    expect(errorChoices(makeText("clinical"), ref, s).map((c) => c.label).slice(0, 5)).toEqual([
+      "Clinical stopping",
+      "Clinical cluster_reduction",
+      "Clinical initial",
+      "Clinical vowel",
+      "Clinical final_drop",
+    ]);
+    expect(processNames(makeText("plain"), ref, s).stopping).toBe("Says “t” for “s”");
+  });
+
+  it("quotes a sound's letters inside a sentence in everyday words only", () => {
+    const plain = makeText("plain");
+    expect(soundInText(plain.t, "s")).toBe("“s”");
+    expect(soundInText(plain.t, "th (as in thin)")).toBe("“th” (as in thin)");
+    expect(soundInText(plain.t, "/i/")).toBe("/i/");
+    expect(soundInText(makeText("clinical").t, "/s/")).toBe("/s/");
+  });
+
+  it("shows fractions in scheduler settings as percentages in everyday words", () => {
+    expect(schedulerConfigValue("threshold", 0.8, "plain")).toBe("80%");
+    expect(schedulerConfigValue("close_weight", 0.5, "plain")).toBe("50%");
+    expect(schedulerConfigValue("window_attempts", 20, "plain")).toBe("20");
+    expect(schedulerConfigValue("threshold", 0.8, "clinical")).toBe("0.8");
   });
 
   it("falls back to the clinical form where an entry has no plain one", () => {
@@ -139,7 +201,7 @@ describe("terms setting: the Settings toggle", () => {
     fireEvent.click(await screen.findByRole("radio", { name: "Everyday words" }));
     await waitFor(() => expect(stored.terms).toBe("plain"));
     act(() => navigate("/parent/goals/11"));
-    expect(await screen.findByRole("article", { name: /^Front sounds for back sounds/ })).toBeTruthy();
+    expect(await screen.findByRole("article", { name: /^Saying t for k and d for g/ })).toBeTruthy();
   });
 
   it("keeps the current terms and says so when saving fails", async () => {

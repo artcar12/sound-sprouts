@@ -30,7 +30,7 @@ async function goalFromListsSound(extra: Routes) {
 
 async function goalFromListsPattern(extra: Routes) {
   // Minimal pairs takes the pattern kind.
-  const mp = { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs that differ by one sound", review_status: "reviewed" as const };
+  const mp = { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs (key and tea)", review_status: "reviewed" as const };
   renderAt("/parent/children/3/goals/new", {
     ...signedInRoutes(),
     "GET /api/children/{child_id}": { body: child({ approach: mp }) },
@@ -39,12 +39,12 @@ async function goalFromListsPattern(extra: Routes) {
   });
   const kind = await screen.findByLabelText("What to practise");
   fireEvent.change(kind, { target: { value: "pattern" } });
-  return optionText(screen.getByLabelText("Pattern"), "fronting");
+  return optionText(screen.getByLabelText("Sound pattern"), "fronting");
 }
 
 async function approachChangeOption(extra: Routes) {
   // On minimal pairs, the switch list offers traditional (unreviewed).
-  const mp = { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs that differ by one sound", review_status: "reviewed" as const };
+  const mp = { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs (key and tea)", review_status: "reviewed" as const };
   renderAt("/parent/children/3", {
     ...signedInRoutes(),
     "GET /api/children/{child_id}": { body: child({ approach: mp }) },

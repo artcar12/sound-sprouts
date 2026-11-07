@@ -45,6 +45,25 @@ export type SchedulerConfigKey = (typeof SCHEDULER_CONFIG_KEYS)[number];
 export const isSchedulerConfigKey = (k: string): k is SchedulerConfigKey =>
   (SCHEDULER_CONFIG_KEYS as readonly string[]).includes(k);
 
+/** Scheduler config values that are fractions of tries (0.8 = 80% right). */
+const FRACTION_CONFIG_KEYS: ReadonlySet<SchedulerConfigKey> = new Set([
+  "threshold",
+  "step_back_threshold",
+  "resolved_threshold",
+  "close_weight",
+]);
+
+/**
+ * A scheduler config value as a parent reads it (TASK-34.3): in everyday words a fraction shows
+ * as a whole percentage (0.8 as "80%"); clinical terms show the value as configured.
+ */
+export function schedulerConfigValue(key: SchedulerConfigKey, value: unknown, terms: Terms): string {
+  if (terms === "plain" && FRACTION_CONFIG_KEYS.has(key) && typeof value === "number") {
+    return `${Math.round(value * 100)}%`;
+  }
+  return String(value);
+}
+
 /** Levels some activity in the approach can run (SPEC 9): the only levels a target may sit at. */
 export function supportedLevels(reference: Reference, approachId: string): Level[] {
   const approach = reference.approaches[approachId];
@@ -135,6 +154,23 @@ export function phonemeName(reference: Reference, id: string | null | undefined,
   if (!id) return "";
   const p = reference.phonemes[id];
   return p ? refName(phonemeNamed(p)) : id;
+}
+
+/**
+ * A sound name inside a sentence (TASK-34.3): in everyday words the letters are quoted, so
+ * "Record “s” on its own" and "“th” (as in thin) at the start" read clearly. Clinical names are
+ * already marked (/s/) and stay as they are, as do plain names that aren't letters (a vowel's /i/).
+ */
+export function soundInText(t: TFn, name: string): string {
+  const m = /^([a-z]+)(.*)$/.exec(name);
+  if (!m) return name;
+  return t("term.soundInText", { sound: m[1] ?? "" }) + (m[2] ?? "");
+}
+
+/** `phonemeName` for use inside a sentence (see `soundInText`). */
+export function phonemeInText(t: TFn, reference: Reference, id: string | null | undefined, refName: RefNameFn): string {
+  const name = phonemeName(reference, id, refName);
+  return name ? soundInText(t, name) : name;
 }
 
 /** A sound in a select: "th (as in thin)" in everyday words, "/θ/ (th voiceless)" in clinical terms. */

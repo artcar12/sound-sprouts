@@ -1,5 +1,5 @@
 import type { ChildSettings, GoalPick, GoalTarget, Reference, ReviewStatus } from "../api/types";
-import { formatAge, phonemeName } from "../reference";
+import { formatAge, phonemeInText, soundInText } from "../reference";
 import { type RefNameFn, type TFn, useText } from "../text";
 import { ReviewBadge } from "../ui";
 
@@ -29,21 +29,24 @@ export function TargetName({ reference, target }: { reference: Reference; target
   );
 }
 
-/** The pattern's name, or the target's sound, under the active terms setting. */
-export function targetSubject(refName: RefNameFn, reference: Reference, target: TargetLike): string {
+/**
+ * The pattern's name, or the target's sound, under the active terms setting. A sound reads
+ * inside a sentence, so its letters are quoted in everyday words (`soundInText`).
+ */
+export function targetSubject(t: TFn, refName: RefNameFn, reference: Reference, target: TargetLike): string {
   if (target.kind === "pattern") {
     const id = target.process?.id ?? target.process_id ?? "";
     const p = reference.processes[id] ?? target.process;
     return p ? refName(p) : id;
   }
   const pid = target.phoneme?.id ?? target.phoneme_id ?? "";
-  if (reference.phonemes[pid]) return phonemeName(reference, pid, refName);
-  return target.phoneme ? refName(target.phoneme) : pid;
+  if (reference.phonemes[pid]) return phonemeInText(t, reference, pid, refName);
+  return target.phoneme ? soundInText(t, refName(target.phoneme)) : pid;
 }
 
 export function targetTitle(t: TFn, refName: RefNameFn, reference: Reference, target: TargetLike): string {
-  if (target.kind === "pattern") return targetSubject(refName, reference, target);
-  const sound = targetSubject(refName, reference, target);
+  if (target.kind === "pattern") return targetSubject(t, refName, reference, target);
+  const sound = targetSubject(t, refName, reference, target);
   const where =
     target.kind === "sound_position" && target.position ? t(`term.where.${target.position}`) : t("term.where.anywhere");
   const cluster =

@@ -328,6 +328,19 @@ BROKEN_CASES: list[tuple[str, str, Callable[[Entries], None], list[str]]] = [
         _drop("k", "plain_name"),
         ["phonemes.yaml", "'k'", "plain_name"],
     ),
+    # TASK-34.3: what a parent would hear, the plain label on the "What did you hear?" panel.
+    (
+        "process without a plain heard label",
+        "processes.yaml",
+        _drop("fake_fronting", "plain_heard"),
+        ["processes.yaml", "fake_fronting", "plain_heard"],
+    ),
+    (
+        "empty plain heard label",
+        "processes.yaml",
+        _set("fake_fronting", "plain_heard", ""),
+        ["processes.yaml", "fake_fronting", "plain_heard"],
+    ),
     (
         "empty plain name on a process",
         "processes.yaml",

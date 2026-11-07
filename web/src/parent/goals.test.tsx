@@ -37,8 +37,8 @@ describe("paste SLP goals: redaction preview", () => {
 
     // Re-redaction warning, and the over-redaction caveat.
     const warnings = screen.getByRole("note");
-    expect(warnings.textContent).toMatch(/redacted again/i);
-    expect(warnings.textContent).toMatch(/can't be un-redacted/i);
+    expect(warnings.textContent).toMatch(/taken out again when you send/i);
+    expect(warnings.textContent).toMatch(/can't undo that here/i);
 
     fireEvent.change(editor, { target: { value: "[CHILD] fronts /k/ at the start of words." } });
     fireEvent.click(screen.getByRole("button", { name: "Send to make a draft" }));
@@ -120,7 +120,7 @@ describe("goal review", () => {
     expect(within(target).getByText("key")).toBeTruthy();
     expect(within(target).getByText(/needs a picture/i).closest("section")?.textContent).toMatch(/kite/);
 
-    const unmapped = screen.getByRole("region", { name: /not mapped/i });
+    const unmapped = screen.getByRole("region", { name: /not turned into practice/i });
     expect(unmapped.textContent).toMatch(/Improve narrative retell/);
     expect(unmapped.textContent).toMatch(/Language goal, not a speech sound/);
 
@@ -128,7 +128,7 @@ describe("goal review", () => {
 
     const suggested = screen.getByRole("region", { name: /suggested approach/i });
     expect(suggested.textContent).toMatch(/Minimal pairs/);
-    expect(suggested.textContent).toMatch(/not applied/i);
+    expect(suggested.textContent).toMatch(/nothing has been changed/i);
     expect(within(suggested).queryByRole("button")).toBeNull();
 
     // The child's current approach is unreviewed.
@@ -205,11 +205,11 @@ describe("goal review", () => {
     expect(within(pair).getByText("Unreviewed")).toBeTruthy();
   });
 
-  it("asks before regenerating and says the old draft is archived", async () => {
+  it("asks before making a new draft and says the old one is put away", async () => {
     renderAt("/parent/goals/11", { ...signedInRoutes(), "GET /api/goals/{goal_id}": { body: goal() } });
-    fireEvent.click(await screen.findByRole("button", { name: "Regenerate" }));
-    const confirm = screen.getByRole("group", { name: "Regenerate" });
-    expect(confirm.textContent).toMatch(/archived/i);
+    fireEvent.click(await screen.findByRole("button", { name: "Make a new draft" }));
+    const confirm = screen.getByRole("group", { name: "Make a new draft" });
+    expect(confirm.textContent).toMatch(/put away/i);
     fireEvent.click(within(confirm).getByRole("button", { name: /continue/i }));
     await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/parent/children/3/goals/paste?replaces=11"));
   });
@@ -231,8 +231,8 @@ describe("goal from lists", () => {
     fireEvent.change(sound, { target: { value: "k" } });
     expect(screen.getByTestId("norm").textContent).toMatch(/3 years 6 months/);
     expect(within(screen.getByTestId("norm")).getByText("Unreviewed")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Position"), { target: { value: "final" } });
-    fireEvent.change(screen.getByLabelText("Clusters"), { target: { value: "false" } });
+    fireEvent.change(screen.getByLabelText("Where in the word"), { target: { value: "final" } });
+    fireEvent.change(screen.getByLabelText(/^Blends/), { target: { value: "false" } });
     fireEvent.click(screen.getByRole("button", { name: "Add to the goal" }));
     fireEvent.click(screen.getByRole("button", { name: "Make a draft" }));
     await waitFor(() => expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")).toHaveLength(1));

@@ -11,6 +11,7 @@ import {
   isSchedulerConfigKey,
   isSchedulerId,
   matchBand,
+  schedulerConfigValue,
 } from "../reference";
 import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
@@ -188,7 +189,7 @@ function BandOffer({ child, onDone }: { child: Child; onDone: (c: Child) => void
 function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Child) => void }) {
   const { reference } = useHousehold();
   const reviewSuffix = useReviewSuffix();
-  const { t, tRich, refName, refDescription } = useText();
+  const { t, tRich, refName, refDescription, terms } = useText();
   const current = reference.approaches[child.approach.id];
   const others = Object.values(reference.approaches).filter((a) => a.id !== child.approach.id);
   const [next, setNext] = useState(others[0]?.id ?? "");
@@ -237,7 +238,11 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
               config:
                 Object.keys(current.scheduler.config ?? {}).length > 0
                   ? ` (${Object.entries(current.scheduler.config ?? {})
-                      .map(([k, v]) => `${isSchedulerConfigKey(k) ? t(`term.schedulerConfig.${k}`) : k} ${String(v)}`)
+                      .map(([k, v]) =>
+                        isSchedulerConfigKey(k)
+                          ? t(`term.schedulerConfig.${k}`, { value: schedulerConfigValue(k, v, terms) })
+                          : `${k} ${String(v)}`,
+                      )
                       .join(", ")})`
                   : "",
             })}

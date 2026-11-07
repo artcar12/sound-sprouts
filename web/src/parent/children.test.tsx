@@ -18,7 +18,7 @@ describe("child form", () => {
     fireEvent.change(screen.getByLabelText("Interests"), { target: { value: "dinosaurs, trains" } });
     fireEvent.change(screen.getByLabelText("Approach"), { target: { value: "minimal_pairs" } });
     // The settings preview names the age band the defaults come from.
-    expect(screen.getByText(/start from the age defaults/i).textContent).toMatch(/years/);
+    expect(screen.getByText(/start from the usual ones for children/i).textContent).toMatch(/years/);
     fireEvent.click(screen.getByRole("button", { name: "Add child" }));
 
     await waitFor(() => expect(api.callsTo("POST /api/children")).toHaveLength(1));
@@ -41,10 +41,10 @@ describe("child form", () => {
       }),
     });
     const source = await screen.findByTestId("settings-source");
-    expect(source.textContent).toMatch(/age defaults/i);
+    expect(source.textContent).toMatch(/the usual settings for children/i);
 
     fireEvent.change(screen.getByLabelText("Most tries per session"), { target: { value: "30" } });
-    expect(source.textContent).toMatch(/custom once you save/i);
+    expect(source.textContent).toMatch(/become your own settings when you save/i);
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(1));
@@ -72,17 +72,17 @@ describe("child form", () => {
     const { api } = renderAt("/parent/children/3/edit", { ...signedInRoutes(), "PATCH /api/children/{child_id}": { body: child() } });
     const shortest = (await screen.findByLabelText("Shortest session (minutes)")) as HTMLInputElement;
     fireEvent.change(shortest, { target: { value: "14" } });
-    fireEvent.change(screen.getByLabelText("Reward every (tries)"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Sticker every (tries)"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/fix the practice settings/i);
     const longest = screen.getByLabelText("Longest session (minutes)");
     expect(longest.getAttribute("aria-invalid")).toBe("true");
     expect(document.getElementById(longest.getAttribute("aria-describedby")!)?.textContent).toMatch(/at least the shortest/i);
-    expect(screen.getByLabelText("Reward every (tries)").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText("Sticker every (tries)").getAttribute("aria-invalid")).toBe("true");
     expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(0);
 
     fireEvent.change(shortest, { target: { value: "4" } });
-    fireEvent.change(screen.getByLabelText("Reward every (tries)"), { target: { value: "5" } });
+    fireEvent.change(screen.getByLabelText("Sticker every (tries)"), { target: { value: "5" } });
     expect(screen.getByLabelText("Longest session (minutes)").getAttribute("aria-invalid")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(1));
@@ -108,12 +108,12 @@ describe("child form", () => {
       "GET /api/children/{child_id}": { body: custom },
       "POST /api/children/{child_id}/age-defaults": { body: child() },
     });
-    expect((await screen.findByTestId("settings-source")).textContent).toMatch(/custom/i);
-    fireEvent.click(screen.getByRole("button", { name: /use age defaults/i }));
+    expect((await screen.findByTestId("settings-source")).textContent).toMatch(/changed by you/i);
+    fireEvent.click(screen.getByRole("button", { name: /use the usual settings again/i }));
     await waitFor(() =>
       expect(api.callsTo("POST /api/children/{child_id}/age-defaults")[0]?.body).toEqual({ action: "apply" }),
     );
-    await waitFor(() => expect(screen.getByTestId("settings-source").textContent).toMatch(/age defaults/i));
+    await waitFor(() => expect(screen.getByTestId("settings-source").textContent).toMatch(/the usual settings for children/i));
   });
 });
 
@@ -129,14 +129,14 @@ describe("age band crossing", () => {
         body: (body as { action: string }).action === "apply" ? child({ settings: offer, age_months: 60 }) : child({ ...custom, band_offer: null }),
       }),
     });
-    const box = await screen.findByRole("region", { name: /new age band/i });
+    const box = await screen.findByRole("region", { name: /usual settings for a new age group/i });
     expect(box.textContent).toMatch(/5 years and up/);
     expect(box.textContent).toMatch(/30 to 50/);
     fireEvent.click(within(box).getByRole("button", { name: "Keep my settings" }));
     await waitFor(() =>
       expect(api.callsTo("POST /api/children/{child_id}/age-defaults")[0]?.body).toEqual({ action: "dismiss" }),
     );
-    await waitFor(() => expect(screen.queryByRole("region", { name: /new age band/i })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: /usual settings for a new age group/i })).toBeNull());
   });
 
   it("applies the offer", async () => {
@@ -146,8 +146,8 @@ describe("age band crossing", () => {
       "GET /api/children/{child_id}": { body: custom },
       "POST /api/children/{child_id}/age-defaults": { body: child({ settings: offer, age_months: 60 }) },
     });
-    const box = await screen.findByRole("region", { name: /new age band/i });
-    fireEvent.click(within(box).getByRole("button", { name: "Use the new defaults" }));
+    const box = await screen.findByRole("region", { name: /usual settings for a new age group/i });
+    fireEvent.click(within(box).getByRole("button", { name: "Use the usual settings" }));
     await waitFor(() =>
       expect(api.callsTo("POST /api/children/{child_id}/age-defaults")[0]?.body).toEqual({ action: "apply" }),
     );
@@ -160,14 +160,14 @@ describe("age band crossing", () => {
       "GET /api/children/{child_id}": { body: moved },
       "POST /api/children/{child_id}/age-defaults": { body: child() },
     });
-    const notice = await screen.findByRole("region", { name: /settings moved/i });
+    const notice = await screen.findByRole("region", { name: /settings changed for a new age group/i });
     expect(notice.textContent).toMatch(/under 4 years/);
     expect(notice.textContent).toMatch(/10 to 20/);
     fireEvent.click(within(notice).getByRole("button", { name: "OK" }));
     await waitFor(() =>
       expect(api.callsTo("POST /api/children/{child_id}/age-defaults")[0]?.body).toEqual({ action: "acknowledge" }),
     );
-    await waitFor(() => expect(screen.queryByRole("region", { name: /settings moved/i })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: /settings changed for a new age group/i })).toBeNull());
   });
 });
 
@@ -183,14 +183,14 @@ describe("approach change", () => {
       ...badgesOn(),
       "GET /api/children/{child_id}/approach-change": {
         body: {
-          approach: { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs that differ by one sound", review_status: "reviewed" },
+          approach: { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs (key and tea)", review_status: "reviewed" },
           kept: [target(1, "sound_position", "phrase")],
           level_moves: [{ target_id: 1, from_level: "phrase", to_level: "word" }],
           unsupported: [target(2, "sound", "word")],
         },
       },
       "POST /api/children/{child_id}/approach": {
-        body: child({ approach: { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs that differ by one sound", review_status: "reviewed" } }),
+        body: child({ approach: { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs (key and tea)", review_status: "reviewed" } }),
       },
     });
     // The current approach is unreviewed and labelled so.
@@ -201,12 +201,12 @@ describe("approach change", () => {
     fireEvent.click(within(section).getByRole("button", { name: "Preview the change" }));
     const preview = await screen.findByRole("region", { name: /what changes/i });
     expect(api.callsTo("GET /api/children/{child_id}/approach-change")[0]?.search.get("approach_id")).toBe("minimal_pairs");
-    expect(preview.textContent).toMatch(/phrases → words/);
-    expect(preview.textContent).toMatch(/archived/i);
+    expect(preview.textContent).toMatch(/moves from phrases to words/);
+    expect(preview.textContent).toMatch(/put away/i);
 
     const apply = within(preview).getByRole("button", { name: "Switch approach" }) as HTMLButtonElement;
     expect(apply.disabled).toBe(true);
-    fireEvent.click(within(preview).getByLabelText(/archive these 1 target/i));
+    fireEvent.click(within(preview).getByLabelText(/put away these 1 target/i));
     expect(apply.disabled).toBe(false);
     fireEvent.click(apply);
     await waitFor(() =>

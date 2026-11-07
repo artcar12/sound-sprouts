@@ -38,7 +38,7 @@ type Phase =
 export const MISMATCH_MS = 3000;
 
 export function MinimalPairs({ round, env, onAttempt, onItemEnd, onDone }: ActivityProps<"minimal_pairs">) {
-  const { t, tRich } = useText();
+  const { t, tRich, terms } = useText();
   const [index, setIndex] = useState(0);
   const [retried, setRetried] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: "ask" });
@@ -114,7 +114,10 @@ export function MinimalPairs({ round, env, onAttempt, onItemEnd, onDone }: Activ
   const options = (result: Exclude<Result, "correct">): SecondTapOption[] => {
     const rest = choices.map((c) => ({ ...c }));
     if (result === "close") return rest;
-    const processLabel = pairProcess ? choices.find((c) => c.id === pairProcess)?.label : undefined;
+    // Everyday words leave the process out of "Heard tea": what you would hear for it is
+    // already the next button (TASK-34.3). Clinical terms keep "Heard tea (Velar fronting)".
+    const processLabel =
+      pairProcess && terms === "clinical" ? choices.find((c) => c.id === pairProcess)?.label : undefined;
     return [
       {
         id: `heard:${other.word_id}`,

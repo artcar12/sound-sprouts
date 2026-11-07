@@ -1369,6 +1369,8 @@ export interface components {
             name: string;
             /** Plain Description */
             plain_description?: string | null;
+            /** Plain Heard */
+            plain_heard: string;
             /** Plain Name */
             plain_name: string;
             review: components["schemas"]["Review"];

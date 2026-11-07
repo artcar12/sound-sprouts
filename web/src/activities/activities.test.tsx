@@ -5,6 +5,7 @@ import type { RoundOf } from "../api/types";
 import { resetAudioForTests } from "../kid/audio";
 import { allFeedback, FEEDBACK_BANNED } from "../kid/feedback";
 import { pairsRound, sayItRound } from "../test/fixtures";
+import { TextProvider } from "../text";
 import { mockMediaPlay, mockSpeech, noSpeech } from "../test/media";
 import { MinimalPairs } from "./MinimalPairs";
 import { SayIt } from "./SayIt";
@@ -178,13 +179,16 @@ describe("minimal pairs (SPEC 9.1)", () => {
     const stopping = pairsRound();
     const item = (stopping as RoundOf<"minimal_pairs">).items[0]!;
     item.process_id = "stopping";
+    // Clinical terms name the pair's process on the heard option; everyday words don't (below).
     render(
-      <MinimalPairs
-        round={pairs(stopping)}
-        env={{ ...env, errorChoices: env.errorChoices.slice(1) }}
-        onAttempt={(e) => events.push(e)}
-        onItemEnd={() => undefined} onDone={onDone}
-      />,
+      <TextProvider terms="clinical">
+        <MinimalPairs
+          round={pairs(stopping)}
+          env={{ ...env, errorChoices: env.errorChoices.slice(1) }}
+          onAttempt={(e) => events.push(e)}
+          onItemEnd={() => undefined} onDone={onDone}
+        />
+      </TextProvider>,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
@@ -241,7 +245,11 @@ describe("minimal pairs (SPEC 9.1)", () => {
     expect(events).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
-    fireEvent.click(screen.getByRole("button", { name: "Heard “tea” (Velar fronting)" }));
+    // Everyday words (the default): the heard option leaves the process out, since what you
+    // would hear for it is the next button (TASK-34.3).
+    const options = within(screen.getByRole("group", { name: /what did you hear/i })).getAllByRole("button");
+    expect(options[0]?.textContent).toBe("Heard “tea”");
+    fireEvent.click(screen.getByRole("button", { name: "Heard “tea”" }));
     expect(screen.getByRole("status").textContent).toMatch(/You said “tea”!/);
     expect(events).toEqual([
       { target_id: 22, word_id: "key", level: "word", heard_word_id: "tea", result: "not_yet", error_process_id: "fronting" },

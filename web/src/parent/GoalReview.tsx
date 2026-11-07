@@ -235,7 +235,7 @@ function TargetCard({
   const { t, refName } = useText();
   const title = targetTitle(t, refName, reference, target);
   const subject =
-    targetSubject(refName, reference, target) ||
+    targetSubject(t, refName, reference, target) ||
     (target.kind === "pattern" ? t("parent.goalReview.thisPattern") : t("parent.goalReview.thisSound"));
   const processName = (id: string) => {
     const p = reference.processes[id];

@@ -13,9 +13,9 @@ const PATCH = "PATCH /api/households/{household_id}/display-settings" as const;
 describe("review badges", () => {
   it("are hidden by default", async () => {
     const { api } = renderAt("/parent/goals/11", { ...signedInRoutes(), "GET /api/goals/{goal_id}": { body: goal() } });
-    const target = await screen.findByRole("article", { name: /k at the start/i });
+    const target = await screen.findByRole("article", { name: /“k” at the start/i });
     // The flag text is there; its review label is not.
-    expect(within(target).getByText(/past the typical age/i)).toBeTruthy();
+    expect(within(target).getByText(/past the usual age/i)).toBeTruthy();
     expect(screen.queryByText("Unreviewed")).toBeNull();
     expect(screen.queryByText("SLP changed")).toBeNull();
     expect(api.callsTo(SETTINGS)).toHaveLength(1);
@@ -24,7 +24,7 @@ describe("review badges", () => {
 
   it("show as before when the setting is on", async () => {
     renderAt("/parent/goals/11", { ...signedInRoutes(), ...badgesOn(), "GET /api/goals/{goal_id}": { body: goal() } });
-    const target = await screen.findByRole("article", { name: /k at the start/i });
+    const target = await screen.findByRole("article", { name: /“k” at the start/i });
     expect(within(target).getAllByText("Unreviewed").length).toBeGreaterThanOrEqual(2);
   });
 });
@@ -57,7 +57,7 @@ describe("settings screen", () => {
 
     // Client-side navigation: the new value is used, the settings are not fetched again.
     act(() => navigate("/parent/goals/11"));
-    const target = await screen.findByRole("article", { name: /k at the start/i });
+    const target = await screen.findByRole("article", { name: /“k” at the start/i });
     expect(within(target).getAllByText("Unreviewed").length).toBeGreaterThanOrEqual(2);
     expect(api.callsTo(SETTINGS)).toHaveLength(1);
 
@@ -69,7 +69,7 @@ describe("settings screen", () => {
     await waitFor(() => expect(again.checked).toBe(false));
     expect(stored).toBe(false);
     act(() => navigate("/parent/goals/11"));
-    await screen.findByRole("article", { name: /k at the start/i });
+    await screen.findByRole("article", { name: /“k” at the start/i });
     expect(screen.queryByText("Unreviewed")).toBeNull();
     expect(api.callsTo(SETTINGS)).toHaveLength(1);
   });

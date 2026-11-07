@@ -46,13 +46,29 @@ export const clinical: TermSet = {
 
   "term.scheduler.accuracy": "accuracy",
   "term.scheduler.time_based": "time based",
-  "term.schedulerConfig.threshold": "threshold",
-  "term.schedulerConfig.window_attempts": "window attempts",
-  "term.schedulerConfig.step_back_threshold": "step back threshold",
-  "term.schedulerConfig.close_weight": "close weight",
-  "term.schedulerConfig.rotate_every_sessions": "rotate every sessions",
-  "term.schedulerConfig.probe_attempts": "probe attempts",
-  "term.schedulerConfig.resolved_threshold": "resolved threshold",
+  "term.schedulerConfig.threshold": "threshold {value}",
+  "term.schedulerConfig.window_attempts": "window attempts {value}",
+  "term.schedulerConfig.step_back_threshold": "step back threshold {value}",
+  "term.schedulerConfig.close_weight": "close weight {value}",
+  "term.schedulerConfig.rotate_every_sessions": "rotate every sessions {value}",
+  "term.schedulerConfig.probe_attempts": "probe attempts {value}",
+  "term.schedulerConfig.resolved_threshold": "resolved threshold {value}",
+
+  // Sound names are already marked (/s/), so nothing is added.
+  "term.soundInText": "{sound}",
+
+  "parent.goalReview.pairs": "Minimal pairs",
+  "parent.goalReview.pairsNeedPicture": "Minimal pairs not used yet: each needs a picture",
+  "parent.wordsPage.pairsHeading": "Minimal pairs that need a picture",
+  "parent.wordsPage.noPairs": "No minimal pairs in your goals are waiting for a picture.",
+  "parent.wordsPage.modelsIntro":
+    "The isolation and syllable levels play your recording of the sound, because the computer voice can't say a sound by itself. Record one here and those levels can be practised for every target with that sound.",
+  "parent.goalFromLists.pattern": "Pattern",
+  "parent.goalFromLists.choosePattern": "Choose a pattern",
+  "parent.goalFromLists.position": "Position",
+  "parent.goalFromLists.clusters": "Clusters",
+  "parent.goalFromLists.clusterNot": "Not in clusters (sun)",
+  "parent.goalFromLists.clusterOnly": "Only in clusters (stop)",
 
   "term.errorType.distortion": "Distortion",
   "term.errorType.other": "Something else",

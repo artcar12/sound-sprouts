@@ -108,6 +108,9 @@ class Process(_Frozen):
     # Everyday name and description parents see by default (SPEC 5, terms setting). The plain
     # description is optional and falls back to `description`.
     plain_name: NonEmptyStr
+    # What a parent would hear, with one example ("Says t for k or d for g (tat for cat)"):
+    # the label on the "What did you hear?" panel in plain mode (SPEC 5.2, TASK-34.3).
+    plain_heard: NonEmptyStr
     description: NonEmptyStr
     plain_description: NonEmptyStr | None = None
     examples: tuple[Example, ...] = Field(min_length=1)

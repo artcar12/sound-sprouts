@@ -4,11 +4,9 @@ import type { Entry } from "../index";
 export const wordsPageText = {
   "parent.wordsPage.title": "Words & pictures",
   "parent.wordsPage.intro":
-    "Words without a picture are left out of practice. Your own recording of a word is played instead of the computer voice.",
+    "Words without a picture are skipped in practice. If you record a word yourself, your child hears you instead of the computer voice.",
   "parent.wordsPage.missingHeading": "Words without a picture",
   "parent.wordsPage.allPictured": "Every word has a picture.",
-  "parent.wordsPage.pairsHeading": "Pairs that need a picture",
-  "parent.wordsPage.noPairs": "No minimal pairs in your goals are waiting for a picture.",
   "parent.wordsPage.pairsHint": "Tap a pair to find its words below.",
   "parent.wordsPage.allHeading": "All words",
   "parent.wordsPage.find": "Find a word",
@@ -30,15 +28,13 @@ export const wordsPageText = {
   "parent.wordsPage.stopSave": "Stop and save",
   "parent.wordsPage.saving": "Saving…",
   "parent.wordsPage.recordAgain": "Record again",
-  "parent.wordsPage.recordModel": "Record a model",
+  "parent.wordsPage.recordModel": "Record it yourself",
   "parent.wordsPage.modelsHeading": "Sounds on their own",
-  "parent.wordsPage.modelsIntro":
-    "The isolation and syllable levels play your recording of the sound, because the computer voice can't say a sound by itself. Record one here and those levels can be practised for every target with that sound.",
   "parent.wordsPage.noModels": "No sound recordings yet.",
   "parent.wordsPage.modelName": "{sound} {how}",
   "parent.wordsPage.modelLabel": " (“{label}”)",
   "parent.wordsPage.deleteModelQuestion":
-    "Delete your recording of {sound} {how}? Targets at that level stop being practised until you record it again.",
+    "Delete your recording of {sound} {how}? Practice that uses it is skipped until you record it again.",
   "parent.wordsPage.recordSound": "Record a sound",
   "parent.wordsPage.sound": "Sound",
   "parent.wordsPage.chooseSound": "Choose a sound",

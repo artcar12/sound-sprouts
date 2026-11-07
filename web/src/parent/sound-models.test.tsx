@@ -1,9 +1,9 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Recording, RecordingNeed } from "../api/types";
 import { child, goal, target } from "../test/fixtures";
-import { renderAt, signedInRoutes } from "../test/render";
+import { clinicalTerms, renderAt, signedInRoutes } from "../test/render";
 
 /** TASK-30: isolation and syllable levels need the parent's recording of the sound (SPEC 9.2). */
 
@@ -29,16 +29,18 @@ describe("pick from lists: levels that need a recording", () => {
     });
     fireEvent.change(await screen.findByLabelText("Sound"), { target: { value: "s" } });
     const level = screen.getByLabelText("Starting level") as HTMLSelectElement;
-    expect((level.querySelector('option[value="isolation"]') as HTMLOptionElement).textContent).toMatch(/needs your recording/);
-    expect((level.querySelector('option[value="word"]') as HTMLOptionElement).textContent).not.toMatch(/recording/);
+    expect((level.querySelector('option[value="isolation"]') as HTMLOptionElement).textContent).toMatch(/record the sound first/);
+    expect((level.querySelector('option[value="word"]') as HTMLOptionElement).textContent).not.toMatch(/record the sound first/);
     fireEvent.change(level, { target: { value: "isolation" } });
 
     const warning = screen.getByRole("note");
-    expect(warning.textContent).toMatch(/recording of s said on its own/);
+    expect(warning.textContent).toBe(
+      "To practise “s” on its own, first record yourself saying it. The computer voice can't say a sound by itself. Or choose the Words level instead.Record “s” on its own",
+    );
     expect(recordLink(warning)).toBe("/parent/words?level=isolation&sound=s#sound-models");
 
     fireEvent.click(screen.getByRole("button", { name: "Add to the goal" }));
-    expect(screen.getByRole("region", { name: /targets in this goal/i }).textContent).toMatch(/needs your recording first/);
+    expect(screen.getByRole("region", { name: /targets in this goal/i }).textContent).toMatch(/record the sound first/);
     fireEvent.click(screen.getByRole("button", { name: "Make a draft" }));
     await waitFor(() => expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")).toHaveLength(1));
     expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")[0]?.body).toEqual({
@@ -50,8 +52,8 @@ describe("pick from lists: levels that need a recording", () => {
     renderAt("/parent/children/3/goals/new", { ...signedInRoutes(), "GET /api/households/{household_id}/recordings": { body: [sModel] } });
     fireEvent.change(await screen.findByLabelText("Sound"), { target: { value: "s" } });
     const level = screen.getByLabelText("Starting level") as HTMLSelectElement;
-    await waitFor(() => expect((level.querySelector('option[value="isolation"]') as HTMLOptionElement).textContent).not.toMatch(/recording/));
-    expect((level.querySelector('option[value="syllable"]') as HTMLOptionElement).textContent).toMatch(/needs your recording/);
+    await waitFor(() => expect((level.querySelector('option[value="isolation"]') as HTMLOptionElement).textContent).not.toMatch(/record the sound first/));
+    expect((level.querySelector('option[value="syllable"]') as HTMLOptionElement).textContent).toMatch(/record the sound first/);
     fireEvent.change(level, { target: { value: "isolation" } });
     expect(screen.queryByRole("note")).toBeNull();
   });
@@ -70,25 +72,33 @@ describe("pick from lists: levels that need a recording", () => {
         })),
       },
     });
-    fireEvent.change(await screen.findByLabelText("Pattern"), { target: { value: "fronting" } });
+    fireEvent.change(await screen.findByLabelText("Sound pattern"), { target: { value: "fronting" } });
     fireEvent.change(screen.getByLabelText("Starting level"), { target: { value: "syllable" } });
     const warning = screen.getByRole("note");
-    expect(warning.textContent).toMatch(/recording of k said in a syllable/);
+    expect(warning.textContent).toMatch(/To practise “k” with a vowel, first record yourself saying it\./);
     expect(recordLink(warning)).toBe("/parent/words?level=syllable&sound=k#sound-models");
   });
 });
 
 describe("goal review: levels that need a recording", () => {
-  it("shows the server's warning and link for the target's level and labels the other levels", async () => {
+  it("warns in everyday words (or with the server's text in clinical terms), links, and labels the other levels", async () => {
     const s = { ...goal().targets[0]!, kind: "sound" as const, phoneme_id: "s", phoneme: { id: "s", name: "/s/", plain_name: "s", review_status: "reviewed" as const }, position: null, level: "isolation" as const, flags: [], pairs_needing_picture: [], recording_needs: [S_ISO_NEED, S_SYL_NEED] };
     renderAt("/parent/goals/11", { ...signedInRoutes(), "GET /api/goals/{goal_id}": { body: goal({ targets: [s] }) } });
     const card = await screen.findByRole("article");
     const warning = within(card).getByRole("note");
-    expect(warning.textContent).toContain(S_ISO_NEED.message);
+    // Everyday words: the dictionary sentence with plain names, not the server's /ipa/ text (TASK-34.3).
+    expect(warning.textContent).toMatch(/^To practise “s” on its own, first record yourself saying it\./);
+    expect(warning.textContent).not.toContain("/s/");
     expect(recordLink(warning)).toBe("/parent/words?level=isolation&sound=s#sound-models");
     const level = within(card).getByLabelText("Level") as HTMLSelectElement;
-    expect((level.querySelector('option[value="syllable"]') as HTMLOptionElement).textContent).toMatch(/needs your recording/);
+    expect((level.querySelector('option[value="syllable"]') as HTMLOptionElement).textContent).toMatch(/record the sound first/);
     expect((level.querySelector('option[value="word"]') as HTMLOptionElement).textContent).toBe("Words");
+    cleanup();
+
+    renderAt("/parent/goals/11", { ...signedInRoutes(), ...clinicalTerms(), "GET /api/goals/{goal_id}": { body: goal({ targets: [s] }) } });
+    const clinical = within(await screen.findByRole("article")).getByRole("note");
+    expect(clinical.textContent).toContain(S_ISO_NEED.message);
+    expect(recordLink(clinical)).toBe("/parent/words?level=isolation&sound=s#sound-models");
   });
 
   it("shows the server's plain refusal when approving too early", async () => {
@@ -113,7 +123,7 @@ describe("child page: targets that can't run", () => {
     });
     const section = await screen.findByRole("region", { name: "Targets" });
     await waitFor(() => expect(within(section).getAllByRole("note")).toHaveLength(1)); // the word-level target runs
-    expect(section.textContent).toMatch(/left out of practice/i);
+    expect(section.textContent).toMatch(/skipped in practice until you record the sound/i);
     expect(recordLink(within(section).getByRole("note"))).toBe("/parent/words?level=isolation&sound=s#sound-models");
   });
 });
@@ -150,12 +160,12 @@ describe("words & pictures: sounds on their own", () => {
       "POST /api/households/{household_id}/recordings": { status: 201, body: { ...sModel, id: 9, word_id: "model:syllable:s:see" } },
     });
     const section = await screen.findByRole("region", { name: "Sounds on their own" });
-    expect(await within(section).findByText(/^s on its own/)).toBeTruthy();
+    expect(await within(section).findByText(/^“s” on its own/)).toBeTruthy();
     expect((within(section).getByLabelText("Sound") as HTMLSelectElement).value).toBe("s");
     expect((within(section).getByLabelText("Level") as HTMLSelectElement).value).toBe("syllable");
     fireEvent.change(within(section).getByLabelText(/what you say/i), { target: { value: " see " } });
 
-    fireEvent.click(within(section).getByRole("button", { name: "Record a model" }));
+    fireEvent.click(within(section).getByRole("button", { name: "Record it yourself" }));
     fireEvent.click(await within(section).findByRole("button", { name: "Stop and save" }));
     await waitFor(() => expect(api.callsTo("POST /api/households/{household_id}/recordings")).toHaveLength(1));
     expect(api.callsTo("POST /api/households/{household_id}/recordings")[0]?.body as string).toMatch(/model:syllable:s:see/);

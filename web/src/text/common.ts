@@ -56,7 +56,8 @@ const app = {
 
   "review.unreviewed": "Unreviewed",
   "review.changed": "SLP changed",
-  "review.unreviewedTitle": "Seed reference data your SLP hasn't reviewed yet. Treat it as a starting point.",
+  "review.unreviewedTitle":
+    "Built into the app. Your SLP hasn't checked this yet, so treat it as a starting point.",
   "review.changedTitle": "Changed after SLP review",
   "review.changedTitleNote": "Changed after SLP review: {note}",
   "review.suffix": " (unreviewed)",
@@ -78,10 +79,10 @@ const parent = {
   "parent.settings.displayHint": "These apply to everyone in this household, on every device.",
   "parent.settings.badges": "Show SLP review labels",
   "parent.settings.badgesHint":
-    "Marks sound norms, processes and approach defaults your SLP hasn't checked yet as “Unreviewed”, and ones they changed as “SLP changed”.",
+    "The app comes with typical ages, sound patterns and starting settings from published sources. This marks the ones your SLP hasn't checked yet as “Unreviewed”, and ones they changed as “SLP changed”.",
   "parent.settings.terms": "Names for sounds and patterns",
   "parent.settings.termsHint":
-    "Everyday words say what you would hear. Clinical terms are the names a speech-language pathologist uses.",
+    "Everyday words say what you would hear. Clinical terms are the names your SLP uses.",
   "parent.settings.termsPlain": "Everyday words",
   "parent.settings.termsClinical": "Clinical terms",
 
@@ -95,24 +96,24 @@ const parent = {
   "parent.settingsList.lengthValue": "{min} to {max} minutes",
   "parent.settingsList.tries": "Tries per session",
   "parent.settingsList.triesValue": "{min} to {max}",
-  "parent.settingsList.reward": "Reward",
+  "parent.settingsList.reward": "Sticker",
   "parent.settingsList.rewardValue": "every {n} tries",
-  "parent.settingsList.showText": "Show words as text",
-  "parent.settingsList.look": "Look",
+  "parent.settingsList.showText": "Show the written word",
+  "parent.settingsList.look": "Screen style",
   "parent.settingsList.lookValue.simple": "simple",
-  "parent.settingsList.lookValue.game": "game",
+  "parent.settingsList.lookValue.game": "playful",
 
   "parent.goalStatus.draft": "draft",
   "parent.goalStatus.approved": "approved",
-  "parent.goalStatus.archived": "archived",
+  "parent.goalStatus.archived": "put away",
   "parent.showText.optional": "optional",
   "parent.showText.yes": "yes",
   "parent.showText.no": "no",
 
-  "parent.soundModel.levelNeedsRecording": "{level}, needs your recording first",
+  "parent.soundModel.levelNeedsRecording": "{level} (record the sound first)",
   "parent.soundModel.theSound": "the sound",
   "parent.soundModel.warning":
-    "{level} needs your own recording of {sounds} said {how}: the computer voice can't say a sound by itself. You can make the draft now and record before approving, or choose the word level.",
+    "To practise {sounds} {how}, first record yourself saying it. The computer voice can't say a sound by itself. Or choose the Words level instead.",
   "parent.soundModel.record": "Record {sounds} {how}",
 
   "parent.recorder.unsupported": "This browser can't record audio.",
@@ -179,6 +180,11 @@ const kid = {
   "activity.model": "Model: {text}",
   "activity.heard": "Heard “{word}”",
   "activity.heardProcess": "Heard “{word}” ({process})",
+  // Everyday words, a sound target: what you would hear for one substitution (errorTypes.ts).
+  // The sound names arrive quoted (soundInText).
+  "activity.heardSwap": "Says {to} for {from}",
+  "activity.heardDrop": "Leaves out {from}",
+  "activity.heardDropBlend": "Drops {from} from a blend",
   "activity.youSaid": "You said “{word}”!",
   "activity.letsSay": "Let's say “{word}” {picture}",
   "activity.sayThisOne": "{word} (say this one)",
