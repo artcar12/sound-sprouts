@@ -8,16 +8,23 @@ import { navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
 import { ErrorBanner, Loading, RefLabel, useReviewSuffix } from "../ui";
 import { NormLine, POSITION_LABEL, TargetName } from "./describe";
+import { isSoundLevel, levelOptionLabel, pickNeed, RecordingWarning } from "./soundModels";
 
 const KINDS: TargetKind[] = ["sound", "sound_position", "pattern"];
 
 /** Goal source 1 (SPEC 8): pick processes, sounds or sound + position; no LLM. */
 export function GoalFromLists({ childId }: { childId: number }) {
-  const { reference } = useHousehold();
+  const { reference, household } = useHousehold();
   const reviewSuffix = useReviewSuffix();
   const { search } = useLocation();
   const replaces = Number(search.get("replaces")) || null;
   const child = useLoad(() => unwrap(api.GET("/api/children/{child_id}", { params: { path: { child_id: childId } } })), [childId]);
+
+  // Isolation and syllable need the parent's recording of the sound (SPEC 9.2): warn, don't hide.
+  const recordings = useLoad(
+    () => unwrap(api.GET("/api/households/{household_id}/recordings", { params: { path: { household_id: household.id } } })),
+    [household.id],
+  );
 
   const approach = child.data ? reference.approaches[child.data.approach.id] : undefined;
   const allowed = approach?.target_kinds ?? [];
@@ -82,6 +89,10 @@ export function GoalFromLists({ childId }: { childId: number }) {
       level: effectiveLevel,
     };
   })();
+
+  const subject = effectiveKind === "pattern" ? { process_id: processId } : { phoneme_id: phonemeId };
+  const chosen = effectiveKind === "pattern" ? processId : phonemeId;
+  const need = chosen && effectiveLevel ? pickNeed(reference, subject, effectiveLevel, recordings.data) : null;
 
   return (
     <div className="stack form">
@@ -171,11 +182,15 @@ export function GoalFromLists({ childId }: { childId: number }) {
           <select value={effectiveLevel} onChange={(e) => setLevel(e.target.value as Level)}>
             {levels.map((l) => (
               <option key={l} value={l}>
-                {LEVEL_LABEL[l]}
+                {chosen ? levelOptionLabel(l, pickNeed(reference, subject, l, recordings.data) !== null) : LEVEL_LABEL[l]}
               </option>
             ))}
           </select>
         </label>
+        {need && <RecordingWarning reference={reference} need={need} />}
+        {!chosen && effectiveLevel && isSoundLevel(effectiveLevel) && (
+          <p className="hint">This level needs your own recording of the sound. Choose the sound to see which.</p>
+        )}
         <button
           type="button"
           className="secondary"
@@ -196,6 +211,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
             <li key={i} className="row between">
               <span>
                 <TargetName reference={reference} target={p} /> · {p.level}
+                {pickNeed(reference, p, p.level, recordings.data) && <span className="hint"> · needs your recording first</span>}
               </span>
               <button type="button" className="link" onClick={() => setPicks((all) => all.filter((_, j) => j !== i))}>
                 Remove

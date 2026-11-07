@@ -1,8 +1,12 @@
 """Response models shared by several routers."""
 
+from collections.abc import Sequence
+
 from pydantic import BaseModel
 
-from app.engine.inputs import TargetStatus
+from app.children import missing_recording_levels, target_spec
+from app.engine.activities.say_it import missing_model_reason, model_sounds
+from app.engine.inputs import RecordedModel, TargetSpec, TargetStatus
 from app.models import Target
 from app.models import TargetWord as TargetWordRow
 from app.models.types import WordRole
@@ -24,6 +28,16 @@ class TargetWordOut(BaseModel):
     pair_set_id: str | None = None
 
 
+class RecordingNeed(BaseModel):
+    """A level the child's approach runs that this target can't until the parent records a
+    model of one of `sounds` at that level (SPEC 9.2, TASK-30). The UI links to the recording
+    place with the first sound and the level preselected."""
+
+    level: Level
+    sounds: list[ReviewRef]  # a model of any one of these is enough
+    message: str  # what to record and where, in plain words
+
+
 class TargetOut(BaseModel):
     id: int
     child_id: int
@@ -36,6 +50,8 @@ class TargetOut(BaseModel):
     level: Level
     status: TargetStatus
     words: list[TargetWordOut]
+    # Levels that need a recorded sound model first; one at `level` means practice skips it.
+    recording_needs: list[RecordingNeed]
 
 
 def approach_ref(approach: Approach) -> ReviewRef:
@@ -56,7 +72,26 @@ def phoneme_ref(ref: Reference, phoneme_id: str | None) -> ReviewRef | None:
     return ReviewRef(id=p.id, name=f"/{p.ipa}/", review_status=p.review.status)
 
 
-def target_out(ref: Reference, t: Target, words: list[TargetWordRow]) -> TargetOut:
+def recording_needs(
+    ref: Reference, approach: Approach | None, target: TargetSpec, models: Sequence[RecordedModel]
+) -> list[RecordingNeed]:
+    if approach is None:
+        return []
+    sounds = [r for p in model_sounds(ref, target) if (r := phoneme_ref(ref, p))]
+    return [
+        RecordingNeed(level=lv, sounds=sounds, message=missing_model_reason(ref, target, lv))
+        for lv in missing_recording_levels(ref, approach, target, models)
+    ]
+
+
+def target_out(
+    ref: Reference,
+    t: Target,
+    words: list[TargetWordRow],
+    *,
+    approach: Approach | None,
+    models: Sequence[RecordedModel],
+) -> TargetOut:
     assert t.id is not None
     return TargetOut(
         id=t.id,
@@ -72,4 +107,5 @@ def target_out(ref: Reference, t: Target, words: list[TargetWordRow]) -> TargetO
         words=[
             TargetWordOut(word_id=w.word_id, role=w.role, pair_set_id=w.pair_set_id) for w in words
         ],
+        recording_needs=recording_needs(ref, approach, target_spec(t, words), models),
     )

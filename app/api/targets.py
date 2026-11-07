@@ -8,9 +8,16 @@ from sqlmodel import select
 
 from app.api.deps import ChildDep, ReferenceDep, TargetDep
 from app.api.schemas import TargetOut, target_out
-from app.children import child_targets, supported_levels, target_words
+from app.children import (
+    child_targets,
+    supported_levels,
+    target_spec,
+    target_words,
+    unrunnable_level_reason,
+)
 from app.db import ClockDep, DbDep
 from app.engine.inputs import TargetStatus
+from app.household_data import recorded_models
 from app.models import LevelChange
 from app.models.types import LevelChangeReason
 from app.reference.models import Level
@@ -40,26 +47,40 @@ def list_targets(
 ) -> list[TargetOut]:
     rows = child_targets(db, child.id or 0, status=status)
     words = target_words(db, [t.id for t in rows if t.id is not None])
-    return [target_out(ref, t, words[t.id or 0]) for t in rows]
+    approach = ref.approaches.get(child.approach_id)
+    models = recorded_models(db, child.household_id)
+    return [target_out(ref, t, words[t.id or 0], approach=approach, models=models) for t in rows]
 
 
 @router.get("/targets/{target_id}", operation_id="getTarget")
 def get_target(ctx: TargetDep, db: DbDep, ref: ReferenceDep) -> TargetOut:
     tid = ctx.target.id or 0
-    return target_out(ref, ctx.target, target_words(db, [tid])[tid])
+    return target_out(
+        ref,
+        ctx.target,
+        target_words(db, [tid])[tid],
+        approach=ref.approaches.get(ctx.child.approach_id),
+        models=recorded_models(db, ctx.child.household_id),
+    )
 
 
 @router.patch(
     "/targets/{target_id}",
     operation_id="updateTarget",
-    responses={422: {"description": "Level not supported by the child's approach"}},
+    responses={
+        422: {
+            "description": "Level not supported by the child's approach, or it needs a "
+            "recorded sound model first"
+        }
+    },
 )
 def update_target(
     ctx: TargetDep, body: TargetPatch, db: DbDep, ref: ReferenceDep, clock: ClockDep
 ) -> TargetOut:
     """Manual override: any level an activity in the child's approach supports, any status;
-    reactivating needs a kind and level the approach can practise (SPEC 7, 11). Logged as a
-    LevelChange with reason `manual`."""
+    reactivating needs a kind and level the approach can practise (SPEC 7, 11). Isolation and
+    syllable also need a recorded model of the target's sound (SPEC 9.2): refused with what to
+    record otherwise. Logged as a LevelChange with reason `manual`."""
     target, child = ctx.target, ctx.child
     assert target.id is not None
     new_level = body.level or target.level
@@ -80,6 +101,11 @@ def update_target(
             f"no activity in approach {child.approach_id!r} supports level "
             f"{new_level!r}; supported: {', '.join(sorted(allowed)) or 'none'}",
         )
+    models = recorded_models(db, child.household_id)
+    if (level_changes or reactivating) and approach is not None:
+        spec = target_spec(target, []).model_copy(update={"level": new_level})
+        if reason := unrunnable_level_reason(ref, approach, spec, new_level, models):
+            raise HTTPException(422, reason)
     if new_level != target.level or new_status != target.status:
         db.add(
             LevelChange(
@@ -97,7 +123,9 @@ def update_target(
         db.add(target)
         db.commit()
         db.refresh(target)
-    return target_out(ref, target, target_words(db, [target.id])[target.id])
+    return target_out(
+        ref, target, target_words(db, [target.id])[target.id], approach=approach, models=models
+    )
 
 
 @router.get("/targets/{target_id}/level-changes", operation_id="listLevelChanges")

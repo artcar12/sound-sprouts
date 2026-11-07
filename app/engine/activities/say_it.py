@@ -6,6 +6,7 @@ need a recorded model of the sound (browser TTS can't say an isolated /k/), so t
 available when the parent has recorded one for a target sound.
 """
 
+from collections.abc import Sequence
 from typing import Literal
 
 from pydantic import BaseModel
@@ -16,12 +17,59 @@ from app.engine.activities.registry import (
     RoundContext,
     register_activity,
 )
+from app.engine.inputs import RecordedModel, TargetSpec
 from app.engine.phonology import competing_sounds, target_sounds
 from app.engine.selection import interest_rank, order_items, take
 from app.pictures import Picture
+from app.reference import Reference
 from app.reference.models import CARRIER_BLANK, Carrier, Level
 
 SOUND_LEVELS: frozenset[Level] = frozenset({"isolation", "syllable"})
+# Where the parent records a sound model, as the parent UI names it (TASK-30).
+RECORDING_PLACE = "Words & pictures, under Sounds on their own"
+_HOW_SAID: dict[Level, str] = {"isolation": "on its own", "syllable": "in a syllable"}
+
+
+def sound_models(
+    ref: Reference, target: TargetSpec, models: Sequence[RecordedModel], level: Level
+) -> list[RecordedModel]:
+    """Recorded models at this sound level of any sound the target practises (SPEC 9.2)."""
+    sounds = target_sounds(ref, target.process_id, target.phoneme_id)
+    return [m for m in models if m.level == level and m.phoneme_id in sounds and m.recording_key]
+
+
+def model_sounds(ref: Reference, target: TargetSpec) -> list[str]:
+    """The sounds a model may be of, in reference order (any one of them is enough)."""
+    sounds = target_sounds(ref, target.process_id, target.phoneme_id)
+    return [p for p in ref.phonemes if p in sounds]
+
+
+def _ipa(ref: Reference, phoneme_id: str) -> str:
+    p = ref.phonemes.get(phoneme_id)
+    return f"/{p.ipa}/" if p else phoneme_id
+
+
+def _either(items: list[str]) -> str:
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " or " + items[-1]
+
+
+def missing_model_reason(ref: Reference, target: TargetSpec, level: Level) -> str:
+    """What the parent reads when a sound level has no recorded model: what to record, where,
+    and the other way out. Plain words only: no activity ids, no quoted level names."""
+    sounds = _either([_ipa(ref, p) for p in model_sounds(ref, target)]) or "the sound"
+    if target.process_id and target.process_id in ref.processes:
+        what = ref.processes[target.process_id].name
+    elif target.phoneme_id:
+        what = _ipa(ref, target.phoneme_id)
+    else:
+        what = "this target"
+    return (
+        f"{level.capitalize()} level for {what} needs your own recording of {sounds} said "
+        f"{_HOW_SAID.get(level, 'on its own')}: the computer voice can't say a sound by itself. "
+        f"Record one in {RECORDING_PLACE}, or choose the word level."
+    )
 
 
 class SayItItem(BaseModel):
@@ -64,20 +112,18 @@ class SayItBuilder(RoundBuilder):
     scored = True
     Round = SayItRound
 
-    def _sound_models(self, ctx: RoundContext, level: Level):
-        sounds = target_sounds(ctx.ref, ctx.target.process_id, ctx.target.phoneme_id)
-        return [
-            m
-            for m in ctx.recorded_models
-            if m.level == level and m.phoneme_id in sounds and m.recording_key
-        ]
-
-    def available_levels(self, ctx: RoundContext) -> frozenset[Level]:
+    def runnable_levels(
+        self, ref: Reference, target: TargetSpec, models: Sequence[RecordedModel]
+    ) -> frozenset[Level]:
         return frozenset(
-            lvl for lvl in self.levels if lvl not in SOUND_LEVELS or self._sound_models(ctx, lvl)
+            lvl
+            for lvl in self.levels
+            if lvl not in SOUND_LEVELS or sound_models(ref, target, models, lvl)
         )
 
     def why_not(self, ctx: RoundContext) -> str | None:
+        if ctx.level in SOUND_LEVELS and not self.can_build(ctx):
+            return missing_model_reason(ctx.ref, ctx.target, ctx.level)
         if reason := super().why_not(ctx):
             return reason
         if ctx.level not in SOUND_LEVELS and not any(ctx.bank.is_picturable(w) for w in ctx.words):
@@ -91,7 +137,7 @@ class SayItBuilder(RoundBuilder):
                 "isolation and syllable need a recorded model of the sound"
             )
         if ctx.level in SOUND_LEVELS:
-            models = self._sound_models(ctx, ctx.level)
+            models = sound_models(ctx.ref, ctx.target, ctx.recorded_models, ctx.level)
             ordered = order_items(
                 models,
                 word_ids=lambda m: [m.model_id],

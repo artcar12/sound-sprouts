@@ -299,6 +299,8 @@ export interface paths {
         /**
          * Approve Goal
          * @description Create a target (with its word list) per draft target; the goal becomes approved.
+         *     Refused (422, in words for the parent) while a target sits at a level that can't run yet,
+         *     such as isolation with no recorded model of the sound.
          */
         post: operations["approveGoal"];
         delete?: never;
@@ -634,8 +636,9 @@ export interface paths {
         /**
          * Update Target
          * @description Manual override: any level an activity in the child's approach supports, any status;
-         *     reactivating needs a kind and level the approach can practise (SPEC 7, 11). Logged as a
-         *     LevelChange with reason `manual`.
+         *     reactivating needs a kind and level the approach can practise (SPEC 7, 11). Isolation and
+         *     syllable also need a recorded model of the target's sound (SPEC 9.2): refused with what to
+         *     record otherwise. Logged as a LevelChange with reason `manual`.
          */
         patch: operations["updateTarget"];
         trace?: never;
@@ -1109,6 +1112,8 @@ export interface components {
             process: components["schemas"]["ReviewRef"] | null;
             /** Process Id */
             process_id?: string | null;
+            /** Recording Needs */
+            recording_needs: components["schemas"]["RecordingNeed"][];
             /**
              * Words
              * @default []
@@ -1386,6 +1391,23 @@ export interface components {
              */
             words: components["schemas"]["TargetWord"][];
         };
+        /**
+         * RecordingNeed
+         * @description A level the child's approach runs that this target can't until the parent records a
+         *     model of one of `sounds` at that level (SPEC 9.2, TASK-30). The UI links to the recording
+         *     place with the first sound and the level preselected.
+         */
+        RecordingNeed: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** Message */
+            message: string;
+            /** Sounds */
+            sounds: components["schemas"]["ReviewRef"][];
+        };
         /** RecordingOut */
         RecordingOut: {
             /**
@@ -1460,6 +1482,10 @@ export interface components {
             /** Phonemes */
             phonemes: {
                 [key: string]: components["schemas"]["Phoneme"];
+            };
+            /** Process Sounds */
+            process_sounds: {
+                [key: string]: string[];
             };
             /** Processes */
             processes: {
@@ -1698,6 +1724,8 @@ export interface components {
             /** Position */
             position: ("initial" | "medial" | "final") | null;
             process: components["schemas"]["ReviewRef"] | null;
+            /** Recording Needs */
+            recording_needs: components["schemas"]["RecordingNeed"][];
             /**
              * Status
              * @enum {string}
@@ -3204,7 +3232,7 @@ export interface operations {
                     "application/json": components["schemas"]["TargetOut"];
                 };
             };
-            /** @description Level not supported by the child's approach */
+            /** @description Level not supported by the child's approach, or it needs a recorded sound model first */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, mediaUrl } from "../api/client";
 import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
-import type { PairSet, Recording, Word } from "../api/types";
+import type { Level, PairSet, Recording, Word } from "../api/types";
+import { LEVEL_LABEL, phonemeName } from "../reference";
 import { navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
 import { ConfirmButton, ErrorBanner, Loading, PictureView } from "../ui";
 import { recordingFilename, recordingSupported, useRecorder } from "./recorder";
+import { modelWordId, SOUND_LEVELS } from "./soundModels";
 
 const LIST_LIMIT = 40;
 
@@ -91,6 +93,8 @@ export function WordsPage() {
         </ul>
         {(pairs.data?.length ?? 0) > 0 && <p className="hint">Tap a pair to find its words below.</p>}
       </section>
+
+      <SoundModels recordings={recordings.data ?? []} onRecordings={recordings.reload} />
 
       <section aria-label="All words" className="panel">
         <h2>All words</h2>
@@ -272,5 +276,119 @@ function Recorder({ wordId, hasModel, onDone }: { wordId: string; hasModel: bool
       </button>
       <ErrorBanner message={rec.error ?? upload.error} />
     </div>
+  );
+}
+
+const HOW: Record<string, string> = { isolation: "on its own", syllable: "in a syllable" };
+
+/** "model:<level>:<phoneme_id>:<label>" (SPEC 6) into its parts. */
+function parseModel(wordId: string): { level: string; sound: string; label: string } | null {
+  const m = /^model:(isolation|syllable):([^:]+):(.*)$/.exec(wordId);
+  return m ? { level: m[1] as string, sound: m[2] as string, label: m[3] as string } : null;
+}
+
+/**
+ * Isolation and syllable models (SPEC 9.2, TASK-30): the parent's own recording of a sound on
+ * its own or in a syllable, which those levels need because the computer voice can't say a
+ * sound by itself. Goal review and the child's page link here with ?sound=&level= preselected.
+ */
+function SoundModels({ recordings, onRecordings }: { recordings: Recording[]; onRecordings: () => void }) {
+  const { reference, household } = useHousehold();
+  const { search } = useLocation();
+  const consonants = Object.values(reference.phonemes).filter((p) => p.kind === "consonant");
+  const asked = search.get("sound");
+  const [sound, setSound] = useState(asked && reference.phonemes[asked] ? asked : "");
+  const [level, setLevel] = useState<Level>(search.get("level") === "syllable" ? "syllable" : "isolation");
+  const [label, setLabel] = useState("");
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (asked) section.current?.scrollIntoView?.({ block: "start" });
+  }, [asked]);
+
+  const models = recordings.flatMap((r) => {
+    const m = parseModel(r.word_id);
+    return m ? [{ ...m, recording: r }] : [];
+  });
+  const remove = useAction(async (id: number) => {
+    await check(
+      api.DELETE("/api/households/{household_id}/recordings/{recording_id}", {
+        params: { path: { household_id: household.id, recording_id: id } },
+      }),
+    );
+    onRecordings();
+  });
+  const wordId = sound ? modelWordId(level, sound, label.trim()) : "";
+
+  return (
+    <section aria-label="Sounds on their own" className="panel" id="sound-models" ref={section}>
+      <h2>Sounds on their own</h2>
+      <p className="hint">
+        The isolation and syllable levels play your recording of the sound, because the computer voice can't say a sound by itself. Record
+        one here and those levels can be practised for every target with that sound.
+      </p>
+      {models.length === 0 && <p>No sound recordings yet.</p>}
+      <ul className="list">
+        {models.map((m) => (
+          <li key={m.recording.id} className="row wrap">
+            <span>
+              {phonemeName(reference, m.sound)} {HOW[m.level]}
+              {m.label && <> (“{m.label}”)</>}
+            </span>
+            <audio controls preload="none" src={mediaUrl(m.recording.recording_key)} />
+            <ConfirmButton
+              label="Delete"
+              question={`Delete your recording of ${phonemeName(reference, m.sound)} ${HOW[m.level]}? Targets at that level stop being practised until you record it again.`}
+              confirmLabel="Delete"
+              danger
+              onConfirm={() => void remove.run(m.recording.id)}
+            />
+          </li>
+        ))}
+      </ul>
+      <ErrorBanner message={remove.error} />
+
+      <fieldset className="stack">
+        <legend>Record a sound</legend>
+        <label>
+          Sound
+          <select value={sound} onChange={(e) => setSound(e.target.value)}>
+            <option value="">Choose a sound</option>
+            {consonants.map((p) => (
+              <option key={p.id} value={p.id}>
+                /{p.ipa}/ ({p.id.replace(/_/g, " ")})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Level
+          <select value={level} onChange={(e) => setLevel(e.target.value as Level)}>
+            {SOUND_LEVELS.map((l) => (
+              <option key={l} value={l}>
+                {LEVEL_LABEL[l]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          What you say (optional)
+          <input
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            placeholder={level === "isolation" ? "for example sss" : "for example see"}
+            maxLength={40}
+          />
+        </label>
+        {sound ? (
+          recordingSupported() ? (
+            <Recorder wordId={wordId} hasModel={recordings.some((r) => r.word_id === wordId)} onDone={onRecordings} />
+          ) : (
+            <p className="hint">This browser can't record. Try Safari on the phone or iPad.</p>
+          )
+        ) : (
+          <p className="hint">Choose the sound to record.</p>
+        )}
+      </fieldset>
+    </section>
   );
 }

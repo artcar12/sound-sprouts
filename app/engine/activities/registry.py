@@ -8,7 +8,7 @@ at startup) fails loudly on any approach activity that is neither.
 
 import random
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import ClassVar
 
@@ -59,9 +59,16 @@ class RoundBuilder(ABC):
     scored: ClassVar[bool]
     Round: ClassVar[type[BaseModel]]
 
+    def runnable_levels(
+        self, ref: Reference, target: TargetSpec, models: Sequence[RecordedModel]
+    ) -> frozenset[Level]:
+        """Levels this activity can run for this target with these recordings (a subset of
+        `levels`). Used outside a round too: goal review, approval, level changes (TASK-30)."""
+        return self.levels
+
     def available_levels(self, ctx: RoundContext) -> frozenset[Level]:
         """Levels this activity can run for this context (a subset of `levels`)."""
-        return self.levels
+        return self.runnable_levels(ctx.ref, ctx.target, ctx.recorded_models)
 
     def can_build(self, ctx: RoundContext) -> bool:
         return ctx.level in self.available_levels(ctx)
@@ -69,7 +76,7 @@ class RoundBuilder(ABC):
     def why_not(self, ctx: RoundContext) -> str | None:
         """Why this context can't make a round (the planner reports it), or None if it can."""
         if not self.can_build(ctx):
-            return f"{self.id} can't run at level {ctx.level!r}"
+            return f"this activity doesn't practise the {ctx.level} level"
         return None
 
     @abstractmethod

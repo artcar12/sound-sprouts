@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.17, 2026-11-06. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.18, 2026-11-06. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -556,7 +556,7 @@ Notes:
 - Age is computed from date of birth every time it's needed; nothing stores an age.
 - Settings start from the age band in `age_defaults.yaml` (`settings_source: age_default`). Editing any setting switches the child to `custom`. When a child crosses into a new age band, a profile still on age-default settings follows its band automatically, and the app tells the parent the settings moved (shown until acknowledged). A profile with custom settings is offered the new defaults, which are never applied silently; the parent applies or dismisses the offer.
 - Interests drive the theme (colors, reward characters) and word preference within a target (a dinosaur fan gets dinosaur words first when there's a choice).
-- Changing the approach keeps every target whose kind the new approach lists in `target_kinds`, at its current level, and resets its scheduler state. A kept target whose level no activity in the new approach can run moves to the nearest level the new approach supports (the next lower supported level, else the next higher), so no target sits at a level it can't be practised at (section 9); the preview lists those targets with their old and new level. Targets of a kind the new approach doesn't support are shown to the parent and archived on confirmation. Each kept target gets a `LevelChange` with `reason = approach_change` so the history shows the switch.
+- Changing the approach keeps every target whose kind the new approach lists in `target_kinds`, at its current level, and resets its scheduler state. A kept target whose level the new approach can't run for it (no activity supports the level, or it is isolation or syllable with no recorded model, 9.2) moves to the nearest level it can run there (the next lower such level, else the next higher), so no target sits at a level it can't be practised at (section 9); the preview lists those targets with their old and new level. Targets of a kind the new approach doesn't support are shown to the parent and archived on confirmation. Each kept target gets a `LevelChange` with `reason = approach_change` so the history shows the switch.
 - A target's kind must be one the child's approach lists in `target_kinds`: goals can't draft or approve other kinds, and an archived target can't be made active again under an approach that doesn't take its kind.
 
 ## 8. Goals
@@ -678,7 +678,11 @@ How "the parent taps what they heard" fits the three-button bar of section 10: s
 
 ### 9.2 Say it
 
-A picture and a model pronunciation (recorded or TTS), the child says the word, and the parent scores it. Phrase and sentence levels wrap the word in a carrier template. Isolation and syllable levels need IPA-capable TTS or a parent recording (browser TTS can't say an isolated /k/ correctly), so those levels are only offered when a recorded model exists until Azure is set up.
+A picture and a model pronunciation (recorded or TTS), the child says the word, and the parent scores it. Phrase and sentence levels wrap the word in a carrier template. Isolation and syllable levels need IPA-capable TTS or a parent recording (browser TTS can't say an isolated /k/ correctly), so until Azure is set up they only run when the household has a recorded model (section 6) of one of the target's sounds at that level: the target's sound, or any sound its pattern acts on. The parent records these under Words & pictures, "Sounds on their own".
+
+- **Drafts warn, approval refuses.** Pick from lists, pasted SLP goals and review edits may put a target at such a level with no model: the pick and review screens label the level "needs your recording first" and say which sound to record, with a link to the recording place, so the parent can record before approving. Approving the goal, a manual level change and reactivating a target at such a level are refused with the same plain explanation until a model exists. The API enforces this, not just the UI; goal and target responses list the levels each target can't run yet (`recording_needs`).
+- **The SLP's level is kept.** An LLM proposal at isolation or syllable stays there in the draft with the warning; it is not moved, because recording a model is the usual fix.
+- **A model deleted later** leaves the target where it is: practice skips it (section 10) and the child's page marks it with what to record.
 
 ### 9.3 Listening (auditory bombardment)
 
@@ -727,6 +731,10 @@ Kid mode hides navigation and settings. The parent gate is a 2-second press-and-
 
 Every `reward_every` attempts there's a small reward (a sticker or animation themed by interests), plus a bigger end-of-session reward. The session ends at the attempt goal or the time limit, whichever comes first.
 
+### Targets that can't run
+
+A target whose level can't run (isolation or syllable with no recorded model, 9.2) is left out of the session plan with a reason in plain words: what to record and where, or which level to choose. The session runs with the other targets. If nothing is left, kid mode shows "Nothing to practise yet" with those reasons behind a "Why (for grown-ups)" toggle, never an engine error.
+
 ### Session lifecycle
 
 Tabs get closed mid-session, so the server never relies on the client to end one. Starting a new session for a child closes any session still open, setting `ended_at` to its last attempt time and running `evaluate` then. `POST /sessions/{id}/end` does the same when it does arrive. Both paths are idempotent, and attempt batches are idempotent through `client_id`.
@@ -748,6 +756,7 @@ Schedulers register with `@register_scheduler`. Per-target state is JSON on the 
 - **Accuracy-based** (traditional articulation, minimal pairs): suggests moving up a level once weighted accuracy reaches `threshold` (default 0.8) over the target's last `window_attempts` scored attempts at its current level (default 20). The window is counted in attempts per target, not sessions, because a 4-year-old's 20 to 40 attempts per session are shared across every active target and a session-based window might never fill. Until the window is full the dashboard shows "needs N more tries" rather than nothing. It suggests stepping back when windowed accuracy is below `step_back_threshold` (default 0.3). Suggestions are not applied until the parent approves.
 - **Time-based** (Cycles): rotates through the active targets every `rotate_every_sessions` sessions, whatever the accuracy. After the last target it starts a new cycle. Rotation is automatic, because the rotation is the method. Rotation order and current position are child-level and live in `Child.scheduler_state`. The **probe** is the first `probe_attempts` (default 5) scored say-it attempts on a target each time its turn comes around; when probe accuracy reaches `resolved_threshold` (default 0.8) at the start of a new cycle the scheduler suggests "looks resolved".
 - **Manual override:** the parent can set any target's level or status at any time, logged as a `LevelChange` with `reason = manual`.
+- **Only levels that can run.** No scheduler moves or suggests moving a target to a level it can't run: one no activity in the approach supports, or isolation or syllable with no recorded model of the target's sound (9.2). A step back from word with no model skips the move rather than landing on syllable. The same rule covers manual overrides and approach changes (section 7).
 
 ```mermaid
 stateDiagram-v2
@@ -925,3 +934,4 @@ flowchart LR
 - 1.15 (2026-11-06): TASK-8 deploy: section 19 spells out the server layout (deploy and service users, release directories), TLS through a Cloudflare Origin CA certificate with Authenticated Origin Pulls, the app owning 404s and cache headers for the SPA and assets, the deploy job's health check and rollback, SQLite WAL mode for Litestream, a separate backup credentials file, and SHA-pinned actions; section 20 records how npm dependencies follow the two-week rule.
 - 1.16 (2026-11-06): TASK-8 review: the deploy rolls back on a failed restart too; the health check covers the database schema; a pre-migration `VACUUM INTO` snapshot undoes a half-applied migration (DDL is not transactional); the migration is skipped when the database is at a revision the release does not know, so a manual rollback works after a schema change (19). A failed migration blocks the next snapshot and migration until restored or cleared (TASK-8 review round 2).
 - 1.17 (2026-11-06): TASK-31: SLP review labels (Unreviewed, SLP changed) become a household display setting, `show_review_badges`, off by default for new and existing households (2, 5); `Household.display_settings` holds the household's parent-mode display preferences, edited on a parent Settings screen (6).
+- 1.18 (2026-11-06): TASK-30: isolation and syllable levels need a recorded model of one of the target's sounds: drafts may hold them with a warning and a link to record (Words & pictures, Sounds on their own); approval, manual level changes, reactivation and approach-change moves need a level that can run (9.2, 7); practice skips a target that can't run and explains it in plain words (10); schedulers never move a target to a level that can't run (11).

@@ -8,6 +8,7 @@ import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
 import { ConfirmButton, ErrorBanner, Loading, RefLabel, useReviewSuffix } from "../ui";
 import { SettingsList, TargetName } from "./describe";
+import { NeedWarning } from "./soundModels";
 
 export function ChildPage({ childId }: { childId: number }) {
   const path = { params: { path: { child_id: childId } } };
@@ -356,6 +357,15 @@ function TargetsSection({ targets, error, loading }: { targets: Target[] | undef
           <li key={t.id}>
             <TargetName reference={reference} target={t} /> · {t.level}
             {t.status === "mastered" && <span className="status approved"> mastered</span>} · {t.words.filter((w) => w.role === "target").length} words
+            {t.status === "active" &&
+              t.recording_needs
+                .filter((n) => n.level === t.level)
+                .map((n) => (
+                  <div key={n.level}>
+                    <p className="hint">Left out of practice until you record it.</p>
+                    <NeedWarning reference={reference} need={n} />
+                  </div>
+                ))}
           </li>
         ))}
       </ul>

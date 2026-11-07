@@ -87,14 +87,14 @@ def test_recording_word_ids(world_a: World) -> None:
 def test_isolation_model_recording_offers_isolation_level(world_a: World) -> None:
     c = world_a.client
     r = c.patch(f"/api/targets/{world_a.target_id}", json={"level": "isolation"})
-    assert r.status_code == 200
-    started = c.post(f"/api/children/{world_a.child_id}/sessions")
-    assert started.status_code == 409  # no isolation model for /k/ yet
+    assert r.status_code == 422  # no isolation model for /k/ yet (TASK-30)
     c.post(
         f"/api/households/{world_a.household_id}/recordings",
         data={"word_id": "model:isolation:k:kkk"},
         files={"file": ("a.webm", WEBM, "audio/webm")},
     )
+    r = c.patch(f"/api/targets/{world_a.target_id}", json={"level": "isolation"})
+    assert r.status_code == 200, r.text
     started = c.post(f"/api/children/{world_a.child_id}/sessions")
     assert started.status_code == 201, started.text
     item = started.json()["rounds"][0]["items"][0]

@@ -35,15 +35,21 @@ type Screen =
   | { kind: "play" }
   | { kind: "done" };
 
+const ACTIVITY_NAME: Record<string, string> = { say_it: "Say it", minimal_pairs: "Minimal pairs", listening: "Listening" };
+
+/** The plan's skip reasons for the parent, in plain words (no activity ids, TASK-30). */
 function emptyReasons(error: unknown): string[] {
   const detail = (error as { detail?: unknown } | undefined)?.detail;
   const skipped = (detail as { skipped?: unknown } | undefined)?.skipped;
   if (!Array.isArray(skipped)) return [];
-  return skipped
-    .map((s: { reason?: unknown; activity_id?: unknown }) =>
-      typeof s.reason === "string" ? (s.activity_id && s.activity_id !== "*" ? `${String(s.activity_id)}: ${s.reason}` : s.reason) : "",
-    )
+  const reasons = skipped
+    .map((s: { reason?: unknown; activity_id?: unknown }) => {
+      if (typeof s.reason !== "string") return "";
+      const id = typeof s.activity_id === "string" && s.activity_id !== "*" ? s.activity_id : null;
+      return id ? `${ACTIVITY_NAME[id] ?? id.replace(/_/g, " ")}: ${s.reason}` : s.reason;
+    })
     .filter(Boolean);
+  return [...new Set(reasons)];
 }
 
 function RoundView<K extends ActivityId>({

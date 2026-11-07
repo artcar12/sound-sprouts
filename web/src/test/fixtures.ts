@@ -45,6 +45,7 @@ export const reference: Reference = {
     },
   },
   carriers: {},
+  process_sounds: { fronting: ["k"] },
   phonemes: {
     k: { id: "k", ipa: "k", kind: "consonant", manner: "stop", place: "velar", voiced: false, shriberg: "middle", mastery_age_months: 42, source: "test", review: unreviewed },
     s: { id: "s", ipa: "s", kind: "consonant", manner: "fricative", place: "alveolar", voiced: false, shriberg: "late", mastery_age_months: 60, source: "test", review: { status: "reviewed" } },
@@ -119,6 +120,7 @@ export function goal(overrides: Partial<Goal> = {}): Goal {
         flags: [
           { kind: "beyond_typical", norm: "mastery", norm_age_months: 42, child_age_months: 50, source_id: "k", review_status: "unreviewed", review_note: null },
         ],
+        recording_needs: [],
       },
     ],
     unmapped: [{ text: "Improve narrative retell", reason: "Language goal, not a speech sound" }],
@@ -204,6 +206,7 @@ export function target(overrides: Partial<Target> = {}): Target {
     level: "word",
     status: "active",
     words: [],
+    recording_needs: [],
     ...overrides,
   };
 }

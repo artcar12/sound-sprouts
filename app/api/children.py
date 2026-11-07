@@ -26,11 +26,13 @@ from app.children import (
     current_band,
     nearest_supported_level,
     refresh_age_defaults,
-    supported_levels,
+    runnable_levels,
+    target_spec,
     target_words,
 )
 from app.db import ClockDep, DbDep
 from app.engine.inputs import ChildSettings
+from app.household_data import recorded_models
 from app.media import remove_file
 from app.models import Attempt, Child, LevelChange, MediaFile, PracticeSession, Target
 from app.models.types import SettingsSource
@@ -265,20 +267,31 @@ def _split_targets(
     return [t for t in live if t.kind in kinds], [t for t in live if t.kind not in kinds]
 
 
-def _level_moves(ref: Reference, approach_id: str, kept: list[Target]) -> list[LevelMove]:
-    supported = supported_levels(ref.approaches[approach_id])
+def _level_moves(
+    db: Session, ref: Reference, child: Child, approach_id: str, kept: list[Target]
+) -> list[LevelMove]:
+    """Kept targets whose level the new approach can't run for them move to the nearest level
+    it can: supported by an activity, and for isolation and syllable a recorded sound model
+    (SPEC 7, 9.2)."""
+    approach = ref.approaches[approach_id]
+    models = recorded_models(db, child.household_id)
     moves = []
     for t in kept:
-        new = nearest_supported_level(t.level, supported)
+        runnable = runnable_levels(ref, approach, target_spec(t, []), models)
+        new = nearest_supported_level(t.level, runnable)
         if new is not None and new != t.level:
             assert t.id is not None
             moves.append(LevelMove(target_id=t.id, from_level=t.level, to_level=new))
     return moves
 
 
-def _outs(db: Session, ref: Reference, targets: list[Target]) -> list[TargetOut]:
+def _outs(
+    db: Session, ref: Reference, child: Child, approach_id: str, targets: list[Target]
+) -> list[TargetOut]:
     words = target_words(db, [t.id for t in targets if t.id is not None])
-    return [target_out(ref, t, words[t.id or 0]) for t in targets]
+    approach = ref.approaches.get(approach_id)
+    models = recorded_models(db, child.household_id)
+    return [target_out(ref, t, words[t.id or 0], approach=approach, models=models) for t in targets]
 
 
 @router.get("/children/{child_id}/approach-change", operation_id="previewApproachChange")
@@ -292,9 +305,9 @@ def preview_approach_change(
     kept, unsupported = _split_targets(db, ref, child, approach_id)
     return ApproachChangePreview(
         approach=approach_ref(ref.approaches[approach_id]),
-        kept=_outs(db, ref, kept),
-        level_moves=_level_moves(ref, approach_id, kept),
-        unsupported=_outs(db, ref, unsupported),
+        kept=_outs(db, ref, child, approach_id, kept),
+        level_moves=_level_moves(db, ref, child, approach_id, kept),
+        unsupported=_outs(db, ref, child, approach_id, unsupported),
     )
 
 
@@ -321,7 +334,7 @@ def change_approach(
             "preview the change and confirm with archive_unsupported=true",
         )
     now = clock.now()
-    moves = {m.target_id: m.to_level for m in _level_moves(ref, body.approach_id, kept)}
+    moves = {m.target_id: m.to_level for m in _level_moves(db, ref, child, body.approach_id, kept)}
     for t in kept:
         assert t.id is not None
         new_level = moves.get(t.id, t.level)

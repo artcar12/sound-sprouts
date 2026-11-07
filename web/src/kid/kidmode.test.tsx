@@ -121,6 +121,23 @@ describe("kid mode session flow (SPEC 10)", () => {
     await vi.waitFor(() => expect(window.location.pathname).toBe("/parent/children/3"));
   });
 
+  it("explains a target that needs a recording in plain words, without activity ids (TASK-30)", async () => {
+    mockSpeech();
+    const reason = "Isolation level for /s/ needs your own recording of /s/ said on its own. Record one in Words & pictures, under Sounds on their own, or choose the word level.";
+    const { routes } = kidRoutes([], {}, {
+      "POST /api/children/{child_id}/sessions": {
+        status: 409,
+        body: { detail: { message: "nothing to practice", skipped: [{ activity_id: "say_it", target_id: "21", reason }] } },
+      },
+    });
+    renderAt("/kid/3", routes);
+    fireEvent.click(await screen.findByRole("button", { name: /let's play/i }));
+    expect(await screen.findByText("Nothing to practise yet!")).toBeTruthy();
+    const why = screen.getByText(/needs your own recording/);
+    expect(why.textContent).toBe(`Say it: ${reason}`);
+    expect(document.body.textContent).not.toMatch(/say_it|can't run/);
+  });
+
   it("batches attempts, rewards every reward_every with an interest sticker, ends at the attempt goal", async () => {
     mockSpeech();
     let failFirst = true;

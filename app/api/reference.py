@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from app.api.deps import ReferenceDep, UserDep
 from app.engine.activities import activities
+from app.engine.phonology import target_sounds
 from app.reference.models import AgeDefaultBand, Approach, Carrier, Level, Phoneme, Process
 
 router = APIRouter(prefix="/reference", tags=["reference"])
@@ -25,6 +26,9 @@ class ReferenceOut(BaseModel):
     carriers: dict[str, Carrier]
     age_defaults: list[AgeDefaultBand]
     activities: dict[str, ActivityInfo]
+    # The sounds each process acts on (its substitutions' `from`, classes expanded): a pattern
+    # target's isolation or syllable level needs a recorded model of one of them (SPEC 9.2).
+    process_sounds: dict[str, list[str]]
 
 
 LEVEL_ORDER: tuple[Level, ...] = ("isolation", "syllable", "word", "phrase", "sentence")
@@ -43,5 +47,9 @@ def get_reference(ref: ReferenceDep, _user: UserDep) -> ReferenceOut:
                 id=a.id, levels=[lv for lv in LEVEL_ORDER if lv in a.levels], scored=a.scored
             )
             for a in activities().values()
+        },
+        process_sounds={
+            pid: [p for p in ref.phonemes if p in target_sounds(ref, pid, None)]
+            for pid in ref.processes
         },
     )

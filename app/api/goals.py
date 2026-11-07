@@ -21,8 +21,21 @@ from sqlmodel import Session, select
 
 from app.api.deps import ChildDep, GoalDep, LLMDep, ReferenceDep
 from app.api.households import redaction_terms
-from app.api.schemas import ReviewRef, approach_ref, phoneme_ref, process_ref
-from app.children import LEVEL_ORDER, child_age, nearest_supported_level, supported_levels
+from app.api.schemas import (
+    RecordingNeed,
+    ReviewRef,
+    approach_ref,
+    phoneme_ref,
+    process_ref,
+    recording_needs,
+)
+from app.children import (
+    LEVEL_ORDER,
+    child_age,
+    nearest_supported_level,
+    supported_levels,
+    unrunnable_level_reason,
+)
 from app.db import ClockDep, DbDep
 from app.engine.goals import (
     AgeNormFlag,
@@ -33,9 +46,9 @@ from app.engine.goals import (
     draft_goal_from_lists,
     draft_target,
 )
-from app.engine.inputs import TargetWord
+from app.engine.inputs import RecordedModel, TargetSpec, TargetWord
 from app.engine.wordbank import WordBank
-from app.household_data import build_bank
+from app.household_data import build_bank, recorded_models
 from app.llm import LLMInvalidReply, LLMNotConfigured, LLMUnavailable
 from app.llm.redact import RedactionTerm as Term
 from app.llm.redact import Redactor, Replacement
@@ -71,6 +84,18 @@ class ProposalTarget(BaseModel):
             level=self.level,
         )
 
+    def spec(self) -> TargetSpec:
+        """The target as the engine sees it, to check which levels it can run."""
+        return TargetSpec(
+            id="draft",
+            kind=self.kind,
+            process_id=self.process_id,
+            phoneme_id=self.phoneme_id,
+            position=self.position,
+            in_cluster=self.in_cluster,
+            level=self.level,
+        )
+
 
 class StoredProposal(BaseModel):
     targets: list[ProposalTarget]
@@ -93,6 +118,9 @@ class GoalTargetOut(ProposalTarget):
     pair_sets: list[PairSet]  # details of the pair sets named in `words`
     pairs_needing_picture: list[PairSet]
     flags: list[AgeNormFlag]  # recomputed from the child's current age on every read
+    # Levels that need a recorded sound model first (TASK-30). A draft may sit at one so the
+    # parent can record before approving; approval refuses it until the model exists.
+    recording_needs: list[RecordingNeed]
 
 
 class GoalOut(BaseModel):
@@ -188,6 +216,18 @@ def check_proposal_target(ref: Reference, bank: WordBank, child: Child, t: Propo
                 raise HTTPException(422, f"unknown pair set {w.pair_set_id!r} for {w.word_id!r}")
 
 
+def check_runnable(
+    ref: Reference, child: Child, t: ProposalTarget, models: Sequence[RecordedModel]
+) -> None:
+    """Approval only: the target's level must run now, so isolation and syllable need a
+    recorded sound model (SPEC 9.2). Drafts may hold such a level and are warned instead."""
+    approach = ref.approaches.get(child.approach_id)
+    if approach is None:
+        return
+    if reason := unrunnable_level_reason(ref, approach, t.spec(), t.level, models):
+        raise HTTPException(422, reason)
+
+
 def _proposal(goal: Goal) -> StoredProposal:
     return StoredProposal.model_validate(goal.proposal)
 
@@ -198,6 +238,8 @@ def goal_out(
     assert goal.id is not None
     age = child_age(child, today)
     proposal = _proposal(goal)
+    approach = ref.approaches.get(child.approach_id)
+    models = recorded_models(db, child.household_id)
     targets = []
     for t in proposal.targets:
         try:
@@ -214,12 +256,12 @@ def goal_out(
                 pair_sets=[p for pid in pair_ids if pid and (p := bank.pair(pid))],
                 pairs_needing_picture=needing,
                 flags=flags,
+                recording_needs=recording_needs(ref, approach, t.spec(), models),
             )
         )
     target_ids = db.exec(
         select(Target.id).where(Target.goal_id == goal.id).order_by(Target.id)  # type: ignore[arg-type]
     ).all()
-    approach = ref.approaches.get(child.approach_id)
     suggested = (
         ref.approaches.get(proposal.suggested_approach_id)
         if proposal.suggested_approach_id
@@ -536,15 +578,19 @@ def edit_goal(
 
 @router.post("/goals/{goal_id}/approve", operation_id="approveGoal")
 def approve_goal(ctx: GoalDep, db: DbDep, ref: ReferenceDep, clock: ClockDep) -> GoalOut:
-    """Create a target (with its word list) per draft target; the goal becomes approved."""
+    """Create a target (with its word list) per draft target; the goal becomes approved.
+    Refused (422, in words for the parent) while a target sits at a level that can't run yet,
+    such as isolation with no recorded model of the sound."""
     goal, child = ctx.goal, ctx.child
     _require_draft(goal)
     bank = build_bank(db, ref, child.household_id)
     proposal = _proposal(goal)
     if not proposal.targets:
         raise HTTPException(422, "the draft has no targets")
+    models = recorded_models(db, child.household_id)
     for t in proposal.targets:
         check_proposal_target(ref, bank, child, t)
+        check_runnable(ref, child, t, models)
     assert child.id is not None and goal.id is not None
     for t in proposal.targets:
         row = Target(

@@ -1,0 +1,72 @@
+import type { GoalPick, Level, Recording, RecordingNeed, Reference } from "../api/types";
+import { LEVEL_LABEL, phonemeName } from "../reference";
+import { Link } from "../router";
+
+/**
+ * Isolation and syllable say-it levels need the parent's own recording of the sound (SPEC 9.2,
+ * TASK-30): browser TTS can't say a sound by itself. Drafts may sit at such a level and are
+ * warned here with a link to the recording place; approval and practice need the recording.
+ */
+
+export const SOUND_LEVELS: readonly Level[] = ["isolation", "syllable"];
+export const isSoundLevel = (level: Level) => SOUND_LEVELS.includes(level);
+
+/** Where a sound model is recorded, with the sound and level preselected. */
+export function recordPath(sound: string | undefined, level: Level): string {
+  const q = new URLSearchParams({ level });
+  if (sound) q.set("sound", sound);
+  return `/parent/words?${q.toString()}#sound-models`;
+}
+
+/** The recording word id for a sound model (SPEC 6): model:<level>:<phoneme_id>:<label>. */
+export function modelWordId(level: Level, sound: string, label: string): string {
+  return `model:${level}:${sound}:${label}`;
+}
+
+/** The sounds a pick practises: its sound, or every sound its pattern acts on. */
+export function pickSounds(reference: Reference, pick: Pick<GoalPick, "phoneme_id" | "process_id">): string[] {
+  if (pick.phoneme_id) return [pick.phoneme_id];
+  if (pick.process_id) return reference.process_sounds[pick.process_id] ?? [];
+  return [];
+}
+
+/** Whether a recording of one of `sounds` exists at this sound level. */
+export function hasSoundModel(recordings: Recording[] | undefined, level: Level, sounds: string[]): boolean {
+  return (recordings ?? []).some((r) => sounds.some((s) => r.word_id.startsWith(`model:${level}:${s}:`)));
+}
+
+/** The same need the server reports, worked out for a pick that isn't saved yet. */
+export function pickNeed(reference: Reference, pick: Pick<GoalPick, "phoneme_id" | "process_id">, level: Level, recordings: Recording[] | undefined): { level: Level; sounds: string[] } | null {
+  if (!isSoundLevel(level)) return null;
+  const sounds = pickSounds(reference, pick);
+  return hasSoundModel(recordings, level, sounds) ? null : { level, sounds };
+}
+
+export function levelOptionLabel(level: Level, needsRecording: boolean): string {
+  return needsRecording ? `${LEVEL_LABEL[level]}, needs your recording first` : LEVEL_LABEL[level];
+}
+
+function either(names: string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+}
+
+/** A warning with what to record and a link to record it. `message` is the server's text when there is one. */
+export function RecordingWarning({ reference, need, message }: { reference: Reference; need: { level: Level; sounds: string[] }; message?: string }) {
+  const sounds = either(need.sounds.map((s) => phonemeName(reference, s))) || "the sound";
+  const how = need.level === "isolation" ? "on its own" : "in a syllable";
+  return (
+    <div className="banner warn" role="note">
+      <p>
+        {message ??
+          `${LEVEL_LABEL[need.level]} needs your own recording of ${sounds} said ${how}: the computer voice can't say a sound by itself. You can make the draft now and record before approving, or choose the word level.`}
+      </p>
+      <Link to={recordPath(need.sounds[0], need.level)}>Record {sounds} {how}</Link>
+    </div>
+  );
+}
+
+/** A server-reported need as the warning above. */
+export function NeedWarning({ reference, need }: { reference: Reference; need: RecordingNeed }) {
+  return <RecordingWarning reference={reference} need={{ level: need.level, sounds: need.sounds.map((s) => s.id) }} message={need.message} />;
+}

@@ -1,0 +1,163 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { Recording, RecordingNeed } from "../api/types";
+import { child, goal, target } from "../test/fixtures";
+import { renderAt, signedInRoutes } from "../test/render";
+
+/** TASK-30: isolation and syllable levels need the parent's recording of the sound (SPEC 9.2). */
+
+const S_ISO_NEED: RecordingNeed = {
+  level: "isolation",
+  sounds: [{ id: "s", name: "/s/", review_status: "reviewed" }],
+  message: "Isolation level for /s/ needs your own recording of /s/ said on its own: the computer voice can't say a sound by itself. Record one in Words & pictures, under Sounds on their own, or choose the word level.",
+};
+const S_SYL_NEED: RecordingNeed = { ...S_ISO_NEED, level: "syllable", message: "Syllable level for /s/ needs your own recording." };
+
+const sModel: Recording = { id: 8, word_id: "model:isolation:s:sss", recording_key: "rec0000000000000008", created_at: "2026-11-01T10:00:00Z" };
+
+function recordLink(container: HTMLElement): string | null {
+  return within(container).getByRole("link", { name: /record/i }).getAttribute("href");
+}
+
+describe("pick from lists: levels that need a recording", () => {
+  it("labels the level, warns with what to record and where, and still lets the draft be made", async () => {
+    const { api } = renderAt("/parent/children/3/goals/new", {
+      ...signedInRoutes(),
+      "POST /api/children/{child_id}/goals/from-lists": { status: 201, body: goal({ source: "lists" }) },
+      "GET /api/goals/{goal_id}": { body: goal({ source: "lists" }) },
+    });
+    fireEvent.change(await screen.findByLabelText("Sound"), { target: { value: "s" } });
+    const level = screen.getByLabelText("Starting level") as HTMLSelectElement;
+    expect((level.querySelector('option[value="isolation"]') as HTMLOptionElement).textContent).toMatch(/needs your recording/);
+    expect((level.querySelector('option[value="word"]') as HTMLOptionElement).textContent).not.toMatch(/recording/);
+    fireEvent.change(level, { target: { value: "isolation" } });
+
+    const warning = screen.getByRole("note");
+    expect(warning.textContent).toMatch(/\/s\/ said on its own/);
+    expect(recordLink(warning)).toBe("/parent/words?level=isolation&sound=s#sound-models");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add to the goal" }));
+    expect(screen.getByRole("region", { name: /targets in this goal/i }).textContent).toMatch(/needs your recording first/);
+    fireEvent.click(screen.getByRole("button", { name: "Make a draft" }));
+    await waitFor(() => expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")).toHaveLength(1));
+    expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")[0]?.body).toEqual({
+      picks: [{ kind: "sound", phoneme_id: "s", level: "isolation" }],
+    });
+  });
+
+  it("doesn't warn once the sound is recorded at that level", async () => {
+    renderAt("/parent/children/3/goals/new", { ...signedInRoutes(), "GET /api/households/{household_id}/recordings": { body: [sModel] } });
+    fireEvent.change(await screen.findByLabelText("Sound"), { target: { value: "s" } });
+    const level = screen.getByLabelText("Starting level") as HTMLSelectElement;
+    await waitFor(() => expect((level.querySelector('option[value="isolation"]') as HTMLOptionElement).textContent).not.toMatch(/recording/));
+    expect((level.querySelector('option[value="syllable"]') as HTMLOptionElement).textContent).toMatch(/needs your recording/);
+    fireEvent.change(level, { target: { value: "isolation" } });
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("names a pattern's sounds", async () => {
+    renderAt("/parent/children/3/goals/new", {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}": { body: child({ approach: { id: "cycles", name: "Cycles", review_status: "unreviewed" } }) },
+      "GET /api/reference": {
+        body: await import("../test/fixtures").then(({ reference }) => ({
+          ...reference,
+          approaches: {
+            ...reference.approaches,
+            cycles: { ...reference.approaches.traditional!, id: "cycles", name: "Cycles", target_kinds: ["pattern"] },
+          },
+        })),
+      },
+    });
+    fireEvent.change(await screen.findByLabelText("Pattern"), { target: { value: "fronting" } });
+    fireEvent.change(screen.getByLabelText("Starting level"), { target: { value: "syllable" } });
+    const warning = screen.getByRole("note");
+    expect(warning.textContent).toMatch(/\/k\/ said in a syllable/);
+    expect(recordLink(warning)).toBe("/parent/words?level=syllable&sound=k#sound-models");
+  });
+});
+
+describe("goal review: levels that need a recording", () => {
+  it("shows the server's warning and link for the target's level and labels the other levels", async () => {
+    const s = { ...goal().targets[0]!, kind: "sound" as const, phoneme_id: "s", phoneme: { id: "s", name: "/s/", review_status: "reviewed" as const }, position: null, level: "isolation" as const, flags: [], pairs_needing_picture: [], recording_needs: [S_ISO_NEED, S_SYL_NEED] };
+    renderAt("/parent/goals/11", { ...signedInRoutes(), "GET /api/goals/{goal_id}": { body: goal({ targets: [s] }) } });
+    const card = await screen.findByRole("article");
+    const warning = within(card).getByRole("note");
+    expect(warning.textContent).toContain(S_ISO_NEED.message);
+    expect(recordLink(warning)).toBe("/parent/words?level=isolation&sound=s#sound-models");
+    const level = within(card).getByLabelText("Level") as HTMLSelectElement;
+    expect((level.querySelector('option[value="syllable"]') as HTMLOptionElement).textContent).toMatch(/needs your recording/);
+    expect((level.querySelector('option[value="word"]') as HTMLOptionElement).textContent).toBe("Word");
+  });
+
+  it("shows the server's plain refusal when approving too early", async () => {
+    const s = { ...goal().targets[0]!, level: "isolation" as const, recording_needs: [S_ISO_NEED] };
+    renderAt("/parent/goals/11", {
+      ...signedInRoutes(),
+      "GET /api/goals/{goal_id}": { body: goal({ targets: [s] }) },
+      "POST /api/goals/{goal_id}/approve": { status: 422, body: { detail: S_ISO_NEED.message } },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Words & pictures");
+  });
+});
+
+describe("child page: targets that can't run", () => {
+  it("marks a target in practice whose level needs a recording", async () => {
+    renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}/targets": {
+        body: [target({ level: "isolation", phoneme: { id: "s", name: "/s/", review_status: "reviewed" }, recording_needs: [S_ISO_NEED, S_SYL_NEED] }), target({ id: 22, recording_needs: [S_ISO_NEED] })],
+      },
+    });
+    const section = await screen.findByRole("region", { name: "Targets" });
+    await waitFor(() => expect(within(section).getAllByRole("note")).toHaveLength(1)); // the word-level target runs
+    expect(section.textContent).toMatch(/left out of practice/i);
+    expect(recordLink(within(section).getByRole("note"))).toBe("/parent/words?level=isolation&sound=s#sound-models");
+  });
+});
+
+describe("words & pictures: sounds on their own", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (navigator as { mediaDevices?: unknown }).mediaDevices;
+  });
+
+  it("lists sound recordings and records one for the sound and level in the link", async () => {
+    class FakeRecorder {
+      static isTypeSupported = () => true;
+      state = "inactive";
+      mimeType = "audio/webm";
+      stream = { getTracks: () => [] };
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+        this.ondataavailable?.({ data: new Blob(["x"], { type: "audio/webm" }) });
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal("MediaRecorder", FakeRecorder);
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [] }) } });
+
+    const { api } = renderAt("/parent/words?level=syllable&sound=s", {
+      ...signedInRoutes(),
+      "GET /api/households/{household_id}/recordings": { body: [sModel] },
+      "POST /api/households/{household_id}/recordings": { status: 201, body: { ...sModel, id: 9, word_id: "model:syllable:s:see" } },
+    });
+    const section = await screen.findByRole("region", { name: "Sounds on their own" });
+    expect(await within(section).findByText(/\/s\/ on its own/)).toBeTruthy();
+    expect((within(section).getByLabelText("Sound") as HTMLSelectElement).value).toBe("s");
+    expect((within(section).getByLabelText("Level") as HTMLSelectElement).value).toBe("syllable");
+    fireEvent.change(within(section).getByLabelText(/what you say/i), { target: { value: " see " } });
+
+    fireEvent.click(within(section).getByRole("button", { name: "Record a model" }));
+    fireEvent.click(await within(section).findByRole("button", { name: "Stop and save" }));
+    await waitFor(() => expect(api.callsTo("POST /api/households/{household_id}/recordings")).toHaveLength(1));
+    expect(api.callsTo("POST /api/households/{household_id}/recordings")[0]?.body as string).toMatch(/model:syllable:s:see/);
+  });
+});

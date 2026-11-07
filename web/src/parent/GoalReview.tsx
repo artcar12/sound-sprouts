@@ -8,6 +8,7 @@ import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
 import { ConfirmButton, ErrorBanner, FlagView, Loading, PictureView, RefLabel, ReviewBadge } from "../ui";
 import { NormLine, targetReview, targetTitle } from "./describe";
+import { levelOptionLabel, NeedWarning } from "./soundModels";
 import { useWords } from "./words";
 
 const STATUS_TITLE: Record<Goal["status"], string> = {
@@ -223,6 +224,9 @@ function TargetCard({
   const title = targetTitle(reference, target);
   const subject = target.kind === "pattern" ? (target.process?.name ?? "this pattern") : title.split(" ")[0] ?? "this sound";
   const targetWords = target.words.filter((w) => w.role === "target");
+  // Levels that need the parent's recording first (SPEC 9.2); the server lists every such level.
+  const needs = new Map(target.recording_needs.map((n) => [n.level, n]));
+  const need = needs.get(target.level);
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const label = (id: string) => words?.get(id)?.word ?? id;
 
@@ -268,7 +272,7 @@ function TargetCard({
           <select value={target.level} onChange={(e) => onChange({ ...target, level: e.target.value as Level })}>
             {levels.map((l) => (
               <option key={l} value={l}>
-                {LEVEL_LABEL[l]}
+                {levelOptionLabel(l, needs.has(l))}
               </option>
             ))}
           </select>
@@ -276,6 +280,7 @@ function TargetCard({
       ) : (
         <p>Level: {LEVEL_LABEL[target.level]}</p>
       )}
+      {need && <NeedWarning reference={reference} need={need} />}
 
       <h4>Words to practise</h4>
       <ul className="word-grid">

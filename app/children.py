@@ -9,15 +9,17 @@
   until the parent acknowledges the move; a `custom` child is only offered the new defaults.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import date
 
 from sqlmodel import Session, select
 
 from app.engine.activities import get_activity
+from app.engine.activities.say_it import SOUND_LEVELS, missing_model_reason
 from app.engine.inputs import (
     ChildProfile,
     ChildSettings,
+    RecordedModel,
     TargetSpec,
     TargetWord,
     age_in_months,
@@ -130,6 +132,48 @@ def supported_levels(approach: Approach) -> frozenset[Level]:
         if builder is not None:
             levels |= builder.levels
     return frozenset(levels)
+
+
+def runnable_levels(
+    ref: Reference, approach: Approach, target: TargetSpec, models: Sequence[RecordedModel]
+) -> frozenset[Level]:
+    """Levels some built activity in the approach can run for this target with the household's
+    recordings: `supported_levels` minus isolation and syllable when no model of the target's
+    sounds is recorded (SPEC 9.2). A target may only be approved at, moved to or reactivated at
+    one of these (TASK-30); schedulers must keep to them too (SPEC 11)."""
+    levels: set[Level] = set()
+    for activity_id in approach.activities:
+        builder = get_activity(activity_id)
+        if builder is not None:
+            levels |= builder.runnable_levels(ref, target, models)
+    return frozenset(levels)
+
+
+def missing_recording_levels(
+    ref: Reference, approach: Approach, target: TargetSpec, models: Sequence[RecordedModel]
+) -> list[Level]:
+    """Levels the approach runs that this target can't until a sound model is recorded."""
+    supported = supported_levels(approach)
+    runnable = runnable_levels(ref, approach, target, models)
+    return [
+        lv for lv in LEVEL_ORDER if lv in supported and lv not in runnable and lv in SOUND_LEVELS
+    ]
+
+
+def unrunnable_level_reason(
+    ref: Reference,
+    approach: Approach,
+    target: TargetSpec,
+    level: Level,
+    models: Sequence[RecordedModel],
+) -> str | None:
+    """Why this target can't sit at `level` (None if it can), in words for the parent."""
+    if level in runnable_levels(ref, approach, target, models):
+        return None
+    if level in supported_levels(approach):
+        return missing_model_reason(ref, target, level)
+    runs = ", ".join(lv for lv in LEVEL_ORDER if lv in supported_levels(approach))
+    return f"{approach.name} doesn't practise the {level} level (it runs {runs or 'none'})"
 
 
 def nearest_supported_level(level: Level, supported: frozenset[Level]) -> Level | None:

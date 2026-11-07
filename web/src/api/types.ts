@@ -32,6 +32,7 @@ export type ProposalTarget = S["ProposalTarget"];
 export type AgeNormFlag = S["AgeNormFlag"];
 export type PairSet = S["PairSet"];
 export type Target = S["TargetOut"];
+export type RecordingNeed = S["RecordingNeed"];
 export type RedactionPreview = S["RedactionPreview"];
 export type RedactionTerm = S["RedactionTermOut"];
 export type RedactionTermIn = S["RedactionTermIn"];

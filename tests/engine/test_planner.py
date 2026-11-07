@@ -65,7 +65,10 @@ def test_plan_keeps_levels_and_skips_what_cant_run(ref: Reference, bank: WordBan
     plan = plan_session(child, approach, [phrase, iso, pattern, mastered], bank)
     assert [(a.target_id, a.level) for a in plan.activities] == [("t-phrase", "phrase")]
     reasons = {s.target_id: s.reason for s in plan.skipped}
-    assert "isolation" in reasons["t-iso"]
+    # Plain words for the parent (TASK-30): what to record and where, no engine wording.
+    assert "/s/" in reasons["t-iso"] and "on its own" in reasons["t-iso"]
+    assert "Words & pictures" in reasons["t-iso"]
+    assert "say_it" not in reasons["t-iso"] and "can't run" not in reasons["t-iso"]
     assert "pattern" in reasons["t-pat"]  # traditional takes sound targets only
     assert "t-done" not in reasons
 
