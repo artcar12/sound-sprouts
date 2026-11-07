@@ -14,6 +14,7 @@ from sqlmodel import Session, select
 from app.auth import COOKIE_NAME, session_user
 from app.config import Settings
 from app.db import ClockDep, DbDep
+from app.engine.cmudict import DictLookup, Lookup
 from app.llm import LLMClient
 from app.messages import Problem
 from app.models import Child, Goal, Household, Membership, PracticeSession, Target, User
@@ -44,6 +45,25 @@ def get_llm(request: Request) -> LLMClient:
 
 
 LLMDep = Annotated[LLMClient, Depends(get_llm)]
+
+
+def get_cmudict(request: Request) -> Lookup | None:
+    """CMUdict lookup from `CMUDICT_PATH`, read once on first use; None when not set or the
+    file is missing (word-bank words still have transcriptions). Tests set `app.state.cmudict`."""
+    state = request.app.state
+    if not hasattr(state, "cmudict"):
+        path = state.settings.cmudict_path
+        state.cmudict = (
+            DictLookup.from_cmudict_lines(
+                path.read_text(encoding="utf-8", errors="replace").splitlines()
+            )
+            if path is not None and path.is_file()
+            else None
+        )
+    return state.cmudict
+
+
+CmudictDep = Annotated[Lookup | None, Depends(get_cmudict)]
 
 
 def require_csrf_header(request: Request) -> None:

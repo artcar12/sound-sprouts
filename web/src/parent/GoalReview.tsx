@@ -80,7 +80,9 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
   const regeneratePath =
     goal.source === "slp_text"
       ? `/parent/children/${goal.child_id}/goals/paste?replaces=${goal.id}`
-      : `/parent/children/${goal.child_id}/goals/new?replaces=${goal.id}`;
+      : goal.source === "confusion"
+        ? `/parent/children/${goal.child_id}/confusion?replaces=${goal.id}`
+        : `/parent/children/${goal.child_id}/goals/new?replaces=${goal.id}`;
 
   return (
     <div className="stack">

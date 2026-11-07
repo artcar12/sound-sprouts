@@ -6,6 +6,7 @@ import type { ConfusionEntry } from "../api/types";
 import { Link } from "../router";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading } from "../ui";
+import { AnalysisPanel } from "./ConfusionAnalysis";
 import { recordingFilename, recordingSupported, useRecorder } from "./recorder";
 
 /**
@@ -32,6 +33,7 @@ export function ConfusionPage({ childId }: { childId: number }) {
       <h1>{t("parent.confusion.pageTitle", { log: t("term.confusionLog"), name })}</h1>
       <p className="hint">{t("parent.confusion.intro")}</p>
       <QuickAdd childId={childId} onSaved={(e) => entries.setData([e, ...(entries.data ?? [])])} />
+      <AnalysisPanel childId={childId} logged={entries.data?.length ?? 0} />
       <section aria-label={t("parent.confusion.recentAria")} className="panel">
         <h2>{t("parent.confusion.recentTitle")}</h2>
         <ErrorBanner message={entries.error} />

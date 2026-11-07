@@ -457,3 +457,24 @@ def test_get_reference_dependency_returns_app_state(content: Path, tmp_path: Pat
     app = create_app(settings)
     request = Request({"type": "http", "app": app})
     assert get_reference(request) is app.state.reference
+
+
+def test_analysis_config_is_optional_and_checked(content: Path) -> None:
+    """content/analysis.yaml (TASK-10): defaults when missing, refused when invalid."""
+    assert not (content / "analysis.yaml").exists()
+    assert load_reference(content).analysis.inconsistency_min_heard_forms == 3
+    (content / "analysis.yaml").write_text("inconsistency_min_heard_forms: 4\n", encoding="utf-8")
+    assert load_reference(content).analysis.inconsistency_min_heard_forms == 4
+    (content / "analysis.yaml").write_text("inconsistency_min_heard_forms: 1\n", encoding="utf-8")
+    with pytest.raises(ReferenceDataError) as e:
+        load_reference(content)
+    assert "content/analysis.yaml: inconsistency_min_heard_forms" in str(e.value)
+    (content / "analysis.yaml").write_text("unknown_key: 2\n", encoding="utf-8")
+    with pytest.raises(ReferenceDataError, match="unknown_key"):
+        load_reference(content)
+
+
+def test_shipped_analysis_config_loads() -> None:
+    from app.config import REPO_ROOT
+
+    assert load_reference(REPO_ROOT / "content").analysis.inconsistency_min_heard_forms == 3

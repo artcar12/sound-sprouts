@@ -45,7 +45,7 @@ def test_replay_scores(ref: Reference) -> None:
     assert (g.tp, g.fp, g.fn, g.errors) == (8, 0, 1, 0)
     assert (g.unmapped_found, g.unmapped_expected) == (6, 6)
     assert g.precision == 1.0 and g.recall == pytest.approx(8 / 9)
-    assert (c.tp, c.fp, c.fn) == (14, 1, 0)
+    assert (c.tp, c.fp, c.fn, c.errors) == (19, 1, 0, 0)  # c03 retries once
     text = report({"replay:handwritten": scores})
     assert (g.levels_right, g.levels_checked, g.unmapped_extra) == (7, 7, 0)
     assert (
@@ -115,8 +115,8 @@ def test_bad_cases_are_refused(ref: Reference) -> None:
 def test_script_replay(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--replay", str(HANDWRITTEN)]) == 0
     out = capsys.readouterr().out
-    assert "LLM eval: 7 goal texts, 2 confusion sets" in out
-    assert "| replay:handwritten | confusion | 2 | 0.93 | 1.00 |" in out
+    assert "LLM eval: 7 goal texts, 3 confusion sets" in out
+    assert "| replay:handwritten | confusion | 3 | 0.95 | 1.00 |" in out
     assert "levels right" in out and "unmapped extra" in out
 
 

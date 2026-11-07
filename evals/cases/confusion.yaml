@@ -22,3 +22,14 @@
     - { meant: pig, heard: big, processes: [prevocalic_voicing] }
     - { meant: chair, heard: share, processes: [deaffrication] }
     - { meant: snake, heard: nake, processes: [cluster_reduction] }
+
+# One meant word heard three different ways (the analysis's inconsistency check flags it; the
+# labels are scored like any other case). The recorded reply is invalid on the first try.
+- id: c03_inconsistent
+  age_months: 52
+  entries:
+    - { meant: cookie, heard: tootie, processes: [fronting] }
+    - { meant: cookie, heard: tookie, processes: [fronting] }
+    - { meant: cookie, heard: cootie, processes: [fronting] }
+    - { meant: bus, heard: buh, processes: [final_consonant_deletion] }
+    - { meant: leaf, heard: weaf, processes: [gliding] }

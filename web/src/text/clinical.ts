@@ -57,6 +57,9 @@ export const clinical: TermSet = {
   // Sound names are already marked (/s/), so nothing is added.
   // The confusion log's name (SPEC 12, TASK-9).
   "term.confusionLog": "Confusion log",
+  "term.confusionAnalysis.title": "Confusion log analysis",
+  "term.confusionAnalysis.mostly": "mostly {from} → {to}",
+  "term.confusionAnalysis.mostlyDropped": "mostly {from} deleted",
   "term.soundInText": "{sound}",
 
   "parent.goalReview.pairs": "Minimal pairs",
@@ -144,4 +147,13 @@ export const clinical: TermSet = {
   "server.unmapped_kind": "Maps to {target}, a {kind} target, which {approach} doesn't practise (approaches that do: {approaches}).",
   "server.note_merged": "{target}{source} at the {level} level was merged with the same target already in this draft ({kept_level} level).",
   "server.note_level_moved": "{target}{source}: {level} level moved to {to_level}; {approach} runs {levels}.",
+  // Confusion log analysis (SPEC 12, TASK-10)
+  "server.confusion_no_entries": "The confusion log has no entries yet.",
+  "server.confusion_no_analysis": "Analyse the confusion log first.",
+  "server.analysis_llm_not_configured": "The LLM is not configured on this server, so the confusion log can't be analysed.",
+  "server.analysis_llm_unavailable": "The LLM provider is unavailable ({cause}). Try again later.",
+  "server.analysis_llm_invalid_reply": "The LLM's reply didn't match the schema after {retries} retries. Try again.",
+  "server.mention_to_slp": "Some words come out differently each time. Mention this to your SLP: very inconsistent errors can point to a motor-planning difference that needs a different approach.",
+  "server.confusion_no_target": "{approach} practises sounds, and these entries name no consonant that {process} changes.",
+  "server.not_in_analysis": "{process} is not among the newest analysis's suggestions. Analyse the log again.",
 };

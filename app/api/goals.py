@@ -414,7 +414,7 @@ def create_from_lists(
 ) -> GoalOut:
     """Source 1, pick from lists: the engine builds word lists and pair sets, no LLM."""
     now = clock.now()
-    replaces = _replaced_draft(db, child, body.replaces_goal_id)
+    replaces = replaced_draft(db, child, body.replaces_goal_id)
     for pick in body.picks:
         _check_kind(ref, child, pick.kind)
         _check_level(ref, child, pick.level)
@@ -429,7 +429,7 @@ def create_from_lists(
     return goal_out(db, ref, bank, goal, child, now.date())
 
 
-def _replaced_draft(db: Session, child: Child, goal_id: int | None) -> Goal | None:
+def replaced_draft(db: Session, child: Child, goal_id: int | None) -> Goal | None:
     """The draft a "regenerate" replaces: this child's, and still a draft."""
     if goal_id is None:
         return None
@@ -599,7 +599,7 @@ def create_from_slp_text(
     onto reference ids and the engine builds the draft. With `replaces_goal_id` this is
     "regenerate": the old draft is archived once the new one is saved."""
     now = clock.now()
-    replaces = _replaced_draft(db, child, body.replaces_goal_id)
+    replaces = replaced_draft(db, child, body.replaces_goal_id)
     # Again, in case the parent's edits brought a name or date back. Idempotent on placeholders.
     text = child_redactor(db, child).redact(body.text).text
     age = child_age(child, now.date())

@@ -5,12 +5,13 @@ one `ReferenceDataError` listing every problem as `<file>: <entry>: <message>`. 
 calls it, so the app refuses to start on bad content.
 
 Loaded files: phonemes.yaml, processes.yaml, approaches.yaml, carriers.yaml, age_defaults.yaml,
-pairs.yaml and words/*.yaml (each file stem is its words' first category). Anything else under
+pairs.yaml, words/*.yaml (each file stem is its words' first category) and the optional
+analysis.yaml (a mapping of confusion analysis settings). Anything else under
 content/, such as content/pending/, is not loaded.
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -22,6 +23,7 @@ from app.reference.models import (
     MANNERS,
     PLACES,
     AgeDefaultBand,
+    AnalysisConfig,
     Approach,
     Carrier,
     PairSet,
@@ -40,6 +42,7 @@ FILES = {
     "pairs": "pairs.yaml",
 }
 WORDS_DIR = "words"
+ANALYSIS_FILE = "analysis.yaml"  # optional: defaults when missing
 
 
 class ReferenceDataError(Exception):
@@ -62,6 +65,7 @@ class Reference:
     age_defaults: tuple[AgeDefaultBand, ...]
     words: Mapping[str, Word]
     pairs: Mapping[str, PairSet]
+    analysis: AnalysisConfig = field(default_factory=AnalysisConfig)
 
     def is_class(self, name: str) -> bool:
         return name in PLACES or name in MANNERS
@@ -178,6 +182,7 @@ def load_reference(content_dir: Path) -> Reference:
         age_defaults=tuple(e.model for e in band_entries),
         words=MappingProxyType(words),
         pairs=MappingProxyType(pairs),
+        analysis=_load_analysis(ld, content_dir / ANALYSIS_FILE),
     )
 
     _check_classes_dont_shadow_phonemes(ld, phoneme_entries)
@@ -191,6 +196,24 @@ def load_reference(content_dir: Path) -> Reference:
     if ld.problems:
         raise ReferenceDataError(ld.problems)
     return ref
+
+
+def _load_analysis(ld: _Loader, path: Path) -> AnalysisConfig:
+    if not path.is_file():
+        return AnalysisConfig()
+    file = ld.rel(path)
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        ld.problem(file, None, f"invalid YAML: {exc}")
+        return AnalysisConfig()
+    try:
+        return AnalysisConfig.model_validate(data or {})
+    except ValidationError as exc:
+        for err in exc.errors():
+            loc = ".".join(str(part) for part in err["loc"])
+            ld.problem(file, None, f"{loc + ': ' if loc else ''}{err['msg']}")
+        return AnalysisConfig()
 
 
 def _check_classes_dont_shadow_phonemes(ld: _Loader, entries: list[_Entry]) -> None:

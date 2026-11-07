@@ -231,3 +231,13 @@ class AgeDefaultBand(_Frozen):
             if low > high:
                 raise ValueError(f"{name} must be [low, high]")
         return self
+
+
+class AnalysisConfig(_Frozen):
+    """Confusion log analysis settings (SPEC 12), from `content/analysis.yaml`. A product
+    setting, not clinical data: no source or review block. The file is optional; a missing
+    file or key takes the default here."""
+
+    # The inconsistency check: a meant word logged with at least this many different heard
+    # forms (both normalised) adds the mention_to_slp suggestion.
+    inconsistency_min_heard_forms: Annotated[int, Field(ge=2)] = 3

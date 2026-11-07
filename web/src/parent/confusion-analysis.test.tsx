@@ -1,0 +1,186 @@
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { ConfusionAnalysis } from "../api/types";
+import { goal } from "../test/fixtures";
+import { clinicalTerms, renderAt, signedInRoutes } from "../test/render";
+
+/** TASK-10: the confusion log analysis panel and the goal from it (SPEC 12, SPEC 8 source 3). */
+
+const LOG = "/parent/children/3/confusion";
+const RUN = "POST /api/children/{child_id}/confusion/analysis" as const;
+const GET = "GET /api/children/{child_id}/confusion/analysis" as const;
+const MAKE = "POST /api/children/{child_id}/goals/from-confusion" as const;
+
+const MENTION =
+  "Some words come out differently each time. Mention this to your SLP: very inconsistent errors can point to a motor-planning difference that needs a different approach.";
+
+function analysis(overrides: Partial<ConfusionAnalysis> = {}): ConfusionAnalysis {
+  return {
+    id: 7,
+    child_id: 3,
+    created_at: "2026-11-06T09:00:00Z",
+    entry_ids: [1, 2, 3, 4],
+    new_entries: 0,
+    removed_entries: 0,
+    labels: [
+      { entry_id: 1, meant: "cookie", heard: "tootie", substitutions: [{ from_phoneme: "k", to_phoneme: "t" }], process_ids: ["fronting"], unmapped: null },
+      { entry_id: 2, meant: "car", heard: "tar", substitutions: [{ from_phoneme: "k", to_phoneme: "t" }], process_ids: ["fronting"], unmapped: null },
+      { entry_id: 3, meant: "sun", heard: "tun", substitutions: [{ from_phoneme: "s", to_phoneme: "t" }], process_ids: ["stopping"], unmapped: null },
+      { entry_id: 5, meant: "moon", heard: "noon", substitutions: [], process_ids: [], unmapped: "not a listed process" },
+    ],
+    unmapped_words: [
+      { entry_id: 4, meant: "Zorblat", reason: "not_in_dictionary" },
+      { entry_id: 6, meant: "Testy", reason: "private" },
+    ],
+    processes: [
+      {
+        process_id: "fronting",
+        entries: 2,
+        entry_ids: [1, 2],
+        instances: 3,
+        substitutions: [{ from_phoneme: "k", to_phoneme: "t", entries: 2, instances: 3 }],
+      },
+      {
+        process_id: "stopping",
+        entries: 1,
+        entry_ids: [3],
+        instances: 1,
+        substitutions: [{ from_phoneme: "s", to_phoneme: null, entries: 1, instances: 1 }],
+      },
+    ],
+    substitutions: [],
+    inconsistent_words: [],
+    min_heard_forms: 3,
+    mention_to_slp: null,
+    suggestions: [
+      { rank: 1, process_id: "fronting", entries: 2, pick: { kind: "pattern", process_id: "fronting", phoneme_id: null }, reason: null },
+      { rank: 2, process_id: "stopping", entries: 1, pick: { kind: "pattern", process_id: "stopping", phoneme_id: null }, reason: null },
+    ],
+    ...overrides,
+  };
+}
+
+afterEach(cleanup);
+
+describe("confusion log analysis", () => {
+  it("runs the analysis and shows the ranking, unmapped words and unexplained entries", async () => {
+    const { api } = renderAt(LOG, { ...signedInRoutes(), [RUN]: { status: 201, body: analysis() } });
+    const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+    expect(await within(panel).findByText("Not looked yet.")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Look for patterns" }));
+    const ranking = await within(panel).findByRole("list", { name: "Patterns, most mix-ups first" });
+    const items = within(ranking).getAllByRole("listitem");
+    expect(items[0]?.textContent).toContain("Saying t for k and d for g");
+    expect(items[0]?.textContent).toContain("explains 2 mix-ups, mostly “t” for “k”");
+    expect(items[1]?.textContent).toContain("explains 1 mix-up, mostly leaves out “s”");
+    expect(within(panel).getByText("No pattern found for: “moon”.")).toBeTruthy();
+    expect(within(panel).getByText("“Zorblat”: the app doesn't know how this word sounds yet.")).toBeTruthy();
+    expect(within(panel).getByText(/“Testy”: left out because it looks like a name/)).toBeTruthy();
+    expect(within(panel).queryByRole("note")).toBeNull();
+    expect(within(panel).getByRole("button", { name: "Look again" })).toBeTruthy();
+    expect(api.callsTo(RUN)).toHaveLength(1);
+  });
+
+  it("shows the newest stored analysis, entries logged since and the mention-to-SLP line", async () => {
+    renderAt(LOG, {
+      ...signedInRoutes(),
+      [GET]: {
+        body: analysis({
+          new_entries: 2,
+          inconsistent_words: [{ meant: "cookie", heard_forms: ["cootie", "tookie", "tootie"], entries: 3 }],
+          mention_to_slp: { code: "mention_to_slp", params: { words: 1 }, text: MENTION },
+        }),
+      },
+    });
+    const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+    expect(await within(panel).findByText(/2 mix-ups logged since\. Look again to include them\./)).toBeTruthy();
+    const note = within(panel).getByRole("note", { name: "Something to tell your SLP" });
+    expect(note.textContent).toContain(MENTION);
+    expect(note.textContent).toContain("Came out different ways: “cookie”.");
+  });
+
+  it("uses clinical terms when the household picks them", async () => {
+    renderAt(LOG, { ...signedInRoutes(), ...clinicalTerms(), [GET]: { body: analysis() } });
+    const panel = await screen.findByRole("region", { name: "Confusion log analysis" });
+    const ranking = await within(panel).findByRole("list", { name: "Patterns, most mix-ups first" });
+    const items = within(ranking).getAllByRole("listitem");
+    expect(items[0]?.textContent).toContain("Velar fronting");
+    expect(items[0]?.textContent).toContain("mostly /k/ → t");
+    expect(items[1]?.textContent).toContain("mostly /s/ deleted");
+  });
+
+  it("words a failed run from the server code", async () => {
+    renderAt(LOG, {
+      ...signedInRoutes(),
+      [RUN]: { status: 503, body: { detail: "x", code: "analysis_llm_unavailable", params: { cause: "Timeout" } } },
+    });
+    const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+    fireEvent.click(await within(panel).findByRole("button", { name: "Look for patterns" }));
+    expect(await within(panel).findByText(/The pattern finder can't be reached right now \(Timeout\)/)).toBeTruthy();
+  });
+
+  it("explains a pattern the approach can't practise and leaves it unticked", async () => {
+    renderAt(LOG, {
+      ...signedInRoutes(),
+      [GET]: {
+        body: analysis({
+          suggestions: [
+            {
+              rank: 1,
+              process_id: "fronting",
+              entries: 2,
+              pick: null,
+              reason: { code: "confusion_no_target", params: { process_id: "fronting", approach: "traditional" }, text: "x" },
+            },
+          ],
+        }),
+      },
+    });
+    const box = (await screen.findByRole("checkbox")) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(box.disabled).toBe(true);
+    expect(screen.getByText(/these mix-ups don't show a sound to practise for Saying t for k/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Make a goal from these" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("goal from the confusion log", () => {
+  it("sends the ticked patterns and opens the draft for review", async () => {
+    const draft = goal({ id: 21, source: "confusion", input_text: null, suggested_approach: null });
+    const { api } = renderAt(LOG, {
+      ...signedInRoutes(),
+      [GET]: { body: analysis() },
+      [MAKE]: { status: 201, body: draft },
+      "GET /api/goals/{goal_id}": { body: draft },
+    });
+    const boxes = (await screen.findAllByRole("checkbox")) as HTMLInputElement[];
+    expect(boxes.map((b) => b.checked)).toEqual([true, true]); // the top suggestions start ticked
+    fireEvent.click(boxes[1] as HTMLInputElement);
+    fireEvent.click(screen.getByRole("button", { name: "Make a goal from these" }));
+    await waitFor(() => expect(api.callsTo(MAKE)).toHaveLength(1));
+    expect(api.callsTo(MAKE)[0]?.body).toEqual({ process_ids: ["fronting"] });
+    await waitFor(() => expect(window.location.pathname).toBe("/parent/goals/21"));
+  });
+
+  it("regenerates from the review screen through the confusion page", async () => {
+    const draft = goal({ id: 21, source: "confusion", input_text: null, suggested_approach: null });
+    renderAt("/parent/goals/21", { ...signedInRoutes(), "GET /api/goals/{goal_id}": { body: draft } });
+    fireEvent.click(await screen.findByRole("button", { name: "Make a new draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe(`${LOG}?replaces=21`));
+  });
+
+  it("passes replaces_goal_id when making the goal again", async () => {
+    const draft = goal({ id: 22, source: "confusion" });
+    const { api } = renderAt(`${LOG}?replaces=21`, {
+      ...signedInRoutes(),
+      [GET]: { body: analysis() },
+      [MAKE]: { status: 201, body: draft },
+      "GET /api/goals/{goal_id}": { body: draft },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Make a goal from these" }));
+    await waitFor(() => expect(api.callsTo(MAKE)).toHaveLength(1));
+    expect(api.callsTo(MAKE)[0]?.body).toEqual({ process_ids: ["fronting", "stopping"], replaces_goal_id: 21 });
+  });
+});

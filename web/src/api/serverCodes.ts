@@ -52,6 +52,14 @@ export const SERVER_CODES = [
   "unmapped_kind",
   "note_merged",
   "note_level_moved",
+  "confusion_no_entries",
+  "confusion_no_analysis",
+  "analysis_llm_not_configured",
+  "analysis_llm_unavailable",
+  "analysis_llm_invalid_reply",
+  "mention_to_slp",
+  "confusion_no_target",
+  "not_in_analysis",
 ] as const;
 
 export type ServerCode = (typeof SERVER_CODES)[number];

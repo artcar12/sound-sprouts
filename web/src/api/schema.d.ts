@@ -180,6 +180,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/children/{child_id}/confusion/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Analysis
+         * @description The newest analysis, or null when the log has never been analysed.
+         */
+        get: operations["getConfusionAnalysis"];
+        put?: never;
+        /**
+         * Run Analysis
+         * @description Analyse the whole confusion log and store the result. A failed LLM call stores nothing.
+         */
+        post: operations["analyseConfusion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/children/{child_id}/goals": {
         parameters: {
             query?: never;
@@ -191,6 +215,29 @@ export interface paths {
         get: operations["listGoals"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/children/{child_id}/goals/from-confusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create From Confusion
+         * @description Source 3 (SPEC 8): the chosen suggestions of the newest analysis become a draft goal at
+         *     word level, built by the engine like every other draft (word lists, pair sets, merges and
+         *     notes). No second LLM call: the analysis already labelled the entries. A suggestion with
+         *     nothing this approach can practise is listed as not mapped, with the reason.
+         */
+        post: operations["createGoalFromConfusion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -779,6 +826,17 @@ export interface components {
             /** Source Id */
             source_id: string;
         };
+        /** AnalysisSuggestion */
+        AnalysisSuggestion: {
+            /** Entries */
+            entries: number;
+            pick: components["schemas"]["SuggestedPick"] | null;
+            /** Process Id */
+            process_id: string;
+            /** Rank */
+            rank: number;
+            reason?: components["schemas"]["Said"] | null;
+        };
         /** Approach */
         Approach: {
             /** Activities */
@@ -1031,6 +1089,39 @@ export interface components {
              */
             visual_complexity: "simple" | "game";
         };
+        /** ConfusionAnalysisOut */
+        ConfusionAnalysisOut: {
+            /** Child Id */
+            child_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Entry Ids */
+            entry_ids: number[];
+            /** Id */
+            id: number;
+            /** Inconsistent Words */
+            inconsistent_words: components["schemas"]["InconsistentWord"][];
+            /** Labels */
+            labels: components["schemas"]["EntryLabelOut"][];
+            mention_to_slp: components["schemas"]["Said"] | null;
+            /** Min Heard Forms */
+            min_heard_forms: number;
+            /** New Entries */
+            new_entries: number;
+            /** Processes */
+            processes: components["schemas"]["ProcessCount"][];
+            /** Removed Entries */
+            removed_entries: number;
+            /** Substitutions */
+            substitutions: components["schemas"]["SubstitutionCount"][];
+            /** Suggestions */
+            suggestions: components["schemas"]["AnalysisSuggestion"][];
+            /** Unmapped Words */
+            unmapped_words: components["schemas"]["UnmappedWord"][];
+        };
         /** ConfusionEntryOut */
         ConfusionEntryOut: {
             /** Audio Key */
@@ -1111,12 +1202,37 @@ export interface components {
             /** Walkthrough Seen */
             walkthrough_seen?: "scoring"[];
         };
+        /**
+         * EntryLabelOut
+         * @description What the LLM said about one entry it was sent.
+         */
+        EntryLabelOut: {
+            /** Entry Id */
+            entry_id: number;
+            /** Heard */
+            heard: string;
+            /** Meant */
+            meant: string;
+            /** Process Ids */
+            process_ids: string[];
+            /** Substitutions */
+            substitutions: components["schemas"]["SubstitutionLabel"][];
+            /** Unmapped */
+            unmapped?: string | null;
+        };
         /** Example */
         Example: {
             /** Produced */
             produced: string;
             /** Target */
             target: string;
+        };
+        /** FromConfusionIn */
+        FromConfusionIn: {
+            /** Process Ids */
+            process_ids: string[];
+            /** Replaces Goal Id */
+            replaces_goal_id?: number | null;
         };
         /** FromListsIn */
         FromListsIn: {
@@ -1256,6 +1372,15 @@ export interface components {
              * @enum {string}
              */
             role: "owner" | "member";
+        };
+        /** InconsistentWord */
+        InconsistentWord: {
+            /** Entries */
+            entries: number;
+            /** Heard Forms */
+            heard_forms: string[];
+            /** Meant */
+            meant: string;
         };
         /** LevelChangeOut */
         LevelChangeOut: {
@@ -1475,6 +1600,19 @@ export interface components {
             source: string;
             /** Substitutions */
             substitutions: components["schemas"]["Substitution"][];
+        };
+        /** ProcessCount */
+        ProcessCount: {
+            /** Entries */
+            entries: number;
+            /** Entry Ids */
+            entry_ids: number[];
+            /** Instances */
+            instances: number;
+            /** Process Id */
+            process_id: string;
+            /** Substitutions */
+            substitutions: components["schemas"]["SubstitutionCount"][];
         };
         /** ProposalEdit */
         ProposalEdit: {
@@ -1831,6 +1969,39 @@ export interface components {
             /** To */
             to: string | null;
         };
+        /** SubstitutionCount */
+        SubstitutionCount: {
+            /** Entries */
+            entries: number;
+            /** From Phoneme */
+            from_phoneme: string;
+            /** Instances */
+            instances: number;
+            /** To Phoneme */
+            to_phoneme: string | null;
+        };
+        /** SubstitutionLabel */
+        SubstitutionLabel: {
+            /** From Phoneme */
+            from_phoneme: string;
+            /** To Phoneme */
+            to_phoneme: string | null;
+        };
+        /**
+         * SuggestedPick
+         * @description The target a ranked pattern turns into for the child's approach (at word level).
+         */
+        SuggestedPick: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pattern" | "sound" | "sound_position";
+            /** Phoneme Id */
+            phoneme_id?: string | null;
+            /** Process Id */
+            process_id?: string | null;
+        };
         /**
          * SuggestionOut
          * @description Scheduler suggestions (Stage 2, TASK-12/13); always empty in Stage 1.
@@ -1937,6 +2108,23 @@ export interface components {
              * @description The original wording, copied from the input.
              */
             text: string;
+        };
+        /**
+         * UnmappedWord
+         * @description An entry that was not sent to the LLM, and why: `not_in_dictionary` (neither the word
+         *     bank nor CMUdict knows the meant word) or `private` (the redactor changed the meant or heard
+         *     text, e.g. the child's name; nothing identifying is sent, SPEC 16).
+         */
+        UnmappedWord: {
+            /** Entry Id */
+            entry_id: number;
+            /** Meant */
+            meant: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "not_in_dictionary" | "private";
         };
         /** ValidationError */
         ValidationError: {
@@ -2414,6 +2602,82 @@ export interface operations {
             };
         };
     };
+    getConfusionAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfusionAnalysisOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analyseConfusion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfusionAnalysisOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The LLM's replies didn't validate, retries included */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The LLM is not configured or unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listGoals: {
         parameters: {
             query?: never;
@@ -2432,6 +2696,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoalOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createGoalFromConfusion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FromConfusionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"];
                 };
             };
             /** @description Validation Error */

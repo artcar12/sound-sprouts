@@ -1,0 +1,171 @@
+import { useEffect, useState } from "react";
+
+import { api } from "../api/client";
+import { unwrap, useAction, useLoad } from "../api/hooks";
+import { useServerText } from "../api/serverText";
+import type { AnalysisSuggestion, ConfusionAnalysis } from "../api/types";
+import { phonemeInText } from "../reference";
+import { navigate, useLocation } from "../router";
+import { useHousehold } from "../session";
+import { useText } from "../text";
+import { ErrorBanner, Loading } from "../ui";
+
+/** How many of the top suggestions start ticked. */
+const PRESELECTED = 3;
+
+/**
+ * The confusion log analysis (SPEC 12 steps 1 to 4, TASK-10): run or re-run it, then the
+ * patterns ranked by how many mix-ups each explains (with the most common sound change), the
+ * mention-to-SLP line when some words come out differently each time, and the entries that
+ * weren't looked at. Ticked suggestions become a draft goal (source 3, SPEC 8), reviewed on the
+ * goal screen like every other draft. `logged` changes when an entry is added or deleted, so
+ * "logged since" stays current.
+ */
+export function AnalysisPanel({ childId, logged }: { childId: number; logged: number }) {
+  const { t } = useText();
+  const path = { params: { path: { child_id: childId } } };
+  const analysis = useLoad(() => unwrap(api.GET("/api/children/{child_id}/confusion/analysis", path)), [childId, logged]);
+  const run = useAction(async () => {
+    analysis.setData(await unwrap(api.POST("/api/children/{child_id}/confusion/analysis", path)));
+  });
+  const a = analysis.data;
+
+  return (
+    <section aria-label={t("term.confusionAnalysis.title")} className="panel stack">
+      <h2>{t("term.confusionAnalysis.title")}</h2>
+      <p className="hint">{t("parent.confusion.analysis.intro")}</p>
+      <ErrorBanner message={analysis.error ?? run.error} />
+      {analysis.loading && <Loading />}
+      {!analysis.loading && (
+        <p className="hint">
+          {a
+            ? t("parent.confusion.analysis.when", {
+                when: new Date(a.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
+              })
+            : t("parent.confusion.analysis.never")}{" "}
+          {a && a.new_entries > 0 && t("parent.confusion.analysis.newSince", { count: a.new_entries })}
+        </p>
+      )}
+      <div className="row wrap">
+        <button type="button" className={a ? "secondary" : "primary"} disabled={run.busy || analysis.loading} onClick={() => void run.run()}>
+          {run.busy
+            ? t("common.ellipsis", { what: t("parent.confusion.analysis.running") })
+            : a
+              ? t("parent.confusion.analysis.rerun")
+              : t("parent.confusion.analysis.run")}
+        </button>
+      </div>
+      {a && <AnalysisResult childId={childId} analysis={a} />}
+    </section>
+  );
+}
+
+function AnalysisResult({ childId, analysis }: { childId: number; analysis: ConfusionAnalysis }) {
+  const { t, refName } = useText();
+  const { reference } = useHousehold();
+  const server = useServerText();
+  const { search } = useLocation();
+  const replaces = Number(search.get("replaces")) || null;
+  const [picked, setPicked] = useState<Set<string>>(() => preselect(analysis.suggestions));
+  useEffect(() => setPicked(preselect(analysis.suggestions)), [analysis.id, analysis.suggestions]);
+
+  const make = useAction(async () => {
+    const process_ids = analysis.suggestions.filter((s) => picked.has(s.process_id)).map((s) => s.process_id);
+    const goal = await unwrap(
+      api.POST("/api/children/{child_id}/goals/from-confusion", {
+        params: { path: { child_id: childId } },
+        body: replaces ? { process_ids, replaces_goal_id: replaces } : { process_ids },
+      }),
+    );
+    navigate(`/parent/goals/${goal.id}`);
+  });
+
+  const sound = (id: string) => phonemeInText(t, reference, id, refName);
+  const processName = (id: string) => {
+    const p = reference.processes[id];
+    return p ? refName(p) : id;
+  };
+  const quoted = (words: string[]) => words.map((word) => t("parent.confusion.analysis.quoted", { word })).join(t("common.listSep"));
+  const unexplained = analysis.labels.filter((l) => l.process_ids.length === 0).map((l) => l.meant);
+  const toggle = (id: string) =>
+    setPicked((all) => {
+      const next = new Set(all);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  return (
+    <div className="stack">
+      {analysis.mention_to_slp && (
+        <div role="note" aria-label={t("parent.confusion.analysis.slpAria")} className="banner info">
+          <p>{server(analysis.mention_to_slp, analysis.mention_to_slp.text)}</p>
+          {analysis.inconsistent_words.length > 0 && (
+            <p className="hint">{t("parent.confusion.analysis.inconsistent", { words: quoted(analysis.inconsistent_words.map((w) => w.meant)) })}</p>
+          )}
+        </div>
+      )}
+
+      {analysis.suggestions.length === 0 ? (
+        <p>{t("parent.confusion.analysis.noneFound")}</p>
+      ) : (
+        <>
+          <p className="hint">{t("parent.confusion.analysis.pickHint")}</p>
+          <ol aria-label={t("parent.confusion.analysis.rankingAria")} className="list">
+            {analysis.suggestions.map((s) => {
+              const counts = analysis.processes.find((p) => p.process_id === s.process_id);
+              const top = counts?.substitutions[0];
+              return (
+                <li key={s.process_id} className="stack tight">
+                  <label className="row">
+                    <input type="checkbox" checked={picked.has(s.process_id)} disabled={!s.pick} onChange={() => toggle(s.process_id)} />
+                    <span>
+                      <strong>{processName(s.process_id)}</strong>{" "}
+                      <span className="hint">
+                        {t("parent.confusion.analysis.explains", { count: s.entries })}
+                        {top &&
+                          ", " +
+                            (top.to_phoneme
+                              ? t("term.confusionAnalysis.mostly", { from: sound(top.from_phoneme), to: sound(top.to_phoneme) })
+                              : t("term.confusionAnalysis.mostlyDropped", { from: sound(top.from_phoneme) }))}
+                      </span>
+                    </span>
+                  </label>
+                  {s.reason && <p className="hint">{server(s.reason, s.reason.text)}</p>}
+                </li>
+              );
+            })}
+          </ol>
+          <ErrorBanner message={make.error} />
+          <div className="row wrap">
+            <button type="button" className="primary" disabled={picked.size === 0 || make.busy} onClick={() => void make.run()}>
+              {make.busy ? t("common.ellipsis", { what: t("parent.confusion.analysis.making") }) : t("parent.confusion.analysis.makeGoal")}
+            </button>
+          </div>
+          {replaces && <p className="hint">{t("parent.confusion.analysis.replaces")}</p>}
+        </>
+      )}
+
+      {unexplained.length > 0 && <p className="hint">{t("parent.confusion.analysis.unexplained", { words: quoted(unexplained) })}</p>}
+
+      {analysis.unmapped_words.length > 0 && (
+        <details>
+          <summary>{t("parent.confusion.analysis.skippedTitle")}</summary>
+          <ul>
+            {analysis.unmapped_words.map((u) => (
+              <li key={u.entry_id}>
+                {u.reason === "private"
+                  ? t("parent.confusion.analysis.private", { meant: u.meant })
+                  : t("parent.confusion.analysis.notInDictionary", { meant: u.meant })}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function preselect(suggestions: AnalysisSuggestion[]): Set<string> {
+  return new Set(suggestions.filter((s) => s.pick).slice(0, PRESELECTED).map((s) => s.process_id));
+}

@@ -57,6 +57,9 @@ export const plain = {
   // A sound's letters inside a sentence (soundInText): quoted in everyday words.
   // The confusion log's name (SPEC 12, TASK-9).
   "term.confusionLog": "Mix-ups",
+  "term.confusionAnalysis.title": "Patterns in the mix-ups",
+  "term.confusionAnalysis.mostly": "mostly {to} for {from}",
+  "term.confusionAnalysis.mostlyDropped": "mostly leaves out {from}",
   "term.soundInText": "“{sound}”",
 
   // Screen wording that names a clinical idea, so it has a clinical form too (TASK-34.3).
@@ -149,4 +152,13 @@ export const plain = {
   "server.unmapped_kind": "This is about {target}, a {kind}, and {approach} doesn't work on that. Ways that do: {approaches}.",
   "server.note_merged": "{target}{source} at {level} was joined with the same target already here (at {kept_level}).",
   "server.note_level_moved": "{target}{source}: moved from {level} to {to_level}, because {approach} practises {levels}.",
+  // Confusion log analysis (SPEC 12, TASK-10)
+  "server.confusion_no_entries": "Log a few mix-ups first, then look for patterns.",
+  "server.confusion_no_analysis": "Look for patterns in the mix-ups first.",
+  "server.analysis_llm_not_configured": "Looking for patterns isn't set up here. You can still log mix-ups and pick goals from the lists.",
+  "server.analysis_llm_unavailable": "The pattern finder can't be reached right now ({cause}). Try again later.",
+  "server.analysis_llm_invalid_reply": "The pattern finder's answer didn't make sense, even after {retries} more tries. Try again.",
+  "server.mention_to_slp": "Some words come out differently each time. Mention this to your SLP: very inconsistent errors can point to a motor-planning difference that needs a different approach.",
+  "server.confusion_no_target": "{approach} works on single sounds, and these mix-ups don't show a sound to practise for {process}.",
+  "server.not_in_analysis": "{process} isn't one of the patterns found. Look for patterns again.",
 } satisfies Record<string, Entry>;

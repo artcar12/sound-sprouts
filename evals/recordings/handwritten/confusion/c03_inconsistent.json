@@ -1,0 +1,7 @@
+{
+  "model": "handwritten",
+  "replies": [
+    "{\"entries\": [{\"entry\": 0, \"substitutions\": [{\"from_phoneme\": \"k\", \"to_phoneme\": \"t\"}], \"process_ids\": [\"velar_fronting\"]}]}",
+    "{\"entries\": [{\"entry\": 0, \"substitutions\": [{\"from_phoneme\": \"k\", \"to_phoneme\": \"t\"}, {\"from_phoneme\": \"k\", \"to_phoneme\": \"t\"}], \"process_ids\": [\"fronting\"]}, {\"entry\": 1, \"substitutions\": [{\"from_phoneme\": \"k\", \"to_phoneme\": \"t\"}], \"process_ids\": [\"fronting\"]}, {\"entry\": 2, \"substitutions\": [{\"from_phoneme\": \"k\", \"to_phoneme\": \"t\"}], \"process_ids\": [\"fronting\"]}, {\"entry\": 3, \"substitutions\": [{\"from_phoneme\": \"s\", \"to_phoneme\": null}], \"process_ids\": [\"final_consonant_deletion\"]}, {\"entry\": 4, \"substitutions\": [{\"from_phoneme\": \"l\", \"to_phoneme\": \"w\"}], \"process_ids\": [\"gliding\"]}]}"
+  ]
+}

@@ -85,6 +85,15 @@ CODES: dict[str, str] = {
     "unmapped_kind": "target, kind, approach, approaches",
     "note_merged": "target, source, level, kept_level",
     "note_level_moved": "target, source, level, to_level, levels",
+    # Confusion log analysis (SPEC 12, TASK-10)
+    "confusion_no_entries": "",
+    "confusion_no_analysis": "",
+    "analysis_llm_not_configured": "",
+    "analysis_llm_unavailable": "cause (the provider error's class name)",
+    "analysis_llm_invalid_reply": "retries",
+    "mention_to_slp": "words (how many meant words came out differently)",
+    "confusion_no_target": "process_id, approach",
+    "not_in_analysis": "process_id",
 }
 
 Params = dict[str, Any]

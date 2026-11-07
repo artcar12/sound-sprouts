@@ -24,7 +24,12 @@ class Settings(BaseSettings):
     llm_timeout: float = Field(default=60, gt=0)
 
     @field_validator(
-        "llm_api_key", "llm_api_base", "llm_model_goals", "llm_model_analysis", mode="before"
+        "llm_api_key",
+        "llm_api_base",
+        "llm_model_goals",
+        "llm_model_analysis",
+        "cmudict_path",
+        mode="before",
     )
     @classmethod
     def _empty_is_unset(cls, value: Any) -> Any:
@@ -46,6 +51,11 @@ class Settings(BaseSettings):
 
     # Reference YAML (section 5), loaded and cross-checked at startup.
     content_dir: Path = REPO_ROOT / "content"
+
+    # A CMUdict text file ("WORD  W ER1 D" lines) for words the word bank doesn't have
+    # (SPEC 5.4, 12). Not shipped; without it only word-bank words get a transcription and the
+    # confusion analysis reports other meant words as not looked up.
+    cmudict_path: Path | None = None
 
     # Built frontend served by FastAPI with an SPA fallback.
     web_dist_dir: Path = REPO_ROOT / "web" / "dist"
