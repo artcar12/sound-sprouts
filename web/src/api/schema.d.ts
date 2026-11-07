@@ -744,6 +744,10 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Plain Description */
+            plain_description?: string | null;
+            /** Plain Name */
+            plain_name: string;
             review: components["schemas"]["Review"];
             scheduler: components["schemas"]["SchedulerRef"];
             /** Session Template */
@@ -990,6 +994,12 @@ export interface components {
              * @default false
              */
             show_review_badges: boolean;
+            /**
+             * Terms
+             * @default plain
+             * @enum {string}
+             */
+            terms: "plain" | "clinical";
         };
         /**
          * DisplaySettingsPatch
@@ -998,6 +1008,11 @@ export interface components {
         DisplaySettingsPatch: {
             /** Show Review Badges */
             show_review_badges?: boolean;
+            /**
+             * Terms
+             * @enum {string}
+             */
+            terms?: "plain" | "clinical";
         };
         /** Example */
         Example: {
@@ -1300,6 +1315,8 @@ export interface components {
             mastery_age_months: number | null;
             /** Place */
             place: ("bilabial" | "labiodental" | "dental" | "alveolar" | "postalveolar" | "palatal" | "labiovelar" | "velar" | "glottal") | null;
+            /** Plain Name */
+            plain_name?: string | null;
             review: components["schemas"]["Review"];
             /** Shriberg */
             shriberg: ("early" | "middle" | "late") | null;
@@ -1350,6 +1367,10 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Plain Description */
+            plain_description?: string | null;
+            /** Plain Name */
+            plain_name: string;
             review: components["schemas"]["Review"];
             /** Source */
             source: string;
@@ -1522,6 +1543,8 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Plain Name */
+            plain_name: string;
             /**
              * Review Status
              * @enum {string}

@@ -1,4 +1,5 @@
-"""Household display settings (SPEC 6, TASK-31): defaults, PATCH, isolation, the migration."""
+"""Household display settings (SPEC 6, TASK-31, TASK-34.2): defaults, PATCH, isolation,
+the migration."""
 
 from pathlib import Path
 
@@ -17,6 +18,9 @@ from tests.api.conftest import World
 BEFORE_DISPLAY_SETTINGS = "ef2f69dfdd87"
 
 
+DEFAULTS = {"show_review_badges": False, "terms": "plain"}
+
+
 def _url(hid: int) -> str:
     return f"/api/households/{hid}/display-settings"
 
@@ -25,18 +29,50 @@ def test_new_household_defaults_to_badges_off(signed_in) -> None:
     c, hid = signed_in()
     r = c.get(_url(hid))
     assert r.status_code == 200, r.text
-    assert r.json() == {"show_review_badges": False}
+    assert r.json() == {**DEFAULTS, "show_review_badges": False}
+
+
+def test_new_household_defaults_to_plain_terms(signed_in) -> None:
+    c, hid = signed_in()
+    assert c.get(_url(hid)).json()["terms"] == "plain"
+
+
+def test_patch_switches_terms_and_it_persists(signed_in) -> None:
+    c, hid = signed_in()
+    r = c.patch(_url(hid), json={"terms": "clinical"})
+    assert r.status_code == 200, r.text
+    assert r.json() == {**DEFAULTS, "terms": "clinical"}
+    assert c.get(_url(hid)).json() == {**DEFAULTS, "terms": "clinical"}
+    # Changing another key leaves terms alone.
+    c.patch(_url(hid), json={"show_review_badges": True})
+    assert c.get(_url(hid)).json() == {"show_review_badges": True, "terms": "clinical"}
+    r = c.patch(_url(hid), json={"terms": "plain"})
+    assert r.json() == {"show_review_badges": True, "terms": "plain"}
+
+
+def test_patch_refuses_unknown_terms(signed_in) -> None:
+    c, hid = signed_in()
+    assert c.patch(_url(hid), json={"terms": "slp"}).status_code == 422
+    assert c.patch(_url(hid), json={"terms": None}).status_code == 422
+    assert c.get(_url(hid)).json()["terms"] == "plain"
+
+
+def test_terms_are_per_household(world_a: World, world_b: World) -> None:
+    r = world_a.client.patch(_url(world_a.household_id), json={"terms": "clinical"})
+    assert r.status_code == 200
+    assert world_b.client.get(_url(world_b.household_id)).json()["terms"] == "plain"
+    assert world_a.client.get(_url(world_a.household_id)).json()["terms"] == "clinical"
 
 
 def test_patch_turns_badges_on_and_off(signed_in) -> None:
     c, hid = signed_in()
     r = c.patch(_url(hid), json={"show_review_badges": True})
     assert r.status_code == 200, r.text
-    assert r.json() == {"show_review_badges": True}
-    assert c.get(_url(hid)).json() == {"show_review_badges": True}
+    assert r.json() == {**DEFAULTS, "show_review_badges": True}
+    assert c.get(_url(hid)).json() == {**DEFAULTS, "show_review_badges": True}
     r = c.patch(_url(hid), json={"show_review_badges": False})
-    assert r.json() == {"show_review_badges": False}
-    assert c.get(_url(hid)).json() == {"show_review_badges": False}
+    assert r.json() == {**DEFAULTS, "show_review_badges": False}
+    assert c.get(_url(hid)).json() == {**DEFAULTS, "show_review_badges": False}
 
 
 def test_empty_patch_changes_nothing(signed_in) -> None:
@@ -44,7 +80,7 @@ def test_empty_patch_changes_nothing(signed_in) -> None:
     c.patch(_url(hid), json={"show_review_badges": True})
     r = c.patch(_url(hid), json={})
     assert r.status_code == 200
-    assert r.json() == {"show_review_badges": True}
+    assert r.json() == {**DEFAULTS, "show_review_badges": True}
 
 
 def test_patch_refuses_unknown_keys_and_bad_values(signed_in) -> None:
@@ -52,7 +88,7 @@ def test_patch_refuses_unknown_keys_and_bad_values(signed_in) -> None:
     assert c.patch(_url(hid), json={"show_badges": True}).status_code == 422
     assert c.patch(_url(hid), json={"show_review_badges": "maybe"}).status_code == 422
     assert c.patch(_url(hid), json={"show_review_badges": None}).status_code == 422
-    assert c.get(_url(hid)).json() == {"show_review_badges": False}
+    assert c.get(_url(hid)).json() == {**DEFAULTS, "show_review_badges": False}
 
 
 def test_patch_needs_csrf_header(signed_in) -> None:
@@ -64,12 +100,13 @@ def test_patch_needs_csrf_header(signed_in) -> None:
 def test_settings_are_per_household(world_a: World, world_b: World) -> None:
     r = world_a.client.patch(_url(world_a.household_id), json={"show_review_badges": True})
     assert r.status_code == 200
-    assert world_b.client.get(_url(world_b.household_id)).json() == {"show_review_badges": False}
+    assert world_b.client.get(_url(world_b.household_id)).json() == DEFAULTS
     # B can neither read nor change A's settings: 404, same as a missing household.
     assert world_b.client.get(_url(world_a.household_id)).status_code == 404
     r = world_b.client.patch(_url(world_a.household_id), json={"show_review_badges": False})
     assert r.status_code == 404
-    assert world_a.client.get(_url(world_a.household_id)).json() == {"show_review_badges": True}
+    a_now = world_a.client.get(_url(world_a.household_id)).json()
+    assert a_now == {**DEFAULTS, "show_review_badges": True}
 
 
 def test_stored_keys_this_version_does_not_know_are_ignored(signed_in, db: Session) -> None:
@@ -80,14 +117,17 @@ def test_stored_keys_this_version_does_not_know_are_ignored(signed_in, db: Sessi
     household.display_settings = {"show_review_badges": True, "retired_key": 3}
     db.add(household)
     db.commit()
-    assert c.get(_url(hid)).json() == {"show_review_badges": True}
+    assert c.get(_url(hid)).json() == {**DEFAULTS, "show_review_badges": True}
     r = c.patch(_url(hid), json={"show_review_badges": False})
-    assert r.json() == {"show_review_badges": False}
+    assert r.json() == {**DEFAULTS, "show_review_badges": False}
 
 
 def test_read_helper_fills_defaults() -> None:
     assert read_display_settings(Household(name="Fake", display_settings={})) == DisplaySettings()
     assert DisplaySettings().show_review_badges is False
+    # A household stored before the terms key existed reads as plain (no migration).
+    old = Household(name="Fake", display_settings={"show_review_badges": True})
+    assert read_display_settings(old).terms == "plain"
 
 
 def test_migration_gives_an_existing_household_the_default(tmp_path: Path) -> None:
@@ -108,6 +148,7 @@ def test_migration_gives_an_existing_household_the_default(tmp_path: Path) -> No
         assert household is not None
         assert household.display_settings == {}
         assert read_display_settings(household).show_review_badges is False
+        assert read_display_settings(household).terms == "plain"
     engine.dispose()
 
     # And back down: the column goes, the household stays.

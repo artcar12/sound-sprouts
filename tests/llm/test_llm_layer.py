@@ -266,3 +266,20 @@ def test_llm_log_records_reach_a_handler(
     propose_goals(LLMClient(settings(), ReplayCompletion([reply()])), ref, "[CHILD] /k/", 52)
     err = capsys.readouterr().err
     assert "app.llm INFO llm request" in err and "[CHILD] /k/" in err
+
+
+def test_prompts_use_clinical_names_only(ref: Reference) -> None:
+    """TASK-34.2 AC #5: the terms setting is display only; prompts keep the clinical names."""
+    from app.llm.tasks import analysis_messages, goals_messages
+
+    entries = [ConfusionInput(meant="key", meant_ipa=[["k", "iy"]], heard="tea")]
+    built = (goals_messages(ref, "fake goal text", 52), analysis_messages(ref, entries, 52))
+    for messages in built:
+        system = messages[0]["content"]
+        assert "Velar fronting" in system
+        for plain in (
+            ref.processes["fronting"].plain_name,
+            ref.approaches["minimal_pairs"].plain_name,
+            ref.phonemes["th_voiceless"].plain_name,
+        ):
+            assert plain and plain not in system

@@ -1,7 +1,8 @@
 """Print the clinical reference data as Markdown tables for the SLP to mark up (SPEC.md 20).
 
-Covers phoneme norms, phonological processes and approach defaults, each with its source and
-review status. Sources are listed once at the end and referenced by number.
+Each name shows in both forms: the clinical name and the plain name parents see by default
+(SPEC 5). Covers phoneme norms, phonological processes and approach defaults, each with its
+source and review status. Sources are listed once at the end and referenced by number.
 Usage: `make export-reference` (optionally `CONTENT_DIR=...`).
 """
 
@@ -67,10 +68,11 @@ def render(ref: Reference) -> str:
         key=lambda p: (p.mastery_age_months or 999, p.id),
     )
     lines += table(
-        ["Sound", "IPA", "Place", "Manner", "Voiced", "Shriberg", "Mastery age", "Source", "Review",
-         "Notes"],
+        ["Sound", "IPA", "Plain name", "Place", "Manner", "Voiced", "Shriberg", "Mastery age",
+         "Source", "Review", "Notes"],
         [
-            [p.id, f"/{p.ipa}/", p.place, p.manner, "yes" if p.voiced else "no", p.shriberg,
+            [p.id, p.display_name, p.display_plain_name, p.place, p.manner,
+             "yes" if p.voiced else "no", p.shriberg,
              months(p.mastery_age_months), sources.ref(p.source), review_cell(p.review),
              p.review.note or ""]
             for p in consonants
@@ -83,10 +85,20 @@ def render(ref: Reference) -> str:
                   f"{sources.ref(vowels[0].source)}."]  # fmt: skip
     lines += ["", "## Phonological processes", ""]
     lines += table(
-        ["Process", "Typically gone by", "Example", "Substitutions", "Source", "Review", "Notes"],
+        [
+            "Process",
+            "Plain name",
+            "Typically gone by",
+            "Example",
+            "Substitutions",
+            "Source",
+            "Review",
+            "Notes",
+        ],
         [
             [
                 pr.name,
+                pr.plain_name,
                 months(pr.elimination_age_months, blank=""),
                 "; ".join(f"{e.target} -> {e.produced}" for e in pr.examples),
                 "; ".join(_substitution(s) for s in pr.substitutions) or "(none listed; see notes)",
@@ -99,10 +111,10 @@ def render(ref: Reference) -> str:
     )
     lines += ["", "## Treatment approaches and defaults", ""]
     lines += table(
-        ["Approach", "Activities", "Session", "Target kinds", "Scheduler", "Defaults", "Source",
-         "Review", "Notes"],
+        ["Approach", "Plain name", "Activities", "Session", "Target kinds", "Scheduler",
+         "Defaults", "Source", "Review", "Notes"],
         [
-            [a.name, ", ".join(a.activities), " -> ".join(a.session_template),
+            [a.name, a.plain_name, ", ".join(a.activities), " -> ".join(a.session_template),
              ", ".join(a.target_kinds), a.scheduler.id,
              ", ".join(f"{k}={v}" for k, v in a.scheduler.config.items()),
              sources.ref(a.source), review_cell(a.review), a.review.note or ""]

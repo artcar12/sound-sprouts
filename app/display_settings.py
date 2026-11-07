@@ -11,12 +11,14 @@ reads the object once per household after sign-in (`web/src/session.tsx`) and th
 screen (`web/src/parent/SettingsPage.tsx`) edits it.
 """
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from app.models import Household
+
+Terms = Literal["plain", "clinical"]
 
 
 class DisplaySettings(BaseModel):
@@ -26,6 +28,9 @@ class DisplaySettings(BaseModel):
 
     # SLP review labels (Unreviewed, SLP changed) on reference data in parent mode.
     show_review_badges: bool = False
+    # Which names parent mode shows (TASK-34.2): everyday words or clinical terms. Only the
+    # display changes; stored ids, the engine and LLM prompts stay clinical.
+    terms: Terms = "plain"
 
 
 class DisplaySettingsPatch(BaseModel):
@@ -37,6 +42,7 @@ class DisplaySettingsPatch(BaseModel):
     # non-null field; the None default only marks a key as not sent.
 
     show_review_badges: bool | SkipJsonSchema[None] = None
+    terms: Terms | SkipJsonSchema[None] = None
 
     @field_validator("*", mode="before")
     @classmethod

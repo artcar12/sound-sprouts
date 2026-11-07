@@ -277,7 +277,12 @@ def goal_out(
         approved_at=goal.approved_at,
         approach=approach_ref(approach)
         if approach
-        else ReviewRef(id=child.approach_id, name=child.approach_id, review_status="unreviewed"),
+        else ReviewRef(
+            id=child.approach_id,
+            name=child.approach_id,
+            plain_name=child.approach_id,
+            review_status="unreviewed",
+        ),
         targets=targets,
         unpicturable_words=sorted(w.id for w in bank.unpicturable),
         unmapped=proposal.unmapped,

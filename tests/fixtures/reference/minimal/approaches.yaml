@@ -1,6 +1,7 @@
 # FAKE TEST FIXTURE. Not clinical data.
 - id: fake_traditional
   name: Fake traditional
+  plain_name: Fake one sound at a time
   description: Fake description for tests.
   activities: [say_it, listening]
   session_template: [say_it]
@@ -10,6 +11,7 @@
   review: { status: unreviewed }
 - id: fake_cycles
   name: Fake cycles
+  plain_name: Fake taking turns
   description: Fake description for tests.
   activities: [listening, say_it]
   session_template: [listening, say_it, listening]

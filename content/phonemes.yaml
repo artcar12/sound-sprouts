@@ -12,6 +12,7 @@
 # --- Consonants ---
 - id: p
   ipa: "p"
+  plain_name: "p"
   kind: consonant
   place: bilabial
   manner: stop
@@ -25,6 +26,7 @@
 
 - id: b
   ipa: "b"
+  plain_name: "b"
   kind: consonant
   place: bilabial
   manner: stop
@@ -38,6 +40,7 @@
 
 - id: m
   ipa: "m"
+  plain_name: "m"
   kind: consonant
   place: bilabial
   manner: nasal
@@ -51,6 +54,7 @@
 
 - id: w
   ipa: "w"
+  plain_name: "w"
   kind: consonant
   place: labiovelar
   manner: glide
@@ -64,6 +68,7 @@
 
 - id: n
   ipa: "n"
+  plain_name: "n"
   kind: consonant
   place: alveolar
   manner: nasal
@@ -77,6 +82,7 @@
 
 - id: d
   ipa: "d"
+  plain_name: "d"
   kind: consonant
   place: alveolar
   manner: stop
@@ -90,6 +96,7 @@
 
 - id: h
   ipa: "h"
+  plain_name: "h"
   kind: consonant
   place: glottal
   manner: fricative
@@ -103,6 +110,7 @@
 
 - id: y
   ipa: "j"
+  plain_name: "y (as in yes)"
   kind: consonant
   place: palatal
   manner: glide
@@ -116,6 +124,7 @@
 
 - id: t
   ipa: "t"
+  plain_name: "t"
   kind: consonant
   place: alveolar
   manner: stop
@@ -129,6 +138,7 @@
 
 - id: k
   ipa: "k"
+  plain_name: "k"
   kind: consonant
   place: velar
   manner: stop
@@ -142,6 +152,7 @@
 
 - id: g
   ipa: "ɡ"
+  plain_name: "g"
   kind: consonant
   place: velar
   manner: stop
@@ -155,6 +166,7 @@
 
 - id: ng
   ipa: "ŋ"
+  plain_name: "ng (as in sing)"
   kind: consonant
   place: velar
   manner: nasal
@@ -168,6 +180,7 @@
 
 - id: f
   ipa: "f"
+  plain_name: "f"
   kind: consonant
   place: labiodental
   manner: fricative
@@ -181,6 +194,7 @@
 
 - id: v
   ipa: "v"
+  plain_name: "v"
   kind: consonant
   place: labiodental
   manner: fricative
@@ -194,6 +208,7 @@
 
 - id: ch
   ipa: "tʃ"
+  plain_name: "ch"
   kind: consonant
   place: postalveolar
   manner: affricate
@@ -207,6 +222,7 @@
 
 - id: jh
   ipa: "dʒ"
+  plain_name: "j"
   kind: consonant
   place: postalveolar
   manner: affricate
@@ -220,6 +236,7 @@
 
 - id: s
   ipa: "s"
+  plain_name: "s"
   kind: consonant
   place: alveolar
   manner: fricative
@@ -233,6 +250,7 @@
 
 - id: z
   ipa: "z"
+  plain_name: "z"
   kind: consonant
   place: alveolar
   manner: fricative
@@ -246,6 +264,7 @@
 
 - id: sh
   ipa: "ʃ"
+  plain_name: "sh"
   kind: consonant
   place: postalveolar
   manner: fricative
@@ -259,6 +278,7 @@
 
 - id: l
   ipa: "l"
+  plain_name: "l"
   kind: consonant
   place: alveolar
   manner: liquid
@@ -272,6 +292,7 @@
 
 - id: r
   ipa: "ɹ"
+  plain_name: "r"
   kind: consonant
   place: alveolar
   manner: liquid
@@ -285,6 +306,7 @@
 
 - id: th_voiced
   ipa: "ð"
+  plain_name: "th (as in this)"
   kind: consonant
   place: dental
   manner: fricative
@@ -298,6 +320,7 @@
 
 - id: zh
   ipa: "ʒ"
+  plain_name: "zh (as in measure)"
   kind: consonant
   place: postalveolar
   manner: fricative
@@ -311,6 +334,7 @@
 
 - id: th_voiceless
   ipa: "θ"
+  plain_name: "th (as in thin)"
   kind: consonant
   place: dental
   manner: fricative

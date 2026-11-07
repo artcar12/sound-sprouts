@@ -18,7 +18,8 @@ class ReviewRef(BaseModel):
     """A reference entry and its SLP review status, so the UI can label unreviewed entries."""
 
     id: str
-    name: str
+    name: str  # clinical name
+    plain_name: str  # everyday name; the UI picks one by the household's terms setting
     review_status: ReviewStatus
 
 
@@ -55,21 +56,31 @@ class TargetOut(BaseModel):
 
 
 def approach_ref(approach: Approach) -> ReviewRef:
-    return ReviewRef(id=approach.id, name=approach.name, review_status=approach.review.status)
+    return ReviewRef(
+        id=approach.id,
+        name=approach.name,
+        plain_name=approach.plain_name,
+        review_status=approach.review.status,
+    )
 
 
 def process_ref(ref: Reference, process_id: str | None) -> ReviewRef | None:
     p = ref.processes.get(process_id) if process_id else None
     if p is None:
         return None
-    return ReviewRef(id=p.id, name=p.name, review_status=p.review.status)
+    return ReviewRef(id=p.id, name=p.name, plain_name=p.plain_name, review_status=p.review.status)
 
 
 def phoneme_ref(ref: Reference, phoneme_id: str | None) -> ReviewRef | None:
     p = ref.phonemes.get(phoneme_id) if phoneme_id else None
     if p is None:
         return None
-    return ReviewRef(id=p.id, name=f"/{p.ipa}/", review_status=p.review.status)
+    return ReviewRef(
+        id=p.id,
+        name=p.display_name,
+        plain_name=p.display_plain_name,
+        review_status=p.review.status,
+    )
 
 
 def recording_needs(

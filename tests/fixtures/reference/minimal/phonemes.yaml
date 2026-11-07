@@ -2,6 +2,7 @@
 # source, age and note here is made up for tests.
 - id: k
   ipa: k
+  plain_name: fake k
   kind: consonant
   place: velar
   manner: stop
@@ -12,6 +13,7 @@
   review: { status: unreviewed }
 - id: t
   ipa: t
+  plain_name: fake t
   kind: consonant
   place: alveolar
   manner: stop
@@ -22,6 +24,7 @@
   review: { status: unreviewed }
 - id: s
   ipa: s
+  plain_name: fake s
   kind: consonant
   place: alveolar
   manner: fricative

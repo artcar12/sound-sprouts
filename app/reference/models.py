@@ -47,6 +47,9 @@ class Review(_Frozen):
 class Phoneme(_Frozen):
     id: NonEmptyStr
     ipa: NonEmptyStr
+    # The everyday name parents see by default ("k", "th as in thin"), SPEC 5.1. Required for a
+    # consonant; a vowel may leave it out and shows as /ipa/ (see `display_plain_name`).
+    plain_name: NonEmptyStr | None = None
     kind: Literal["consonant", "vowel"]
     place: Place | None
     manner: Manner | None
@@ -61,6 +64,8 @@ class Phoneme(_Frozen):
         if self.kind == "consonant":
             if self.place is None or self.manner is None:
                 raise ValueError("a consonant needs place and manner")
+            if self.plain_name is None:
+                raise ValueError("a consonant needs plain_name (the everyday name parents see)")
             if self.mastery_age_months is None and not self.review.note:
                 raise ValueError(
                     "mastery_age_months is null: say why in review.note (never invent an age)"
@@ -72,6 +77,15 @@ class Phoneme(_Frozen):
                     "(SPEC 5.1: vowels have no norms)"
                 )
         return self
+
+    @property
+    def display_name(self) -> str:
+        """The clinical name: the IPA symbol between slashes."""
+        return f"/{self.ipa}/"
+
+    @property
+    def display_plain_name(self) -> str:
+        return self.plain_name or self.display_name
 
 
 class Example(_Frozen):
@@ -90,8 +104,12 @@ class Substitution(_Frozen):
 
 class Process(_Frozen):
     id: NonEmptyStr
-    name: NonEmptyStr
+    name: NonEmptyStr  # clinical name
+    # Everyday name and description parents see by default (SPEC 5, terms setting). The plain
+    # description is optional and falls back to `description`.
+    plain_name: NonEmptyStr
     description: NonEmptyStr
+    plain_description: NonEmptyStr | None = None
     examples: tuple[Example, ...] = Field(min_length=1)
     # None = no sourced age (e.g. an atypical process); review.note must say why (SPEC 1.5).
     # The engine treats a null age as no age-norm flag.
@@ -116,8 +134,12 @@ class SchedulerRef(_Frozen):
 
 class Approach(_Frozen):
     id: NonEmptyStr
-    name: NonEmptyStr
+    name: NonEmptyStr  # clinical name
+    # Everyday name and description parents see by default (SPEC 5, terms setting). The plain
+    # description is optional and falls back to `description`.
+    plain_name: NonEmptyStr
     description: NonEmptyStr
+    plain_description: NonEmptyStr | None = None
     activities: tuple[NonEmptyStr, ...] = Field(min_length=1)
     session_template: tuple[NonEmptyStr, ...] = Field(min_length=1)
     target_kinds: tuple[TargetKind, ...] = Field(min_length=1)

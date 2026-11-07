@@ -121,7 +121,12 @@ def child_out(ref: Reference, child: Child, today: date) -> ChildOut:
         interests=list(child.interests),
         approach=approach_ref(ref.approaches[child.approach_id])
         if child.approach_id in ref.approaches
-        else ReviewRef(id=child.approach_id, name=child.approach_id, review_status="unreviewed"),
+        else ReviewRef(
+            id=child.approach_id,
+            name=child.approach_id,
+            plain_name=child.approach_id,
+            review_status="unreviewed",
+        ),
         settings=ChildSettings.model_validate(child.settings),
         settings_source=child.settings_source,
         band_offer=ChildSettings.from_band(offer) if offer else None,

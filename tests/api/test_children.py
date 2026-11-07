@@ -36,6 +36,7 @@ def test_create_child_copies_age_band(signed_in) -> None:
     assert child["settings_moved_from"] is None
     assert child["approach"]["id"] == "traditional"
     assert child["approach"]["review_status"] == "unreviewed"
+    assert child["approach"]["plain_name"] == "One sound at a time"
 
 
 def test_no_age_is_stored(signed_in, db: Session) -> None:

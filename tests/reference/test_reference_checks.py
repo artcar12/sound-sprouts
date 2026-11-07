@@ -51,6 +51,12 @@ def test_minimal_fixture_loads(content: Path) -> None:
     assert ref.class_members("velar") == frozenset({"k"})
     assert ref.carriers["fake_sentence"].phonemes == frozenset({"k", "iy", "s"})
     assert ref.approaches["fake_cycles"].scheduler.id == "time_based"
+    # A vowel may leave out plain_name and shows as /ipa/; a missing plain description falls
+    # back to the description in the UI (SPEC 5).
+    assert ref.phonemes["iy"].plain_name is None
+    assert ref.phonemes["iy"].display_plain_name == "/i/"
+    assert ref.phonemes["k"].display_plain_name == "fake k"
+    assert ref.processes["fake_fronting"].plain_description is None
 
 
 def test_null_elimination_age_with_a_note_loads(content: Path) -> None:
@@ -303,6 +309,31 @@ BROKEN_CASES: list[tuple[str, str, Callable[[Entries], None], list[str]]] = [
         _set("k", "place", None),
         ["phonemes.yaml", "'k'", "place and manner"],
     ),
+    # TASK-34.2: plain forms are required where parents see a name (SPEC 5).
+    (
+        "process without a plain name",
+        "processes.yaml",
+        _drop("fake_fronting", "plain_name"),
+        ["processes.yaml", "fake_fronting", "plain_name"],
+    ),
+    (
+        "approach without a plain name",
+        "approaches.yaml",
+        _drop("fake_cycles", "plain_name"),
+        ["approaches.yaml", "fake_cycles", "plain_name"],
+    ),
+    (
+        "consonant without a plain name",
+        "phonemes.yaml",
+        _drop("k", "plain_name"),
+        ["phonemes.yaml", "'k'", "plain_name"],
+    ),
+    (
+        "empty plain name on a process",
+        "processes.yaml",
+        _set("fake_fronting", "plain_name", ""),
+        ["processes.yaml", "fake_fronting", "plain_name"],
+    ),
     (
         "word syllable without a vowel",
         "words/fakethings.yaml",
@@ -331,6 +362,13 @@ def test_broken_fixture_fails_naming_file_and_entry(
     message = str(excinfo.value)
     for part in expected:
         assert part in message, f"{part!r} missing from:\n{message}"
+
+
+def test_app_refuses_to_start_without_a_plain_name(content: Path, tmp_path: Path) -> None:
+    edit(content, "processes.yaml", _drop("fake_fronting", "plain_name"))
+    settings = Settings(_env_file=None, content_dir=content, web_dist_dir=tmp_path / "no-dist")
+    with pytest.raises(ReferenceDataError, match=r"fake_fronting(.|\n)*plain_name"):
+        create_app(settings)
 
 
 def test_age_default_bands_must_end_with_open_band(content: Path) -> None:

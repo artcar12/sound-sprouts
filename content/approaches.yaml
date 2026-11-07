@@ -6,6 +6,7 @@
 
 - id: traditional
   name: Traditional articulation
+  plain_name: "One sound at a time"
   description: >-
     Practice one sound at a time, saying it in words, then phrases, then sentences, moving up a
     level once it is said correctly most of the time.
@@ -22,6 +23,7 @@
 
 - id: minimal_pairs
   name: Minimal pairs
+  plain_name: "Word pairs that differ by one sound"
   description: >-
     Practice with two pictures whose words differ by one sound (key and tea), so the child hears
     and feels that saying the wrong sound changes the meaning.
@@ -40,6 +42,7 @@
 
 - id: cycles
   name: Cycles
+  plain_name: "Taking turns through sound patterns"
   description: >-
     Work on each sound pattern for a short time, then move to the next one on a schedule,
     starting and ending each session with listening to many target words.

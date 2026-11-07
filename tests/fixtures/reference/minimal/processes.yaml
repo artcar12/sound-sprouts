@@ -1,6 +1,7 @@
 # FAKE TEST FIXTURE. Not clinical data.
 - id: fake_fronting
   name: Fake fronting
+  plain_name: Fake front sounds for back sounds
   description: Fake description for tests.
   examples:
     - { target: fakekee, produced: faketee }

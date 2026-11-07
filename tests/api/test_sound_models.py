@@ -51,6 +51,8 @@ def test_draft_at_isolation_without_a_model_is_warned(signed_in) -> None:
     needs = {n["level"]: n for n in target["recording_needs"]}
     assert set(needs) == {"isolation", "syllable"}
     assert [s["id"] for s in needs["isolation"]["sounds"]] == ["s"]
+    sound = needs["isolation"]["sounds"][0]
+    assert (sound["name"], sound["plain_name"]) == ("/s/", "s")
     message = needs["isolation"]["message"]
     assert "/s/" in message and "on its own" in message and "Words & pictures" in message
     _plain(message)

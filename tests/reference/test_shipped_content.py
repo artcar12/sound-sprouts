@@ -49,6 +49,19 @@ def test_shipped_content_loads_clean(ref: Reference) -> None:
     assert ref.phonemes and ref.processes and ref.approaches and ref.words
 
 
+def test_parent_facing_entries_have_plain_names(ref: Reference) -> None:
+    # SPEC 5 / TASK-34.2: every process, approach and consonant has its everyday name, and it
+    # differs from the clinical one where the clinical one is jargon.
+    for entry in [*ref.processes.values(), *ref.approaches.values()]:
+        assert entry.plain_name.strip(), entry.id
+    for p in ref.phonemes.values():
+        if p.kind == "consonant":
+            assert p.plain_name and p.plain_name.strip(), p.id
+            assert "/" not in p.plain_name, p.id
+    assert ref.processes["fronting"].plain_name != ref.processes["fronting"].name
+    assert ref.phonemes["th_voiceless"].plain_name == "th (as in thin)"
+
+
 def test_consonants_have_shriberg_groups_and_sourced_ages(ref: Reference) -> None:
     consonants = {p.id: p for p in ref.phonemes.values() if p.kind == "consonant"}
     assert set(consonants) == set().union(*SHRIBERG.values())
@@ -211,11 +224,14 @@ def test_export_reference_prints_norms_processes_and_approaches(ref: Reference) 
     out = result.stdout
     for heading in ("## Consonant norms", "## Phonological processes", "## Treatment approaches"):
         assert heading in out
-    assert "| th_voiceless | /θ/ |" in out
-    assert "| s | /s/ | alveolar | fricative | no | late | 5;0 (60 mo) |" in out
+    assert "| th_voiceless | /θ/ | th (as in thin) |" in out
+    assert "| s | /s/ | s | alveolar | fricative | no | late | 5;0 (60 mo) |" in out
+    # Both forms of each name, so the SLP sees what parents see (SPEC 5, TASK-34.2).
+    assert "| Velar fronting | Front sounds for back sounds (t for k) |" in out
+    assert "| Minimal pairs | Word pairs that differ by one sound |" in out
     assert "Velar fronting" in out and "Crowe, K., & McLeod, S. (2020)" in out
     assert "unreviewed" in out
     # Unsourced processes show a blank age and their note, for the SLP to fill in.
     backing = next(line for line in out.splitlines() if line.startswith("| Backing |"))
-    assert backing.startswith("| Backing |  |")
+    assert backing.startswith("| Backing | Back sounds for front sounds (k for t) |  |")
     assert "No citable elimination age" in backing
