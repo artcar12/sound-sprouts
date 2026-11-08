@@ -56,6 +56,7 @@ from app.engine.confusion import (
     inconsistent_words,
     meant_transcription,
     normalise,
+    process_rules,
     suggest_targets,
 )
 from app.engine.goals import GoalError
@@ -243,6 +244,34 @@ class ConfusionAnalysisOut(AnalysisResult):
     suggestions: list[AnalysisSuggestion]  # ranked targets for the child's current approach
 
 
+def counted(
+    ref: Reference, labels: Sequence[EntryLabelOut]
+) -> tuple[list[ProcessCount], list[SubstitutionCount]]:
+    """Step 3 from the stored labels, each substitution attributed to the labelled processes
+    whose reference rules match it (SPEC 12)."""
+    return count_patterns(
+        [
+            EntryLabels(
+                entry_id=lab.entry_id,
+                substitutions=tuple((s.from_phoneme, s.to_phoneme) for s in lab.substitutions),
+                process_ids=tuple(lab.process_ids),
+            )
+            for lab in labels
+        ],
+        list(ref.processes),
+        process_rules(ref),
+    )
+
+
+def stored_result(ref: Reference, row: ConfusionAnalysis) -> AnalysisResult:
+    """A stored result with the counts worked out again from its labels, so rows stored before
+    SPEC 1.31 (when a process got every substitution of its entries) read with attributed counts
+    and the current reference rules, without a re-run."""
+    result = AnalysisResult.model_validate(row.result)
+    result.processes, result.substitutions = counted(ref, result.labels)
+    return result
+
+
 def latest_analysis(db: Session, child_id: int) -> ConfusionAnalysis | None:
     return db.exec(
         select(ConfusionAnalysis)
@@ -278,7 +307,7 @@ def analysis_out(
     db: Session, ref: Reference, child: Child, row: ConfusionAnalysis
 ) -> ConfusionAnalysisOut:
     assert row.id is not None and child.id is not None
-    result = AnalysisResult.model_validate(row.result)
+    result = stored_result(ref, row)
     current = {e.id for e in child_entries(db, child.id)}
     read = set(row.entry_ids)
     return ConfusionAnalysisOut(
@@ -352,17 +381,7 @@ def analyse(
                 unmapped=getattr(lab, "unmapped", None),
             )
         )
-    processes, substitutions = count_patterns(
-        [
-            EntryLabels(
-                entry_id=lab.entry_id,
-                substitutions=tuple((s.from_phoneme, s.to_phoneme) for s in lab.substitutions),
-                process_ids=tuple(lab.process_ids),
-            )
-            for lab in labels
-        ],
-        list(ref.processes),
-    )
+    processes, substitutions = counted(ref, labels)
     threshold = ref.analysis.inconsistency_min_heard_forms
     inconsistent = inconsistent_words(((e.meant, e.heard) for e in entries), threshold)
     mention = (
@@ -496,7 +515,7 @@ def create_from_confusion(
     row = latest_analysis(db, child.id)
     if row is None:
         raise Problem(409, "confusion_no_analysis", "analyse the confusion log first")
-    result = AnalysisResult.model_validate(row.result)
+    result = stored_result(ref, row)
     by_process = {s.process_id: s for s in suggestions_for(ref, child, result)}
     for pid in body.process_ids:
         if pid not in by_process:

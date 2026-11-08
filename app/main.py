@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse
 from sqlmodel import Session
 
 from app.api import api_router
+from app.api.deps import warn_unreadable_cmudict
 from app.config import Settings, get_settings
 from app.db import Clock, make_engine
 from app.engine.activities import check_activity_ids
@@ -72,6 +73,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # LiteLLM + instructor (SPEC 16); tests and the eval harness swap in recorded replies.
     app.state.llm = LLMClient(settings)
     configure_logging()
+    # A set but unreadable CMUDICT_PATH is logged, not fatal: analysis falls back to the bank.
+    warn_unreadable_cmudict(settings.cmudict_path)
     app.state.dangling_ids = []
     app.include_router(api_router)
     # Parent-facing errors carry a code and parameters next to `detail` (SPEC 3.1).

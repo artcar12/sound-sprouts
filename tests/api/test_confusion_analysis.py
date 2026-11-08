@@ -394,3 +394,117 @@ def test_no_target_for_approach_is_listed_as_not_mapped(signed_in, replay: Repla
     ).json()
     assert goal["targets"] == []
     assert [u["code"] for u in goal["unmapped"]] == ["confusion_no_target"]
+
+
+def test_regenerate_cannot_name_another_childs_goal(signed_in, replay: Replay, db: Session) -> None:
+    """`replaces_goal_id` naming another household's or another child's draft is a 404 and
+    archives nothing (SPEC 18), and it is checked before the analysis is: the other child has
+    none, so a 409 would mean the id was never looked at."""
+    client, _, cid, _ = child_with_log(signed_in)
+    replay(THREE)
+    client.post(f"/api/children/{cid}/confusion/analysis")
+    url = f"/api/children/{cid}/goals/from-confusion"
+    draft = client.post(url, json={"process_ids": ["fronting"]}).json()
+    sibling = create_child(client, name="Other Testchild")["id"]
+    other_client, _ = signed_in("elsewhere")
+    stranger = create_child(other_client)["id"]
+    body = {"process_ids": ["fronting"], "replaces_goal_id": draft["id"]}
+    for c, child_id in [(client, sibling), (other_client, stranger)]:
+        r = c.post(f"/api/children/{child_id}/goals/from-confusion", json=body)
+        assert r.status_code == 404, r.text
+    goal = db.get(Goal, draft["id"])
+    assert goal is not None
+    db.refresh(goal)
+    assert goal.status == "draft"
+
+
+# Newest first: cake (k->t, fronting), sock (s->t and k->t, stopping and fronting).
+TWO_PROCESSES = labels(
+    ([("k", "t")], ["fronting"]),
+    ([("s", "t"), ("k", "t")], ["stopping", "fronting"]),
+)
+
+
+def test_two_process_entry_attributes_each_substitution(signed_in, replay: Replay) -> None:
+    """Each process counts only the substitutions its reference rules match (SPEC 12 step 3):
+    stopping gets s->t, not sock's k->t, so the sounds-only suggestion for it is /s/."""
+    client, _ = signed_in()
+    cid = create_child(client, approach_id="traditional")["id"]
+    add(client, cid, "sock", "tot")
+    add(client, cid, "cake", "tate")
+    replay(TWO_PROCESSES)
+    out = client.post(f"/api/children/{cid}/confusion/analysis").json()
+    by_id = {p["process_id"]: p for p in out["processes"]}
+    assert [(p["process_id"], p["entries"], p["instances"]) for p in out["processes"]] == [
+        ("fronting", 2, 2),
+        ("stopping", 1, 1),
+    ]
+    assert [(s["from_phoneme"], s["to_phoneme"]) for s in by_id["stopping"]["substitutions"]] == [
+        ("s", "t")
+    ]
+    assert [(s["from_phoneme"], s["to_phoneme"]) for s in by_id["fronting"]["substitutions"]] == [
+        ("k", "t")
+    ]
+    assert [(s["process_id"], s["pick"]["phoneme_id"]) for s in out["suggestions"]] == [
+        ("fronting", "k"),
+        ("stopping", "s"),
+    ]
+
+
+def test_stored_result_is_recounted_on_read(signed_in, replay: Replay, db: Session) -> None:
+    """A row stored before SPEC 1.31 (stopping given sock's k->t too) reads with attributed
+    counts, worked out again from its stored labels."""
+    client, _ = signed_in()
+    cid = create_child(client, approach_id="traditional")["id"]
+    add(client, cid, "sock", "tot")
+    add(client, cid, "cake", "tate")
+    replay(TWO_PROCESSES)
+    client.post(f"/api/children/{cid}/confusion/analysis")
+    row = db.exec(select(ConfusionAnalysis)).one()
+    old = dict(row.result)
+    k_t = {"from_phoneme": "k", "to_phoneme": "t", "entries": 1, "instances": 1}
+    old["processes"] = [
+        {
+            "process_id": "stopping",
+            "entries": 1,
+            "entry_ids": [1],
+            "instances": 2,
+            "substitutions": [k_t, {**k_t, "from_phoneme": "s"}],
+        },
+    ]
+    row.result = old
+    db.add(row)
+    db.commit()
+    out = client.get(f"/api/children/{cid}/confusion/analysis").json()
+    stopping = next(p for p in out["processes"] if p["process_id"] == "stopping")
+    assert stopping["instances"] == 1
+    assert (
+        next(s for s in out["suggestions"] if s["process_id"] == "stopping")["pick"]["phoneme_id"]
+        == "s"
+    )
+
+
+def test_unreadable_cmudict_path_is_logged(
+    app: FastAPI, tmp_path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A set `CMUDICT_PATH` that is not a readable file warns (at startup and on first use)
+    instead of passing for "not configured"; analysis then uses the word bank only."""
+    from types import SimpleNamespace
+
+    from app.api.deps import get_cmudict, warn_unreadable_cmudict
+
+    missing = tmp_path / "cmudict-typo.dict"
+    with caplog.at_level(logging.WARNING, logger="app.api.deps"):
+        assert warn_unreadable_cmudict(missing) is True
+        assert warn_unreadable_cmudict(tmp_path) is True  # a directory is not a file
+        assert warn_unreadable_cmudict(None) is False
+        del app.state.cmudict
+        app.state.settings = app.state.settings.model_copy(update={"cmudict_path": missing})
+        assert get_cmudict(SimpleNamespace(app=app)) is None  # type: ignore[arg-type]
+    assert sum("cmudict-typo.dict" in r.getMessage() for r in caplog.records) == 2
+    good = tmp_path / "cmudict.dict"
+    good.write_text("BISCUIT  B IH1 S K AH0 T\n", encoding="utf-8")
+    assert warn_unreadable_cmudict(good) is False
+    del app.state.cmudict
+    app.state.settings = app.state.settings.model_copy(update={"cmudict_path": good})
+    assert get_cmudict(SimpleNamespace(app=app)) is not None  # type: ignore[arg-type]

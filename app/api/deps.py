@@ -5,7 +5,10 @@ below, which all end in `require_member`: a row in a household the caller doesn'
 a 404, the same as a row that doesn't exist, so ids of other households can't be probed.
 """
 
+import logging
+import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Cookie, Depends, Request
@@ -19,6 +22,8 @@ from app.llm import LLMClient
 from app.messages import Problem
 from app.models import Child, Goal, Household, Membership, PracticeSession, Target, User
 from app.reference import Reference
+
+log = logging.getLogger(__name__)
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 CSRF_HEADER = "X-Requested-With"
@@ -47,19 +52,36 @@ def get_llm(request: Request) -> LLMClient:
 LLMDep = Annotated[LLMClient, Depends(get_llm)]
 
 
+def warn_unreadable_cmudict(path: Path | None) -> bool:
+    """Log a warning when `CMUDICT_PATH` is set but is not a readable file, so a typo'd path
+    doesn't look the same as "not configured" (analysis then uses the word bank only, SPEC 12).
+    Called at startup and when the file is first read. True when it warned."""
+    if path is None or (path.is_file() and os.access(path, os.R_OK)):
+        return False
+    log.warning(
+        "CMUDICT_PATH is set to %s, which is not a readable file: confusion analysis will "
+        "transcribe word-bank words only",
+        path,
+    )
+    return True
+
+
 def get_cmudict(request: Request) -> Lookup | None:
-    """CMUdict lookup from `CMUDICT_PATH`, read once on first use; None when not set or the
-    file is missing (word-bank words still have transcriptions). Tests set `app.state.cmudict`."""
+    """CMUdict lookup from `CMUDICT_PATH`, read once on first use; None when not set, or when
+    the file is missing or unreadable (logged; word-bank words still have transcriptions).
+    Tests set `app.state.cmudict`."""
     state = request.app.state
     if not hasattr(state, "cmudict"):
         path = state.settings.cmudict_path
-        state.cmudict = (
-            DictLookup.from_cmudict_lines(
-                path.read_text(encoding="utf-8", errors="replace").splitlines()
-            )
-            if path is not None and path.is_file()
-            else None
-        )
+        lookup = None
+        if path is not None and not warn_unreadable_cmudict(path):
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                log.warning("CMUDICT_PATH %s could not be read", path, exc_info=True)
+            else:
+                lookup = DictLookup.from_cmudict_lines(text.splitlines())
+        state.cmudict = lookup
     return state.cmudict
 
 

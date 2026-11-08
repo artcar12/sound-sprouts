@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from pydantic import BaseModel
 
 from app.engine.cmudict import ArpabetError, Lookup, lookup_transcription
+from app.engine.phonology import expand
+from app.reference import Reference
 from app.reference.models import TargetKind
 
 Transcription = tuple[tuple[str, ...], ...]
@@ -82,16 +84,52 @@ class ProcessCount(BaseModel):
     process_id: str
     entries: int  # entries this process explains
     entry_ids: list[int]
-    instances: int  # substitutions in those entries
-    substitutions: list[SubstitutionCount]  # within those entries, most common first
+    instances: int  # substitutions in those entries attributed to this process (`attribute`)
+    substitutions: list[SubstitutionCount]  # the attributed ones, most common first
 
 
-def _rank_substitutions(labels: Iterable[EntryLabels]) -> list[SubstitutionCount]:
+# (from phonemes, to) per reference process: a rule's `from` phoneme or place/manner class
+# expanded to phoneme ids; `to` None = deletion. Built by `process_rules`.
+ProcessRules = Mapping[str, Sequence[tuple[frozenset[str], str | None]]]
+
+
+def process_rules(ref: Reference) -> dict[str, list[tuple[frozenset[str], str | None]]]:
+    """Each reference process's substitution rules as `count_patterns` matches them (the same
+    `from`/`to` that pair derivation reads, SPEC 5.5). Positions and `in_cluster` are not used:
+    the labels don't say where in the word a substitution happened."""
+    return {
+        pid: [(expand(ref, sub.from_), sub.to) for sub in proc.substitutions]
+        for pid, proc in ref.processes.items()
+    }
+
+
+def _matches(rules: ProcessRules, pid: str, sub: tuple[str, str | None]) -> bool:
+    return any(sub[0] in froms and sub[1] == to for froms, to in rules.get(pid, ()))
+
+
+def attribute(
+    lab: EntryLabels, rules: ProcessRules
+) -> dict[str, tuple[tuple[str, str | None], ...]]:
+    """Which of an entry's substitutions belong to each process it is labelled with (SPEC 12
+    step 3): those the process's reference rules match. A labelled process none of whose rules
+    match anything in the entry (consonant harmony has no rules; or the LLM labelled a change
+    the rules don't list) gets the entry's leftover substitutions, the ones no labelled process
+    matches, which may be none. Repeats within the entry are kept (cookie/tootie: two k->t)."""
+    pids = list(dict.fromkeys(lab.process_ids))  # an id repeated in one entry counts once
+    matched = {pid: tuple(s for s in lab.substitutions if _matches(rules, pid, s)) for pid in pids}
+    claimed = {s for subs in matched.values() for s in subs}
+    leftover = tuple(s for s in lab.substitutions if s not in claimed)
+    return {pid: subs or leftover for pid, subs in matched.items()}
+
+
+def _rank_substitutions(
+    labelled: Iterable[Sequence[tuple[str, str | None]]],
+) -> list[SubstitutionCount]:
     entries: Counter[tuple[str, str | None]] = Counter()
     instances: Counter[tuple[str, str | None]] = Counter()
-    for lab in labels:
-        instances.update(lab.substitutions)
-        entries.update(set(lab.substitutions))
+    for subs in labelled:
+        instances.update(subs)
+        entries.update(set(subs))
     ranked = sorted(entries, key=lambda s: (-entries[s], -instances[s], s[0], s[1] or ""))
     return [
         SubstitutionCount(
@@ -102,28 +140,30 @@ def _rank_substitutions(labels: Iterable[EntryLabels]) -> list[SubstitutionCount
 
 
 def count_patterns(
-    labels: Sequence[EntryLabels], process_order: Sequence[str]
+    labels: Sequence[EntryLabels], process_order: Sequence[str], rules: ProcessRules
 ) -> tuple[list[ProcessCount], list[SubstitutionCount]]:
     """Step 3: instances per process and per substitution, ranked by how many entries each
     explains (then by substitution instances, then by reference order or phoneme id), so the
-    same labels always give the same ranking."""
+    same labels always give the same ranking. A process counts every entry it is labelled
+    with, but only the substitutions `attribute` gives it; the per-substitution ranking counts
+    every substitution, matched by a labelled process or not."""
     order = {pid: i for i, pid in enumerate(process_order)}
-    by_process: dict[str, list[EntryLabels]] = {}
+    by_process: dict[str, list[tuple[int, tuple[tuple[str, str | None], ...]]]] = {}
     for lab in labels:
-        for pid in dict.fromkeys(lab.process_ids):  # an id repeated in one entry counts once
-            by_process.setdefault(pid, []).append(lab)
+        for pid, subs in attribute(lab, rules).items():
+            by_process.setdefault(pid, []).append((lab.entry_id, subs))
     processes = [
         ProcessCount(
             process_id=pid,
-            entries=len(labs),
-            entry_ids=[lab.entry_id for lab in labs],
-            instances=sum(len(lab.substitutions) for lab in labs),
-            substitutions=_rank_substitutions(labs),
+            entries=len(rows),
+            entry_ids=[entry_id for entry_id, _ in rows],
+            instances=sum(len(subs) for _, subs in rows),
+            substitutions=_rank_substitutions(subs for _, subs in rows),
         )
-        for pid, labs in by_process.items()
+        for pid, rows in by_process.items()
     ]
     processes.sort(key=lambda p: (-p.entries, -p.instances, order.get(p.process_id, len(order))))
-    return processes, _rank_substitutions(labels)
+    return processes, _rank_substitutions(lab.substitutions for lab in labels)
 
 
 class InconsistentWord(BaseModel):
