@@ -71,8 +71,10 @@ async def store_upload(
     kind: MediaKind,
     upload: UploadFile,
     now: datetime,
+    child_id: int | None = None,
 ) -> MediaFile:
-    """Validate and save an upload; adds (does not commit) its MediaFile row."""
+    """Validate and save an upload; adds (does not commit) its MediaFile row. `child_id` names
+    the child an attempt recording belongs to (SPEC 18: it goes when the child does)."""
     is_audio = kind in AUDIO_KINDS
     limit = MAX_AUDIO_BYTES if is_audio else MAX_IMAGE_BYTES
     data = await upload.read(limit + 1)
@@ -99,6 +101,7 @@ async def store_upload(
         content_type=content_type,
         size=len(data),
         created_at=now,
+        child_id=child_id,
     )
     db.add(row)
     return row

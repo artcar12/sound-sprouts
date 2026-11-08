@@ -87,8 +87,9 @@ export interface paths {
         /**
          * Delete Child
          * @description Deletes the child and everything recorded for them (goals, targets, sessions, attempts
-         *     and attempt recordings, confusion entries and their recordings, intelligibility probes with
-         *     their recordings and ratings). Household recordings and pictures stay.
+         *     and every attempt recording uploaded through their sessions, attached to an attempt or not,
+         *     confusion entries and their recordings, intelligibility probes with their recordings and
+         *     ratings). Household recordings and pictures stay.
          */
         delete: operations["deleteChild"];
         options?: never;
@@ -1062,8 +1063,10 @@ export interface paths {
         /**
          * Upload Attempt Recording
          * @description Store a recording of the child's try (media kind `attempt_recording`, the session's
-         *     household), to be named by an attempt's `recording_key`. Auto-assist (SPEC 15) assesses
-         *     only these, never a parent's model recording.
+         *     household and child), to be named by an attempt's `recording_key`. Auto-assist (SPEC 15)
+         *     assesses only these, never a parent's model recording. The row names the child whether or
+         *     not an attempt ever names the key, so deleting the child removes it (SPEC 18). An ended
+         *     session still takes uploads: queued attempts reach a session after it closed (SPEC 10).
          */
         post: operations["uploadAttemptRecording"];
         delete?: never;

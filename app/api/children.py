@@ -245,21 +245,26 @@ def update_child(
 @router.delete("/children/{child_id}", operation_id="deleteChild", status_code=204)
 def delete_child(child: ChildDep, db: DbDep, settings: SettingsDep) -> None:
     """Deletes the child and everything recorded for them (goals, targets, sessions, attempts
-    and attempt recordings, confusion entries and their recordings, intelligibility probes with
-    their recordings and ratings). Household recordings and pictures stay."""
+    and every attempt recording uploaded through their sessions, attached to an attempt or not,
+    confusion entries and their recordings, intelligibility probes with their recordings and
+    ratings). Household recordings and pictures stay."""
     delete_child_probes(db, settings.media_dir, child)
     for entry in child_entries(db, child.id or 0):
         delete_entry_audio(db, settings.media_dir, child.household_id, entry.audio_key)
-    keys = db.exec(
+    # Recordings the child's attempts name (rows from before media_file.child_id may have
+    # none), and every attempt recording that names the child, attached or not.
+    named = db.exec(
         select(Attempt.recording_key)
         .join(PracticeSession, PracticeSession.id == Attempt.session_id)  # type: ignore[arg-type]
         .where(PracticeSession.child_id == child.id, Attempt.recording_key.is_not(None))  # type: ignore[union-attr]
     ).all()
-    for key in keys:
+    owned = db.exec(select(MediaFile.key).where(MediaFile.child_id == child.id)).all()
+    for key in sorted({k for k in named if k} | set(owned)):
         media = db.get(MediaFile, key)
         if media is not None and media.household_id == child.household_id:
             db.delete(media)
             remove_file(settings.media_dir, media)
+    db.flush()  # before the child's row, whose cascade would take these rows first
     db.delete(child)  # the database cascades to every child-scoped table
     db.commit()
 

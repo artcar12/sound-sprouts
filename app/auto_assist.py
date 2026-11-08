@@ -10,8 +10,9 @@ beside the parent's score, and how often the two agree.
   and a stored suggestion is never replaced.
 - **Storage.** `Attempt.auto_suggestion`: `{provider, result, score, phonemes, created_at}`.
   `Attempt.result` (the parent's tap) is never touched: it stays the score of record.
-- **Failures.** An assessor error is logged (no audio, no words) and the attempt keeps no
-  suggestion; practice never waits for or depends on it.
+- **Failures.** An assessor, file-read or store error is logged by class name only (no audio,
+  no words, no suggestion) and the attempt keeps no suggestion; the rest of the batch goes on,
+  and practice never waits for or depends on it.
 - **Agreement.** Worked out on every read from the stored suggestions and the parent's results
   (`app.engine.agreement`); percent and kappa are shown only from `MIN_PAIRS` pairs on.
 - **Never child-facing.** Nothing here is read by any session, round or kid-mode payload.
@@ -102,12 +103,24 @@ def assess_attempts(
             .order_by(Attempt.id)  # type: ignore[arg-type]
         ).all()
         for attempt, child in rows:
+            attempt_id = attempt.id  # readable after a failed commit expires the row
             suggestion = _assess_one(db, ref, assessor, media_dir, attempt, child, now.date())
             if suggestion is None:
                 continue
             attempt.auto_suggestion = suggestion | {"created_at": now.isoformat()}
             db.add(attempt)
-            db.commit()
+            try:
+                db.commit()
+            except Exception as e:
+                # The attempt went (its child was deleted) or the database stayed busy. The
+                # exception's text carries the bound parameters (the suggestion), so log the
+                # class name only and go on with the rest of the batch.
+                db.rollback()
+                log.warning(
+                    "auto-assist: attempt %s suggestion not stored (%s)",
+                    attempt_id,
+                    type(e).__name__,
+                )
 
 
 def _assess_one(

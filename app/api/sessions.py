@@ -365,10 +365,18 @@ async def upload_attempt_recording(
     settings: SettingsDep,
 ) -> AttemptRecordingOut:
     """Store a recording of the child's try (media kind `attempt_recording`, the session's
-    household), to be named by an attempt's `recording_key`. Auto-assist (SPEC 15) assesses
-    only these, never a parent's model recording."""
+    household and child), to be named by an attempt's `recording_key`. Auto-assist (SPEC 15)
+    assesses only these, never a parent's model recording. The row names the child whether or
+    not an attempt ever names the key, so deleting the child removes it (SPEC 18). An ended
+    session still takes uploads: queued attempts reach a session after it closed (SPEC 10)."""
     media = await store_upload(
-        db, settings.media_dir, ctx.child.household_id, "attempt_recording", file, clock.now()
+        db,
+        settings.media_dir,
+        ctx.child.household_id,
+        "attempt_recording",
+        file,
+        clock.now(),
+        child_id=ctx.child.id,
     )
     db.commit()
     return AttemptRecordingOut(recording_key=media.key)

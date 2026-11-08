@@ -126,3 +126,60 @@ def test_child_auto_assist_upgrades_and_downgrades_an_existing_row(tmp_path: Pat
         row = conn.execute(text("SELECT name, settings FROM child WHERE id = 3")).one()
     assert tuple(row) == ("Testy", '{"reward_every": 5}')
     engine.dispose()
+
+
+def test_media_file_child_id_upgrades_and_downgrades_an_existing_row(tmp_path: Path) -> None:
+    """TASK-20 fix round 1: the upgrade fills `media_file.child_id` for an attempt recording an
+    attempt already names (from its session's child); one no attempt names, and every other
+    kind, stays null. The downgrade drops the column and keeps the rows."""
+    from sqlalchemy import text
+
+    url = f"sqlite:///{tmp_path / 'mc.db'}"
+    cfg = Config(str(REPO_ROOT / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "d7a3f9e1c2b5")
+    engine = make_engine(url)
+    t = "'2026-11-08 10:00:00.000000'"
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO household (id, name, settings) VALUES (1, 'Fake', '{}')"))
+        conn.execute(
+            text(
+                "INSERT INTO child (id, household_id, name, nicknames, dob, interests,"
+                " approach_id, settings, settings_source, settings_band, scheduler_state)"
+                " VALUES (3, 1, 'Testy', '[]', '2022-07-01', '[]', 'traditional', '{}',"
+                " 'age_default', 'to_59', '{}')"
+            )
+        )
+        conn.execute(
+            text(f"INSERT INTO session (id, child_id, started_at, plan) VALUES (7, 3, {t}, '{{}}')")
+        )
+        for key, kind in (
+            ("attached", "attempt_recording"),
+            ("loose", "attempt_recording"),
+            ("model", "word_recording"),
+        ):
+            conn.execute(
+                text(
+                    "INSERT INTO media_file (key, household_id, kind, content_type, size,"
+                    f" created_at) VALUES (:k, 1, :kind, 'audio/webm', 4, {t})"
+                ),
+                {"k": key, "kind": kind},
+            )
+        conn.execute(
+            text(
+                "INSERT INTO attempt (client_id, session_id, word_id, activity_id, result,"
+                " scorer, recording_key, created_at) VALUES"
+                f" ('0123456789abcdef0123456789abcdef', 7, 'key', 'say_it', 'correct',"
+                f" 'parent', 'attached', {t})"
+            )
+        )
+    command.upgrade(cfg, "e2b6c8d4f1a3")
+    with engine.connect() as conn:
+        rows = dict(conn.execute(text("SELECT key, child_id FROM media_file")).all())
+    assert rows == {"attached": 3, "loose": None, "model": None}
+    command.downgrade(cfg, "d7a3f9e1c2b5")
+    assert "child_id" not in {c["name"] for c in inspect(engine).get_columns("media_file")}
+    with engine.connect() as conn:
+        keys = {r[0] for r in conn.execute(text("SELECT key FROM media_file")).all()}
+    assert keys == {"attached", "loose", "model"}
+    engine.dispose()

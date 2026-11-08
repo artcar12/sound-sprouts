@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:30'
-updated_date: '2026-11-08 22:18'
+updated_date: '2026-11-08 22:57'
 labels: []
 milestone: m-3
 dependencies:
@@ -58,6 +58,14 @@ Decisions:
 - AUTO_ASSIST_PROVIDER=azure stops the app at startup with an error naming TASK-19.
 
 Validation: make test green on the first run: ruff clean, pytest 1271 passed (was 1220), tsc clean, vitest 28 files 464 passed (was 454).
+
+Fix round 1 (review findings 1 to 3, SPEC 1.43):
+- Finding 1: MediaFile.child_id (nullable FK to child, ON DELETE CASCADE, indexed; migration e2b6c8d4f1a3, which fills it for existing attempt recordings from the attempt that names them; one no attempt names stays null). POST /api/sessions/{id}/recordings sets it (store_upload takes child_id). delete_child removes every media row naming the child plus every key the child's attempts name (rows from before the column), deletes the files, and flushes before deleting the child so the DB cascade does not take the rows first. Test uploads one unattached and one attached recording, adds a sibling's, deletes the child: both rows and files gone, sibling's and the parent's model stay. Migration test covers upgrade backfill and downgrade on existing rows.
+- Finding 2: assess_attempts guards db.commit(): rollback, log class name only, continue with the batch. Tests: child deleted while the assessor runs (StaleDataError logged, nothing escapes), and first attempt deleted mid-batch while the second still gets its suggestion.
+- Finding 3: test that world_b's attempt naming world_a's attempt_recording is 422 invalid_attempts with nothing stored, plus a planted attempt bypassing validation that the gate still refuses.
+- Decision: uploads to an ended session stay allowed (no 409), because queued attempts reach a session after it closed (SPEC 10); refusing would orphan the recording on the client instead.
+- Per-child export does not exist yet (SPEC 18 release gate); SPEC 18 now says so, nothing listed.
+- Validation: make test green on the first run, pytest 1276 (was 1271), vitest 464.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

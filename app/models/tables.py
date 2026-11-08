@@ -147,7 +147,8 @@ class HouseholdWord(SQLModel, table=True):
 
 
 class MediaFile(SQLModel, table=True):
-    """Every stored file. Files live at MEDIA_DIR/<household_id>/<key>; the key is random."""
+    """Every stored file. Files live at MEDIA_DIR/<household_id>/<key>; the key is random.
+    Owned by a household; a child's attempt recording also names the child."""
 
     __tablename__ = "media_file"
 
@@ -157,6 +158,12 @@ class MediaFile(SQLModel, table=True):
     content_type: str
     size: int
     created_at: datetime = time_field()
+    # The child whose session an `attempt_recording` was uploaded through (SPEC 15, 18), set
+    # whether or not an attempt ever names it, so deleting the child removes it; null for every
+    # other kind. The database cascade drops the row, but `delete_child` removes the files.
+    child_id: int | None = Field(
+        default=None, foreign_key="child.id", index=True, nullable=True, ondelete="CASCADE"
+    )
 
 
 class WordRecording(SQLModel, table=True):

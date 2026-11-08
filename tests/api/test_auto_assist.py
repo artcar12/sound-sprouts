@@ -2,6 +2,7 @@
 agreement route and that nothing of it reaches kid mode. The fake assessor stands in for a
 cloud provider; no test makes a network call. Every child here is obviously fake."""
 
+import logging
 import uuid
 from datetime import timedelta
 from typing import Any
@@ -9,12 +10,23 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlmodel import Session, select
 
-from app.auto_assist import MIN_PAIRS
+from app.auto_assist import MIN_PAIRS, assess_attempts
+from app.media import file_path
 from app.models import Attempt, MediaFile
 from app.speech.assess import AssessResult, ExpectedSpeech, FakeAssessor, NoneAssessor
-from tests.api.conftest import NOW, PNG, WEBM, FakeClock, World, attempt_body, create_child
+from tests.api.conftest import (
+    NOW,
+    PNG,
+    WEBM,
+    FakeClock,
+    World,
+    approve_k_goal,
+    attempt_body,
+    create_child,
+)
 
 
 def _opt_in(client: TestClient, child_id: int, on: bool = True) -> dict[str, Any]:
@@ -256,6 +268,162 @@ def test_the_assessor_gets_the_expected_word_and_age(
         [attempt_body(str(uuid.uuid4()), world_a.target_id, recording_key=key)],
     )
     assert seen == [(ExpectedSpeech(text="key", phonemes=("k", "iy")), 52, "audio/webm")]
+
+
+# --- recordings and the child (fix round 1) -------------------------------------------------
+
+
+def test_deleting_the_child_removes_every_attempt_recording(
+    app: FastAPI, world_a: World, db: Session
+) -> None:
+    """SPEC 18: a recording uploaded through the child's session goes with the child whether or
+    not an attempt ever named it (the attempt may never land: tab closed, offline, refused). A
+    sibling's recordings and the household's own media stay."""
+    media_dir = app.state.settings.media_dir
+    unattached = _upload(world_a.client, world_a.session_id)
+    attached = _upload(world_a.client, world_a.session_id)
+    _log(
+        world_a.client,
+        world_a.session_id,
+        [attempt_body(str(uuid.uuid4()), world_a.target_id, recording_key=attached)],
+    )
+    sibling = create_child(world_a.client, name="Sibby Testface")
+    approve_k_goal(world_a.client, sibling["id"])
+    sibling_key = _upload(world_a.client, _start(world_a.client, sibling["id"]))
+    rows = {k: db.get(MediaFile, k) for k in (unattached, attached, sibling_key)}
+    assert {k: r.child_id for k, r in rows.items() if r} == {
+        unattached: world_a.child_id,
+        attached: world_a.child_id,
+        sibling_key: sibling["id"],
+    }
+    paths = {k: file_path(media_dir, r) for k, r in rows.items() if r}
+    assert all(p.exists() for p in paths.values())
+
+    assert world_a.client.delete(f"/api/children/{world_a.child_id}").status_code == 204
+    db.expire_all()
+    for key in (unattached, attached):
+        assert db.get(MediaFile, key) is None, key
+        assert not paths[key].exists(), key
+    assert db.get(MediaFile, sibling_key) is not None and paths[sibling_key].exists()
+    assert db.get(MediaFile, world_a.recording_key) is not None  # the parent's model stays
+    assert world_a.client.get(f"/api/media/{unattached}").status_code == 404
+
+
+def test_another_households_recording_cannot_be_attached_or_assessed(
+    app: FastAPI, world_a: World, world_b: World, db: Session, fake: FakeAssessor
+) -> None:
+    """SPEC 20: world_b's attempt naming world_a's attempt recording is refused (422) and
+    nothing is stored; the gate refuses it too if one ever got past validation."""
+    _opt_in(world_b.client, world_b.child_id)
+    key = _upload(world_a.client, world_a.session_id, WEBM + b"FAKE:correct")
+    cid = str(uuid.uuid4())
+    r = world_b.client.post(
+        f"/api/sessions/{world_b.session_id}/attempts",
+        json={"attempts": [attempt_body(cid, world_b.target_id, recording_key=key)]},
+    )
+    assert r.status_code == 422 and r.json()["code"] == "invalid_attempts"
+    db.expire_all()
+    assert db.exec(select(Attempt).where(Attempt.client_id == uuid.UUID(cid))).first() is None
+
+    planted = Attempt(
+        client_id=uuid.uuid4(),
+        session_id=world_b.session_id,
+        target_id=world_b.target_id,
+        word_id="key",
+        activity_id="say_it",
+        result="correct",
+        scorer="parent",
+        recording_key=key,
+        created_at=NOW,
+    )
+    db.add(planted)
+    db.commit()
+    assert planted.id is not None
+    assess_attempts(
+        app.state.engine, app.state.reference, fake, app.state.settings.media_dir, [planted.id], NOW
+    )
+    db.expire_all()
+    assert all(a.auto_suggestion is None for a in db.exec(select(Attempt)))
+
+
+def _logged_without_traceback(caplog: pytest.LogCaptureFixture, name: str) -> None:
+    records = [r for r in caplog.records if r.name == "app.auto_assist"]
+    assert any(name in r.getMessage() for r in records), [r.getMessage() for r in records]
+    for r in records:
+        msg = r.getMessage()
+        assert r.exc_info is None and "FAKE" not in msg and "key" not in msg
+        assert "{" not in msg and "phonemes" not in msg and "close" not in msg  # no stored JSON
+
+
+def test_a_child_deleted_mid_assessment_is_logged_without_details(
+    app: FastAPI,
+    world_a: World,
+    db: Session,
+    fake: FakeAssessor,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """SPEC 15: the child (and with it the attempt) goes while the assessor runs; the store
+    fails, is logged by class name only, and nothing escapes the background task."""
+    _opt_in(world_a.client, world_a.child_id)
+    real = fake.assess
+
+    def deleting(*args: Any, **kw: Any) -> AssessResult:
+        with app.state.engine.begin() as conn:
+            conn.execute(text("DELETE FROM child WHERE id = :id"), {"id": world_a.child_id})
+        return real(*args, **kw)
+
+    fake.assess = deleting  # type: ignore[method-assign]
+    key = _upload(world_a.client, world_a.session_id, WEBM + b"FAKE:close")
+    caplog.set_level(logging.WARNING, logger="app.auto_assist")
+    _log(
+        world_a.client,
+        world_a.session_id,
+        [attempt_body(str(uuid.uuid4()), world_a.target_id, recording_key=key)],
+    )
+    db.expire_all()
+    assert db.exec(select(Attempt)).all() == []
+    _logged_without_traceback(caplog, "StaleDataError")
+
+
+def test_a_failed_store_does_not_stop_the_rest_of_the_batch(
+    app: FastAPI,
+    world_a: World,
+    db: Session,
+    fake: FakeAssessor,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _opt_in(world_a.client, world_a.child_id)
+    first, second = str(uuid.uuid4()), str(uuid.uuid4())
+    real = fake.assess
+    calls: list[int] = []
+
+    def deleting_first(*args: Any, **kw: Any) -> AssessResult:
+        if not calls:
+            with app.state.engine.begin() as conn:
+                conn.execute(
+                    text("DELETE FROM attempt WHERE client_id = :c"),
+                    {"c": uuid.UUID(first).hex},
+                )
+        calls.append(1)
+        return real(*args, **kw)
+
+    fake.assess = deleting_first  # type: ignore[method-assign]
+    keys = [_upload(world_a.client, world_a.session_id, WEBM + b"FAKE:close") for _ in range(2)]
+    caplog.set_level(logging.WARNING, logger="app.auto_assist")
+    _log(
+        world_a.client,
+        world_a.session_id,
+        [
+            attempt_body(first, world_a.target_id, recording_key=keys[0]),
+            attempt_body(second, world_a.target_id, recording_key=keys[1]),
+        ],
+    )
+    assert len(calls) == 2
+    db.expire_all()
+    assert db.exec(select(Attempt).where(Attempt.client_id == uuid.UUID(first))).first() is None
+    kept = _attempt(db, second).auto_suggestion
+    assert kept is not None and kept["result"] == "close"
+    _logged_without_traceback(caplog, "StaleDataError")
 
 
 # --- agreement ------------------------------------------------------------------------------
