@@ -18,6 +18,7 @@ __all__ = [
     "AttemptScorer",
     "GoalSource",
     "GoalStatus",
+    "IpaSource",
     "LevelChangeReason",
     "MediaKind",
     "MembershipRole",
@@ -35,6 +36,9 @@ SettingsSource = Literal["age_default", "custom"]
 # lists = pick from lists; slp_text, confusion and intelligibility are the LLM sources (SPEC 8).
 GoalSource = Literal["lists", "slp_text", "confusion", "intelligibility"]
 GoalStatus = Literal["draft", "approved", "archived"]
+# Where a household word's transcription came from (SPEC 5.4): the CMUdict file, or the parent
+# (an assistant suggestion they checked, or sounds they picked).
+IpaSource = Literal["dictionary", "parent"]
 AttemptScorer = Literal["parent", "auto"]
 # manual: parent override (SPEC 11); approach_change: SPEC 7; scheduler: an approved suggestion
 # or a Cycles rotation (Stage 2).

@@ -5,6 +5,7 @@ import { confusionText } from "./parent/confusion";
 import { goalFromListsText } from "./parent/goalFromLists";
 import { goalFromTextText } from "./parent/goalFromText";
 import { goalReviewText } from "./parent/goalReview";
+import { householdWordsText } from "./parent/householdWords";
 import { privacyPageText } from "./parent/privacyPage";
 import { suggestionsText } from "./parent/suggestions";
 import { walkthroughText } from "./parent/walkthrough";
@@ -242,6 +243,7 @@ export const commonParts: Record<string, Record<string, Entry>> = {
   goalFromListsText,
   goalFromTextText,
   wordsPageText,
+  householdWordsText,
   privacyPageText,
   suggestionsText,
   walkthroughText,
@@ -258,6 +260,7 @@ export const common = {
   ...goalFromListsText,
   ...goalFromTextText,
   ...wordsPageText,
+  ...householdWordsText,
   ...privacyPageText,
   ...suggestionsText,
   ...walkthroughText,

@@ -62,6 +62,14 @@ export const SERVER_CODES = [
   "not_in_analysis",
   "suggestion_resolved",
   "suggestion_stale",
+  "household_word_duplicate",
+  "household_word_spelling",
+  "household_word_needs_sounds",
+  "household_word_in_use",
+  "bad_picture_key",
+  "transcription_empty",
+  "transcription_unknown_phoneme",
+  "transcription_syllable_vowel",
 ] as const;
 
 export type ServerCode = (typeof SERVER_CODES)[number];

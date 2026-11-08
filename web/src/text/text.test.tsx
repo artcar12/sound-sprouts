@@ -11,6 +11,7 @@ import { CLIENT_ERRORS } from "../api/hooks";
 import { SERVER_CODES } from "../api/serverCodes";
 import { FEEDBACK_BANNED, type Result } from "../kid/feedback";
 import { NormLine, SettingsList } from "../parent/describe";
+import { IPA_SOURCES, TRANSCRIPTION_ROUTES, VOWEL_IDS } from "../parent/HouseholdWords";
 import { RecordingWarning, SOUND_LEVELS } from "../parent/soundModels";
 import { ACTIVITY_NAMES, LEVELS, POSITIONS, SCHEDULER_CONFIG_KEYS, SCHEDULER_IDS, TARGET_KINDS } from "../reference";
 import { reference } from "../test/fixtures";
@@ -69,6 +70,11 @@ const FAMILIES: Record<string, readonly string[]> = {
   "term.flag.": Object.keys(FLAG_PARTS),
   "activity.score.": Object.keys(RESULTS),
   "kid.scoringTips.score.": Object.keys(RESULTS),
+  // Household words (TASK-15): vowel labels, transcription routes and sources.
+  "term.vowel.": VOWEL_IDS,
+  "term.vowelShort.": VOWEL_IDS,
+  "parent.householdWords.route.": TRANSCRIPTION_ROUTES,
+  "parent.householdWords.source.": IPA_SOURCES,
 };
 
 function sourceFiles(dir: string): string[] {

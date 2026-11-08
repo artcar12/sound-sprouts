@@ -1,7 +1,9 @@
-"""The LLM tasks: map SLP goal text onto reference ids (SPEC 8 source 2, task `goals`) and
-label confusion entries with substitutions and processes (SPEC 12 step 2, task `analysis`).
+"""The LLM tasks: map SLP goal text onto reference ids (SPEC 8 source 2, task `goals`), label
+confusion entries with substitutions and processes (SPEC 12 step 2, task `analysis`) and
+transcribe a household word the dictionary lacks (SPEC 5.4, task `transcription`).
 
-Inputs are redacted text and an age in months only (SPEC 18). The prompts list the reference
+Inputs are redacted text and an age in months only (SPEC 18); the transcription task gets one
+word that the household's redactors left unchanged, and nothing else. The prompts list the reference
 ids with their names so the model can choose; the schemas (app.llm.schemas) enforce them.
 """
 
@@ -11,7 +13,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from app.llm.client import LLMClient, Message
-from app.llm.schemas import confusion_labels_model, goal_proposal_model
+from app.llm.schemas import confusion_labels_model, goal_proposal_model, transcription_model
 from app.reference import Reference
 
 GOALS_SYSTEM = """\
@@ -115,3 +117,39 @@ def label_confusions(
     """The validated `ConfusionLabels` for confusion entries (TASK-10 counts and ranks them)."""
     schema = confusion_labels_model(ref)
     return client.structured("analysis", analysis_messages(ref, entries, age_months), schema)
+
+
+TRANSCRIPTION_SYSTEM = """\
+You transcribe one English word or short name, as a parent in the United States would say it \
+to a young child, into phoneme ids. A parent is adding it to their child's speech practice \
+words: a pet's name, a favourite toy, a family word. It may be made up.
+
+Rules:
+- Use only the phoneme ids listed below. Never invent an id.
+- Split the word into syllables. Each syllable is a list of phoneme ids with exactly one vowel.
+- Put consonants between two vowels at the start of the next syllable when English allows that \
+onset (pa . per, ba . sket).
+- Unstressed "uh" is ax and unstressed "er" is axr; stressed ones are ah and er.
+- Give the most common pronunciation only.
+
+Vowels (phoneme_id: IPA):
+{vowels}
+
+Consonants (phoneme_id: IPA):
+{consonants}
+"""
+
+
+def transcription_messages(ref: Reference, word: str) -> list[Message]:
+    def listing(kind: str) -> str:
+        return "\n".join(f"- {p.id}: /{p.ipa}/" for p in ref.phonemes.values() if p.kind == kind)
+
+    system = TRANSCRIPTION_SYSTEM.format(vowels=listing("vowel"), consonants=listing("consonant"))
+    user = f"Word: {word!r}"
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def transcribe_word(client: LLMClient, ref: Reference, word: str) -> Any:
+    """The validated `Transcription` (syllables of phoneme ids) for one household word."""
+    schema = transcription_model(ref)
+    return client.structured("transcription", transcription_messages(ref, word), schema)

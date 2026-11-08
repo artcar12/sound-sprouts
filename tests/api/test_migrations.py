@@ -60,3 +60,35 @@ def test_literal_columns_are_varchar_with_values(tmp_path: Path) -> None:
     uniques = inspect(engine).get_unique_constraints("attempt")
     assert any(u["column_names"] == ["client_id"] for u in uniques)
     assert "age" not in " ".join(attempt) and "flag" not in " ".join(attempt)
+
+
+def test_household_word_columns_upgrade_and_downgrade_an_existing_row(tmp_path: Path) -> None:
+    """TASK-15: an existing household word reads as parent-entered and live after the upgrade,
+    and the downgrade drops both columns and keeps the row."""
+    from sqlalchemy import text
+
+    url = f"sqlite:///{tmp_path / 'hw.db'}"
+    cfg = Config(str(REPO_ROOT / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "b31d5e7a9c40")
+    engine = make_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO household (id, name, settings) VALUES (1, 'Fake', '{}')"))
+        conn.execute(
+            text(
+                "INSERT INTO household_word (id, household_id, word, ipa, picture_key, categories)"
+                " VALUES (5, 1, 'zib', '[[\"z\", \"ih\", \"b\"]]', '', '[]')"
+            )
+        )
+    command.upgrade(cfg, "c4e8a1f2b7d6")
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT word, ipa_source, deleted_at FROM household_word WHERE id = 5")
+        ).one()
+    assert tuple(row) == ("zib", "parent", None)
+    command.downgrade(cfg, "b31d5e7a9c40")
+    cols = {c["name"] for c in inspect(engine).get_columns("household_word")}
+    assert "ipa_source" not in cols and "deleted_at" not in cols
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT word FROM household_word WHERE id = 5")).scalar() == "zib"
+    engine.dispose()

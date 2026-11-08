@@ -15,6 +15,9 @@ from app.reference import Reference
 from app.reference.models import Word
 
 HW_PREFIX = "hw:"
+# A household word with no picture key of its own ("" in the database): no provider resolves it,
+# so the word is unpicturable until the parent uploads a picture for it (SPEC 17).
+NO_PICTURE_KEY = "none:"
 MODEL_PREFIX = "model:"
 # model:<level>:<phoneme_id>:<label> (SPEC 6); the label may be empty.
 MODEL_ID_RE = re.compile(r"^model:(isolation|syllable):([^:]+):(.*)$")
@@ -42,16 +45,29 @@ def household_word_model(row: HouseholdWord) -> Word:
         id=hw_id(row),
         word=row.word,
         ipa=tuple(tuple(s) for s in row.ipa),
-        picture_key=row.picture_key,
+        picture_key=row.picture_key or NO_PICTURE_KEY,
         min_age_months=row.min_age_months,
         categories=tuple(row.categories),
         source="household",
     )
 
 
+def live_household_words(db: Session, household_id: int) -> list[HouseholdWord]:
+    """The household's words, oldest first, without deleted ones kept for history (SPEC 5.4)."""
+    return list(
+        db.exec(
+            select(HouseholdWord)
+            .where(
+                HouseholdWord.household_id == household_id,
+                HouseholdWord.deleted_at.is_(None),  # type: ignore[union-attr]
+            )
+            .order_by(HouseholdWord.id)  # type: ignore[arg-type]
+        )
+    )
+
+
 def household_words(db: Session, household_id: int) -> list[Word]:
-    rows = db.exec(select(HouseholdWord).where(HouseholdWord.household_id == household_id))
-    return [household_word_model(r) for r in rows]
+    return [household_word_model(r) for r in live_household_words(db, household_id)]
 
 
 def upload_provider(db: Session, household_id: int) -> UploadPictureProvider:

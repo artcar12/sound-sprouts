@@ -97,6 +97,15 @@ CODES: dict[str, str] = {
     # Suggestions (SPEC 11, TASK-13)
     "suggestion_resolved": "status (approved, dismissed or stale)",
     "suggestion_stale": "",
+    # Household words (SPEC 5.4, TASK-15)
+    "household_word_duplicate": "word (the id of the bank word with that spelling)",
+    "household_word_spelling": "",
+    "household_word_needs_sounds": "",
+    "household_word_in_use": "targets (active ones listing it), drafts (draft goals listing it)",
+    "bad_picture_key": "",
+    "transcription_empty": "",
+    "transcription_unknown_phoneme": "phoneme_id",
+    "transcription_syllable_vowel": "syllable (1-based)",
 }
 
 Params = dict[str, Any]

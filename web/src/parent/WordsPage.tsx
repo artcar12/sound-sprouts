@@ -8,14 +8,16 @@ import { navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading, PictureView } from "../ui";
+import { HouseholdWords } from "./HouseholdWords";
 import { recordingFilename, recordingSupported, useRecorder } from "./recorder";
 import { modelWordId, SOUND_LEVELS, type SoundLevel } from "./soundModels";
 
 const LIST_LIMIT = 40;
 
 /**
- * Pictures and model recordings per word (SPEC 17), the words that have no picture, and the
- * minimal pairs that can't be used until a picture is added. Uploading a picture re-reads the
+ * Pictures and model recordings per word (SPEC 17), the words that have no picture, the
+ * minimal pairs that can't be used until a picture is added, and the household's own words
+ * (SPEC 5.4, TASK-15). Uploading a picture re-reads the
  * lists, so the word drops out of them.
  */
 export function WordsPage() {
@@ -93,6 +95,8 @@ export function WordsPage() {
         </ul>
         {(pairs.data?.length ?? 0) > 0 && <p className="hint">{t("parent.wordsPage.pairsHint")}</p>}
       </section>
+
+      <HouseholdWords onChange={refreshPictures} />
 
       <SoundModels recordings={recordings.data ?? []} onRecordings={recordings.reload} />
 

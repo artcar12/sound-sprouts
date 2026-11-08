@@ -2,8 +2,9 @@
 
 `LLMClient.structured(task, messages, schema)` returns a validated instance of `schema` or
 raises one of the `LLMError`s below. The model comes from Settings (`LLM_MODEL`, with the
-per-task overrides `LLM_MODEL_GOALS` and `LLM_MODEL_ANALYSIS`), so changing it is a `.env`
-edit. Invalid replies are sent back with the validation errors at most `MAX_RETRIES` times.
+per-task overrides `LLM_MODEL_GOALS`, `LLM_MODEL_ANALYSIS` and `LLM_MODEL_TRANSCRIPTION`), so
+changing it is a `.env` edit. Invalid replies are sent back with the validation errors at most
+`MAX_RETRIES` times.
 
 The completion function is injectable: production uses `litellm.completion` (imported lazily,
 with LiteLLM's bundled model cost map so importing it makes no network call); tests and the eval
@@ -25,7 +26,7 @@ from app.config import Settings
 
 log = logging.getLogger("app.llm")
 
-Task = Literal["goals", "analysis"]
+Task = Literal["goals", "analysis", "transcription"]
 Completion = Callable[..., Any]
 Message = dict[str, str]
 M = TypeVar("M", bound=BaseModel)
@@ -108,10 +109,18 @@ class LLMClient:
     def configured(self) -> bool:
         return bool(self.settings.llm_model.strip())
 
+    @property
+    def has_key(self) -> bool:
+        """An `LLM_API_KEY` is set. Household word transcription only asks the LLM when there is
+        one, and offers manual entry otherwise (SPEC 5.4)."""
+        key = self.settings.llm_api_key
+        return key is not None and bool(key.get_secret_value().strip())
+
     def model_for(self, task: Task) -> str:
         override = {
             "goals": self.settings.llm_model_goals,
             "analysis": self.settings.llm_model_analysis,
+            "transcription": self.settings.llm_model_transcription,
         }[task]
         return (override or self.settings.llm_model).strip()
 

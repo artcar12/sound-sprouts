@@ -16,7 +16,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.config import REPO_ROOT, Settings
-from app.llm.evaluate import check_cases, live_clients, load_cases, replay_clients, report, run_eval
+from app.llm.evaluate import (
+    check_cases,
+    live_clients,
+    load_cases,
+    load_transcription_cases,
+    replay_clients,
+    report,
+    run_eval,
+)
 from app.reference import load_reference
 
 EVALS = REPO_ROOT / "evals"
@@ -35,21 +43,27 @@ def main(argv: list[str] | None = None) -> int:
     settings = Settings()
     ref = load_reference(settings.content_dir)
     goals, confusion = load_cases(args.cases)
-    check_cases(ref, goals, confusion)
+    words = load_transcription_cases(args.cases)
+    check_cases(ref, goals, confusion, words)
 
     results = {}
     for recordings in args.replay:
         if not recordings.is_dir():
             p.error(f"no recordings at {recordings}")
         results[f"replay:{recordings.name}"] = run_eval(
-            ref, goals, confusion, replay_clients(recordings)
+            ref, goals, confusion, replay_clients(recordings), words
         )
     for model in args.model:
         if not settings.llm_api_key:
             p.error("LLM_API_KEY is not set (.env); live runs call the provider")
         record = EVALS / "recordings" / model.replace("/", "__") if args.record else None
-        results[model] = run_eval(ref, goals, confusion, live_clients(model, record, settings))
-    print(f"LLM eval: {len(goals)} goal texts, {len(confusion)} confusion sets\n")
+        results[model] = run_eval(
+            ref, goals, confusion, live_clients(model, record, settings), words
+        )
+    print(
+        f"LLM eval: {len(goals)} goal texts, {len(confusion)} confusion sets, "
+        f"{len(words)} household words\n"
+    )
     print(report(results))
     return 0
 

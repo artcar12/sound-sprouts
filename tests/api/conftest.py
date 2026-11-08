@@ -117,6 +117,7 @@ class World:
     entry_id: int
     confusion_key: str
     suggestion_id: int
+    household_word_id: int
 
     def ids(self) -> dict[str, Any]:
         return {
@@ -130,6 +131,7 @@ class World:
             "word_id": "key",
             "entry_id": self.entry_id,
             "suggestion_id": self.suggestion_id,
+            "household_word_id": self.household_word_id,
         }
 
 
@@ -187,6 +189,11 @@ def build_world(app: FastAPI, db: Session, name: str) -> World:
         files={"file": ("said.webm", WEBM, "audio/webm")},
     )
     assert entry.status_code == 201, entry.text
+    hw = client.post(
+        f"/api/households/{household.id}/household-words",
+        json={"word": "Zib", "ipa": [["z", "ih", "b"]], "picture_key": "emoji:🦓"},
+    )
+    assert hw.status_code == 201, hw.text
     suggestion = Suggestion(
         child_id=child["id"],
         target_id=target_id,
@@ -212,6 +219,7 @@ def build_world(app: FastAPI, db: Session, name: str) -> World:
         entry_id=entry.json()["id"],
         confusion_key=entry.json()["audio_key"],
         suggestion_id=suggestion.id,
+        household_word_id=hw.json()["id"],
     )
 
 

@@ -1,5 +1,5 @@
-"""The LLM eval harness (SPEC 16 "Eval"): sample SLP goal texts and confusion entries with
-expected ids, run through the real tasks, scored as precision and recall per model.
+"""The LLM eval harness (SPEC 16 "Eval"): sample SLP goal texts, confusion entries and household
+words with expected ids, run through the real tasks, scored as precision and recall per model.
 
 Layout (under `evals/`):
 
@@ -10,12 +10,15 @@ Layout (under `evals/`):
 - `cases/confusion.yaml`: sets of confusion entries (meant word, how it sounded) with the
   expected process ids per entry. The meant word's IPA comes from the word bank, or from the
   case's `meant_ipa`.
+- `cases/transcription.yaml`: household words a dictionary would lack, with the expected
+  syllables of phoneme ids (SPEC 5.4). A reply is right only when every syllable matches.
 - `recordings/<name>/<task>/<case id>.json`: recorded replies (`{"model", "replies": [...]}`),
   in call order, retries included. Replay mode plays them back with no network; `--record` on a
   live run writes them.
 
 Scoring is micro-averaged: goals over (case, target key), confusion over (case, entry,
-process id). A case that errors counts every expected item as missed.
+process id), transcription over cases (a wrong transcription is one false positive and one miss).
+A case that errors counts every expected item as missed.
 """
 
 import json
@@ -29,11 +32,11 @@ from pydantic import BaseModel, Field
 
 from app.config import Settings
 from app.llm.client import LLMClient, LLMError, ReplayCompletion, reply_text
-from app.llm.tasks import ConfusionInput, label_confusions, propose_goals
+from app.llm.tasks import ConfusionInput, label_confusions, propose_goals, transcribe_word
 from app.reference import Reference
 from app.reference.models import Level
 
-TASKS = ("goals", "confusion")
+TASKS = ("goals", "confusion", "transcription")
 
 
 class GoalCase(BaseModel):
@@ -56,6 +59,12 @@ class ConfusionCase(BaseModel):
     id: str
     age_months: int
     entries: list[ConfusionEntryCase] = Field(min_length=1)
+
+
+class TranscriptionCase(BaseModel):
+    id: str
+    word: str
+    ipa: list[list[str]] = Field(min_length=1)
 
 
 def target_key(t: Any) -> str:
@@ -112,9 +121,25 @@ def load_cases(cases_dir: Path) -> tuple[list[GoalCase], list[ConfusionCase]]:
     )
 
 
-def check_cases(ref: Reference, goals: list[GoalCase], confusion: list[ConfusionCase]) -> None:
+def load_transcription_cases(cases_dir: Path) -> list[TranscriptionCase]:
+    data = yaml.safe_load((cases_dir / "transcription.yaml").read_text())
+    return [TranscriptionCase.model_validate(c) for c in data]
+
+
+def check_cases(
+    ref: Reference,
+    goals: list[GoalCase],
+    confusion: list[ConfusionCase],
+    transcription: Iterable[TranscriptionCase] = (),
+) -> None:
     """Expected ids must exist in the reference data, so a typo can't skew the scores."""
+    from app.engine.transcription import check_transcription
+
     problems = []
+    for t in transcription:
+        said = check_transcription(ref, t.ipa)
+        if said is not None:
+            problems.append(f"transcription {t.id}: {said.text}")
     for g in goals:
         for key in [*g.targets, *(k for k in g.levels if k not in g.targets)]:
             if key not in g.targets:
@@ -169,7 +194,12 @@ def live_clients(model: str, record_dir: Path | None, base: Settings) -> ClientF
     """A client on `model` (both tasks; per-task overrides ignored). With `record_dir`, each
     case's replies are written to `record_dir/<task>/<case>.json`."""
     settings = base.model_copy(
-        update={"llm_model": model, "llm_model_goals": None, "llm_model_analysis": None}
+        update={
+            "llm_model": model,
+            "llm_model_goals": None,
+            "llm_model_analysis": None,
+            "llm_model_transcription": None,
+        }
     )
 
     def make(task: str, case_id: str) -> tuple[LLMClient, Callable[[], list[str]]]:
@@ -201,6 +231,7 @@ def run_eval(
     goals: list[GoalCase],
     confusion: list[ConfusionCase],
     client_for: ClientFor,
+    transcription: Iterable[TranscriptionCase] = (),
 ) -> dict[str, Score]:
     scores = {task: Score() for task in TASKS}
     for g in goals:
@@ -248,7 +279,26 @@ def run_eval(
             done()
         got = {f"{lab.entry}:{p}" for lab in labels.entries for p in lab.process_ids}
         s.add(c.id, expected, got)
+    for t in transcription:
+        s = scores["transcription"]
+        s.cases += 1
+        want = _syllables(t.ipa)
+        client, done = client_for("transcription", t.id)
+        try:
+            reply = transcribe_word(client, ref, t.word)
+        except (LLMError, AssertionError) as e:
+            s.errors += 1
+            s.add(t.id, [want], [])
+            s.notes.append(f"{t.id}: error {type(e).__name__}: {e}")
+            continue
+        finally:
+            done()
+        s.add(t.id, [want], [_syllables(reply.syllables)])
     return scores
+
+
+def _syllables(ipa: Iterable[Iterable[str]]) -> str:
+    return " . ".join(" ".join(s) for s in ipa)
 
 
 def _pct(value: float | None) -> str:

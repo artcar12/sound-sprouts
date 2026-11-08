@@ -10,7 +10,7 @@ The schemas are cached per `Reference` object; reference data is loaded once at 
 """
 
 from collections.abc import Callable
-from typing import Any, Literal, Protocol
+from typing import Any, ClassVar, Literal, Protocol
 
 from pydantic import BaseModel, Field, create_model, model_validator
 
@@ -128,3 +128,38 @@ def confusion_labels_model(ref: Reference) -> type[BaseModel]:
         ),
     )
     return create_model("ConfusionLabels", entries=(list[label], ...))  # type: ignore[valid-type]
+
+
+class TranscriptionReplyBase(BaseModel):
+    """Shared rule of the transcription reply: one vowel per syllable, as the word bank's
+    syllabification has it (SPEC 5.4). `vowels` is set per reference on the built class."""
+
+    vowels: ClassVar[frozenset[str]] = frozenset()
+    syllables: list[list[str]]
+
+    @model_validator(mode="after")
+    def _one_vowel_per_syllable(self) -> "TranscriptionReplyBase":
+        for i, syllable in enumerate(self.syllables, 1):
+            if sum(p in self.vowels for p in syllable) != 1:
+                raise ValueError(f"syllable {i} must hold exactly one vowel id")
+        return self
+
+
+@_per_reference
+def transcription_model(ref: Reference) -> type[BaseModel]:
+    """The transcription-task reply schema (SPEC 5.4, 16): syllables of reference phoneme ids."""
+    phonemes = _literal(tuple(ref.phonemes))
+    model = create_model(
+        "Transcription",
+        __base__=TranscriptionReplyBase,
+        syllables=(
+            list[list[phonemes]],  # type: ignore[valid-type]
+            Field(
+                min_length=1,
+                max_length=10,
+                description="The word's syllables in order, each a list of phoneme ids.",
+            ),
+        ),
+    )
+    model.vowels = frozenset(p.id for p in ref.phonemes.values() if p.kind == "vowel")
+    return model

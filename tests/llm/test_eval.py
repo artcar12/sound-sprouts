@@ -9,8 +9,10 @@ from app.config import REPO_ROOT
 from app.llm.evaluate import (
     ConfusionCase,
     GoalCase,
+    TranscriptionCase,
     check_cases,
     load_cases,
+    load_transcription_cases,
     replay_clients,
     report,
     run_eval,
@@ -33,7 +35,10 @@ def test_shipped_cases_are_valid_and_recorded(ref: Reference) -> None:
     kinds = {key.split(":")[0] for g in goals for key in g.targets}
     assert kinds == {"sound", "sound_position", "pattern"}
     assert any(g.unmapped and not g.targets for g in goals)  # an all-unmappable text
-    for task, cases in (("goals", goals), ("confusion", confusion)):
+    words = load_transcription_cases(EVALS / "cases")
+    check_cases(ref, goals, confusion, words)
+    assert len(words) >= 3
+    for task, cases in (("goals", goals), ("confusion", confusion), ("transcription", words)):
         for c in cases:
             assert (HANDWRITTEN / task / f"{c.id}.json").is_file(), c.id
 
@@ -115,7 +120,8 @@ def test_bad_cases_are_refused(ref: Reference) -> None:
 def test_script_replay(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--replay", str(HANDWRITTEN)]) == 0
     out = capsys.readouterr().out
-    assert "LLM eval: 7 goal texts, 3 confusion sets" in out
+    assert "LLM eval: 7 goal texts, 3 confusion sets, 4 household words" in out
+    assert "| replay:handwritten | transcription | 4 | 0.75 | 0.75 |" in out
     assert "| replay:handwritten | confusion | 3 | 0.95 | 1.00 |" in out
     assert "levels right" in out and "unmapped extra" in out
 
@@ -133,3 +139,30 @@ def test_recordings_are_plain_replies() -> None:
         data = json.loads(path.read_text())
         assert data["model"] == "handwritten"
         assert all(isinstance(r, str) for r in data["replies"])
+
+
+def test_transcription_replay_scores(ref: Reference) -> None:
+    """TASK-15: the household word task, with a retry (t03) and a miss (t04) recorded."""
+    words = load_transcription_cases(EVALS / "cases")
+    scores = run_eval(ref, [], [], replay_clients(HANDWRITTEN), words)
+    t = scores["transcription"]
+    assert (t.cases, t.tp, t.fp, t.fn, t.errors) == (4, 3, 1, 1, 0)
+    assert any("t04_snickerdoodle: missed s n ih . k axr" in n for n in t.notes)
+    text = report({"replay:handwritten": scores})
+    assert (
+        "| replay:handwritten | transcription | 4 | 0.75 | 0.75 | 3 | 1 | 1 | 0 | - | - | - |"
+        in text
+    )
+
+
+def test_bad_transcription_cases_are_refused(ref: Reference, tmp_path: Path) -> None:
+    bad = [
+        TranscriptionCase(id="a", word="zib", ipa=[["z", "q", "b"]]),
+        TranscriptionCase(id="b", word="zb", ipa=[["z", "b"]]),
+    ]
+    with pytest.raises(ValueError) as e:
+        check_cases(ref, [], [], bad)
+    assert "transcription a" in str(e.value) and "transcription b" in str(e.value)
+    # A missing recording is an error, every expected item missed.
+    t = run_eval(ref, [], [], replay_clients(tmp_path), bad[:1])["transcription"]
+    assert (t.errors, t.fn) == (1, 1)

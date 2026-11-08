@@ -1,0 +1,7 @@
+;;; A tiny hand-written dictionary in the CMUdict text format, for tests only (TASK-15).
+;;; Not copied from the real CMUdict file. CMUDICT_PATH points here in the household word tests.
+TAR  T AA1 R
+KIPPER  K IH1 P ER0
+TEDDY  T EH1 D IY0
+BEAR  B EH1 R
+ZIB  Z IH1 B

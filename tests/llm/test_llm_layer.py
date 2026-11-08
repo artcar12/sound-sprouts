@@ -284,3 +284,15 @@ def test_prompts_use_clinical_names_only(ref: Reference) -> None:
             ref.phonemes["th_voiceless"].plain_name,
         ):
             assert plain and plain not in system
+
+
+def test_transcription_prompt_lists_ids_and_ipa_only(ref: Reference) -> None:
+    """TASK-15: the household word prompt names phonemes by id and IPA, never by plain name,
+    and sends nothing but the word."""
+    from app.llm.tasks import transcription_messages
+
+    messages = transcription_messages(ref, "Mochi")
+    system, user = messages[0]["content"], messages[1]["content"]
+    assert "- th_voiceless: /θ/" in system and "- axr: /ɚ/" in system
+    assert ref.phonemes["th_voiceless"].plain_name not in system
+    assert user == "Word: 'Mochi'"

@@ -24,6 +24,7 @@ from app.models.types import (
     AttemptScorer,
     GoalSource,
     GoalStatus,
+    IpaSource,
     LevelChangeReason,
     MediaKind,
     MembershipRole,
@@ -120,7 +121,12 @@ class RedactionTerm(SQLModel, table=True):
 
 
 class HouseholdWord(SQLModel, table=True):
-    """A word a household adds (Stage 2 UI); `hw:<id>` in word ids."""
+    """A word a household adds (SPEC 5.4, TASK-15); `hw:<id>` in word ids.
+
+    `picture_key` is an `emoji:` key or "" (no picture of its own; an upload for `hw:<id>` in
+    PICTURE_UPLOAD still resolves). A deleted word that attempts, archived targets or other
+    history still name keeps its row with `deleted_at` set, so its id stays valid; it is out of
+    the bank, the lists and every new word list (SPEC 5.4 delete rule)."""
 
     __tablename__ = "household_word"
 
@@ -128,9 +134,11 @@ class HouseholdWord(SQLModel, table=True):
     household_id: int = Field(foreign_key="household.id", index=True, ondelete="CASCADE")
     word: str
     ipa: list[list[str]] = json_field(default_factory=list)
+    ipa_source: IpaSource = enum_field(IpaSource, default="parent", server_default=text("'parent'"))
     picture_key: str
     categories: list[str] = json_field(default_factory=list)
     min_age_months: int | None = None
+    deleted_at: datetime | None = time_field(nullable=True)
 
 
 class MediaFile(SQLModel, table=True):

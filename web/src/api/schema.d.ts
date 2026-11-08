@@ -520,6 +520,69 @@ export interface paths {
         patch: operations["updateDisplaySettings"];
         trace?: never;
     };
+    "/api/households/{household_id}/household-words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Household Words */
+        get: operations["listHouseholdWords"];
+        put?: never;
+        /**
+         * Add Household Word
+         * @description Add a word with the sounds the parent checked, or with none to take the dictionary's
+         *     (422 `household_word_needs_sounds` when it doesn't have the word).
+         */
+        post: operations["addHouseholdWord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/household-words/transcription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Transcription
+         * @description Where the word's sounds would come from (SPEC 5.4). Saves nothing.
+         */
+        post: operations["previewTranscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/household-words/{household_word_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Household Word */
+        delete: operations["deleteHouseholdWord"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Household Word
+         * @description Correct a word's sounds, categories, youngest age or emoji picture.
+         */
+        patch: operations["updateHouseholdWord"];
+        trace?: never;
+    };
     "/api/households/{household_id}/pictures/{word_id}": {
         parameters: {
             query?: never;
@@ -1436,6 +1499,63 @@ export interface components {
              */
             role: "owner" | "member";
         };
+        /** HouseholdWordIn */
+        HouseholdWordIn: {
+            /**
+             * Categories
+             * @default []
+             */
+            categories: string[];
+            /** Ipa */
+            ipa?: string[][] | null;
+            /** Min Age Months */
+            min_age_months?: number | null;
+            /**
+             * Picture Key
+             * @default
+             */
+            picture_key: string;
+            /** Word */
+            word: string;
+        };
+        /** HouseholdWordOut */
+        HouseholdWordOut: {
+            /** Categories */
+            categories: string[];
+            /** Id */
+            id: number;
+            /** Ipa */
+            ipa: string[][];
+            /**
+             * Ipa Source
+             * @enum {string}
+             */
+            ipa_source: "dictionary" | "parent";
+            /** Min Age Months */
+            min_age_months: number | null;
+            picture: components["schemas"]["Picture"] | null;
+            /** Picture Key */
+            picture_key: string;
+            /** Word */
+            word: string;
+            /** Word Id */
+            word_id: string;
+        };
+        /**
+         * HouseholdWordPatch
+         * @description Only the fields sent change; `min_age_months: null` clears it. The spelling is fixed:
+         *     delete the word and add it again to change it.
+         */
+        HouseholdWordPatch: {
+            /** Categories */
+            categories?: string[] | null;
+            /** Ipa */
+            ipa?: string[][] | null;
+            /** Min Age Months */
+            min_age_months?: number | null;
+            /** Picture Key */
+            picture_key?: string | null;
+        };
         /** InconsistentWord */
         InconsistentWord: {
             /** Entries */
@@ -2218,6 +2338,25 @@ export interface components {
             role: "target" | "contrast";
             /** Word Id */
             word_id: string;
+        };
+        /** TranscriptionIn */
+        TranscriptionIn: {
+            /** Word */
+            word: string;
+        };
+        /** TranscriptionOut */
+        TranscriptionOut: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Ipa */
+            ipa: string[][] | null;
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "dictionary" | "assistant" | "manual";
+            /** Word */
+            word: string;
         };
         /**
          * Unmapped
@@ -3391,6 +3530,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DisplaySettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listHouseholdWords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdWordOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    addHouseholdWord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseholdWordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdWordOut"];
+                };
+            };
+            /** @description Already a word in the bank */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewTranscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranscriptionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptionOut"];
+                };
+            };
+            /** @description Already a word in the bank */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteHouseholdWord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_word_id: number;
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An active target or a draft goal uses the word */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateHouseholdWord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_word_id: number;
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseholdWordPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdWordOut"];
                 };
             };
             /** @description Validation Error */

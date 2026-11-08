@@ -1,0 +1,22 @@
+# Household words for `make llm-eval` (SPEC 5.4, TASK-15): words a parent might add that a
+# dictionary would not have (pet names, made-up toy names), with the expected syllabified phoneme
+# ids. A reply is right when every syllable matches. Invented examples.
+
+- id: t01_mochi
+  word: Mochi
+  ipa: [[m, ow], [ch, iy]]
+
+- id: t02_zuzu
+  word: Zuzu
+  ipa: [[z, uw], [z, uw]]
+
+# The recorded reply is invalid on the first try (a syllable with no vowel), so replay covers the
+# retry path.
+- id: t03_pickles
+  word: Pickles
+  ipa: [[p, ih], [k, ax, l, z]]
+
+# The recorded reply syllabifies differently (pic . kle . ber), so the report shows a miss.
+- id: t04_snickerdoodle
+  word: Snickerdoodle
+  ipa: [[s, n, ih], [k, axr], [d, uw], [d, ax, l]]
