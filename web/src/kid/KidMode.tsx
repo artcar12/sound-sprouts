@@ -27,8 +27,9 @@ import { stickerFor, type Theme, themeFor } from "./themes";
  * goal, the progress bar nor the stickers. The session ends at the plan's attempt goal, when
  * every round is done, at the time limit (the item in progress is finished first), or when a
  * parent ends it through the gate; the queue is drained before POST /sessions/{id}/end. When the
- * goal or the time limit is reached in a scored round followed by listening (cycles' closing
- * bombardment), those listening rounds play before the end. Navigation, ending early and the
+ * goal or the time limit is reached in a scored round followed by listening for the same target
+ * (cycles' closing bombardment), those listening rounds play before the end; the next target's
+ * opening listening never does. Navigation, ending early and the
  * back button are behind the parent gate.
  */
 
@@ -170,8 +171,9 @@ export function KidMode({ childId }: { childId: number }) {
   // Set when the attempt goal or the time limit is reached; the session ends when the activity
   // finishes showing that item (feedback, or the minimal-pairs mismatch picture).
   const endDue = useRef(false);
-  // Playing the listening rounds straight after the round the goal or time limit was reached in.
-  const closing = useRef(false);
+  // The target of the scored round the goal or time limit was reached in, while its listening
+  // rounds straight after it play (the closing bombardment); null otherwise.
+  const closingTarget = useRef<string | null>(null);
   const live = useRef(true);
   // The scoring tips showed when Let's play was tapped: the session that starts gets the
   // waiting, explained first "What did you hear?" panel (TASK-32.2). Kept across a failed start.
@@ -278,7 +280,7 @@ export function KidMode({ childId }: { childId: number }) {
     queue.current = q;
     ending.current = false;
     endDue.current = false;
-    closing.current = false;
+    closingTarget.current = null;
     setSession({
       id: data.id,
       rounds: data.rounds,
@@ -318,25 +320,32 @@ export function KidMode({ childId }: { childId: number }) {
     }
   };
 
-  const nextIsListening = () => session?.rounds[roundIndex + 1]?.activity_id === "listening";
+  /** The next round is listening for this target (rounds are planned target by target, so the
+   * listening after another target's round is that target's opening bombardment). */
+  const nextIsListeningFor = (targetId: string | null) => {
+    const next = session?.rounds[roundIndex + 1];
+    return next?.activity_id === "listening" && targetId !== null && next.target_id === targetId;
+  };
 
   const onItemEnd = () => {
     if (!session) return;
-    if (session.rounds[roundIndex]?.activity_id === "listening") {
+    const current = session.rounds[roundIndex];
+    if (current?.activity_id === "listening") {
       // A closing bombardment plays to its end; any other listening stops at the time limit.
-      if (timeUp && !closing.current) endSession();
+      if (timeUp && closingTarget.current === null) endSession();
       return;
     }
     if (!endDue.current) return;
-    if (nextIsListening()) {
-      closing.current = true;
+    if (current && nextIsListeningFor(current.target_id)) {
+      closingTarget.current = current.target_id;
       setRoundIndex(roundIndex + 1);
     } else endSession();
   };
 
   const onRoundDone = () => {
-    if (!session) return;
-    if (roundIndex + 1 >= session.rounds.length || (closing.current && !nextIsListening())) endSession();
+    if (!session || ending.current) return;
+    const last = roundIndex + 1 >= session.rounds.length;
+    if (last || (closingTarget.current !== null && !nextIsListeningFor(closingTarget.current))) endSession();
     else setRoundIndex(roundIndex + 1);
   };
 

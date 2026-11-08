@@ -41,7 +41,8 @@ class ChildSettings(_Input):
     reward_every: int = Field(gt=0)
     visual_complexity: Literal["simple", "game"]
     # Words per listening slot in a session (SPEC 9.3). Settings stored before TASK-11 have no
-    # key and read as the 4-to-5 band's value.
+    # key: an age_default child gets its band's value on read (refresh_age_defaults); a custom
+    # child's reads as the 4-to-5 band's value.
     listening_items: int = Field(default=8, gt=0)
 
     @classmethod

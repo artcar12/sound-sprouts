@@ -226,6 +226,26 @@ def test_recent_attempts_are_in_arrival_order(
     assert [a.word_id for a in recent[:2]] == ["cup", "cat"]
 
 
+def test_recent_attempts_skip_exposures_before_the_limit(world_a: World, db: Session) -> None:
+    """TASK-11 fix round 1 (SPEC 9.3): exposures are not recent use, so the newest exposures
+    never push scored attempts out of the word rotation's window."""
+    from app.api.sessions import RECENT_ATTEMPTS, recent_attempts
+
+    scored = [str(uuid.uuid4()) for _ in range(RECENT_ATTEMPTS)]
+    for cid in scored:
+        _post(world_a.client, world_a.session_id, attempt_body(cid, world_a.target_id))
+    for _ in range(20):
+        _post(
+            world_a.client,
+            world_a.session_id,
+            _exposure(str(uuid.uuid4()), world_a.target_id),
+        )
+    recent = recent_attempts(db, world_a.child_id)
+    assert len(recent) == RECENT_ATTEMPTS
+    assert all(a.result is not None for a in recent)
+    assert all(a.activity_id != "listening" for a in recent)
+
+
 # --- Listening exposures (SPEC 9.3, TASK-11) ------------------------------------------------------
 
 

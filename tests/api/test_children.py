@@ -295,14 +295,21 @@ def test_reactivating_unsupported_kind_refused(signed_in) -> None:
     assert c.patch(f"/api/targets/{tid}", json={"status": "active"}).status_code == 200
 
 
-def test_listening_items_is_a_setting_with_a_default_for_old_rows(signed_in, db: Session) -> None:
-    """TASK-11: settings stored before listening_items existed read as 8; a PATCH sets it."""
-    c, _ = signed_in()
-    child = create_child(c)
-    row = db.get(Child, child["id"])
+def _drop_listening_items(db: Session, child_id: int, source: str = "age_default") -> None:
+    """A row as stored before TASK-11: no listening_items key."""
+    row = db.get(Child, child_id)
     row.settings = {k: v for k, v in row.settings.items() if k != "listening_items"}
+    row.settings_source = source
     db.add(row)
     db.commit()
+
+
+def test_listening_items_is_a_setting_with_a_default_for_old_rows(signed_in, db: Session) -> None:
+    """TASK-11: settings stored before listening_items existed read as their band's value
+    (8 at 4 to 5); a PATCH sets it."""
+    c, _ = signed_in()
+    child = create_child(c)
+    _drop_listening_items(db, child["id"])
     assert c.get(f"/api/children/{child['id']}").json()["settings"]["listening_items"] == 8
     r = c.patch(
         f"/api/children/{child['id']}", json={"settings": BAND_4_TO_5 | {"listening_items": 4}}
@@ -314,3 +321,26 @@ def test_listening_items_is_a_setting_with_a_default_for_old_rows(signed_in, db:
         f"/api/children/{child['id']}", json={"settings": BAND_4_TO_5 | {"listening_items": 0}}
     )
     assert bad.status_code == 422
+
+
+def test_old_age_default_rows_get_their_bands_listening_items(signed_in, db: Session) -> None:
+    """TASK-11 fix round 1 (SPEC 5.6): an age_default child stored without listening_items gets
+    its band's value when read, with no band-move notice; a custom child's reads as 8."""
+    c, _ = signed_in()
+    for dob, band_value in (("2024-01-01", 6), ("2020-01-01", 10)):
+        child = create_child(c, dob=dob)
+        _drop_listening_items(db, child["id"])
+        got = c.get(f"/api/children/{child['id']}").json()
+        assert got["settings"]["listening_items"] == band_value
+        assert got["settings_source"] == "age_default"
+        assert got["settings_moved_from"] is None
+        row = db.get(Child, child["id"])
+        db.refresh(row)
+        assert row.settings["listening_items"] == band_value  # stored, so later reads agree
+        listed = {ch["id"]: ch for ch in c.get("/api/children").json()}
+        assert listed[child["id"]]["settings"]["listening_items"] == band_value
+    custom = create_child(c, dob="2020-01-01")
+    _drop_listening_items(db, custom["id"], source="custom")
+    got = c.get(f"/api/children/{custom['id']}").json()
+    assert got["settings"]["listening_items"] == 8
+    assert got["settings_source"] == "custom"

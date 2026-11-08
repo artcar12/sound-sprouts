@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-08 00:39'
+updated_date: '2026-11-08 00:59'
 labels: []
 milestone: m-1
 dependencies: []
@@ -57,6 +57,13 @@ Decisions (SPEC 1.32):
 AC #2 left unchecked: every approach's session template now plans and plays end to end (tests/api/test_sessions.py::test_every_approach_plans_and_plays_end_to_end), but cycles still runs every active target each session through the Stage 1 planner rather than rotating (time_based scheduler), and no approach progresses yet; both are TASK-12 (with suggestions TASK-13 and approach switching TASK-14). Stage 2 done-when needs those.
 
 Validation: make test green, ruff clean, pytest 971 passed (948 before), tsc clean, vitest 22 files / 376 tests (369 before).
+
+Fix round 1 (SPEC 1.33):
+1. Closing bombardment (finding 1, KidMode.tsx): kid mode now remembers the target of the scored round the goal or time limit was reached in and plays only the listening rounds for that same target straight after it; the next target's opening listening round ends the session instead of waiting on a Listen tap. kidmode.test.tsx cycles() fixture now uses the real planner order (L t1, S t1, L t1, L t2, S t2, L t2), plus new tests: time limit in cycles plays t1's closing list in full then ends; minimal_pairs order (L t1, MP t1, L t2, MP t2) ends after MP t1 at the time limit and at the goal. All four fail on the old code. SPEC 10 Rewards text says same target.
+2. recent_attempts (finding 2): filters result IS NOT NULL in the query before the RECENT_ATTEMPTS limit; test with 50 scored rows followed by 20 newer exposures. build_rounds' own null filter kept as a guard.
+3. listening_items for old rows (finding 3): read-path re-apply, no migration. refresh_age_defaults now also re-applies the current band to an age_default child whose stored settings lack listening_items (same band, so no move notice; stored, so later reads agree). Custom children keep the pydantic fallback 8. SPEC 5.6 amended to say both. Test covers under-4 (6), 5-and-up (10), list and get, and a custom row (8).
+4. Remainder (finding 4, planner.py): each slot's words are split with divmod, remainder one each to the first targets (8 over 3 is 3, 3, 2), at least one each; SPEC 9.3 says so. New planner test with three cycles targets.
+Validation: make test green, pytest 974 passed, tsc clean, vitest 22 files / 379 tests. No API shape change, so no make types.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

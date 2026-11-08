@@ -217,11 +217,17 @@ describe("kid mode session flow (SPEC 10)", () => {
 });
 
 describe("listening in a session (SPEC 9.3)", () => {
+  // The planner's order for cycles' [listening, say_it, listening] with two targets: target by
+  // target, so the second target's opening bombardment follows the first one's closing one.
   function cycles() {
     const all = (listeningRound() as RoundOf<"listening">).items;
     const closing = listeningRound({ items: all.slice(0, 2) });
-    const laterTarget = sayItRound({ target_id: "22" });
-    return [listeningRound(), words(6), closing, laterTarget, listeningRound({ target_id: "22" })];
+    const later = listeningRound({ target_id: "22" });
+    return [listeningRound(), words(6), closing, later, sayItRound({ target_id: "22" }), later];
+  }
+  // The planner's order for minimal_pairs' [listening, minimal_pairs] with two targets.
+  function minimalPairs() {
+    return [listeningRound({ target_id: "22" }), pairsRound(), listeningRound(), pairsRound({ target_id: "21" })];
   }
   const endWithCounts = (logged: AttemptIn[]) => () => ({
     body: sessionSummary(logged.filter((a) => a.result !== null).length, logged.filter((a) => a.result === null).length),
@@ -290,6 +296,63 @@ describe("listening in a session (SPEC 9.3)", () => {
     expect(await screen.findByRole("region", { name: "All done" })).toBeTruthy();
     await vi.waitFor(() => expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1));
     expect(logged.map((a) => [a.activity_id, a.word_id, a.result])).toEqual([["listening", "key", null]]);
+  });
+
+  it("at the time limit in cycles the target's closing bombardment plays in full, then the session ends before the next target's opening one", async () => {
+    mockSpeech();
+    const { routes, logged } = kidRoutes(cycles(), { attempt_goal: 40, time_limit_minutes: 1 });
+    const { api } = renderAt("/kid/3", routes);
+    fireEvent.click(await screen.findByRole("button", { name: /let's play/i }));
+    await listenThrough(3);
+    await screen.findByRole("group", { name: /score/i });
+    await act(() => vi.advanceTimersByTimeAsync(60_000)); // time is up during say it
+    await score("Correct");
+    expect(screen.queryByRole("region", { name: "All done" })).toBeNull();
+    await listenThrough(2);
+    expect(await screen.findByRole("region", { name: "All done" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /listen/i })).toBeNull();
+    await vi.waitFor(() => expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1));
+    expect(logged.map((a) => [a.activity_id, a.target_id, a.word_id])).toEqual([
+      ["listening", 21, "key"],
+      ["listening", 21, "cup"],
+      ["listening", 21, "car"],
+      ["say_it", 21, "key"],
+      ["listening", 21, "key"],
+      ["listening", 21, "cup"],
+    ]);
+  });
+
+  it("in minimal pairs the next target's opening bombardment never plays after the goal or time limit", async () => {
+    mockSpeech();
+    const { routes, logged } = kidRoutes(minimalPairs(), { attempt_goal: 40, time_limit_minutes: 1 });
+    const { api } = renderAt("/kid/3", routes);
+    fireEvent.click(await screen.findByRole("button", { name: /let's play/i }));
+    await listenThrough(3);
+    await screen.findByRole("group", { name: /score/i });
+    await act(() => vi.advanceTimersByTimeAsync(60_000)); // time is up during minimal pairs
+    await score("Correct");
+    expect(await screen.findByRole("region", { name: "All done" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /listen/i })).toBeNull();
+    await vi.waitFor(() => expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1));
+    expect(logged.map((a) => [a.activity_id, a.target_id])).toEqual([
+      ["listening", 22],
+      ["listening", 22],
+      ["listening", 22],
+      ["minimal_pairs", 22],
+    ]);
+  });
+
+  it("in minimal pairs reaching the goal ends the session before the next target's opening bombardment", async () => {
+    mockSpeech();
+    const { routes, logged } = kidRoutes(minimalPairs(), { attempt_goal: 1 });
+    renderAt("/kid/3", routes);
+    fireEvent.click(await screen.findByRole("button", { name: /let's play/i }));
+    await listenThrough(3);
+    await screen.findByRole("group", { name: /score/i });
+    await score("Correct");
+    expect(await screen.findByRole("region", { name: "All done" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /listen/i })).toBeNull();
+    expect(logged.filter((a) => a.result === null)).toHaveLength(3);
   });
 });
 

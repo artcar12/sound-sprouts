@@ -193,6 +193,9 @@ def recent_attempts(db: Session, child_id: int) -> list[RecentAttempt]:
         select(Attempt)
         .join(PracticeSession, PracticeSession.id == Attempt.session_id)  # type: ignore[arg-type]
         .where(PracticeSession.child_id == child_id)
+        # Exposures are not recent use (SPEC 9.3): left out before the limit, so a session's
+        # listening never pushes scored attempts out of the word rotation's window.
+        .where(Attempt.result.is_not(None))  # type: ignore[union-attr]
         # Arrival order, not created_at: client and server clocks can disagree, and a retried
         # batch must not jump ahead of newer attempts. created_at is kept for display.
         .order_by(Attempt.id.desc())  # type: ignore[union-attr]

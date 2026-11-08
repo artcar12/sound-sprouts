@@ -8,7 +8,8 @@ session's caps are the top of the child's attempt-goal and session-minutes range
 ends at whichever comes first, SPEC 10).
 
 Listening (SPEC 9.3) has its own item count: each listening slot of the template gets the
-child's `listening_items` words, shared evenly by the targets in it (at least one word each).
+child's `listening_items` words, shared evenly by the targets in it (the remainder to the first
+targets, at least one word each).
 Its exposures are not attempts, so it never takes a share of the attempt goal. A target gets
 listening only when one of its scored entries is planned, so a session is never only listening.
 
@@ -172,9 +173,13 @@ def plan_session(
                 counts[i] = count
     practised = {pairs[i][1].id for i in counts}
     listening = [i for i, (a, t) in enumerate(pairs) if not _scored(a) and t.id in practised]
-    sharing = len({pairs[i][1].id for i in listening})
-    for i in listening:
-        counts[i] = max(1, child.settings.listening_items // sharing)
+    # Every slot has the same targets in the same order, so ranking them once shares each slot's
+    # words evenly with the remainder to the first targets (as the attempt goal's split does).
+    rank = {tid: n for n, tid in enumerate(dict.fromkeys(pairs[i][1].id for i in listening))}
+    if rank:
+        base, extra = divmod(child.settings.listening_items, len(rank))
+        for i in listening:
+            counts[i] = max(1, base + (1 if rank[pairs[i][1].id] < extra else 0))
     planned = [
         PlannedActivity(
             activity_id=pairs[i][0],

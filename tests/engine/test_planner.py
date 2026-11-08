@@ -83,6 +83,25 @@ def test_listening_gives_each_target_at_least_one_word(ref: Reference, bank: Wor
     assert counts == [("t1", 1), ("t2", 1)]
 
 
+def test_listening_shares_the_remainder_of_its_words(ref: Reference, bank: WordBank) -> None:
+    """TASK-11 fix round 1 (SPEC 9.3): a slot plays all listening_items words; the remainder
+    goes to the first targets (8 over 3 is 3, 3, 2), as the attempt goal's split does."""
+    approach = ref.approaches["cycles"]
+    child = fake_child(ref, approach_id="cycles")
+    assert child.settings.listening_items == 8  # 4-to-5 band
+    targets = [
+        spec(bank, "t1", GoalPick(kind="pattern", process_id="fronting")),
+        spec(bank, "t2", GoalPick(kind="pattern", process_id="stopping")),
+        spec(bank, "t3", GoalPick(kind="pattern", process_id="final_consonant_deletion")),
+    ]
+    plan = plan_session(child, approach, targets, bank)
+    listening = [
+        (a.target_id, a.item_count) for a in plan.activities if a.activity_id == "listening"
+    ]
+    # Two slots (opening and closing), each 3 + 3 + 2 = 8.
+    assert listening == [("t1", 3), ("t1", 3), ("t2", 3), ("t2", 3), ("t3", 2), ("t3", 2)]
+
+
 def test_no_listening_for_a_target_with_no_scored_practice(ref: Reference, bank: WordBank) -> None:
     """A target whose say-it can't run (isolation, no model) gets no bombardment either, so a
     session is never only listening; the say-it skip says why."""

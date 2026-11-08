@@ -76,6 +76,14 @@ def refresh_age_defaults(db: Session, ref: Reference, child: Child, today: date)
         db.add(child)
         db.commit()
         db.refresh(child)
+    elif child.settings_source == "age_default" and "listening_items" not in child.settings:
+        # Stored before TASK-11: an age_default child's settings are its band's (SPEC 5.6), so
+        # it gets the band's listening_items rather than ChildSettings' fallback. Same band, so
+        # no move notice.
+        apply_band(child, band)
+        db.add(child)
+        db.commit()
+        db.refresh(child)
 
 
 def child_profile(child: Child, today: date) -> ChildProfile:
