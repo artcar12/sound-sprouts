@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-08 00:14'
+updated_date: '2026-11-08 03:01'
 labels: []
 milestone: m-1
 dependencies:
@@ -25,7 +25,7 @@ Turns confusion entries into ranked target suggestions (SPEC.md section 12 analy
 <!-- AC:BEGIN -->
 - [x] #1 LLM labels each entry with substitutions and process ids restricted to reference ids; counting and ranking by entries explained are deterministic
 - [x] #2 Repeated meant words with differing heard forms past the configured threshold create a mention_to_slp suggestion
-- [ ] #3 The three approaches all run end to end; the confusion log produces ranked target suggestions (Stage 2 done when)
+- [x] #3 The three approaches all run end to end; the confusion log produces ranked target suggestions (Stage 2 done when)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -49,6 +49,8 @@ Decisions: (1) Endpoints: POST/GET /api/children/{child_id}/confusion/analysis (
 Validation: make test green (ruff clean, pytest 942 passed, tsc clean, vitest 22 files / 369 tests). New: tests/engine/test_confusion_analysis.py (20: normalising, transcription, counting/ranking, threshold below/at/above with normalisation, suggestions), tests/api/test_confusion_analysis.py (21: success, unmapped, CMUdict, private, threshold from config, invalid reply retried then ok, 3 invalid -> 502, provider failure -> 503 no retry, not configured, new/removed entries, newest wins, sound approach, goal from analysis incl. merge, regenerate, no target, errors), 2 config loader tests, isolation/login/CSRF sweeps cover the 3 new routes via the route table; eval case c03_inconsistent with a handwritten replay (retry path), make llm-eval REPLAY scores 3 confusion sets; web/src/parent/confusion-analysis.test.tsx (8). SPEC 1.30.
 
 Fix round 1 (review findings): (1) Step 3 attribution: app.engine.confusion.attribute gives each labelled process only the entry's substitutions its reference rules match (process_rules: processes.yaml from phoneme or place/manner class expanded, to or deletion; positions and in_cluster not checked because labels carry no position). A labelled process matching nothing in the entry gets the leftover substitutions no labelled process matches (may be none: still counts the entry, 0 instances); a substitution two labelled processes match counts for both; the per-substitution ranking still counts every substitution. count_patterns now takes the rules. Counts are recomputed from stored labels on every read (stored_result in app.api.confusion), so analyses stored before the fix read attributed without a re-run; the stored processes/substitutions are left as written. Label schema and TASK-5 eval untouched. (2) SPEC 8: 'sources 2 and 4' with source 3's exception. (3) warn_unreadable_cmudict in app.api.deps logs a warning at startup (create_app) and on first use when CMUDICT_PATH is set but not a readable file; read errors are logged too. New SPEC 22 open item 'CMUdict' (where it comes from, how it reaches production); no dictionary downloaded. (4) Test: replaces_goal_id naming another child's or another household's draft answers 404 before the analysis check and archives nothing. Tests added: 2 engine (two-process entry, fallbacks), 4 API (two-process traditional suggestion, recount on read of an old-style row, cross-child/household replaces_goal_id, unreadable CMUDICT_PATH). SPEC 1.31. make test green: ruff clean, pytest 948, tsc clean, vitest 369; llm-eval replay unchanged.
+
+AC #3 (three approaches run end to end) verified by TASK-14: tests/api/test_sessions.py::test_three_approaches_run_end_to_end_with_a_switch.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

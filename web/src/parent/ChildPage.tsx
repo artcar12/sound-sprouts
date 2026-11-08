@@ -1,8 +1,8 @@
 import { useState } from "react";
 
 import { api } from "../api/client";
-import { check, unwrap, useAction, useLoad } from "../api/hooks";
-import type { ApproachChangePreview, Child, Goal, Target } from "../api/types";
+import { check, type Loaded, unwrap, useAction, useLoad } from "../api/hooks";
+import type { ApproachChangePreview, Child, Goal, Suggestion, Target } from "../api/types";
 import {
   bandLabel,
   currentBand,
@@ -31,6 +31,9 @@ export function ChildPage({ childId }: { childId: number }) {
   const child = useLoad(() => unwrap(api.GET("/api/children/{child_id}", path)), [childId]);
   const goals = useLoad(() => unwrap(api.GET("/api/children/{child_id}/goals", path)), [childId]);
   const targets = useLoad(() => unwrap(api.GET("/api/children/{child_id}/targets", path)), [childId]);
+  // Loaded here, not in its panel, so it reloads with the targets: a level or status change
+  // closes a target's open suggestions on the server (SPEC 11, TASK-14).
+  const suggestions = useLoad(() => unwrap(api.GET("/api/children/{child_id}/suggestions", path)), [childId]);
   const bandText = useBandText();
   const { t } = useText();
 
@@ -38,10 +41,14 @@ export function ChildPage({ childId }: { childId: number }) {
   if (!child.data) return <ErrorBanner message={child.error ?? t("parent.childPage.notFound")} />;
   const c = child.data;
   const next = nextStep(goals.data);
+  const reloadTargets = () => {
+    targets.reload();
+    suggestions.reload();
+  };
   const refreshAll = (updated: Child) => {
     child.setData(updated);
     goals.reload();
-    targets.reload();
+    reloadTargets();
   };
 
   return (
@@ -64,7 +71,7 @@ export function ChildPage({ childId }: { childId: number }) {
 
       {next && <NextStep childId={c.id} next={next} />}
 
-      <SuggestionsSection childId={c.id} targets={targets.data} onApproved={targets.reload} />
+      <SuggestionsSection open={suggestions} targets={targets.data} onApproved={reloadTargets} />
 
       <section aria-label={t("parent.childPage.settingsAria")} className="panel">
         <div className="panel-head">
@@ -100,15 +107,20 @@ export function ChildPage({ childId }: { childId: number }) {
 
 /**
  * The child's open suggestions (SPEC 14, TASK-13), shown only when there are some. Approving
- * one reloads the targets (its level or status changed); either answer takes it off the list.
+ * one reloads the targets and the list (its level or status changed); either answer takes it
+ * off the list at once.
  */
-function SuggestionsSection({ childId, targets, onApproved }: { childId: number; targets: Target[] | undefined; onApproved: () => void }) {
+function SuggestionsSection({
+  open,
+  targets,
+  onApproved,
+}: {
+  open: Loaded<Suggestion[]>;
+  targets: Target[] | undefined;
+  onApproved: () => void;
+}) {
   const { reference } = useHousehold();
   const { t } = useText();
-  const open = useLoad(
-    () => unwrap(api.GET("/api/children/{child_id}/suggestions", { params: { path: { child_id: childId } } })),
-    [childId],
-  );
   if (open.error) return <ErrorBanner message={open.error} />;
   const list = open.data ?? [];
   if (list.length === 0) return null;

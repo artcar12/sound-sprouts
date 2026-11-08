@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-08 00:59'
+updated_date: '2026-11-08 03:01'
 labels: []
 milestone: m-1
 dependencies: []
@@ -23,7 +23,7 @@ Auditory bombardment (SPEC.md section 9.3): played target words with pictures, n
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Listening logs one attempt per word with result null, and exposures count toward neither the attempt goal, reward_every nor accuracy; the plan gives listening its own item count
-- [ ] #2 The three approaches all run end to end (Stage 2 done when)
+- [x] #2 The three approaches all run end to end (Stage 2 done when)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -64,6 +64,8 @@ Fix round 1 (SPEC 1.33):
 3. listening_items for old rows (finding 3): read-path re-apply, no migration. refresh_age_defaults now also re-applies the current band to an age_default child whose stored settings lack listening_items (same band, so no move notice; stored, so later reads agree). Custom children keep the pydantic fallback 8. SPEC 5.6 amended to say both. Test covers under-4 (6), 5-and-up (10), list and get, and a custom row (8).
 4. Remainder (finding 4, planner.py): each slot's words are split with divmod, remainder one each to the first targets (8 over 3 is 3, 3, 2), at least one each; SPEC 9.3 says so. New planner test with three cycles targets.
 Validation: make test green, pytest 974 passed, tsc clean, vitest 22 files / 379 tests. No API shape change, so no make types.
+
+AC #2 (three approaches run end to end) verified by TASK-14: tests/api/test_sessions.py::test_three_approaches_run_end_to_end_with_a_switch.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

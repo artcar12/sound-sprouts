@@ -344,3 +344,96 @@ def test_every_approach_plans_and_plays_end_to_end(signed_in) -> None:
         assert (heard > 0) == ("listening" in expected[approach])
         got = [(x["kind"], x["detail"]["to_level"]) for x in summary["suggestions"]]
         assert got == suggested[approach], approach
+
+
+def test_three_approaches_run_end_to_end_with_a_switch(signed_in, clock: FakeClock) -> None:
+    """Stage 2 done when (SPEC 21, TASK-14): for each approach a child gets a goal, plays a
+    session (exposures where the template listens), ends it, the parent approves the
+    scheduler's suggestion (Cycles: the rotation moves on by itself), switches approach, and
+    the next session plans under the new approach."""
+    c, _ = signed_in()
+    fronting = {"kind": "pattern", "process_id": "fronting", "phoneme_id": None, "position": None}
+    stopping = fronting | {"process_id": "stopping"}
+    minutes = iter(range(1, 1000))
+
+    def tick() -> None:
+        clock.current = NOW + timedelta(minutes=next(minutes))
+
+    def play_and_end(child_id: int) -> tuple[dict, dict]:
+        tick()
+        s = _start(c, child_id)
+        _play(c, s)
+        tick()
+        summary = c.post(f"/api/sessions/{s['id']}/end").json()
+        assert summary["attempt_count"] == s["plan"]["attempt_goal"]
+        listens = any(r["activity_id"] == "listening" for r in s["rounds"])
+        assert (summary["exposure_count"] > 0) == listens
+        return s, summary
+
+    def approve(summary: dict, kind: str, to_level: str | None) -> dict:
+        [sug] = summary["suggestions"]
+        assert (sug["kind"], sug["detail"]["to_level"]) == (kind, to_level)
+        tick()
+        r = c.post(f"/api/suggestions/{sug['id']}/approve")
+        assert r.status_code == 200, r.text
+        return sug
+
+    def switch(child_id: int, approach_id: str) -> None:
+        tick()
+        r = c.post(f"/api/children/{child_id}/approach", json={"approach_id": approach_id})
+        assert r.status_code == 200, r.text
+
+    def reasons(tid: int) -> list[tuple[str, str, str]]:
+        history = c.get(f"/api/targets/{tid}/level-changes").json()
+        return [(h["reason"], h["from_level"], h["to_level"]) for h in history]
+
+    def rounds(s: dict) -> list[tuple[str, int, str]]:
+        return [(r["activity_id"], int(r["target_id"]), r["level"]) for r in s["rounds"]]
+
+    # Traditional: level up to phrases, approved; then minimal pairs, which runs words only.
+    child = create_child(c, approach_id="traditional")["id"]
+    k = approve_k_goal(c, child)["target_ids"][0]
+    _, summary = play_and_end(child)
+    approve(summary, "level_up", "phrase")
+    assert c.get(f"/api/targets/{k}").json()["level"] == "phrase"
+    switch(child, "minimal_pairs")
+    assert reasons(k) == [("scheduler", "word", "phrase"), ("approach_change", "phrase", "word")]
+    tick()
+    s = _start(c, child)
+    assert rounds(s) == [("listening", k, "word"), ("minimal_pairs", k, "word")]
+
+    # Minimal pairs: word is its only level, so the move up is to learned; approved. A second
+    # goal, then Cycles takes both patterns and plans one turn.
+    child = create_child(c, approach_id="minimal_pairs")["id"]
+    first = approve_k_goal(c, child, **fronting)["target_ids"][0]
+    _, summary = play_and_end(child)
+    approve(summary, "level_up", None)
+    assert c.get(f"/api/targets/{first}").json()["status"] == "mastered"
+    second = approve_k_goal(c, child, **stopping)["target_ids"][0]
+    switch(child, "cycles")
+    assert c.get(f"/api/targets/{first}").json()["status"] == "mastered"
+    assert reasons(first)[-1] == ("approach_change", "word", "word")
+    tick()
+    s = _start(c, child)
+    assert [(a, t) for a, t, _ in rounds(s)] == [
+        ("listening", second),
+        ("say_it", second),
+        ("listening", second),
+    ]
+
+    # Cycles: three sessions on the first target, then the rotation moves on to the second
+    # (no approval: rotation is the method). Then minimal pairs plans both every session.
+    child = create_child(c, approach_id="cycles")["id"]
+    first = approve_k_goal(c, child, **fronting)["target_ids"][0]
+    second = approve_k_goal(c, child, **stopping)["target_ids"][0]
+    turns = []
+    for _ in range(4):
+        s, summary = play_and_end(child)
+        turns.append({t for _, t, _ in rounds(s)})
+        assert summary["suggestions"] == []  # first turns are baselines
+    assert turns == [{first}, {first}, {first}, {second}]
+    switch(child, "minimal_pairs")
+    tick()
+    s = _start(c, child)
+    assert {a for a, _, _ in rounds(s)} == {"listening", "minimal_pairs"}
+    assert {t for _, t, _ in rounds(s)} == {first, second}

@@ -2,8 +2,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { Child } from "../api/types";
-import { child } from "../test/fixtures";
-import { badgesOn, renderAt, signedInRoutes } from "../test/render";
+import { child, suggestion, target } from "../test/fixtures";
+import { badgesOn, clinicalTerms, renderAt, signedInRoutes } from "../test/render";
 
 describe("child form", () => {
   it("creates a child with age-default settings and the picked approach", async () => {
@@ -229,5 +229,59 @@ describe("approach change", () => {
         archive_unsupported: true,
       }),
     );
+  });
+
+  const MP = { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs (key and tea)", review_status: "reviewed" as const };
+  const movePreview = {
+    approach: MP,
+    kept: [target({ id: 1, level: "phrase" })],
+    level_moves: [{ target_id: 1, from_level: "phrase" as const, to_level: "word" as const }],
+    unsupported: [],
+  };
+
+  it("reloads the targets and the suggestions after a switch, so stale suggestions go", async () => {
+    let switched = false;
+    const { api } = renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}/targets": { body: [target({ id: 1, level: "phrase" })] },
+      "GET /api/children/{child_id}/suggestions": () => ({ body: switched ? [] : [suggestion({ target_id: 1 })] }),
+      "GET /api/children/{child_id}/approach-change": { body: movePreview },
+      "POST /api/children/{child_id}/approach": () => {
+        switched = true;
+        return { body: child({ approach: MP }) };
+      },
+    });
+    await screen.findByRole("region", { name: "Suggestions" });
+    const targetsBefore = api.callsTo("GET /api/children/{child_id}/targets").length;
+    const section = screen.getByRole("region", { name: "Approach" });
+    fireEvent.change(within(section).getByLabelText("Switch to"), { target: { value: "minimal_pairs" } });
+    fireEvent.click(within(section).getByRole("button", { name: "Preview the change" }));
+    const preview = await screen.findByRole("region", { name: /what changes/i });
+    expect(preview.textContent).toMatch(/moves from phrases to words, the nearest it can practise with the new approach/);
+    fireEvent.click(within(preview).getByRole("button", { name: "Switch approach" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Suggestions" })).toBeNull());
+    expect(api.callsTo("POST /api/children/{child_id}/approach")[0]?.body).toEqual({
+      approach_id: "minimal_pairs",
+      archive_unsupported: false,
+    });
+    expect(api.callsTo("GET /api/children/{child_id}/suggestions").length).toBe(2);
+    expect(api.callsTo("GET /api/children/{child_id}/targets").length).toBe(targetsBefore + 1);
+  });
+
+  it("words the preview in clinical terms when the household chose them", async () => {
+    renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      ...clinicalTerms(),
+      "GET /api/children/{child_id}/approach-change": {
+        body: { ...movePreview, unsupported: [target({ id: 2, level: "sentence" })] },
+      },
+    });
+    const section = await screen.findByRole("region", { name: "Approach" });
+    fireEvent.change(within(section).getByLabelText("Switch to"), { target: { value: "minimal_pairs" } });
+    fireEvent.click(within(section).getByRole("button", { name: "Preview the change" }));
+    const preview = await screen.findByRole("region", { name: /what changes/i });
+    expect(preview.textContent).toMatch(/moves from phrase to word/);
+    expect(preview.textContent).toMatch(/\(sentence\)/);
+    expect(preview.textContent).toMatch(/Put away these 1 target/);
   });
 });

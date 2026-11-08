@@ -45,7 +45,7 @@ export const childPageText = {
   "parent.childPage.changesTitle": "What changes with {approach}",
   "parent.childPage.noneAffected": "No current targets are affected.",
   "parent.childPage.keptTitle": "Kept (progress starts again from zero)",
-  "parent.childPage.levelMoves": "moves from {from} to {to} (the new approach doesn't practise {from})",
+  "parent.childPage.levelMoves": "moves from {from} to {to}, the nearest it can practise with the new approach",
   "parent.childPage.staysAt": "stays at {level}",
   "parent.childPage.archivedTitle": "Put away: the new approach doesn't practise these",
   "parent.childPage.archiveThese": {

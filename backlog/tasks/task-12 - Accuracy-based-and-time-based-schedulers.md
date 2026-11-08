@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-08 01:26'
+updated_date: '2026-11-08 03:01'
 labels: []
 milestone: m-1
 dependencies: []
@@ -25,7 +25,7 @@ Progression schedulers per SPEC.md section 11: registry, accuracy-based (traditi
 - [x] #1 Accuracy scheduler suggests level up at threshold over window_attempts scored attempts per target at the current level (close weighted by close_weight), step back below step_back_threshold, and shows needs N more tries until the window fills
 - [x] #2 Time-based scheduler rotates targets every rotate_every_sessions sessions using Child.scheduler_state and suggests looks resolved when the probe reaches resolved_threshold at the start of a new cycle
 - [x] #3 Scheduler decision tests (SPEC.md section 20) pass
-- [ ] #4 The three approaches all run end to end (Stage 2 done when)
+- [x] #4 The three approaches all run end to end (Stage 2 done when)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -56,6 +56,8 @@ Decisions (SPEC 1.34):
 - Manual override: reused TASK-7/30's PATCH /targets/{id} (LevelChange reason manual), unchanged.
 Validation: make test green (ruff; pytest 1009 passed; tsc; vitest 23 files / 382 passed). New tests: tests/engine/test_schedulers.py (26), tests/api/test_scheduling.py (9), web/src/parent/progress.test.tsx (3); test_every_approach_plans_and_plays_end_to_end now checks each approach's evaluate.
 AC #4 left unchecked: each approach plans, plays, logs, ends and evaluates end to end through its scheduler (API test), but a parent can't yet see or approve a suggestion (TASK-13), so progression isn't a closed loop; Stage 2 lists suggestions as its own item.
+
+AC #4 (three approaches run end to end) verified by TASK-14: tests/api/test_sessions.py::test_three_approaches_run_end_to_end_with_a_switch.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
