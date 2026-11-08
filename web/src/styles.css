@@ -1137,6 +1137,15 @@ a.tap-link {
 .gate-hint {
   color: var(--muted);
 }
+/* The session's suggestions in the parent menu (TASK-13): parent-facing, scrolls if long. */
+.menu-suggestions {
+  max-height: 45vh;
+  overflow-y: auto;
+  text-align: left;
+}
+.menu-suggestions h3 {
+  margin: 0 0 4px;
+}
 
 @keyframes pop {
   from {

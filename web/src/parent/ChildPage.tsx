@@ -21,6 +21,7 @@ import { WalkthroughTip } from "../walkthrough";
 import { SettingsList, TargetName } from "./describe";
 import { EntryList } from "./ConfusionPage";
 import { NeedWarning } from "./soundModels";
+import { SuggestionList } from "./suggestions";
 
 /** How many confusion log entries the child page shows; the log's own page has the rest. */
 const RECENT_CONFUSION = 3;
@@ -63,6 +64,8 @@ export function ChildPage({ childId }: { childId: number }) {
 
       {next && <NextStep childId={c.id} next={next} />}
 
+      <SuggestionsSection childId={c.id} targets={targets.data} onApproved={targets.reload} />
+
       <section aria-label={t("parent.childPage.settingsAria")} className="panel">
         <div className="panel-head">
           <h2>{t("parent.childPage.settingsTitle")}</h2>
@@ -93,6 +96,37 @@ export function ChildPage({ childId }: { childId: number }) {
     </div>
   );
 
+}
+
+/**
+ * The child's open suggestions (SPEC 14, TASK-13), shown only when there are some. Approving
+ * one reloads the targets (its level or status changed); either answer takes it off the list.
+ */
+function SuggestionsSection({ childId, targets, onApproved }: { childId: number; targets: Target[] | undefined; onApproved: () => void }) {
+  const { reference } = useHousehold();
+  const { t } = useText();
+  const open = useLoad(
+    () => unwrap(api.GET("/api/children/{child_id}/suggestions", { params: { path: { child_id: childId } } })),
+    [childId],
+  );
+  if (open.error) return <ErrorBanner message={open.error} />;
+  const list = open.data ?? [];
+  if (list.length === 0) return null;
+  return (
+    <section aria-label={t("parent.suggestions.aria")} className="panel">
+      <h2>{t("parent.suggestions.title")}</h2>
+      <p className="hint">{t("parent.suggestions.hint")}</p>
+      <SuggestionList
+        suggestions={list}
+        targets={targets}
+        reference={reference}
+        onResolved={(updated) => {
+          open.setData(list.filter((s) => s.id !== updated.id));
+          if (updated.status === "approved") onApproved();
+        }}
+      />
+    </section>
+  );
 }
 
 type Next = { step: "makeGoal" } | { step: "approveDraft"; goalId: number };

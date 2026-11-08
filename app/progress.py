@@ -14,10 +14,17 @@ Attempt history: for each active target, its scored attempts made since its last
 (a level or status override, an approach change), newest first, at most `HISTORY` of them.
 So a window or a probe starts again after a level change, even back to a level held before.
 
-Suggestions are deduplicated: an open suggestion of the same kind for the same target, from the
-same level to the same place, is not stored again. Each stored suggestion carries the id of the
-session whose end raised it (`detail.session_id`), so a session's summary lists the suggestions
-its end raised, the same on every call.
+Storing a scheduler suggestion follows SPEC 11 (TASK-13), per target: one the same as an open
+suggestion (kind, from level, to level, to status) is not stored again; one the parent dismissed
+since the target's last `LevelChange` (same kind and move, and for `resolved` the same cycle) is
+not raised again; otherwise it is stored and closes the target's other open suggestions as
+`stale`, so a target has at most one open. Any `LevelChange` closes the target's open
+suggestions too (`close_open_suggestions`, called by every place that logs one). Each stored
+suggestion carries the id of the session whose end raised it (`detail.session_id`), so a
+session's summary lists the suggestions its end raised, the same on every call.
+
+`store_mention` stores a confusion analysis run's `mention_to_slp` as a suggestion with no
+target (SPEC 12).
 """
 
 from collections.abc import Sequence
@@ -39,6 +46,7 @@ from app.engine.schedulers import (
     get_scheduler,
 )
 from app.household_data import build_bank, recorded_models
+from app.messages import Said
 from app.models import Attempt, Child, LevelChange, PracticeSession, Suggestion, Target
 from app.reference import Reference
 from app.reference.models import Approach
@@ -90,20 +98,30 @@ def practice_state(
     )
 
 
+def last_level_change(db: Session, target_id: int | None) -> datetime | None:
+    """When the target's newest LevelChange (any reason) happened, or None."""
+    since = db.exec(
+        select(func.max(LevelChange.at)).where(LevelChange.target_id == target_id)
+    ).one()
+    if since is None:
+        return None
+    if isinstance(since, str):  # func.max bypasses the column type on SQLite
+        since = datetime.fromisoformat(since)
+    if since.tzinfo is None:  # stored as naive UTC
+        since = since.replace(tzinfo=UTC)
+    return since
+
+
 def attempt_history(db: Session, targets: Sequence[Target]) -> list[RecentAttempt]:
     """Each target's scored attempts since its last LevelChange, newest first (by arrival)."""
     out: list[RecentAttempt] = []
     for t in targets:
-        since = db.exec(select(func.max(LevelChange.at)).where(LevelChange.target_id == t.id)).one()
+        since = last_level_change(db, t.id)
         q = select(Attempt).where(
             Attempt.target_id == t.id,
             Attempt.result.is_not(None),  # type: ignore[union-attr]
         )
         if since is not None:
-            if isinstance(since, str):  # func.max bypasses the column type on SQLite
-                since = datetime.fromisoformat(since)
-            if since.tzinfo is None:  # stored as naive UTC
-                since = since.replace(tzinfo=UTC)
             q = q.where(Attempt.created_at >= since)  # type: ignore[operator]
         rows = db.exec(q.order_by(Attempt.id.desc()).limit(HISTORY))  # type: ignore[union-attr]
         out.extend(
@@ -133,13 +151,49 @@ def plan_for_child(
     return result.plan, state
 
 
+MOVE_KEYS = ("from_level", "to_level", "to_status")
+
+
 def _same(row: Suggestion, kind: str, target_id: int, detail: dict[str, Any]) -> bool:
-    keys = ("from_level", "to_level", "to_status")
     return (
         row.kind == kind
         and row.target_id == target_id
-        and all(row.detail.get(k) == detail.get(k) for k in keys)
+        and all(row.detail.get(k) == detail.get(k) for k in MOVE_KEYS)
     )
+
+
+def close_open_suggestions(
+    db: Session, target_ids: Sequence[int], now: datetime, *, keep: int | None = None
+) -> None:
+    """Close these targets' open suggestions as `stale` (uncommitted): their target changed
+    (any LevelChange), or a newer suggestion replaced them (SPEC 11). `keep` is left open."""
+    if not target_ids:
+        return
+    rows = db.exec(
+        select(Suggestion).where(
+            Suggestion.target_id.in_(list(target_ids)),  # type: ignore[union-attr]
+            Suggestion.status == "open",
+        )
+    )
+    for row in rows:
+        if row.id != keep:
+            row.status = "stale"
+            row.resolved_at = now
+            db.add(row)
+
+
+def _dismissed_since_change(db: Session, target_id: int, kind: str, detail: dict[str, Any]) -> bool:
+    """Did the parent dismiss this same suggestion after the target's last LevelChange?"""
+    q = select(Suggestion).where(
+        Suggestion.target_id == target_id,
+        Suggestion.kind == kind,
+        Suggestion.status == "dismissed",
+    )
+    since = last_level_change(db, target_id)
+    if since is not None:
+        q = q.where(Suggestion.resolved_at > since)  # type: ignore[operator]
+    keys = (*MOVE_KEYS, "cycle") if kind == "resolved" else MOVE_KEYS
+    return any(all(r.detail.get(k) == detail.get(k) for k in keys) for r in db.exec(q))
 
 
 def store_evaluation(
@@ -168,13 +222,22 @@ def store_evaluation(
     added: list[Suggestion] = []
     for s in evaluation.suggestions:
         target_id = int(s.target_id)
-        if any(_same(r, s.kind, target_id, s.detail) for r in open_rows):
+        detail = {"from_level": None, "to_level": None} | s.detail | {"session_id": session_id}
+        if any(_same(r, s.kind, target_id, detail) for r in open_rows):
             continue
+        if _dismissed_since_change(db, target_id, s.kind, detail):
+            continue
+        # Newest judgement wins: the target's older open suggestions are stale now.
+        for old in [r for r in open_rows if r.target_id == target_id]:
+            old.status = "stale"
+            old.resolved_at = now
+            db.add(old)
+            open_rows.remove(old)
         row = Suggestion(
             child_id=child.id,
             target_id=target_id,
             kind=s.kind,  # type: ignore[arg-type]
-            detail=s.detail | {"session_id": session_id},
+            detail=detail,
             status="open",
             created_at=now,
         )
@@ -182,6 +245,50 @@ def store_evaluation(
         open_rows.append(row)
         added.append(row)
     return added
+
+
+def store_mention(
+    db: Session,
+    child_id: int,
+    analysis_id: int,
+    said: Said,
+    words: Sequence[str],
+    now: datetime,
+) -> Suggestion | None:
+    """Store a confusion analysis run's `mention_to_slp` as a suggestion with no target
+    (SPEC 12), uncommitted. Not stored while an open one has the same text, nor when the newest
+    resolved one already named every inconsistent word of this run."""
+    rows = list(
+        db.exec(
+            select(Suggestion)
+            .where(Suggestion.child_id == child_id, Suggestion.kind == "mention_to_slp")
+            .order_by(Suggestion.id.desc())  # type: ignore[union-attr]
+        )
+    )
+    if any(r.status == "open" and r.detail.get("text") == said.text for r in rows):
+        return None
+    resolved = [r for r in rows if r.status in ("approved", "dismissed")]
+    newest = max(resolved, key=lambda r: (r.resolved_at or r.created_at, r.id or 0), default=None)
+    if newest is not None and set(words) <= set(newest.detail.get("words") or []):
+        return None
+    row = Suggestion(
+        child_id=child_id,
+        target_id=None,
+        kind="mention_to_slp",
+        detail={
+            "from_level": None,
+            "to_level": None,
+            "analysis_id": analysis_id,
+            "code": said.code,
+            "params": said.params,
+            "text": said.text,
+            "words": sorted(set(words)),
+        },
+        status="open",
+        created_at=now,
+    )
+    db.add(row)
+    return row
 
 
 def evaluate_session(db: Session, ref: Reference, session: PracticeSession, now: datetime) -> None:

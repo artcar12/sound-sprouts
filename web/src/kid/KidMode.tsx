@@ -6,7 +6,8 @@ import type { ActivityComponent, ActivityEnv, ActivityRegistry, AttemptEvent } f
 import { api } from "../api/client";
 import { ApiError, errorText, unwrap, useAction, useErrorText, useLoad } from "../api/hooks";
 import { type Coded, type ServerTextFn, useServerText } from "../api/serverText";
-import type { ActivityId, Child, Round, RoundOf, Target } from "../api/types";
+import type { ActivityId, Child, Round, RoundOf, Suggestion, Target } from "../api/types";
+import { SuggestionList } from "../parent/suggestions";
 import { isActivityName } from "../reference";
 import { useReference } from "../session";
 import { type TFn, useText } from "../text";
@@ -36,7 +37,7 @@ import { stickerFor, type Theme, themeFor } from "./themes";
 export const REWARD_MS = 2500;
 
 type Session = { id: number; rounds: Round[]; attemptGoal: number; timeLimitMinutes: number };
-type Summary = { attempts: number; exposures: number; correct: number; close: number; notYet: number };
+type Summary = { attempts: number; exposures: number; correct: number; close: number; notYet: number; suggestions: Suggestion[] };
 type Screen =
   | { kind: "start" }
   | { kind: "starting" }
@@ -221,6 +222,7 @@ export function KidMode({ childId }: { childId: number }) {
         correct: data.scored.correct,
         close: data.scored.close,
         notYet: data.scored.not_yet,
+        suggestions: data.suggestions,
       });
     }
   }, []);
@@ -472,6 +474,20 @@ export function KidMode({ childId }: { childId: number }) {
               ) : (
                 <p>{t("kid.menu.saving")}</p>
               )
+            )}
+            {screen.kind === "done" && summary && summary.suggestions.length > 0 && (
+              // What this session's end raised (SPEC 10): approve or dismiss here, behind the gate.
+              <section aria-label={t("parent.suggestions.sessionTitle")} className="menu-suggestions">
+                <h3>{t("parent.suggestions.sessionTitle")}</h3>
+                <SuggestionList
+                  suggestions={summary.suggestions}
+                  targets={targets.data}
+                  reference={reference}
+                  onResolved={(updated) =>
+                    setSummary({ ...summary, suggestions: summary.suggestions.map((x) => (x.id === updated.id ? updated : x)) })
+                  }
+                />
+              </section>
             )}
             {queueStatus.pending > 0 && (
               <p className="banner warn">{t("kid.menu.pending", { count: queueStatus.pending })}</p>

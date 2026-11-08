@@ -365,7 +365,8 @@ describe("styles.css token blocks", () => {
  * changes. Parent-facing ones read the shared tokens on purpose: the grown-ups' hold button (.hold,
  * .hold-fill, .hold-label), the parent zone (.parent-zone, .parent-line), the score bar (.scorebar,
  * .score, .score-*), the second tap (.second-tap*), .parent-details, the scoring tips (.scoring-tips*),
- * the gate (.gate*), and the shared parent classes kid mode borrows (.banner, .loading, .stack,
+ * the gate (.gate*), the session's suggestions in the parent menu (.menu-suggestions), and the
+ * shared parent classes kid mode borrows (.banner, .loading, .stack,
  * button.primary/.secondary/.link).
  *
  * CHILD_FACING lists every child-facing element as its tag and classes. For each one the test finds
@@ -428,7 +429,8 @@ const PARENT_FACING_CLASSES = new Set(
   (
     "hold holding corner hold-fill hold-label parent-zone parent-line scorebar score score-icon score-correct " +
     "score-close score-not_yet second-tap second-tap-title second-tap-tip second-tap-options second-tap-timer skip " +
-    "parent-details scoring-tips scoring-tips-actions gate gate-backdrop gate-hint banner error warn loading stack " +
+    "parent-details scoring-tips scoring-tips-actions gate gate-backdrop gate-hint menu-suggestions banner error warn " +
+    "loading stack " +
     "primary secondary link"
   ).split(" "),
 );

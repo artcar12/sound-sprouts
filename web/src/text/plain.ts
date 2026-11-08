@@ -95,6 +95,13 @@ export const plain = {
     "Past the usual age: {subject} is {norm} {normAge}, and your child is {childAge}.",
 
   // A target kind inside a sentence ("doesn't work on a sound pattern").
+  // Suggestion headlines (SPEC 11, 14, TASK-13); {level} is a term.levelShort value.
+  "term.suggestion.levelUp": "Ready to try {level}?",
+  "term.suggestion.mastered": "Looks learned. Mark it as learned?",
+  "term.suggestion.stepBack": "Step back to {level}?",
+  "term.suggestion.resolved": "Looks resolved",
+  "term.suggestion.mentionToSlp": "Mention to the SLP",
+
   "term.kindShort.pattern": "sound pattern",
   "term.kindShort.sound": "sound",
   "term.kindShort.sound_position": "sound in one place in the word",
@@ -164,4 +171,7 @@ export const plain = {
   "server.mention_to_slp": "Some words come out differently each time. Mention this to your SLP: very inconsistent errors can point to a motor-planning difference that needs a different approach.",
   "server.confusion_no_target": "{approach} works on single sounds, and these mix-ups don't show a sound to practise for {process}.",
   "server.not_in_analysis": "{process} isn't one of the patterns found. Look for patterns again.",
+  // Suggestions (SPEC 11, TASK-13)
+  "server.suggestion_resolved": "This suggestion has already been dealt with. Reload to see the latest.",
+  "server.suggestion_stale": "This suggestion no longer fits: the target changed since it was made, so it has been put away.",
 } satisfies Record<string, Entry>;

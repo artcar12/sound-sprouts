@@ -94,6 +94,9 @@ CODES: dict[str, str] = {
     "mention_to_slp": "words (how many meant words came out differently)",
     "confusion_no_target": "process_id, approach",
     "not_in_analysis": "process_id",
+    # Suggestions (SPEC 11, TASK-13)
+    "suggestion_resolved": "status (approved, dismissed or stale)",
+    "suggestion_stale": "",
 }
 
 Params = dict[str, Any]

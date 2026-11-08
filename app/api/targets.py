@@ -22,7 +22,7 @@ from app.household_data import recorded_models
 from app.messages import Problem
 from app.models import LevelChange
 from app.models.types import LevelChangeReason
-from app.progress import target_progress
+from app.progress import close_open_suggestions, target_progress
 from app.reference.models import Level
 
 router = APIRouter(tags=["targets"])
@@ -99,7 +99,8 @@ def update_target(
     """Manual override: any level an activity in the child's approach supports, any status;
     reactivating needs a kind and level the approach can practise (SPEC 7, 11). Isolation and
     syllable also need a recorded model of the target's sound (SPEC 9.2): refused with what to
-    record otherwise. Logged as a LevelChange with reason `manual`."""
+    record otherwise. Logged as a LevelChange with reason `manual`, which closes the target's
+    open suggestions as stale (SPEC 11)."""
     target, child = ctx.target, ctx.child
     assert target.id is not None
     new_level = body.level or target.level
@@ -147,6 +148,7 @@ def update_target(
         target.level = new_level
         target.status = new_status
         db.add(target)
+        close_open_suggestions(db, [target.id], clock.now())
         db.commit()
         db.refresh(target)
     return target_out(

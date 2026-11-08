@@ -197,6 +197,7 @@ class TimeBasedScheduler(Scheduler):
                         target_id=turn,
                         detail={
                             "from_level": target.spec.level,
+                            "to_level": None,
                             "to_status": "mastered",
                             "accuracy": round(accuracy, 4),
                             "attempts": len(probe),

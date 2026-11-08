@@ -93,9 +93,10 @@ def test_identical_open_suggestions_dont_pile_up(signed_in, db: Session) -> None
     _say(c, second, tid, ["correct"] * 20)
     assert _end(c, second)["suggestions"] == []  # still open from the first session
     assert len(db.exec(select(Suggestion)).all()) == 1
-    # Once it is no longer open, a new one may be raised.
+    # Once it is no longer open (here closed as stale), a new one may be raised. A dismissed
+    # one is not raised again until a level change (test_suggestions.py, SPEC 11).
     row = db.exec(select(Suggestion)).one()
-    row.status = "dismissed"
+    row.status = "stale"
     db.add(row)
     db.commit()
     third = _start(c, child_id)

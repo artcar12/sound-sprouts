@@ -71,6 +71,7 @@ def test_other_household_ids_are_not_found(
 def test_every_route_needs_login(method: str, path: str, client: TestClient) -> None:
     ids = {k: 1 for k in ("household_id", "child_id", "goal_id", "target_id", "session_id")}
     ids |= {"recording_id": 1, "key": "a" * 24, "word_id": "key", "entry_id": 1}
+    ids["suggestion_id"] = 1
     r = _call(client, method, _fill(path, ids))
     assert r.status_code == 401, f"{method} {path}: {r.status_code}"
 
@@ -135,6 +136,7 @@ UNSAFE = [r for r in ROUTES if r[0] != "GET"]
 def test_every_state_changing_route_needs_csrf_header(method: str, path: str, app: FastAPI) -> None:
     ids = {k: 1 for k in ("household_id", "child_id", "goal_id", "target_id", "session_id")}
     ids |= {"recording_id": 1, "key": "a" * 24, "word_id": "key", "entry_id": 1}
+    ids["suggestion_id"] = 1
     bare = TestClient(app, base_url="https://testserver")
     r = _call(bare, method, _fill(path, ids))
     assert r.status_code == 403, f"{method} {path}: {r.status_code}"

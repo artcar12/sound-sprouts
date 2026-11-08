@@ -1,6 +1,7 @@
 """Response models shared by several routers."""
 
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel
@@ -11,7 +12,7 @@ from app.engine.inputs import RecordedModel, TargetSpec, TargetStatus
 from app.engine.schedulers import TargetProgress
 from app.models import Target
 from app.models import TargetWord as TargetWordRow
-from app.models.types import WordRole
+from app.models.types import SuggestionKind, SuggestionStatus, WordRole
 from app.reference import Reference
 from app.reference.models import Approach, Level, Position, ReviewStatus, TargetKind
 
@@ -137,3 +138,23 @@ def target_out(
         recording_needs=recording_needs(ref, approach, target_spec(t, words), models),
         progress=progress,
     )
+
+
+class SuggestionOut(BaseModel):
+    """A suggestion for the parent (SPEC 6, 11, 12): raised by the scheduler when a session ends,
+    or by a confusion analysis run (`mention_to_slp`, no target). Never applied by itself.
+
+    `detail` always has `from_level` and `to_level` (null when none: `to_level` is null with
+    `to_status: "mastered"` for a move to mastered; both are null for `mention_to_slp`).
+    Scheduler suggestions add `accuracy` and `attempts` (what it was judged on), `cycle` for
+    "looks resolved", and `session_id` (the session whose end raised it); `mention_to_slp` adds
+    `analysis_id`, `code`, `params`, `text` and `words`. `status` leaves `open` when the parent
+    approves or dismisses it, or `stale` when the target changed since (`resolved_at` set)."""
+
+    id: int
+    kind: SuggestionKind
+    target_id: int | None
+    detail: dict[str, Any]
+    status: SuggestionStatus
+    created_at: datetime
+    resolved_at: datetime | None = None

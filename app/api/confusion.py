@@ -69,6 +69,7 @@ from app.llm.tasks import ConfusionInput, label_confusions
 from app.media import remove_file, store_upload
 from app.messages import Problem, Said, say
 from app.models import Child, ConfusionAnalysis, ConfusionEntry, MediaFile
+from app.progress import store_mention
 from app.reference import Reference
 
 router = APIRouter(tags=["confusion"])
@@ -462,6 +463,18 @@ def run_analysis(
         created_at=now,
     )
     db.add(row)
+    db.flush()
+    if result.mention_to_slp is not None:
+        # Shown with the scheduler's suggestions (SPEC 12, TASK-13); deduplicated there.
+        assert row.id is not None
+        store_mention(
+            db,
+            child.id,
+            row.id,
+            result.mention_to_slp,
+            [w.meant for w in result.inconsistent_words],
+            now,
+        )
     db.commit()
     db.refresh(row)
     return analysis_out(db, ref, child, row)

@@ -20,7 +20,16 @@ from app.db import ClockDep, DbDep
 from app.engine.cmudict import DictLookup, Lookup
 from app.llm import LLMClient
 from app.messages import Problem
-from app.models import Child, Goal, Household, Membership, PracticeSession, Target, User
+from app.models import (
+    Child,
+    Goal,
+    Household,
+    Membership,
+    PracticeSession,
+    Suggestion,
+    Target,
+    User,
+)
 from app.reference import Reference
 
 log = logging.getLogger(__name__)
@@ -196,3 +205,19 @@ def get_practice_session(session_id: int, db: DbDep, user: UserDep) -> SessionCt
 
 
 SessionDep = Annotated[SessionCtx, Depends(get_practice_session)]
+
+
+@dataclass
+class SuggestionCtx:
+    suggestion: Suggestion
+    child: Child
+
+
+def get_suggestion(suggestion_id: int, db: DbDep, user: UserDep) -> SuggestionCtx:
+    suggestion = db.get(Suggestion, suggestion_id)
+    if suggestion is None:
+        raise Problem(404, "not_found", "Not Found")
+    return SuggestionCtx(suggestion, load_child(db, user, suggestion.child_id))
+
+
+SuggestionDep = Annotated[SuggestionCtx, Depends(get_suggestion)]

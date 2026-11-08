@@ -1,4 +1,4 @@
-import type { Child, Goal, Me, Reference, Round, SessionStart, SessionSummary, Target, Word } from "../api/types";
+import type { Child, Goal, Me, Reference, Round, SessionStart, SessionSummary, Suggestion, Target, Word } from "../api/types";
 
 /** Obviously fake test data. No real child's name, birth date or session data. */
 
@@ -218,6 +218,20 @@ export function sessionSummary(attempts = 0, exposures = 0): SessionSummary {
     exposure_count: exposures,
     scored: { correct: attempts, close: 0, not_yet: 0 },
     suggestions: [],
+  };
+}
+
+/** A level-up suggestion for target 21 (TASK-13). */
+export function suggestion(overrides: Partial<Suggestion> = {}): Suggestion {
+  return {
+    id: 51,
+    kind: "level_up",
+    target_id: 21,
+    detail: { from_level: "word", to_level: "phrase", accuracy: 0.85, attempts: 20, session_id: 99 },
+    status: "open",
+    created_at: "2026-11-05T10:04:00Z",
+    resolved_at: null,
+    ...overrides,
   };
 }
 

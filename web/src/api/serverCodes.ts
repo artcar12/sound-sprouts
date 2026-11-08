@@ -60,6 +60,8 @@ export const SERVER_CODES = [
   "mention_to_slp",
   "confusion_no_target",
   "not_in_analysis",
+  "suggestion_resolved",
+  "suggestion_stale",
 ] as const;
 
 export type ServerCode = (typeof SERVER_CODES)[number];

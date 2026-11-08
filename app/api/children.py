@@ -38,6 +38,7 @@ from app.media import remove_file
 from app.messages import Problem
 from app.models import Attempt, Child, LevelChange, MediaFile, PracticeSession, Target
 from app.models.types import SettingsSource
+from app.progress import close_open_suggestions
 from app.reference import Reference
 from app.reference.models import Level
 
@@ -385,6 +386,8 @@ def change_approach(
     child.approach_id = body.approach_id
     child.scheduler_state = {}
     db.add(child)
+    # Every kept or archived target logged a LevelChange: their open suggestions are stale (11).
+    close_open_suggestions(db, [t.id for t in kept + unsupported if t.id is not None], now)
     db.commit()
     db.refresh(child)
     return child_out(ref, child, today)

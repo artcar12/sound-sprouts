@@ -325,6 +325,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/children/{child_id}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Suggestions
+         * @description The child's open suggestions, newest first; `include_resolved` adds the approved,
+         *     dismissed and stale ones (the newest 200 in all).
+         */
+        get: operations["listSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/children/{child_id}/targets": {
         parameters: {
             query?: never;
@@ -711,6 +732,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/suggestions/{suggestion_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Suggestion */
+        post: operations["approveSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/suggestions/{suggestion_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss Suggestion */
+        post: operations["dismissSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/targets/{target_id}": {
         parameters: {
             query?: never;
@@ -730,7 +785,8 @@ export interface paths {
          * @description Manual override: any level an activity in the child's approach supports, any status;
          *     reactivating needs a kind and level the approach can practise (SPEC 7, 11). Isolation and
          *     syllable also need a recorded model of the target's sound (SPEC 9.2): refused with what to
-         *     record otherwise. Logged as a LevelChange with reason `manual`.
+         *     record otherwise. Logged as a LevelChange with reason `manual`, which closes the target's
+         *     open suggestions as stale (SPEC 11).
          */
         patch: operations["updateTarget"];
         trace?: never;
@@ -2043,11 +2099,15 @@ export interface components {
         };
         /**
          * SuggestionOut
-         * @description A scheduler suggestion (SPEC 11), stored when a session ends and never applied by itself.
+         * @description A suggestion for the parent (SPEC 6, 11, 12): raised by the scheduler when a session ends,
+         *     or by a confusion analysis run (`mention_to_slp`, no target). Never applied by itself.
          *
-         *     `detail`: `from_level`, then `to_level` (a level, or null with `to_status: "mastered"`),
-         *     `accuracy` and `attempts` (the window or probe it was judged on), `cycle` for "looks
-         *     resolved", and `session_id` (the session whose end raised it).
+         *     `detail` always has `from_level` and `to_level` (null when none: `to_level` is null with
+         *     `to_status: "mastered"` for a move to mastered; both are null for `mention_to_slp`).
+         *     Scheduler suggestions add `accuracy` and `attempts` (what it was judged on), `cycle` for
+         *     "looks resolved", and `session_id` (the session whose end raised it); `mention_to_slp` adds
+         *     `analysis_id`, `code`, `params`, `text` and `words`. `status` leaves `open` when the parent
+         *     approves or dismisses it, or `stale` when the target changed since (`resolved_at` set).
          */
         SuggestionOut: {
             /**
@@ -2066,11 +2126,13 @@ export interface components {
              * @enum {string}
              */
             kind: "level_up" | "step_back" | "resolved" | "mention_to_slp";
+            /** Resolved At */
+            resolved_at?: string | null;
             /**
              * Status
              * @enum {string}
              */
-            status: "open" | "approved" | "dismissed";
+            status: "open" | "approved" | "dismissed" | "stale";
             /** Target Id */
             target_id: number | null;
         };
@@ -3004,6 +3066,39 @@ export interface operations {
             };
         };
     };
+    listSuggestions: {
+        parameters: {
+            query?: {
+                include_resolved?: boolean;
+            };
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listTargets: {
         parameters: {
             query?: {
@@ -3796,6 +3891,82 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SessionSummary"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approveSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionOut"];
+                };
+            };
+            /** @description Already resolved (suggestion_resolved), no longer applies (suggestion_stale), or its level can't run yet (needs_recording, level_not_in_approach, approach_gone) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismissSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionOut"];
+                };
+            };
+            /** @description Already resolved (suggestion_resolved), no longer applies (suggestion_stale), or its level can't run yet (needs_recording, level_not_in_approach, approach_gone) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

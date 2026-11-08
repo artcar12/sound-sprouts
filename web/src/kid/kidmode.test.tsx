@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttemptIn, DisplaySettings, Round, RoundOf } from "../api/types";
 import { activityRegistry } from "../activities/registry";
 import type { Handler, Reply, RouteKey } from "../test/api";
-import { child, listeningRound, pairsRound, sayItRound, sessionStart, sessionSummary, target } from "../test/fixtures";
+import { child, listeningRound, pairsRound, sayItRound, sessionStart, sessionSummary, suggestion, target } from "../test/fixtures";
 import { mockMediaPlay, mockSpeech } from "../test/media";
 import { navigate } from "../router";
 import { DEFAULT_DISPLAY, displaySettings, renderAt, signedInRoutes, storedSettings } from "../test/render";
@@ -727,5 +727,61 @@ describe("scoring tips for grown-ups (SPEC 10, TASK-32.2)", () => {
 
     act(() => navigate("/kid/3"));
     expect(await screen.findByRole("region", { name: CARD })).toBeTruthy();
+  });
+});
+
+describe("kid mode: the session's suggestions behind the gate (SPEC 10, TASK-13)", () => {
+  async function endWith(suggestions: ReturnType<typeof suggestion>[], extra: Partial<Record<RouteKey, Handler | Reply>> = {}) {
+    mockSpeech();
+    const { routes } = kidRoutes([words(4)], { attempt_goal: 3 }, {
+      "POST /api/sessions/{session_id}/end": { body: { ...sessionSummary(3), suggestions } },
+      ...extra,
+    });
+    const view = renderAt("/kid/3", routes);
+    await startSession();
+    await score("Correct");
+    await score("Correct");
+    await score("Correct");
+    expect(await screen.findByRole("region", { name: "All done" })).toBeTruthy();
+    await vi.waitFor(() => expect(view.api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1));
+    // Nothing about suggestions on the child's screen.
+    expect(screen.queryByText(/Ready to try/)).toBeNull();
+    const menu = await passGate();
+    return { ...view, menu };
+  }
+
+  it("lists them with Approve and Dismiss; approving shows the outcome", async () => {
+    const { api, menu } = await endWith([suggestion()], {
+      "POST /api/suggestions/{suggestion_id}/approve": { body: suggestion({ status: "approved", resolved_at: "2026-11-05T10:05:00Z" }) },
+    });
+    const list = await within(menu).findByRole("region", { name: "Suggestions from this session" });
+    expect(list.textContent).toContain("Ready to try phrases?");
+    expect(list.textContent).toContain("“k” at the start");
+    fireEvent.click(within(list).getByRole("button", { name: "Approve" }));
+    expect(await within(list).findByText("Approved.")).toBeTruthy();
+    expect(within(list).queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(api.callsTo("POST /api/suggestions/{suggestion_id}/approve").map((c) => c.params.suggestion_id)).toEqual(["51"]);
+  });
+
+  it("dismisses, and shows an error without losing the card", async () => {
+    let fail = true;
+    const { menu } = await endWith([suggestion()], {
+      "POST /api/suggestions/{suggestion_id}/dismiss": () =>
+        fail
+          ? { status: 409, body: { detail: "already", code: "suggestion_resolved", params: { status: "approved" } } }
+          : { body: suggestion({ status: "dismissed", resolved_at: "2026-11-05T10:05:00Z" }) },
+    });
+    const list = await within(menu).findByRole("region", { name: "Suggestions from this session" });
+    fireEvent.click(within(list).getByRole("button", { name: "Dismiss" }));
+    expect((await within(list).findByRole("alert")).textContent).toContain("already been dealt with");
+    fail = false;
+    fireEvent.click(within(list).getByRole("button", { name: "Dismiss" }));
+    expect(await within(list).findByText("Dismissed.")).toBeTruthy();
+  });
+
+  it("shows no list when the session raised none", async () => {
+    const { menu } = await endWith([]);
+    await within(menu).findByText(/3 tries/);
+    expect(within(menu).queryByRole("region", { name: "Suggestions from this session" })).toBeNull();
   });
 });

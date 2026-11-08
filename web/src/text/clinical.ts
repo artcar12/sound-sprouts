@@ -92,6 +92,13 @@ export const clinical: TermSet = {
     "Typical for age: {subject} is {norm} {normAge}, and the child is {childAge}. Many children this age still do this.",
   "term.flag.beyond_typical": "Past the typical age: {subject} is {norm} {normAge}; the child is {childAge}.",
 
+  // Suggestion headlines (SPEC 11, 14, TASK-13); {level} is a term.levelShort value.
+  "term.suggestion.levelUp": "Advance to the {level} level?",
+  "term.suggestion.mastered": "Criterion met at the top level. Mark as mastered?",
+  "term.suggestion.stepBack": "Step back to the {level} level?",
+  "term.suggestion.resolved": "Probe at criterion: mark as mastered?",
+  "term.suggestion.mentionToSlp": "Mention to the SLP",
+
   "term.kindShort.pattern": "pattern",
   "term.kindShort.sound": "sound",
   "term.kindShort.sound_position": "sound-position",
@@ -159,4 +166,7 @@ export const clinical: TermSet = {
   "server.mention_to_slp": "Some words come out differently each time. Mention this to your SLP: very inconsistent errors can point to a motor-planning difference that needs a different approach.",
   "server.confusion_no_target": "{approach} practises sounds, and these entries name no consonant that {process} changes.",
   "server.not_in_analysis": "{process} is not among the newest analysis's suggestions. Analyse the log again.",
+  // Suggestions (SPEC 11, TASK-13)
+  "server.suggestion_resolved": "This suggestion is already resolved. Reload to see the current state.",
+  "server.suggestion_stale": "This suggestion no longer applies: the target's level or status changed after it was made, so it was closed.",
 };

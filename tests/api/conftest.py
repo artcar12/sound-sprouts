@@ -21,6 +21,7 @@ import app.main as app_main
 from app.config import Settings
 from app.db import Clock
 from app.main import create_app
+from app.models import Suggestion
 from app.reference import load_reference
 from app.seed import seed_household
 
@@ -115,6 +116,7 @@ class World:
     attempt_client_id: str
     entry_id: int
     confusion_key: str
+    suggestion_id: int
 
     def ids(self) -> dict[str, Any]:
         return {
@@ -127,6 +129,7 @@ class World:
             "key": self.recording_key,
             "word_id": "key",
             "entry_id": self.entry_id,
+            "suggestion_id": self.suggestion_id,
         }
 
 
@@ -184,7 +187,17 @@ def build_world(app: FastAPI, db: Session, name: str) -> World:
         files={"file": ("said.webm", WEBM, "audio/webm")},
     )
     assert entry.status_code == 201, entry.text
-    assert household.id is not None
+    suggestion = Suggestion(
+        child_id=child["id"],
+        target_id=target_id,
+        kind="level_up",
+        detail={"from_level": "word", "to_level": "phrase", "session_id": None},
+        status="open",
+        created_at=NOW,
+    )
+    db.add(suggestion)
+    db.commit()
+    assert household.id is not None and suggestion.id is not None
     return World(
         client=client,
         household_id=household.id,
@@ -198,6 +211,7 @@ def build_world(app: FastAPI, db: Session, name: str) -> World:
         attempt_client_id=client_id,
         entry_id=entry.json()["id"],
         confusion_key=entry.json()["audio_key"],
+        suggestion_id=suggestion.id,
     )
 
 

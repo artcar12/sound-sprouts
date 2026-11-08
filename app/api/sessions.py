@@ -15,7 +15,7 @@ still logged.
 
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, TypeAdapter
@@ -24,6 +24,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.api.deps import ChildDep, ReferenceDep, SessionDep
+from app.api.schemas import SuggestionOut
 from app.children import (
     refresh_age_defaults,
 )
@@ -41,7 +42,7 @@ from app.media import AUDIO_KINDS
 from app.messages import Problem
 from app.models import Attempt, Child, HouseholdWord, MediaFile, PracticeSession, Target
 from app.models.integrity import ERROR_TYPES
-from app.models.types import AttemptScorer, SuggestionKind, SuggestionStatus
+from app.models.types import AttemptScorer
 from app.progress import evaluate_session, plan_for_child, session_suggestions
 from app.reference import Reference
 from app.reference.models import Level
@@ -70,21 +71,6 @@ class ScoreCounts(BaseModel):
     correct: int = 0
     close: int = 0
     not_yet: int = 0
-
-
-class SuggestionOut(BaseModel):
-    """A scheduler suggestion (SPEC 11), stored when a session ends and never applied by itself.
-
-    `detail`: `from_level`, then `to_level` (a level, or null with `to_status: "mastered"`),
-    `accuracy` and `attempts` (the window or probe it was judged on), `cycle` for "looks
-    resolved", and `session_id` (the session whose end raised it)."""
-
-    id: int
-    kind: SuggestionKind
-    target_id: int | None
-    detail: dict[str, Any]
-    status: SuggestionStatus
-    created_at: datetime
 
 
 class SessionSummary(BaseModel):

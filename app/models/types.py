@@ -42,7 +42,9 @@ LevelChangeReason = Literal["manual", "approach_change", "scheduler"]
 MediaKind = Literal["word_recording", "picture", "attempt_recording", "confusion_audio", "probe"]
 ProbeKind = Literal["naming", "free_speech"]
 SuggestionKind = Literal["level_up", "step_back", "resolved", "mention_to_slp"]
-SuggestionStatus = Literal["open", "approved", "dismissed"]
+# stale: closed by the app because the target changed since, or a newer suggestion replaced it
+# (SPEC 11, TASK-13).
+SuggestionStatus = Literal["open", "approved", "dismissed", "stale"]
 
 
 class UTCDateTime(TypeDecorator):

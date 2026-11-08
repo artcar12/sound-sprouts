@@ -274,6 +274,7 @@ class Cycles:
         self.history: list[RecentAttempt] = []  # oldest first
         self.session = 0
         self.suggestions: list[tuple[int, str, str]] = []  # (session, kind, target)
+        self.details: list[dict[str, Any]] = []
         self.runnable: dict[str, frozenset[Level]] = {}
         sched = get_scheduler("time_based")
         assert sched is not None
@@ -320,6 +321,7 @@ class Cycles:
             self.child_state = ev.child_state
         self.target_states.update(ev.target_states)
         self.suggestions += [(self.session, s.kind, s.target_id) for s in ev.suggestions]
+        self.details += [s.detail for s in ev.suggestions]
         return tid
 
 
@@ -438,6 +440,15 @@ def test_resolved_only_at_the_start_of_a_new_cycle(ref: Reference, bank: WordBan
     assert c.suggestions == []
     c.play(["correct"] * 4 + ["close"] * 2)  # cycle 2, t1's turn: probe 4 + 0.5 of 5 = 0.9
     assert c.suggestions == [(7, "resolved", "t1")]
+    # Every kind carries from_level and to_level (null here: the move is to mastered).
+    assert c.details[0] == {
+        "from_level": "word",
+        "to_level": None,
+        "to_status": "mastered",
+        "accuracy": 0.9,
+        "attempts": 5,
+        "cycle": 2,
+    }
     # Judged once per turn: the rest of the turn adds nothing.
     c.play(["correct"] * 5)
     c.play(["correct"] * 5)

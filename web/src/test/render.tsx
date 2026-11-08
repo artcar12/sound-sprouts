@@ -14,6 +14,7 @@ export function signedInRoutes(): Partial<Record<RouteKey, Handler | Reply>> {
     "GET /api/children/{child_id}": { body: child() },
     "GET /api/children/{child_id}/goals": { body: [] },
     "GET /api/children/{child_id}/targets": { body: [] },
+    "GET /api/children/{child_id}/suggestions": { body: [] },
     "GET /api/children/{child_id}/confusion": { body: [] },
     "GET /api/children/{child_id}/confusion/analysis": { body: null },
     "GET /api/households/{household_id}/words": { body: words },

@@ -17,6 +17,7 @@ from app.api import (
     media,
     reference,
     sessions,
+    suggestions,
     targets,
 )
 from app.api.deps import require_csrf_header
@@ -31,6 +32,7 @@ for module in (
     goals,
     targets,
     sessions,
+    suggestions,
     confusion,
     media,
 ):
