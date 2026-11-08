@@ -1,7 +1,9 @@
 """Alembic: upgrade from an empty database works and matches the models (AC1)."""
 
+from itertools import pairwise
 from pathlib import Path
 
+import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
@@ -183,3 +185,255 @@ def test_media_file_child_id_upgrades_and_downgrades_an_existing_row(tmp_path: P
         keys = {r[0] for r in conn.execute(text("SELECT key FROM media_file")).all()}
     assert keys == {"attached", "loose", "model"}
     engine.dispose()
+
+
+# --- Every step keeps every row (TASK-20 fix round 2, SPEC 19) ------------------------------
+#
+# Alembic's SQLite batch mode rebuilds a table (copy, DROP TABLE, rename) for some changes. With
+# foreign keys enforced, DROP TABLE deletes the rows first and fires every ON DELETE CASCADE and
+# SET NULL that points at the table, so a "successful" step can empty sessions, attempts or
+# recordings. These tests seed one row in every table (filled in for every column, nullable
+# ones and foreign keys included), step through each revision up and down, and check that every
+# row and every value in a column both sides have is still there.
+
+SEED_TIME = "2026-11-08 10:00:00.000000"
+
+
+def _config(url: str) -> Config:
+    cfg = Config(str(REPO_ROOT / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    return cfg
+
+
+def _revisions(cfg: Config) -> list[str]:
+    """Every revision, base first (the history is linear)."""
+    from alembic.script import ScriptDirectory
+
+    revs = [r.revision for r in ScriptDirectory.from_config(cfg).walk_revisions()]
+    return list(reversed(revs))
+
+
+def _seed_value(table: str, col, parents: dict) -> object:
+    """A value for one column: the parent's key for a foreign key, a model enum value, else one
+    that fits the column's type."""
+    from sqlalchemy import JSON, Boolean, Date, DateTime, Float, Integer, Numeric
+    from sqlalchemy import Enum as SAEnum
+
+    fk = next(iter(col.foreign_keys), None)
+    if fk is not None:
+        return parents.get((fk.column.table.name, fk.column.name))
+    model = SQLModel.metadata.tables.get(table)
+    model_type = model.c[col.name].type if model is not None and col.name in model.c else None
+    if isinstance(model_type, SAEnum):
+        return model_type.enums[0]
+    t = col.type
+    if isinstance(model_type, JSON) or isinstance(t, JSON):
+        return "[]"
+    if isinstance(t, Boolean):
+        return 1
+    if isinstance(t, Integer):
+        return 1
+    if isinstance(t, Float | Numeric):
+        return 1.0
+    if isinstance(t, DateTime):
+        return SEED_TIME
+    if isinstance(t, Date):
+        return "2022-07-01"
+    length = getattr(t, "length", None) or 40
+    return f"seed-{table}"[:length]
+
+
+def _seed_empty_tables(engine) -> None:
+    """One row in every table that has none, parents first. Raw SQL, so values are stored as
+    written (no type processing)."""
+    from sqlalchemy import MetaData
+
+    md = MetaData()
+    md.reflect(engine)
+    with engine.begin() as conn:
+        parents: dict[tuple[str, str], object] = {}
+        for table in md.sorted_tables:
+            if table.name == "alembic_version":
+                continue
+            first = f'SELECT * FROM "{table.name}" ORDER BY rowid LIMIT 1'
+            row = conn.exec_driver_sql(first).mappings().first()
+            if row is None:
+                values = {c.name: _seed_value(table.name, c, parents) for c in table.columns}
+                cols = ", ".join(f'"{c}"' for c in values)
+                marks = ", ".join("?" for _ in values)
+                conn.exec_driver_sql(
+                    f'INSERT INTO "{table.name}" ({cols}) VALUES ({marks})', tuple(values.values())
+                )
+                row = conn.exec_driver_sql(first).mappings().first()
+            for name, value in row.items():
+                parents[(table.name, name)] = value
+        counts = {
+            t.name: conn.exec_driver_sql(f'SELECT count(*) FROM "{t.name}"').scalar()
+            for t in md.sorted_tables
+        }
+    assert all(n >= 1 for n in counts.values()), counts
+
+
+def _dump(engine) -> dict[str, dict[str, list]]:
+    """Every table's rows as {column: [values in rowid order]}."""
+    from sqlalchemy import text
+
+    out: dict[str, dict[str, list]] = {}
+    with engine.connect() as conn:
+        for name in inspect(engine).get_table_names():
+            if name == "alembic_version":
+                continue
+            result = conn.execute(text(f'SELECT * FROM "{name}" ORDER BY rowid'))
+            cols = list(result.keys())
+            rows = result.all()
+            out[name] = {c: [r[i] for r in rows] for i, c in enumerate(cols)}
+    return out
+
+
+def _fk_violations(engine) -> list:
+    from sqlalchemy import text
+
+    with engine.connect() as conn:
+        return conn.execute(text("PRAGMA foreign_key_check")).all()
+
+
+def _assert_kept(before: dict, after: dict, step: str) -> None:
+    for table in before.keys() & after.keys():
+        for col in before[table].keys() & after[table].keys():
+            assert after[table][col] == before[table][col], f"{step}: {table}.{col} changed"
+        n_before = len(next(iter(before[table].values()), []))
+        n_after = len(next(iter(after[table].values()), []))
+        assert n_after == n_before, f"{step}: {table} went from {n_before} to {n_after} rows"
+
+
+def test_every_revision_step_keeps_every_row_up_and_down(tmp_path: Path) -> None:
+    url = f"sqlite:///{tmp_path / 'steps.db'}"
+    cfg = _config(url)
+    revs = _revisions(cfg)
+    command.upgrade(cfg, revs[0])
+    engine = make_engine(url)
+    _seed_empty_tables(engine)
+    for prev, rev in pairwise(revs):
+        before = _dump(engine)
+        command.upgrade(cfg, rev)
+        after_up = _dump(engine)
+        _assert_kept(before, after_up, f"upgrade {prev}->{rev}")
+        assert _fk_violations(engine) == [], f"upgrade {prev}->{rev}"
+        _seed_empty_tables(engine)  # tables this revision added
+        before = _dump(engine)
+        command.downgrade(cfg, prev)
+        _assert_kept(before, _dump(engine), f"downgrade {rev}->{prev}")
+        assert _fk_violations(engine) == [], f"downgrade {rev}->{prev}"
+        before = _dump(engine)
+        command.upgrade(cfg, rev)
+        _assert_kept(before, _dump(engine), f"re-upgrade {prev}->{rev}")
+        _seed_empty_tables(engine)
+    engine.dispose()
+
+
+def _seed_child_history(engine) -> None:
+    """A fake household with a child, a session, an attempt, a goal and target, and a model
+    recording and an uploaded picture with their media rows (columns every revision has)."""
+    from sqlalchemy import text
+
+    t = f"'{SEED_TIME}'"
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO household (id, name, settings) VALUES (1, 'Fake', '{}')"))
+        conn.execute(
+            text(
+                "INSERT INTO child (id, household_id, name, nicknames, dob, interests,"
+                " approach_id, settings, settings_source, settings_band, scheduler_state)"
+                " VALUES (3, 1, 'Testy', '[]', '2022-07-01', '[]', 'traditional', '{}',"
+                " 'age_default', 'to_59', '{}')"
+            )
+        )
+        conn.execute(
+            text(f"INSERT INTO session (id, child_id, started_at, plan) VALUES (7, 3, {t}, '{{}}')")
+        )
+        conn.execute(
+            text(
+                "INSERT INTO attempt (client_id, session_id, word_id, activity_id, result,"
+                " scorer, created_at) VALUES ('0123456789abcdef0123456789abcdef', 7, 'key',"
+                f" 'say_it', 'correct', 'parent', {t})"
+            )
+        )
+        for key, kind in (("model", "word_recording"), ("pic", "picture")):
+            conn.execute(
+                text(
+                    "INSERT INTO media_file (key, household_id, kind, content_type, size,"
+                    f" created_at) VALUES (:k, 1, :kind, 'audio/webm', 4, {t})"
+                ),
+                {"k": key, "kind": kind},
+            )
+        conn.execute(
+            text(
+                "INSERT INTO word_recording (household_id, word_id, recording_key, created_at)"
+                f" VALUES (1, 'key', 'model', {t})"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO picture_upload (household_id, word_id, media_key, created_at)"
+                f" VALUES (1, 'key', 'pic', {t})"
+            )
+        )
+
+
+HISTORY_TABLES = ("child", "session", "attempt", "media_file", "word_recording", "picture_upload")
+
+
+def _history_counts(engine) -> dict[str, int]:
+    from sqlalchemy import text
+
+    with engine.connect() as conn:
+        return {
+            t: conn.execute(text(f'SELECT count(*) FROM "{t}"')).scalar() for t in HISTORY_TABLES
+        }
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("ef2f69dfdd87", "b31d5e7a9c40"),  # household.display_settings (rebuilds household)
+        ("c4e8a1f2b7d6", "d7a3f9e1c2b5"),  # child.auto_assist
+        ("d7a3f9e1c2b5", "e2b6c8d4f1a3"),  # media_file.child_id
+    ],
+)
+def test_step_keeps_the_childs_sessions_and_recordings(
+    tmp_path: Path, before: str, after: str
+) -> None:
+    """Regression (TASK-20 review round 2): these steps used to empty session and attempt
+    (household and child rebuilds) or word_recording and picture_upload (media_file rebuild)."""
+    url = f"sqlite:///{tmp_path / 'history.db'}"
+    cfg = _config(url)
+    command.upgrade(cfg, before)
+    engine = make_engine(url)
+    _seed_child_history(engine)
+    seeded = _history_counts(engine)
+    assert seeded == {t: 2 if t == "media_file" else 1 for t in HISTORY_TABLES}
+    command.upgrade(cfg, after)
+    assert _history_counts(engine) == seeded
+    command.downgrade(cfg, before)
+    assert _history_counts(engine) == seeded
+    engine.dispose()
+
+
+def test_a_dangling_foreign_key_fails_the_migration(tmp_path: Path) -> None:
+    """With foreign keys off for the run, `PRAGMA foreign_key_check` afterwards is what catches a
+    broken reference; it fails the migration, so the deploy restores the pre-migrate snapshot."""
+    from sqlalchemy import create_engine, text
+
+    url = f"sqlite:///{tmp_path / 'dangling.db'}"
+    cfg = _config(url)
+    command.upgrade(cfg, "d7a3f9e1c2b5")
+    plain = create_engine(url)  # foreign keys off, so the orphan can be written
+    with plain.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO session (id, child_id, started_at, plan)"
+                f" VALUES (9, 42, '{SEED_TIME}', '{{}}')"
+            )
+        )
+    plain.dispose()
+    with pytest.raises(RuntimeError, match="foreign_key_check"):
+        command.upgrade(cfg, "e2b6c8d4f1a3")

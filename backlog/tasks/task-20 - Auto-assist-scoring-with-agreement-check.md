@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:30'
-updated_date: '2026-11-08 22:57'
+updated_date: '2026-11-08 23:23'
 labels: []
 milestone: m-3
 dependencies:
@@ -66,6 +66,8 @@ Fix round 1 (review findings 1 to 3, SPEC 1.43):
 - Decision: uploads to an ended session stay allowed (no 409), because queued attempts reach a session after it closed (SPEC 10); refusing would orphan the recording on the client instead.
 - Per-child export does not exist yet (SPEC 18 release gate); SPEC 18 now says so, nothing listed.
 - Validation: make test green on the first run, pytest 1276 (was 1271), vitest 464.
+
+Fix round 2 (review round 2 finding 5, Critical): batch table rebuilds in migrations cascaded deletes because env.py connected with foreign keys on. migrations/env.py now turns SQLite foreign keys off on the connection before alembic's transaction (checked, since the pragma is a no-op inside one), runs PRAGMA foreign_key_check before commit and raises on any row (deploy then marks the migration failed and the snapshot is restored), and turns them back on after. d7a3f9e1c2b5 uses server_default "0" and now adds child.auto_assist in place. e2b6c8d4f1a3 keeps its batch rebuild on purpose: a plain ALTER TABLE ADD COLUMN ... REFERENCES ... ON DELETE CASCADE works in SQLite, but SQLAlchemy reflection reads ON DELETE only from table-level FOREIGN KEY clauses, so the next batch rebuild of media_file would drop the cascade; the rebuild is safe with the env.py change. TASK-31's b31d5e7a9c40 left unedited (covered by env.py). Tests: every revision stepped up, down and up again over a DB with one row in every table (all columns filled), asserting every row and shared-column value kept and foreign_key_check empty; regression tests for b31d, d7a3 and e2b6 keeping the child's session, attempt, word_recording and picture_upload; a dangling reference fails the migration. Measured on throwaway DBs: before, base to head emptied 17 of 20 tables; after, nothing changed. SPEC 1.44 (19); docs/DEPLOY.md notes the foreign_key_check failure always needs the snapshot restore.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

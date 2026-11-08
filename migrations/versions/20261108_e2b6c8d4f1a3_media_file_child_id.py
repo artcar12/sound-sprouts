@@ -9,6 +9,12 @@ uploaded through, so deleting the child removes it even when no attempt ever nam
 attempt recordings that an attempt names get that attempt's session's child; one no attempt
 names stays null (nothing tells whose it is; the upload route is new in this release). The
 previous release ignores the column, so it stays compatible for one deploy.
+
+Adding the foreign key rebuilds `media_file` (batch mode), and so does the downgrade; that is
+safe because migrations/env.py turns foreign keys off for the run (fix round 2, SPEC 19). A
+plain `ALTER TABLE ... ADD COLUMN ... REFERENCES child (id) ON DELETE CASCADE` would avoid the
+rebuild, but SQLAlchemy's SQLite reflection reads ON DELETE only from table-level FOREIGN KEY
+clauses, so the next batch rebuild of `media_file` would quietly drop the cascade.
 """
 
 from collections.abc import Sequence

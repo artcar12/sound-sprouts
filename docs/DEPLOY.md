@@ -207,6 +207,12 @@ fails, so every later deploy fails and rolls back too: a push of a fixed migrati
 overwrite the good snapshot with a copy of the half-migrated database. Nothing deploys until
 you deal with it, in one of two ways.
 
+A migration also fails when `PRAGMA foreign_key_check` finds a broken reference after it ran
+(`migrations/env.py` runs it, since migrations run with foreign keys off so a table rebuild
+cannot cascade deletes; SPEC 19). The error names the tables, for example
+`session -> child`. Then every statement has run and `alembic_version` may already be at the
+new revision, so this is always the first case below: restore the snapshot.
+
 The migration changed something (a table missing, `/api/health` 503, or unsure): put the
 database back as it was just before the migration, from the snapshot the migrate unit took:
 
