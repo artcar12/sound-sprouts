@@ -1,4 +1,4 @@
-import type { Child, Goal, Me, Reference, Round, SessionStart, SessionSummary, Suggestion, Target, Word } from "../api/types";
+import type { AutoAssistAgreement, Child, Goal, Me, Reference, Round, SessionStart, SessionSummary, Suggestion, Target, Word } from "../api/types";
 
 /** Obviously fake test data. No real child's name, birth date or session data. */
 
@@ -82,6 +82,7 @@ export function child(overrides: Partial<Child> = {}): Child {
     settings_source: "age_default",
     band_offer: null,
     settings_moved_from: null,
+    auto_assist: false,
     ...overrides,
   };
 }
@@ -249,6 +250,28 @@ export function target(overrides: Partial<Target> = {}): Target {
     status: "active",
     words: [],
     recording_needs: [],
+    ...overrides,
+  };
+}
+
+/** Auto-assist agreement for the child page (TASK-20): opted out, nothing stored. */
+export function agreement(overrides: Partial<AutoAssistAgreement> = {}): AutoAssistAgreement {
+  const zero = { correct: 0, close: 0, not_yet: 0 };
+  return {
+    child_id: 3,
+    enabled: false,
+    provider: "none",
+    ready: false,
+    start: null,
+    end: null,
+    tz: "UTC",
+    min_pairs: 20,
+    n: 0,
+    agreed: 0,
+    percent_agreement: null,
+    kappa: null,
+    counts: { correct: { ...zero }, close: { ...zero }, not_yet: { ...zero } },
+    recent: [],
     ...overrides,
   };
 }

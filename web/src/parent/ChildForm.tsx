@@ -68,6 +68,7 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
   const [settings, setSettings] = useState<ChildSettings | null>(initial?.settings ?? null);
   const [nums, setNums] = useState<NumText | null>(initial ? numText(initial.settings) : null);
   const [showErrors, setShowErrors] = useState(false);
+  const [autoAssist, setAutoAssist] = useState(initial?.auto_assist ?? false);
 
   useEffect(() => {
     if (child) {
@@ -107,6 +108,8 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
     const ints = splitList(interests);
     if (ints.join("\n") !== child.interests.join("\n")) patch.interests = ints;
     if (settingsDirty && effective) patch.settings = effective;
+    // Not a practice setting: never makes the settings custom (SPEC 15).
+    if (autoAssist !== child.auto_assist) patch.auto_assist = autoAssist;
     const updated = await unwrap(api.PATCH("/api/children/{child_id}", { params: { path: { child_id: child.id } }, body: patch }));
     setChild(updated);
     navigate(`/parent/children/${updated.id}`);
@@ -197,6 +200,16 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
           onReset={() => void reset.run()}
           resetting={reset.busy}
         />
+      )}
+      {child && (
+        <fieldset className="stack">
+          <legend>{t("term.autoAssist.title")}</legend>
+          <label className="check">
+            <input type="checkbox" checked={autoAssist} onChange={(e) => setAutoAssist(e.target.checked)} />
+            {t("term.autoAssist.toggle")}
+          </label>
+          <p className="hint">{t("term.autoAssist.toggleHint")}</p>
+        </fieldset>
       )}
       {showErrors && parsed && !parsed.values && (
         <p role="alert" className="banner error">

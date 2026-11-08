@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import { App } from "../App";
 import type { DisplaySettings } from "../api/types";
 import { type Handler, mockApi, type Reply, type RouteKey } from "./api";
-import { child, me, reference, words } from "./fixtures";
+import { agreement, child, me, reference, words } from "./fixtures";
 
 /** Signed-in defaults; tests override or add routes. */
 export function signedInRoutes(): Partial<Record<RouteKey, Handler | Reply>> {
@@ -18,6 +18,7 @@ export function signedInRoutes(): Partial<Record<RouteKey, Handler | Reply>> {
     "GET /api/children/{child_id}/confusion": { body: [] },
     "GET /api/children/{child_id}/confusion/analysis": { body: null },
     "GET /api/children/{child_id}/probes": { body: [] },
+    "GET /api/children/{child_id}/auto-assist/agreement": { body: agreement() },
     "GET /api/households/{household_id}/words": { body: words },
     "GET /api/households/{household_id}/words/unpicturable": { body: words.filter((w) => !w.picture) },
     "GET /api/households/{household_id}/recordings": { body: [] },

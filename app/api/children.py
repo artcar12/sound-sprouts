@@ -67,6 +67,8 @@ class ChildOut(BaseModel):
     # Set after age-default settings moved to a new band automatically: the settings before the
     # move, so the UI can tell the parent. Cleared by POST age-defaults {action: acknowledge}.
     settings_moved_from: ChildSettings | None
+    # Auto-assist scoring opt-in (SPEC 15): suggestions from recordings, shown to the parent.
+    auto_assist: bool
 
 
 class ChildIn(BaseModel):
@@ -84,6 +86,7 @@ class ChildPatch(BaseModel):
     dob: date | None = None
     interests: list[Interest] | None = None
     settings: ChildSettings | None = None  # any edit makes the settings custom
+    auto_assist: bool | None = None  # not a setting: never makes the settings custom
 
 
 class AgeDefaultsIn(BaseModel):
@@ -137,6 +140,7 @@ def child_out(ref: Reference, child: Child, today: date) -> ChildOut:
         settings_moved_from=ChildSettings.from_band(moved)
         if (moved := band_by_key(ref, child.settings_moved_from))
         else None,
+        auto_assist=child.auto_assist,
     )
 
 
@@ -223,6 +227,8 @@ def update_child(
         child.dob = body.dob
     if body.interests is not None:
         child.interests = body.interests
+    if body.auto_assist is not None:
+        child.auto_assist = body.auto_assist
     if body.settings is not None:
         child.settings = body.settings.model_dump(mode="json")
         child.settings_source = "custom"

@@ -18,6 +18,7 @@ import { useHousehold } from "../session";
 import { type TFn, useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading, RefLabel, useReviewSuffix } from "../ui";
 import { WalkthroughTip } from "../walkthrough";
+import { AutoAssistPanel } from "./AutoAssistPanel";
 import { SettingsList, TargetName } from "./describe";
 import { EntryList } from "./ConfusionPage";
 import { percentText } from "./IntelligibilityPage";
@@ -97,6 +98,7 @@ export function ChildPage({ childId }: { childId: number }) {
 
       <ConfusionSection childId={c.id} />
       <IntelligibilitySection childId={c.id} />
+      {c.auto_assist && <AutoAssistPanel childId={c.id} />}
 
       <section aria-label={t("parent.childPage.removeAria")} className="panel danger-zone">
         <h2>{t("parent.childPage.removeTitle", { name: c.name })}</h2>

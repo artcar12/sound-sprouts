@@ -216,6 +216,45 @@ describe("kid mode session flow (SPEC 10)", () => {
   });
 });
 
+describe("auto-assist never reaches kid mode (SPEC 15, TASK-20 AC #2)", () => {
+  it("renders no suggestion, loads no agreement and sends nothing auto-assist for an opted-in child", async () => {
+    mockSpeech();
+    const { routes, logged } = kidRoutes([words(2)], { attempt_goal: 2 });
+    const { api } = renderAt("/kid/3", {
+      ...routes,
+      "GET /api/children/{child_id}": { body: child({ auto_assist: true }) },
+    });
+    await startSession();
+    await score("Not yet");
+    await score("Correct");
+    expect(await screen.findByRole("region", { name: "All done" })).toBeTruthy();
+    await vi.waitFor(() => expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1));
+    const menu = await passGate();
+    const shown = (document.body.textContent ?? "") + (menu.textContent ?? "");
+    for (const words of [/scoring helper/i, /auto-assist/i, /suggested/i, /agrees with you/i, /kappa/i]) {
+      expect(shown).not.toMatch(words);
+    }
+    expect(api.callsTo("GET /api/children/{child_id}/auto-assist/agreement")).toHaveLength(0);
+    expect(api.calls.some((c) => c.path.includes("auto-assist"))).toBe(false);
+    for (const a of logged) {
+      expect(Object.keys(a).some((k) => k.includes("auto"))).toBe(false);
+      expect(a.scorer).toBe("parent");
+    }
+  });
+
+  it("has no auto-assist code in kid mode or the activities", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    for (const dir of ["src/kid", "src/activities"]) {
+      for (const name of readdirSync(dir)) {
+        if (!/\.tsx?$/.test(name) || /\.test\.tsx?$/.test(name)) continue;
+        const src = readFileSync(join(dir, name), "utf8");
+        expect(src, `${dir}/${name}`).not.toMatch(/auto_assist|auto_suggestion|autoAssist|AutoAssist|auto-assist/);
+      }
+    }
+  });
+});
+
 describe("listening in a session (SPEC 9.3)", () => {
   // The planner's order for cycles' [listening, say_it, listening] with two targets: target by
   // target, so the second target's opening bombardment follows the first one's closing one.

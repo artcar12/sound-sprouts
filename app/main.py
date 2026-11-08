@@ -24,6 +24,7 @@ from app.llm.client import configure_logging
 from app.messages import Problem, problem_handler, validation_handler
 from app.models.integrity import report_dangling_ids
 from app.reference import load_reference
+from app.speech.assess import make_assessor
 
 ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 
@@ -99,6 +100,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.clock = Clock()
     # LiteLLM + instructor (SPEC 16); tests and the eval harness swap in recorded replies.
     app.state.llm = LLMClient(settings)
+    # Auto-assist scoring (SPEC 15); `azure` raises here until TASK-19 builds it.
+    app.state.assessor = make_assessor(settings.auto_assist_provider)
     configure_logging()
     # A set but unreadable CMUDICT_PATH is logged, not fatal: analysis falls back to the bank.
     warn_unreadable_cmudict(settings.cmudict_path)

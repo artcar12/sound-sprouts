@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     # (SPEC 5.4, 12). Not shipped; without it only word-bank words get a transcription and the
     # confusion analysis reports other meant words as not looked up.
     cmudict_path: Path | None = None
+
+    # Pronunciation assessor for auto-assist scoring (SPEC 15, 17): none (default: nothing is
+    # assessed), fake (deterministic, offline; tests and local dev) or azure (TASK-19; until then
+    # the app refuses to start with it).
+    auto_assist_provider: Literal["none", "fake", "azure"] = "none"
 
     # Built frontend served by FastAPI with an SPA fallback.
     web_dist_dir: Path = REPO_ROOT / "web" / "dist"

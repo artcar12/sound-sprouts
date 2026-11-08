@@ -87,6 +87,7 @@ export const SERVER_CODES = [
   "intelligibility_reason",
   "progress_range_invalid",
   "unknown_timezone",
+  "agreement_range_invalid",
 ] as const;
 
 export type ServerCode = (typeof SERVER_CODES)[number];

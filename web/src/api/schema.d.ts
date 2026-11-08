@@ -156,6 +156,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/children/{child_id}/auto-assist/agreement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Auto Assist Agreement
+         * @description Agreement over whole days `start` to `end` in `tz`; either bound left out is open.
+         */
+        get: operations["getAutoAssistAgreement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/children/{child_id}/confusion": {
         parameters: {
             query?: never;
@@ -1030,6 +1050,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Attempt Recording
+         * @description Store a recording of the child's try (media kind `attempt_recording`, the session's
+         *     household), to be named by an attempt's `recording_key`. Auto-assist (SPEC 15) assesses
+         *     only these, never a parent's model recording.
+         */
+        post: operations["uploadAttemptRecording"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/suggestions/{suggestion_id}/approve": {
         parameters: {
             query?: never;
@@ -1205,6 +1247,36 @@ export interface components {
             /** Source Id */
             source_id: string;
         };
+        /** AgreementPair */
+        AgreementPair: {
+            /** Attempt Id */
+            attempt_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Level */
+            level: ("isolation" | "syllable" | "word" | "phrase" | "sentence") | null;
+            /**
+             * Parent Result
+             * @enum {string}
+             */
+            parent_result: "correct" | "close" | "not_yet";
+            /** Score */
+            score: number;
+            /** Session Id */
+            session_id: number;
+            /**
+             * Suggested Result
+             * @enum {string}
+             */
+            suggested_result: "correct" | "close" | "not_yet";
+            /** Word */
+            word: string;
+            /** Word Id */
+            word_id: string;
+        };
         /** AnalysisSuggestion */
         AnalysisSuggestion: {
             /** Entries */
@@ -1306,6 +1378,7 @@ export interface components {
         AttemptOut: {
             /** Activity Id */
             activity_id: string;
+            auto_suggestion: components["schemas"]["AutoSuggestionOut"] | null;
             /**
              * Client Id
              * Format: uuid
@@ -1337,6 +1410,71 @@ export interface components {
             /** Word Id */
             word_id: string;
         };
+        /** AttemptRecordingOut */
+        AttemptRecordingOut: {
+            /** Recording Key */
+            recording_key: string;
+        };
+        /** AutoAssistAgreement */
+        AutoAssistAgreement: {
+            /** Agreed */
+            agreed: number;
+            /** Child Id */
+            child_id: number;
+            /** Counts */
+            counts: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Enabled */
+            enabled: boolean;
+            /** End */
+            end: string | null;
+            /** Kappa */
+            kappa: number | null;
+            /** Min Pairs */
+            min_pairs: number;
+            /** N */
+            n: number;
+            /** Percent Agreement */
+            percent_agreement: number | null;
+            /** Provider */
+            provider: string;
+            /** Ready */
+            ready: boolean;
+            /** Recent */
+            recent: components["schemas"]["AgreementPair"][];
+            /** Start */
+            start: string | null;
+            /** Tz */
+            tz: string;
+        };
+        /**
+         * AutoSuggestionOut
+         * @description A stored suggestion as the parent sees it (attempt detail).
+         */
+        AutoSuggestionOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Phonemes
+             * @default []
+             */
+            phonemes: components["schemas"]["PhonemeScore"][];
+            /** Provider */
+            provider: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "correct" | "close" | "not_yet";
+            /** Score */
+            score: number;
+        };
         /** Body_addConfusionEntry */
         Body_addConfusionEntry: {
             /** File */
@@ -1345,6 +1483,11 @@ export interface components {
             heard: string;
             /** Meant */
             meant: string;
+        };
+        /** Body_uploadAttemptRecording */
+        Body_uploadAttemptRecording: {
+            /** File */
+            file: string;
         };
         /** Body_uploadPicture */
         Body_uploadPicture: {
@@ -1412,6 +1555,8 @@ export interface components {
             /** Age Months */
             age_months: number;
             approach: components["schemas"]["ReviewRef"];
+            /** Auto Assist */
+            auto_assist: boolean;
             band_offer: components["schemas"]["ChildSettings"] | null;
             /**
              * Dob
@@ -1438,6 +1583,8 @@ export interface components {
         };
         /** ChildPatch */
         ChildPatch: {
+            /** Auto Assist */
+            auto_assist?: boolean | null;
             /** Dob */
             dob?: string | null;
             /** Interests */
@@ -2135,6 +2282,13 @@ export interface components {
             source: string;
             /** Voiced */
             voiced: boolean;
+        };
+        /** PhonemeScore */
+        PhonemeScore: {
+            /** Phoneme Id */
+            phoneme_id: string;
+            /** Score */
+            score: number;
         };
         /**
          * Picture
@@ -3394,6 +3548,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    getAutoAssistAgreement: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                tz?: string;
+            };
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoAssistAgreement"];
+                };
+            };
+            /** @description Start after end, or an unknown time zone */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -5326,6 +5513,48 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SessionSummary"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uploadAttemptRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_uploadAttemptRecording"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptRecordingOut"];
+                };
+            };
+            /** @description Not an audio recording */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

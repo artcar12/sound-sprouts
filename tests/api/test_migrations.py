@@ -92,3 +92,37 @@ def test_household_word_columns_upgrade_and_downgrade_an_existing_row(tmp_path: 
     with engine.connect() as conn:
         assert conn.execute(text("SELECT word FROM household_word WHERE id = 5")).scalar() == "zib"
     engine.dispose()
+
+
+def test_child_auto_assist_upgrades_and_downgrades_an_existing_row(tmp_path: Path) -> None:
+    """TASK-20: an existing child reads as not opted in after the upgrade; the downgrade drops
+    the column and keeps the row and its settings."""
+    from sqlalchemy import text
+
+    url = f"sqlite:///{tmp_path / 'aa.db'}"
+    cfg = Config(str(REPO_ROOT / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "c4e8a1f2b7d6")
+    engine = make_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO household (id, name, settings) VALUES (1, 'Fake', '{}')"))
+        conn.execute(
+            text(
+                "INSERT INTO child (id, household_id, name, nicknames, dob, interests,"
+                " approach_id, settings, settings_source, settings_band, scheduler_state)"
+                " VALUES (3, 1, 'Testy', '[]', '2022-07-01', '[]', 'traditional',"
+                " '{\"reward_every\": 5}', 'custom', 'to_59', '{}')"
+            )
+        )
+    command.upgrade(cfg, "d7a3f9e1c2b5")
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT name, auto_assist FROM child WHERE id = 3")).one()
+    assert tuple(row) == ("Testy", 0)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE child SET auto_assist = 1 WHERE id = 3"))
+    command.downgrade(cfg, "c4e8a1f2b7d6")
+    assert "auto_assist" not in {c["name"] for c in inspect(engine).get_columns("child")}
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT name, settings FROM child WHERE id = 3")).one()
+    assert tuple(row) == ("Testy", '{"reward_every": 5}')
+    engine.dispose()

@@ -15,7 +15,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Column, Text, UniqueConstraint, text
+from sqlalchemy import JSON, Boolean, Column, Text, UniqueConstraint, false, text
 from sqlmodel import Field, SQLModel
 
 from app.llm.redact import RedactionKind
@@ -106,6 +106,11 @@ class Child(SQLModel, table=True):
     # acknowledges the move (SPEC 7). A band label, not an age.
     settings_moved_from: str | None = None
     scheduler_state: dict[str, Any] = json_field()
+    # Auto-assist scoring opt-in (SPEC 15). Not part of `settings`: those are copied from age
+    # bands, and a band move must never switch this on or off.
+    auto_assist: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, server_default=false())
+    )
 
 
 class RedactionTerm(SQLModel, table=True):

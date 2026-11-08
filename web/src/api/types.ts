@@ -55,6 +55,7 @@ export type AttemptIn = S["AttemptIn"];
 export type SessionStart = S["SessionStart"];
 export type SessionSummary = S["SessionSummary"];
 export type Suggestion = S["SuggestionOut"];
+export type AutoAssistAgreement = S["AutoAssistAgreement"];
 export type AttemptBatchResult = S["AttemptBatchResult"];
 export type Probe = S["ProbeOut"];
 export type ProbeKind = Probe["kind"];

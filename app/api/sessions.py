@@ -17,14 +17,15 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks, File, Request, UploadFile
 from pydantic import BaseModel, Field, TypeAdapter
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
-from app.api.deps import ChildDep, ReferenceDep, SessionDep
+from app.api.deps import ChildDep, ReferenceDep, SessionDep, SettingsDep
 from app.api.schemas import SuggestionOut
+from app.auto_assist import AutoSuggestionOut, assess_attempts
 from app.children import (
     refresh_age_defaults,
 )
@@ -38,7 +39,7 @@ from app.household_data import (
     parse_hw_id,
     parse_model_id,
 )
-from app.media import AUDIO_KINDS
+from app.media import AUDIO_KINDS, store_upload
 from app.messages import Problem
 from app.models import Attempt, Child, HouseholdWord, MediaFile, PracticeSession, Target
 from app.models.integrity import ERROR_TYPES
@@ -121,6 +122,13 @@ class AttemptOut(BaseModel):
     scorer: AttemptScorer | None
     recording_key: str | None
     created_at: datetime
+    # Auto-assist's suggestion for this attempt (SPEC 15), parent mode only; `result` above is
+    # the parent's tap and stays the score of record.
+    auto_suggestion: AutoSuggestionOut | None
+
+
+class AttemptRecordingOut(BaseModel):
+    recording_key: str  # send as an attempt's recording_key; play through GET /api/media/{key}
 
 
 def close_session(db: Session, ref: Reference, session: PracticeSession, now: datetime) -> None:
@@ -343,9 +351,38 @@ def _validate(
     return None
 
 
+@router.post(
+    "/sessions/{session_id}/recordings",
+    operation_id="uploadAttemptRecording",
+    status_code=201,
+    responses={415: {"description": "Not an audio recording"}},
+)
+async def upload_attempt_recording(
+    ctx: SessionDep,
+    file: Annotated[UploadFile, File()],
+    db: DbDep,
+    clock: ClockDep,
+    settings: SettingsDep,
+) -> AttemptRecordingOut:
+    """Store a recording of the child's try (media kind `attempt_recording`, the session's
+    household), to be named by an attempt's `recording_key`. Auto-assist (SPEC 15) assesses
+    only these, never a parent's model recording."""
+    media = await store_upload(
+        db, settings.media_dir, ctx.child.household_id, "attempt_recording", file, clock.now()
+    )
+    db.commit()
+    return AttemptRecordingOut(recording_key=media.key)
+
+
 @router.post("/sessions/{session_id}/attempts", operation_id="logAttempts")
 def log_attempts(
-    ctx: SessionDep, body: AttemptBatch, db: DbDep, ref: ReferenceDep, clock: ClockDep
+    ctx: SessionDep,
+    body: AttemptBatch,
+    db: DbDep,
+    ref: ReferenceDep,
+    clock: ClockDep,
+    request: Request,
+    background: BackgroundTasks,
 ) -> AttemptBatchResult:
     session, child = ctx.session, ctx.child
     assert session.id is not None and child.id is not None
@@ -395,10 +432,47 @@ def log_attempts(
             )
         try:
             db.commit()
-            return AttemptBatchResult(accepted=accepted, duplicates=duplicates)
         except IntegrityError:  # a concurrent retry of the same batch won the race
             db.rollback()
+            continue
+        _assess_later(request, background, db, ref, accepted, now)
+        return AttemptBatchResult(accepted=accepted, duplicates=duplicates)
     raise Problem(409, "attempt_conflict", "attempt batch conflicted twice; retry")
+
+
+def _assess_later(
+    request: Request,
+    background: BackgroundTasks,
+    db: Session,
+    ref: Reference,
+    accepted: list[uuid.UUID],
+    now: datetime,
+) -> None:
+    """Queue auto-assist (SPEC 15) for the attempts this batch logged with a recording; it runs
+    after the response is sent, so practice never waits for an assessor."""
+    assessor = request.app.state.assessor
+    if not assessor.ready or not accepted:
+        return
+    ids = [
+        i
+        for i in db.exec(
+            select(Attempt.id).where(
+                Attempt.client_id.in_(accepted),  # type: ignore[attr-defined]
+                Attempt.recording_key.is_not(None),  # type: ignore[union-attr]
+            )
+        )
+        if i is not None
+    ]
+    if ids:
+        background.add_task(
+            assess_attempts,
+            request.app.state.engine,
+            ref,
+            assessor,
+            request.app.state.settings.media_dir,
+            ids,
+            now,
+        )
 
 
 @router.get("/sessions/{session_id}/attempts", operation_id="listAttempts")

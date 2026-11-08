@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends
 
 from app.api import (
     auth,
+    auto_assist,
     children,
     confusion,
     goals,
@@ -46,6 +47,7 @@ for module in (
     intelligibility,
     progress,
     reports,
+    auto_assist,
     media,
 ):
     api_router.include_router(module.router)

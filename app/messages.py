@@ -126,6 +126,8 @@ CODES: dict[str, str] = {
     # Progress views (SPEC 14, TASK-17)
     "progress_range_invalid": "max_days",
     "unknown_timezone": "tz (the zone name sent)",
+    # Auto-assist scoring (SPEC 15, TASK-20)
+    "agreement_range_invalid": "",
 }
 
 Params = dict[str, Any]
