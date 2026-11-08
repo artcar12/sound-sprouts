@@ -1,13 +1,16 @@
 """Practice sessions and attempts (SPEC 10).
 
 Starting a session closes any open one for the child (ended_at = its last attempt, or its start
-if it has none), then plans with the Stage 1 planner and returns rounds as a union
+if it has none) and runs the scheduler's `evaluate` for it, then plans through the approach's
+scheduler (`app.progress`, SPEC 11) and returns rounds as a union
 discriminated on `activity_id` (say_it, minimal_pairs, listening). Listening logs one attempt
 per word with `result = null` (an exposure); only unscored activities may send a null result,
 and summaries count exposures apart from attempts (SPEC 9.3). `POST /sessions/{id}/end` closes
-the same way and is idempotent. Attempt batches are idempotent through `client_id`; a batch is
-validated as a whole and either logged (new ids) or refused (422) with nothing logged. Attempts
-that arrive after a session closed (an offline batch) are still logged.
+the same way (evaluate included) and is idempotent: a session is evaluated once, when it
+closes, and its summary lists the suggestions that raised. Attempt batches are idempotent
+through `client_id`; a batch is validated as a whole and either logged (new ids) or refused
+(422) with nothing logged. Attempts that arrive after a session closed (an offline batch) are
+still logged.
 """
 
 import uuid
@@ -22,29 +25,24 @@ from sqlmodel import Session, select
 
 from app.api.deps import ChildDep, ReferenceDep, SessionDep
 from app.children import (
-    child_profile,
-    child_targets,
     refresh_age_defaults,
-    target_spec,
-    target_words,
 )
 from app.db import ClockDep, DbDep
 from app.engine.activities import Round, get_activity
 from app.engine.inputs import AttemptResult, RecentAttempt
-from app.engine.planner import SessionPlan, build_rounds, plan_session
+from app.engine.planner import SessionPlan, build_rounds
 from app.household_data import (
     HW_PREFIX,
     MODEL_PREFIX,
-    build_bank,
     parse_hw_id,
     parse_model_id,
-    recorded_models,
 )
 from app.media import AUDIO_KINDS
 from app.messages import Problem
 from app.models import Attempt, Child, HouseholdWord, MediaFile, PracticeSession, Target
 from app.models.integrity import ERROR_TYPES
-from app.models.types import AttemptScorer, SuggestionKind
+from app.models.types import AttemptScorer, SuggestionKind, SuggestionStatus
+from app.progress import evaluate_session, plan_for_child, session_suggestions
 from app.reference import Reference
 from app.reference.models import Level
 
@@ -75,11 +73,18 @@ class ScoreCounts(BaseModel):
 
 
 class SuggestionOut(BaseModel):
-    """Scheduler suggestions (Stage 2, TASK-12/13); always empty in Stage 1."""
+    """A scheduler suggestion (SPEC 11), stored when a session ends and never applied by itself.
 
+    `detail`: `from_level`, then `to_level` (a level, or null with `to_status: "mastered"`),
+    `accuracy` and `attempts` (the window or probe it was judged on), `cycle` for "looks
+    resolved", and `session_id` (the session whose end raised it)."""
+
+    id: int
     kind: SuggestionKind
     target_id: int | None
     detail: dict[str, Any]
+    status: SuggestionStatus
+    created_at: datetime
 
 
 class SessionSummary(BaseModel):
@@ -132,10 +137,10 @@ class AttemptOut(BaseModel):
     created_at: datetime
 
 
-def close_session(db: Session, session: PracticeSession) -> None:
-    """End a session at its last attempt (or its start). Idempotent; does not commit.
-
-    Stage 2 runs the scheduler's `evaluate` here (TASK-12)."""
+def close_session(db: Session, ref: Reference, session: PracticeSession, now: datetime) -> None:
+    """End a session at its last attempt (or its start) and run the child's scheduler's
+    `evaluate`, storing its suggestions (SPEC 10, 11). Idempotent: an ended session is left
+    alone, so it is evaluated once. Does not commit."""
     if session.ended_at is not None:
         return
     last = db.exec(
@@ -148,6 +153,7 @@ def close_session(db: Session, session: PracticeSession) -> None:
         last = last.replace(tzinfo=UTC)
     session.ended_at = max(last, session.started_at) if last else session.started_at
     db.add(session)
+    evaluate_session(db, ref, session, now)
 
 
 def _detail(model: type[SessionDetail], s: PracticeSession) -> SessionDetail:
@@ -184,7 +190,10 @@ def _summary(db: Session, s: PracticeSession) -> SessionSummary:
         attempt_count=total,
         exposure_count=exposures,
         scored=counts,
-        suggestions=[],
+        suggestions=[
+            SuggestionOut.model_validate(r, from_attributes=True)
+            for r in session_suggestions(db, s)
+        ],
     )
 
 
@@ -230,7 +239,7 @@ def start_session(child: ChildDep, db: DbDep, ref: ReferenceDep, clock: ClockDep
             PracticeSession.ended_at.is_(None),  # type: ignore[union-attr]
         )
     ):
-        close_session(db, open_session)
+        close_session(db, ref, open_session, now)
     db.commit()
 
     approach = ref.approaches.get(child.approach_id)
@@ -241,13 +250,7 @@ def start_session(child: ChildDep, db: DbDep, ref: ReferenceDep, clock: ClockDep
             f"approach {child.approach_id!r} is no longer in the reference data",
             approach=child.approach_id,
         )
-    rows = child_targets(db, child.id, status="active")
-    words = target_words(db, [t.id for t in rows if t.id is not None])
-    specs = [target_spec(t, words[t.id or 0]) for t in rows]
-    profile = child_profile(child, today)
-    bank = build_bank(db, ref, child.household_id)
-    models = recorded_models(db, child.household_id)
-    plan = plan_session(profile, approach, specs, bank, models)
+    plan, state = plan_for_child(db, ref, child, approach, today)
     if not plan.activities:
         raise Problem(
             409,
@@ -258,8 +261,14 @@ def start_session(child: ChildDep, db: DbDep, ref: ReferenceDep, clock: ClockDep
                 "skipped": [s.model_dump() for s in plan.skipped],
             },
         )
+    assert state.bank is not None
     rounds = build_rounds(
-        plan, profile, {s.id: s for s in specs}, bank, recent_attempts(db, child.id), models
+        plan,
+        state.child,
+        {t.spec.id: t.spec for t in state.targets},
+        state.bank,
+        recent_attempts(db, child.id),
+        state.recorded_models,
     )
     session = PracticeSession(
         child_id=child.id,
@@ -291,9 +300,9 @@ def get_session(ctx: SessionDep) -> SessionDetail:
 
 
 @router.post("/sessions/{session_id}/end", operation_id="endSession")
-def end_session(ctx: SessionDep, db: DbDep) -> SessionSummary:
-    """Idempotent: ending an ended session returns the same summary."""
-    close_session(db, ctx.session)
+def end_session(ctx: SessionDep, db: DbDep, ref: ReferenceDep, clock: ClockDep) -> SessionSummary:
+    """Idempotent: ending an ended session returns the same summary, suggestions included."""
+    close_session(db, ref, ctx.session, clock.now())
     db.commit()
     db.refresh(ctx.session)
     return _summary(db, ctx.session)

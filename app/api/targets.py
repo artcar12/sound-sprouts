@@ -22,6 +22,7 @@ from app.household_data import recorded_models
 from app.messages import Problem
 from app.models import LevelChange
 from app.models.types import LevelChangeReason
+from app.progress import target_progress
 from app.reference.models import Level
 
 router = APIRouter(tags=["targets"])
@@ -45,17 +46,32 @@ class LevelChangeOut(BaseModel):
 
 @router.get("/children/{child_id}/targets", operation_id="listTargets")
 def list_targets(
-    child: ChildDep, db: DbDep, ref: ReferenceDep, status: TargetStatus | None = None
+    child: ChildDep,
+    db: DbDep,
+    ref: ReferenceDep,
+    clock: ClockDep,
+    status: TargetStatus | None = None,
 ) -> list[TargetOut]:
     rows = child_targets(db, child.id or 0, status=status)
     words = target_words(db, [t.id for t in rows if t.id is not None])
     approach = ref.approaches.get(child.approach_id)
     models = recorded_models(db, child.household_id)
-    return [target_out(ref, t, words[t.id or 0], approach=approach, models=models) for t in rows]
+    progress = target_progress(db, ref, child, clock.now().date())
+    return [
+        target_out(
+            ref,
+            t,
+            words[t.id or 0],
+            approach=approach,
+            models=models,
+            progress=progress.get(t.id or 0),
+        )
+        for t in rows
+    ]
 
 
 @router.get("/targets/{target_id}", operation_id="getTarget")
-def get_target(ctx: TargetDep, db: DbDep, ref: ReferenceDep) -> TargetOut:
+def get_target(ctx: TargetDep, db: DbDep, ref: ReferenceDep, clock: ClockDep) -> TargetOut:
     tid = ctx.target.id or 0
     return target_out(
         ref,
@@ -63,6 +79,7 @@ def get_target(ctx: TargetDep, db: DbDep, ref: ReferenceDep) -> TargetOut:
         target_words(db, [tid])[tid],
         approach=ref.approaches.get(ctx.child.approach_id),
         models=recorded_models(db, ctx.child.household_id),
+        progress=target_progress(db, ref, ctx.child, clock.now().date()).get(tid),
     )
 
 
@@ -133,7 +150,12 @@ def update_target(
         db.commit()
         db.refresh(target)
     return target_out(
-        ref, target, target_words(db, [target.id])[target.id], approach=approach, models=models
+        ref,
+        target,
+        target_words(db, [target.id])[target.id],
+        approach=approach,
+        models=models,
+        progress=target_progress(db, ref, child, clock.now().date()).get(target.id),
     )
 
 

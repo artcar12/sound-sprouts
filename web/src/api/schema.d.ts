@@ -702,7 +702,7 @@ export interface paths {
         put?: never;
         /**
          * End Session
-         * @description Idempotent: ending an ended session returns the same summary.
+         * @description Idempotent: ending an ended session returns the same summary, suggestions included.
          */
         post: operations["endSession"];
         delete?: never;
@@ -2043,18 +2043,34 @@ export interface components {
         };
         /**
          * SuggestionOut
-         * @description Scheduler suggestions (Stage 2, TASK-12/13); always empty in Stage 1.
+         * @description A scheduler suggestion (SPEC 11), stored when a session ends and never applied by itself.
+         *
+         *     `detail`: `from_level`, then `to_level` (a level, or null with `to_status: "mastered"`),
+         *     `accuracy` and `attempts` (the window or probe it was judged on), `cycle` for "looks
+         *     resolved", and `session_id` (the session whose end raised it).
          */
         SuggestionOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
             /** Detail */
             detail: {
                 [key: string]: unknown;
             };
+            /** Id */
+            id: number;
             /**
              * Kind
              * @enum {string}
              */
             kind: "level_up" | "step_back" | "resolved" | "mention_to_slp";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "approved" | "dismissed";
             /** Target Id */
             target_id: number | null;
         };
@@ -2082,6 +2098,7 @@ export interface components {
             /** Position */
             position: ("initial" | "medial" | "final") | null;
             process: components["schemas"]["ReviewRef"] | null;
+            progress?: components["schemas"]["TargetProgress"] | null;
             /** Recording Needs */
             recording_needs: components["schemas"]["RecordingNeed"][];
             /**
@@ -2098,6 +2115,22 @@ export interface components {
             level?: ("isolation" | "syllable" | "word" | "phrase" | "sentence") | null;
             /** Status */
             status?: ("active" | "mastered" | "archived") | null;
+        };
+        /**
+         * TargetProgress
+         * @description Where a target stands with its scheduler, for the parent's target card.
+         */
+        TargetProgress: {
+            /** Accuracy */
+            accuracy?: number | null;
+            /** Cycle */
+            cycle?: number | null;
+            /** In Turn */
+            in_turn?: boolean | null;
+            /** Needs More */
+            needs_more?: number | null;
+            /** Window Attempts */
+            window_attempts?: number | null;
         };
         /** TargetWord */
         TargetWord: {

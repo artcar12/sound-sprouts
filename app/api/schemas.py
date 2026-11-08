@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from app.children import missing_recording_levels, target_spec
 from app.engine.activities.say_it import missing_model_reason, model_sounds
 from app.engine.inputs import RecordedModel, TargetSpec, TargetStatus
+from app.engine.schedulers import TargetProgress
 from app.models import Target
 from app.models import TargetWord as TargetWordRow
 from app.models.types import WordRole
@@ -56,6 +57,11 @@ class TargetOut(BaseModel):
     words: list[TargetWordOut]
     # Levels that need a recorded sound model first; one at `level` means practice skips it.
     recording_needs: list[RecordingNeed]
+    # Where an active target stands with its scheduler (SPEC 11): accuracy-based approaches give
+    # `needs_more` ("needs N more tries" until the window fills) and `accuracy`; Cycles gives
+    # `in_turn` and `cycle`. Null when not worked out (a target that isn't active, or a route
+    # that doesn't compute it).
+    progress: TargetProgress | None = None
 
 
 def approach_ref(approach: Approach) -> ReviewRef:
@@ -111,6 +117,7 @@ def target_out(
     *,
     approach: Approach | None,
     models: Sequence[RecordedModel],
+    progress: TargetProgress | None = None,
 ) -> TargetOut:
     assert t.id is not None
     return TargetOut(
@@ -128,4 +135,5 @@ def target_out(
             TargetWordOut(word_id=w.word_id, role=w.role, pair_set_id=w.pair_set_id) for w in words
         ],
         recording_needs=recording_needs(ref, approach, target_spec(t, words), models),
+        progress=progress,
     )

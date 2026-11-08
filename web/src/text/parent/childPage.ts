@@ -77,6 +77,12 @@ export const childPageText = {
   "parent.childPage.mastered": " learned",
   "parent.childPage.wordCount": "{count} words",
   "parent.childPage.leftOut": "Skipped in practice until you record the sound.",
+  "parent.childPage.needsMore": {
+    one: "Needs {count} more try before the app can suggest a level change.",
+    other: "Needs {count} more tries before the app can suggest a level change.",
+  },
+  "parent.childPage.recentRight": "{percent} right over the last {count} tries.",
+  "parent.childPage.inTurn": "Practising now (round {cycle}).",
 
   "parent.childPage.deleteHint":
     "Removes your child's profile, goals, practice history and recordings of their tries. Your added words, pictures and your own recordings stay.",

@@ -312,11 +312,20 @@ def _play(c: TestClient, session: dict) -> None:
 
 
 def test_every_approach_plans_and_plays_end_to_end(signed_in) -> None:
-    """Stage 2 (SPEC 21): each approach's session template plans, every round builds, and a
-    played session logs and ends with exposures kept apart from the attempt goal."""
+    """Stage 2 (SPEC 21): each approach's session template plans through its scheduler, every
+    round builds, and a played session logs and ends with exposures kept apart from the attempt
+    goal; the end evaluates with the approach's scheduler (TASK-12)."""
     c, _ = signed_in()
     fronting = {"kind": "pattern", "process_id": "fronting", "phoneme_id": None, "position": None}
     picks = {"traditional": {}, "minimal_pairs": fronting, "cycles": fronting}
+    # All correct: the accuracy schedulers' window fills (40 tries) and suggests a move up;
+    # minimal pairs runs word only, so its move up is to mastered. Cycles' first turn is its
+    # baseline: no suggestion.
+    suggested = {
+        "traditional": [("level_up", "phrase")],
+        "minimal_pairs": [("level_up", None)],
+        "cycles": [],
+    }
     expected = {
         "traditional": ["say_it"],
         "minimal_pairs": ["listening", "minimal_pairs"],
@@ -333,3 +342,5 @@ def test_every_approach_plans_and_plays_end_to_end(signed_in) -> None:
         assert summary["attempt_count"] == s["plan"]["attempt_goal"], approach
         assert summary["exposure_count"] == heard, approach
         assert (heard > 0) == ("listening" in expected[approach])
+        got = [(x["kind"], x["detail"]["to_level"]) for x in summary["suggestions"]]
+        assert got == suggested[approach], approach

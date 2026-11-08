@@ -105,6 +105,7 @@ class RecentAttempt(_Input):
     activity_id: str
     level: Level | None = None
     result: AttemptResult | None = None
+    session_id: int | None = None  # schedulers: which session it was in (SPEC 11)
 
 
 class RecordedModel(_Input):

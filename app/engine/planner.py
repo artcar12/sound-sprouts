@@ -1,4 +1,8 @@
-"""Stage 1 session planner (SPEC.md section 10). Not a Scheduler: it makes no level decisions.
+"""Session placement (SPEC.md sections 9.3, 10 and 11), shared by every scheduler.
+
+A scheduler (`app.engine.schedulers`) decides which targets a session practises; this module
+places them. It makes no level or rotation decisions. The accuracy scheduler passes every
+active target; Cycles passes only the target whose turn it is.
 
 `plan_session` walks the approach's `session_template`, skips activities that are not built,
 and gives each active target an entry per remaining activity at the target's current level,
@@ -15,14 +19,14 @@ listening only when one of its scored entries is planned, so a session is never 
 
 A target is left out (with a reason) when the approach doesn't take its kind, or when an
 activity can't run at its level (minimal pairs above word level, say-it isolation without a
-recorded model). The Stage 2 schedulers (TASK-12) replace this with `Scheduler.plan_session`.
+recorded model).
 
 A plan with no activities (no active targets, or every one skipped) is valid: `activities` is
 empty and `skipped` says why for each target; with no active targets at all it holds an entry
-with `target_id=None` and reason "no active targets". The caller (TASK-4) should refuse to start
-such a session and show the reasons.
+with `target_id=None` and reason "no active targets". The session endpoint refuses to start
+such a session and shows the reasons.
 
-`build_rounds` turns a plan into rounds for the session endpoint (TASK-4).
+`build_rounds` turns a plan into rounds for the session endpoint.
 """
 
 import random

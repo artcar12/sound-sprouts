@@ -461,6 +461,7 @@ function TargetsSection({ targets, error, loading }: { targets: Target[] | undef
             <TargetName reference={reference} target={tg} /> · {t(`term.levelShort.${tg.level}`)}
             {tg.status === "mastered" && <span className="status approved">{t("parent.childPage.mastered")}</span>} ·{" "}
             {t("parent.childPage.wordCount", { count: tg.words.filter((w) => w.role === "target").length })}
+            {tg.status === "active" && <ProgressLine target={tg} />}
             {tg.status === "active" &&
               tg.recording_needs
                 .filter((n) => n.level === tg.level)
@@ -475,6 +476,23 @@ function TargetsSection({ targets, error, loading }: { targets: Target[] | undef
       </ul>
     </section>
   );
+}
+
+/** Where an active target stands with its scheduler (SPEC 11): "needs N more tries" until the
+ * accuracy window fills, then how often it was right; under Cycles, whether it is its turn. */
+function ProgressLine({ target }: { target: Target }) {
+  const { t } = useText();
+  const p = target.progress;
+  if (!p) return null;
+  if (p.needs_more != null && p.needs_more > 0) {
+    return <p className="hint">{t("parent.childPage.needsMore", { count: p.needs_more })}</p>;
+  }
+  if (p.needs_more === 0 && p.accuracy != null && p.window_attempts != null) {
+    const percent = `${Math.round(p.accuracy * 100)}%`;
+    return <p className="hint">{t("parent.childPage.recentRight", { percent, count: p.window_attempts })}</p>;
+  }
+  if (p.in_turn) return <p className="hint">{t("parent.childPage.inTurn", { cycle: p.cycle ?? 1 })}</p>;
+  return null;
 }
 
 function DeleteChild({ child }: { child: Child }) {

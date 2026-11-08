@@ -31,7 +31,6 @@ from app.reference.models import (
     Process,
     Word,
 )
-from app.reference.scheduler_configs import SCHEDULER_CONFIGS
 
 FILES = {
     "phonemes": "phonemes.yaml",
@@ -270,6 +269,10 @@ def _check_processes(ld: _Loader, ref: Reference, entries: list[_Entry]) -> None
 
 
 def _check_approaches(ld: _Loader, entries: list[_Entry]) -> None:
+    # The scheduler registry is the authority on scheduler ids and their Config (SPEC 5.3, 11).
+    # Imported here: the engine imports this package, so a module-level import would be circular.
+    from app.engine.schedulers import get_scheduler, scheduler_ids
+
     # Whether each activity id has a round builder is the engine's startup check
     # (app.engine.activities.check_activity_ids, run by the app factory).
     for e in entries:
@@ -283,13 +286,13 @@ def _check_approaches(ld: _Loader, entries: list[_Entry]) -> None:
                     "activities",
                 )
         sched = approach.scheduler
-        config_model = SCHEDULER_CONFIGS.get(sched.id)
-        if config_model is None:
-            names = ", ".join(sorted(SCHEDULER_CONFIGS))
+        scheduler = get_scheduler(sched.id)
+        if scheduler is None:
+            names = ", ".join(scheduler_ids())
             ld.problem(e.file, e.label, f"unknown scheduler id {sched.id!r} (known: {names})")
             continue
         try:
-            config_model.model_validate(sched.config)
+            scheduler.Config.model_validate(sched.config)
         except ValidationError as exc:
             for err in exc.errors():
                 loc = ".".join(str(part) for part in err["loc"]) or "config"

@@ -27,7 +27,7 @@ export type ActivityName = (typeof ACTIVITY_NAMES)[number];
 export const isActivityName = (id: string): id is ActivityName => (ACTIVITY_NAMES as readonly string[]).includes(id);
 
 /**
- * Scheduler ids and their config keys (app/reference/scheduler_configs.py), each with a display
+ * Scheduler ids and their config keys (each scheduler's Config in app/engine/schedulers/), each with a display
  * name (`term.scheduler.*`, `term.schedulerConfig.*`). The server validates approach configs at
  * startup, so an unknown id or key only shows if the two lists drift; it then shows as written.
  */
