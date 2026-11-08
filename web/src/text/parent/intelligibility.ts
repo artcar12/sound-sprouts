@@ -33,10 +33,11 @@ export const intelligibilityText = {
   "parent.intelligibility.savingRecording": "Saving",
   "parent.intelligibility.playAria": "Play the recording",
   "parent.intelligibility.wordsLabel": "What your child said",
-  "parent.intelligibility.wordsHint": "Type the words as your child meant them. The listener marks each one.",
+  "parent.intelligibility.wordsHint": "Type the words as your child meant them. The listener sees these words and marks each one, so leave out names and other private words.",
   "parent.intelligibility.saveWords": "Save the words",
   "parent.intelligibility.words": { one: "1 word: {words}", other: "{count} words: {words}" },
   "parent.intelligibility.fixed": "Someone has answered, so the recording and words stay as they are.",
+  "parent.intelligibility.linkLive": "A listening link is out, so the recording and words stay as they are. Stop the link to change them.",
 
   "parent.intelligibility.shareTitle": "Listening link",
   "parent.intelligibility.shareHint":

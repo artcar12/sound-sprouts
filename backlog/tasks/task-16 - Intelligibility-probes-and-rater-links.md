@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:30'
-updated_date: '2026-11-08 04:23'
+updated_date: '2026-11-08 04:45'
 labels: []
 milestone: m-2
 dependencies: []
@@ -51,6 +51,15 @@ Decisions:
 - Recording on the parent page is tap to start and stop (a check is too long to hold).
 Validation: make test green (ruff clean, 1159 pytest, 417 vitest); make types regenerated schema.d.ts and serverCodes.ts.
 Outside the ticket: proxy logs (Caddy, Cloudflare) may keep /rate/<token> paths; the startup integrity check does not cover probe item word ids.
+
+Fix round 1 (review findings, SPEC 1.39):
+- HIGH, source 4 practised words: _common_words now skips any bank word (household words included) the child's redactor changes, using the same private() check as items and heard text. Test: practised household words equal to the child's name, a nickname and a listed sibling never reach the prompt.
+- MEDIUM, Caddy logs: deploy/caddy/Caddyfile wraps the console encoder in format filter with request>uri regexp "/rate/[^/?#]+" "/rate/[token]", in the site access log and in a new global (runtime) log, since http.log.error and reverse_proxy entries carry the request too. No Caddy binary on this machine, so tests/deploy checks the shape and runs the pattern through Python re; install.sh runs caddy validate on the VM. DEPLOY.md says the filter must be live before any link is shared and how to check. SPEC 18 now leaves only Cloudflare's logs out of scope.
+- LOW, typed free-talk words: PUT items refuses words the child's redactor changes, 422 probe_items_private with words (single words, else the shortest run of words for a term of several words, e.g. a two-part sibling name). Text in both term sets; the words hint says the listener sees the typed words.
+- LOW, edits under a live link: PUT recording and PUT items answer 409 probe_link_live while an unexpired link exists (after the probe_rated check). The parent page hides recording and the words form while a link is live and says to stop the link first; an expired link unlocks again.
+- LOW, tests: source 4 replaces_goal_id naming a sibling's or another household's draft is 404 with no LLM call and the draft untouched; the child-delete test now rates the probe and asserts the file is gone from disk and the ratings are deleted.
+- rated_free_talk test helper no longer types the child's name (now refused); it types a word and puts it on the redaction list after the rating, so the late-redaction path stays covered.
+Validation: make test green (ruff, 1164 pytest, tsc, 420 vitest); make types regenerated schema.d.ts and serverCodes.ts.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

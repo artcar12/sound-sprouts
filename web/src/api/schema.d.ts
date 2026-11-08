@@ -821,7 +821,10 @@ export interface paths {
         get?: never;
         /**
          * Set Probe Items
-         * @description Free talk: what the child said, one item per word (up to 100).
+         * @description Free talk: what the child said, one item per word (up to 100). The words are shown to
+         *     the listener, so a word the child's redactor changes (their name, a nickname, a sibling or
+         *     anything else on the redaction list) is refused, like naming items leave household words
+         *     out (SPEC 13, 18).
          */
         put: operations["setProbeItems"];
         post?: never;
@@ -866,7 +869,8 @@ export interface paths {
         get?: never;
         /**
          * Upload Probe Recording
-         * @description The probe's recording; a new upload replaces the old one until someone has rated it.
+         * @description The probe's recording; a new upload replaces the old one until someone has rated it
+         *     or while a listening link is out (stop the link first).
          */
         put: operations["uploadProbeRecording"];
         post?: never;

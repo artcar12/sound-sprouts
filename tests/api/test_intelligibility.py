@@ -166,6 +166,67 @@ def test_free_talk_items_are_the_words_the_parent_types(parent) -> None:
     assert r.status_code == 409 and r.json()["code"] == "probe_items_naming"
 
 
+def set_terms(client: TestClient, child_id: int, *terms: tuple[str, str]) -> None:
+    household_id = client.get(f"/api/children/{child_id}").json()["household_id"]
+    body = {"terms": [{"kind": k, "text": t} for k, t in terms]}
+    r = client.put(f"/api/households/{household_id}/redaction-terms", json=body)
+    assert r.status_code == 200, r.text
+
+
+def test_typed_words_the_redactor_changes_are_refused(signed_in) -> None:
+    """The listener sees the typed words (SPEC 13, 18), so the child's name or nickname, a
+    sibling on the redaction list (also of several words) or a date is refused, each named
+    once, and nothing is stored."""
+    client, _ = signed_in("private")
+    child_id = create_child(client, nicknames=["Bunbun"])["id"]
+    set_terms(client, child_id, ("sibling", "Pipkin"), ("sibling", "Mary Ann"))
+    probe = new_probe(client, child_id, kind="free_speech")
+    url = f"/api/probes/{probe['id']}/items"
+    for text, words in (
+        ("Testy want juice", ["Testy"]),
+        ("more bunbun please, Bunbun!", ["bunbun", "Bunbun"]),
+        ("go pipkin go", ["pipkin"]),
+        ("where Mary Ann go", ["Mary Ann"]),
+        ("cake on 3/14/2022", ["3/14/2022"]),
+    ):
+        r = client.put(url, json={"text": text})
+        assert r.status_code == 422, (text, r.text)
+        assert r.json()["code"] == "probe_items_private"
+        assert r.json()["params"] == {"words": words}, text
+    assert client.get(f"/api/probes/{probe['id']}").json()["items"] == []
+    r = client.put(url, json={"text": "Mary wants an apple"})  # one part of a sibling's name
+    assert r.status_code == 200, r.text
+
+
+def test_recording_and_words_stay_while_a_link_is_out(
+    app: FastAPI, parent, clock: FakeClock
+) -> None:
+    """A listener may have the page open: changing the words under them would store their
+    verdicts against words they never saw (SPEC 13). Stopping the link, or its expiry,
+    allows changes again; the new link carries the new words."""
+    client, child_id = parent
+    probe = new_probe(client, child_id, kind="free_speech")
+    record(client, probe["id"])
+    url = f"/api/probes/{probe['id']}/items"
+    assert client.put(url, json={"text": "more juice please"}).status_code == 200
+    token = link(client, probe["id"])["token"]
+    for r in (record(client, probe["id"]), client.put(url, json={"text": "less milk now"})):
+        assert r.status_code == 409 and r.json()["code"] == "probe_link_live"
+    seen = rater(app).get(f"/api/rate/{token}").json()["items"]
+    assert [w["word"] for w in seen] == ["more", "juice", "please"]
+
+    assert client.delete(f"/api/probes/{probe['id']}/rater-link").status_code == 200
+    assert client.put(url, json={"text": "less milk now"}).status_code == 200
+    token = link(client, probe["id"], days=1)["token"]
+    assert [w["word"] for w in rater(app).get(f"/api/rate/{token}").json()["items"]] == [
+        "less",
+        "milk",
+        "now",
+    ]
+    clock.current = NOW + timedelta(days=2)  # expired: editable again
+    assert record(client, probe["id"]).status_code == 200
+
+
 def test_too_few_picturable_words(app: FastAPI, parent, monkeypatch: pytest.MonkeyPatch) -> None:
     import app.api.intelligibility as module
     from app.engine.probes import TooFewWords
@@ -413,11 +474,18 @@ def test_parent_deletes_a_rating(app: FastAPI, db: Session, parent) -> None:
 def test_deleting_the_child_removes_probe_recordings(app: FastAPI, db: Session, parent) -> None:
     client, child_id = parent
     probe, token = ready_probe(client, child_id)
+    assert rate(app, token, verdicts(15, 9)).status_code == 201
     key = client.get(f"/api/probes/{probe['id']}").json()["recording_key"]
+    media = db.get(MediaFile, key)
+    assert media is not None
+    path = app.state.settings.media_dir / str(media.household_id) / key
+    assert path.is_file()
+    assert len(db.exec(select(ProbeRating)).all()) == 1
     assert client.delete(f"/api/children/{child_id}").status_code == 204
     db.expire_all()
-    assert db.get(MediaFile, key) is None
+    assert db.get(MediaFile, key) is None and not path.exists()
     assert db.exec(select(IntelligibilityProbe)).all() == []
+    assert db.exec(select(ProbeRating)).all() == []
     assert rater(app).get(f"/api/rate/{token}").status_code == 404
 
 
@@ -467,11 +535,13 @@ FRONTING = {
 
 
 def rated_free_talk(app: FastAPI, client: TestClient, child_id: int) -> int:
-    """Free talk 'cookie car sun Testy': cookie and car missed, sun understood, and the
-    child's own name missed (it must never reach the prompt)."""
+    """Free talk 'cookie car sun Biscuit': cookie and car missed, sun understood, Biscuit
+    missed and heard as the child's own name. Biscuit goes on the redaction list after the
+    rating (typing a listed word is refused), so neither may reach the prompt."""
     probe = new_probe(client, child_id, kind="free_speech")
     record(client, probe["id"])
-    client.put(f"/api/probes/{probe['id']}/items", json={"text": "cookie car sun Testy"})
+    r = client.put(f"/api/probes/{probe['id']}/items", json={"text": "cookie car sun Biscuit"})
+    assert r.status_code == 200, r.text
     token = link(client, probe["id"])["token"]
     items = [
         {"understood": False, "heard": "tootie"},
@@ -480,6 +550,9 @@ def rated_free_talk(app: FastAPI, client: TestClient, child_id: int) -> int:
         {"understood": False, "heard": "Testy McTestface"},
     ]
     assert rate(app, token, items, relation="neighbour").status_code == 201
+    household_id = client.get(f"/api/children/{child_id}").json()["household_id"]
+    terms = {"terms": [{"kind": "sibling", "text": "Biscuit"}]}
+    assert client.put(f"/api/households/{household_id}/redaction-terms", json=terms).is_success
     return probe["id"]
 
 
@@ -514,6 +587,7 @@ def test_source_four_drafts_a_goal_from_the_ratings(
     assert "Velar fronting" in system
     assert "cookie" in user and "tootie" in user and "car" in user
     assert "months" in user and "Testy" not in user and "neighbour" not in user
+    assert "Biscuit" not in user
     for plain in ("Saying t for k", "Word pairs"):
         assert plain not in system
 
@@ -549,6 +623,71 @@ def test_source_four_sends_the_most_practised_words(app: FastAPI, replay, signed
     assert r.status_code == 201, r.text
     user = completion.calls[0]["messages"][1]["content"]
     assert "key (k iy): 3 tries" in user
+
+
+def test_source_four_never_sends_a_practised_private_word(app: FastAPI, replay, signed_in) -> None:
+    """Household words are in the bank, so the most practised words can include the child's
+    own name, a nickname or a sibling on the redaction list (SPEC 16, 8 source 4). Those are
+    left out of the prompt like probe items are; other practised words still go."""
+    import uuid
+
+    from tests.api.conftest import approve_k_goal, attempt_body
+    from tests.api.test_household_words import add, syllables, words_url
+
+    client, household_id = signed_in("practised")
+    child_id = create_child(client, nicknames=["Bunbun"])["id"]
+    names = {
+        "Testy": syllables("t eh", "s t iy"),
+        "Bunbun": syllables("b ah n", "b ah n"),
+        "Pipkin": syllables("p ih p", "k ih n"),
+    }
+    # Adding a household word checks no redaction list: these were added and practised.
+    ids = {w: f"hw:{add(client, household_id, w, ipa=ipa)['id']}" for w, ipa in names.items()}
+    assert client.get(words_url(household_id)).status_code == 200
+    target_id = approve_k_goal(client, child_id)["target_ids"][0]
+    session_id = client.post(f"/api/children/{child_id}/sessions").json()["id"]
+    attempts = [attempt_body(str(uuid.uuid4()), target_id) for _ in range(2)]
+    for word_id in ids.values():
+        attempts += [attempt_body(str(uuid.uuid4()), target_id, word_id=word_id) for _ in range(30)]
+    r = client.post(f"/api/sessions/{session_id}/attempts", json={"attempts": attempts})
+    assert r.status_code == 200, r.text
+    rated_free_talk(app, client, child_id)
+    set_terms(client, child_id, ("sibling", "Biscuit"), ("sibling", "Pipkin"))
+    completion = replay(
+        proposal({"kind": "sound", "phoneme_id": "k", "reason": "key"}, approach=None)
+    )
+    r = client.post(f"/api/children/{child_id}/goals/from-intelligibility", json={})
+    assert r.status_code == 201, r.text
+    user = completion.calls[0]["messages"][1]["content"]
+    assert "key (k iy): 2 tries" in user
+    for word in ("Testy", "Bunbun", "Pipkin", "30 tries"):
+        assert word.casefold() not in user.casefold(), word
+
+
+def test_source_four_cannot_replace_another_childs_draft(
+    app: FastAPI, db: Session, replay, signed_in
+) -> None:
+    """`replaces_goal_id` naming a sibling's or another household's draft is a 404 and
+    archives nothing, checked before the ratings (the others have none, so a 409 would mean
+    the id was never looked at) and before any LLM call."""
+    client, _ = signed_in("replacer")
+    child_id = create_child(client, approach_id="minimal_pairs")["id"]
+    rated_free_talk(app, client, child_id)
+    replay(proposal(FRONTING))
+    draft = client.post(f"/api/children/{child_id}/goals/from-intelligibility", json={}).json()
+    sibling = create_child(client, name="Other Testchild")["id"]
+    other_client, _ = signed_in("elsewhere")
+    stranger = create_child(other_client)["id"]
+    completion = replay(proposal(FRONTING))
+    body = {"replaces_goal_id": draft["id"]}
+    for c, cid in [(client, sibling), (other_client, stranger)]:
+        r = c.post(f"/api/children/{cid}/goals/from-intelligibility", json=body)
+        assert r.status_code == 404, r.text
+    assert completion.calls == []
+    db.expire_all()
+    goal = db.get(Goal, draft["id"])
+    assert goal is not None and goal.status == "draft"
+    assert len(db.exec(select(Goal).where(Goal.source == "intelligibility")).all()) == 1
 
 
 @pytest.mark.parametrize(

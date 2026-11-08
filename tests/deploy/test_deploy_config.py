@@ -222,3 +222,31 @@ def test_rsync_delete_keeps_the_release_venv(tmp_path: Path) -> None:
     )
     assert (dst / ".venv" / "bin" / "python").exists()
     assert not (dst / "app" / "stale.py").exists()
+
+
+def test_caddy_logs_never_keep_a_rater_token() -> None:
+    # TASK-16 fix round 1 (SPEC 18): every Caddy log (the site's access log and the default
+    # runtime log) wraps the console encoder in a filter that rewrites /rate/<token>. No Caddy
+    # binary here, so the shape is checked and the pattern run through Python's re (the
+    # pattern uses only RE2-compatible syntax); install.sh runs `caddy validate` on the VM.
+    caddyfile = (DEPLOY / "caddy" / "Caddyfile").read_text()
+    logs = re.findall(r"^\t+log \{\n(.*?)\n\t+\}\n", caddyfile, re.S | re.M)
+    assert len(logs) == 2, "a global (runtime) log and the site's access log"
+    assert "format console" not in caddyfile  # every log goes through the filter
+    rule = re.compile(r'^\s*request>uri regexp "([^"]+)" "([^"]+)"\s*$', re.M)
+    for block in logs:
+        assert re.search(r"^\s*format filter \{$", block, re.M)
+        assert re.search(r"^\s*wrap console$", block, re.M)
+        found = rule.search(block)
+        assert found, block
+        pattern, replacement = found.groups()
+        token = "A1b2_C3d4-" * 4 + "xyz"
+        for uri in (
+            f"/rate/{token}",
+            f"/api/rate/{token}",
+            f"/api/rate/{token}/recording",
+            f"/api/rate/{token}?x=1",
+        ):
+            out = re.sub(pattern, replacement, uri)
+            assert token not in out and "/rate/[token]" in out
+        assert re.sub(pattern, replacement, "/api/children/3/probes") == "/api/children/3/probes"

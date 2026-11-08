@@ -4,7 +4,9 @@ A probe is a short recording of the child naming pictures (`naming`: 10 to 20 se
 engine picks, interest words first) or talking freely (`free_speech`: the parent types what the
 child said, one item per word). Creating a probe picks its items first, so the parent can show
 the pictures while recording; the recording is uploaded next (one per probe, a new upload
-replaces it). Once a listener has rated the probe its recording and items are fixed.
+replaces it). Typed free-talk words the child's redactor changes are refused, since the listener
+sees them. While a link is out, and for good once a listener has rated the probe, its
+recording and items are fixed.
 
 A rater link is a random token stored on the probe with an expiry (default 14 days). Creating
 it again renews it (a new token; the old one stops working); revoking clears it; deleting the
@@ -20,7 +22,7 @@ pasted SLP goals.
 
 import secrets
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -67,6 +69,7 @@ from app.engine.probes import (
 from app.engine.wordbank import WordBank
 from app.household_data import build_bank
 from app.llm import LLMInvalidReply, LLMNotConfigured, LLMUnavailable
+from app.llm.redact import Redactor
 from app.llm.tasks import CommonWord, IntelligibilityInput, MissedWord, propose_from_intelligibility
 from app.media import remove_file, store_upload
 from app.messages import Problem, Said, say, target_param
@@ -249,11 +252,19 @@ def delete_child_probes(db: Session, media_dir: Path, child: Child) -> None:
         _remove_media(db, media_dir, child.household_id, probe.recording_key)
 
 
-def _refuse_if_rated(db: Session, probe: IntelligibilityProbe) -> None:
+def _refuse_if_fixed(db: Session, probe: IntelligibilityProbe, now: datetime) -> None:
+    """The recording and words are fixed once rated, and while a link is out: a listener may
+    have the page open, and their verdicts must land on the words they saw (SPEC 13)."""
     assert probe.id is not None
     if probe_ratings(db, probe.id):
         raise Problem(
             409, "probe_rated", "a listener has rated this probe; its recording and words stay"
+        )
+    if probe.rater_token is not None and not link_expired(probe.rater_token_expires, now):
+        raise Problem(
+            409,
+            "probe_link_live",
+            "a listening link is out; stop it before changing the recording or words",
         )
 
 
@@ -323,10 +334,11 @@ async def upload_probe_recording(
     clock: ClockDep,
     settings: SettingsDep,
 ) -> ProbeOut:
-    """The probe's recording; a new upload replaces the old one until someone has rated it."""
+    """The probe's recording; a new upload replaces the old one until someone has rated it
+    or while a listening link is out (stop the link first)."""
     probe, child = ctx.probe, ctx.child
-    _refuse_if_rated(db, probe)
     now = clock.now()
+    _refuse_if_fixed(db, probe, now)
     media = await store_upload(db, settings.media_dir, child.household_id, "probe", file, now)
     old = probe.recording_key
     probe.recording_key = media.key
@@ -347,11 +359,15 @@ def set_probe_items(
     ref: ReferenceDep,
     clock: ClockDep,
 ) -> ProbeOut:
-    """Free talk: what the child said, one item per word (up to 100)."""
+    """Free talk: what the child said, one item per word (up to 100). The words are shown to
+    the listener, so a word the child's redactor changes (their name, a nickname, a sibling or
+    anything else on the redaction list) is refused, like naming items leave household words
+    out (SPEC 13, 18)."""
     probe = ctx.probe
     if probe.kind == "naming":
         raise Problem(409, "probe_items_naming", "a picture-naming probe's words come from the app")
-    _refuse_if_rated(db, probe)
+    now = clock.now()
+    _refuse_if_fixed(db, probe, now)
     items = typed_items(body.text)
     if not items:
         raise Problem(422, "probe_items_empty", "type the words your child said")
@@ -362,11 +378,38 @@ def set_probe_items(
             f"at most {MAX_TYPED_WORDS} words per probe",
             max=MAX_TYPED_WORDS,
         )
+    private = _private_words(child_redactor(db, ctx.child), [i.word for i in items])
+    if private:
+        raise Problem(
+            422,
+            "probe_items_private",
+            "the listener sees these words; leave out names and other private words: "
+            + ", ".join(private),
+            words=private,
+        )
     probe.items = [i.model_dump() for i in items]
     db.add(probe)
     db.commit()
     db.refresh(probe)
-    return probe_out(db, build_bank(db, ref, ctx.child.household_id), probe, clock.now())
+    return probe_out(db, build_bank(db, ref, ctx.child.household_id), probe, now)
+
+
+def _private_words(redactor: Redactor, words: list[str]) -> list[str]:
+    """What the redactor changes in the typed words, each once in typed order: the single
+    words it changes, or else the shortest runs of words it changes (a name of several parts
+    such as "Mary Ann", or a date typed as words)."""
+
+    def changes(text: str) -> bool:
+        return redactor.redact(text).text != text
+
+    if not changes(" ".join(words)):
+        return []
+    for size in range(1, len(words) + 1):
+        runs = [" ".join(words[i : i + size]) for i in range(len(words) - size + 1)]
+        found = [r for r in runs if changes(r)]
+        if found:
+            return list(dict.fromkeys(found))
+    return []
 
 
 @router.delete("/probes/{probe_id}", operation_id="deleteProbe", status_code=204)
@@ -449,9 +492,13 @@ class FromIntelligibilityIn(BaseModel):
     replaces_goal_id: int | None = None  # "regenerate": the old draft is archived
 
 
-def _common_words(db: Session, bank: WordBank, child_id: int) -> list[CommonWord]:
+def _common_words(
+    db: Session, bank: WordBank, child_id: int, private: Callable[[str], bool]
+) -> list[CommonWord]:
     """The bank words this child practises most, by scored attempts (models and words gone
-    from the bank are skipped)."""
+    from the bank are skipped). Household words are in the bank, so a practised word the
+    child's redactor changes (the child's own name, a nickname, a sibling on the redaction
+    list) is skipped too, like probe items: it never reaches the prompt (SPEC 16)."""
     rows = db.exec(
         select(Attempt.word_id, func.count())
         .join(PracticeSession, col(PracticeSession.id) == Attempt.session_id)
@@ -462,7 +509,7 @@ def _common_words(db: Session, bank: WordBank, child_id: int) -> list[CommonWord
     out = []
     for word_id, n in rows:
         word = bank.get(word_id)
-        if word is None:
+        if word is None or private(word.word):
             continue
         out.append(CommonWord(word=word.word, ipa=[list(s) for s in word.ipa], attempts=n))
         if len(out) == COMMON_WORDS:
@@ -557,7 +604,7 @@ def intelligibility_input(
             )
             for k, n in sorted(missed.items(), key=lambda kv: (-kv[1], kv[0]))
         ],
-        common_words=_common_words(db, bank, child.id),
+        common_words=_common_words(db, bank, child.id, private),
         confusion_process_ids=processes,
     )
 

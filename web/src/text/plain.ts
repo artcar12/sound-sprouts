@@ -241,6 +241,8 @@ export const plain = {
   "server.probe_items_naming": "The pictures in a naming check come from the app, so there are no words to type.",
   "server.probe_items_empty": "Type the words your child said.",
   "server.probe_items_too_many": "Type at most {max} words.",
+  "server.probe_items_private": "The listener sees these words, so leave out names and other private words: {words}.",
+  "server.probe_link_live": "A listening link is out. Stop the link first, then change the recording or words.",
   "server.probe_rated": "Someone has answered already, so the recording and words stay as they are. Start a new check instead.",
   "server.probe_not_ready": "Record your child and add the words first, then make a link.",
   "server.rating_items_mismatch": "Mark each of the {expected} words once.",

@@ -216,6 +216,47 @@ describe("intelligibility page", () => {
     await waitFor(() => expect(api.callsTo("PUT /api/probes/{probe_id}/items")[0]?.body).toEqual({ text: "more juice" }));
   });
 
+  it("says the listener sees the typed words and names the refused private ones", async () => {
+    renderAt(PAGE, {
+      ...signedInRoutes(),
+      [LIST]: { body: [probe({ kind: "free_speech", items: [] })] },
+      "PUT /api/probes/{probe_id}/items": {
+        status: 422,
+        body: { detail: "x", code: "probe_items_private", params: { words: ["Pipkin", "Mary Ann"] } },
+      },
+    });
+    expect(await screen.findByText(/The listener sees these words and marks each one, so leave out names/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("What your child said"), { target: { value: "Pipkin and Mary Ann" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the words" }));
+    expect(await screen.findByText(/leave out names and other private words: Pipkin.*Mary Ann\./)).toBeTruthy();
+  });
+
+  it("keeps the recording and words while a link is out", async () => {
+    const live = probe({
+      kind: "free_speech",
+      recording_key: "r".repeat(24),
+      items: [{ word_id: null, word: "more", picture: null }],
+      rater_link: { token: TOKEN, expires_at: "2026-11-19T12:00:00Z", expired: false },
+    });
+    renderAt(PAGE, { ...signedInRoutes(), [LIST]: { body: [live] } });
+    expect(await screen.findByText(/A listening link is out, so the recording and words stay as they are/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /recording/i })).toBeNull();
+    expect(screen.queryByLabelText("What your child said")).toBeNull();
+    expect(screen.getByText("1 word: more")).toBeTruthy();
+  });
+
+  it("lets an expired link's check be changed again", async () => {
+    const old = probe({
+      kind: "free_speech",
+      recording_key: "r".repeat(24),
+      items: [{ word_id: null, word: "more", picture: null }],
+      rater_link: { token: TOKEN, expires_at: "2026-11-01T12:00:00Z", expired: true },
+    });
+    renderAt(PAGE, { ...signedInRoutes(), [LIST]: { body: [old] } });
+    expect(await screen.findByLabelText("What your child said")).toBeTruthy();
+    expect(screen.queryByText(/A listening link is out/)).toBeNull();
+  });
+
   it("makes a link, shows the full URL with a warning, copies it and stops it", async () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
@@ -235,11 +276,13 @@ describe("intelligibility page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(await screen.findByText("Copied.")).toBeTruthy();
     expect(writeText).toHaveBeenCalledWith(url);
+    expect(screen.getByText(/A listening link is out, so the recording and words stay/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Stop the link" }));
     fireEvent.click(await screen.findByRole("button", { name: "Stop the link" }));
     await waitFor(() => expect(api.callsTo("DELETE /api/probes/{probe_id}/rater-link")).toHaveLength(1));
     await waitFor(() => expect(screen.queryByLabelText("Link")).toBeNull());
+    expect(screen.queryByText(/A listening link is out/)).toBeNull();
   });
 
   it("lists answers with relation, percent and missed words, and removes one", async () => {

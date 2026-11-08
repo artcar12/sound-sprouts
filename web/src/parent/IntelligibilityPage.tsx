@@ -105,6 +105,10 @@ function ProbeCard({ probe, onChange, onDeleted }: { probe: Probe; onChange: (p:
   const { t } = useText();
   const params = { params: { path: { probe_id: probe.id } } };
   const fixed = probe.ratings.length > 0;
+  // While a link is out the server refuses changes (409 probe_link_live): a listener may have
+  // the page open, and their marks must land on the words they saw.
+  const linkLive = probe.rater_link !== null && !probe.rater_link.expired;
+  const locked = fixed || linkLive;
   const overall = percentText(t, probe.percent_understood);
   const remove = useAction(async () => {
     await check(api.DELETE("/api/probes/{probe_id}", params));
@@ -136,9 +140,15 @@ function ProbeCard({ probe, onChange, onDeleted }: { probe: Probe; onChange: (p:
       {probe.recording_key && (
         <audio controls preload="none" src={mediaUrl(probe.recording_key)} aria-label={t("parent.intelligibility.playAria")} />
       )}
-      {fixed ? <p className="hint">{t("parent.intelligibility.fixed")}</p> : <RecordProbe probe={probe} onChange={onChange} />}
+      {fixed ? (
+        <p className="hint">{t("parent.intelligibility.fixed")}</p>
+      ) : linkLive ? (
+        <p className="hint">{t("parent.intelligibility.linkLive")}</p>
+      ) : (
+        <RecordProbe probe={probe} onChange={onChange} />
+      )}
 
-      {probe.kind === "free_speech" && (fixed ? <TypedWords probe={probe} /> : <WordsForm probe={probe} onChange={onChange} />)}
+      {probe.kind === "free_speech" && (locked ? <TypedWords probe={probe} /> : <WordsForm probe={probe} onChange={onChange} />)}
 
       <ShareLink probe={probe} onChange={onChange} />
       <Ratings probe={probe} onChange={onChange} />

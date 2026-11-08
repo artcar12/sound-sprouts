@@ -16,6 +16,17 @@
 {
 	auto_https off
 	admin localhost:2019
+	# Runtime logs (http.log.error, reverse_proxy failures) carry the request too: the same
+	# rater-token filter as the access log below (SPEC 18).
+	log {
+		output stderr
+		format filter {
+			wrap console
+			fields {
+				request>uri regexp "/rate/[^/?#]+" "/rate/[token]"
+			}
+		}
+	}
 	servers {
 		# Only Cloudflare can complete a TLS handshake (client certificate below), so every
 		# peer is a Cloudflare edge and its CF-Connecting-IP header names the real client.
@@ -57,8 +68,17 @@ https://__HOSTNAME__ {
 		header_up X-Forwarded-For {client_ip}
 	}
 
+	# Rater links (SPEC 18): the token in /rate/<token> and /api/rate/<token>[/recording] is a
+	# key to a child's recording, and the journal keeps stderr longer than a link lives. The
+	# filter encoder rewrites the request URI before the console encoder writes the line, so
+	# the access log shows /rate/[token]. Required before any rater link is shared (DEPLOY.md).
 	log {
 		output stderr
-		format console
+		format filter {
+			wrap console
+			fields {
+				request>uri regexp "/rate/[^/?#]+" "/rate/[token]"
+			}
+		}
 	}
 }

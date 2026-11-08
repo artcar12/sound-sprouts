@@ -263,6 +263,15 @@ Logs: `journalctl -u sound-sprouts -f`, `-u sound-sprouts-migrate`, `-u caddy`,
 `-u sound-sprouts-litestream`, `-u sound-sprouts-media-backup`. LLM prompts and replies are
 logged redacted to the app's journal (SPEC 16).
 
+Rater tokens (SPEC 18): the app's access log writes `/rate/[token]`, and the shipped Caddyfile
+filters `request>uri` the same way in its access log and its runtime log (`format filter`,
+`wrap console`, a `regexp` on `/rate/<token>`). That filter must be live on the VM before any
+listening link is shared: a Caddyfile from before TASK-16's fix round writes every rater visit's
+token into `journalctl -u caddy`. A deploy does not update `/etc/caddy/Caddyfile`; re-run
+`install.sh --hostname <hostname>` as root (it validates the Caddyfile and reloads Caddy), then
+check with `journalctl -u caddy | grep -c '/rate/[A-Za-z0-9_-]\{20,\}'` (0 after a test visit).
+Cloudflare's own request logs are outside this repo.
+
 ## Secrets
 
 | Secret | Where it lives | Who can read it |

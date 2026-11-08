@@ -236,6 +236,8 @@ export const clinical: TermSet = {
   "server.probe_items_naming": "A picture-naming probe's items come from the word bank.",
   "server.probe_items_empty": "Enter the words of the sample.",
   "server.probe_items_too_many": "At most {max} words per probe.",
+  "server.probe_items_private": "The rater sees the items, so names and other redacted terms are refused: {words}.",
+  "server.probe_link_live": "A rater link is live. Revoke it before changing the recording or items.",
   "server.probe_rated": "The probe has ratings, so its recording and items are fixed. Start a new probe.",
   "server.probe_not_ready": "A rater link needs a recording and items.",
   "server.rating_items_mismatch": "Rate each of the {expected} items once.",
