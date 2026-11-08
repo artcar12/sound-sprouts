@@ -172,6 +172,7 @@ def test_age_defaults_match_spec_5_6(ref: Reference) -> None:
             "show_text": False,
             "reward_every": 3,
             "visual_complexity": "simple",
+            "listening_items": 6,
         },
         {
             "max_age_months": 59,
@@ -180,6 +181,7 @@ def test_age_defaults_match_spec_5_6(ref: Reference) -> None:
             "show_text": False,
             "reward_every": 5,
             "visual_complexity": "game",
+            "listening_items": 8,
         },
         {
             "max_age_months": None,
@@ -188,6 +190,7 @@ def test_age_defaults_match_spec_5_6(ref: Reference) -> None:
             "show_text": "optional",
             "reward_every": 8,
             "visual_complexity": "game",
+            "listening_items": 10,
         },
     ]
 

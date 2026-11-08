@@ -19,8 +19,8 @@ export const POSITIONS: readonly Position[] = ["initial", "medial", "final"];
 
 export const TARGET_KINDS: readonly TargetKind[] = ["pattern", "sound", "sound_position"];
 /**
- * Activity ids with a display name (`term.activity.*`). Wider than the round union: the planner
- * may name an activity of the approach that has no round builder yet (listening).
+ * Activity ids with a display name (`term.activity.*`). May be wider than the round union: the
+ * planner may name an activity of the approach that has no round builder yet.
  */
 export const ACTIVITY_NAMES = ["say_it", "minimal_pairs", "listening"] as const;
 export type ActivityName = (typeof ACTIVITY_NAMES)[number];
@@ -128,6 +128,7 @@ export function sameSettings(a: ChildSettings, b: ChildSettings): boolean {
     a.attempt_goal[1] === b.attempt_goal[1] &&
     a.show_text === b.show_text &&
     a.reward_every === b.reward_every &&
+    a.listening_items === b.listening_items &&
     a.visual_complexity === b.visual_complexity
   );
 }
@@ -138,6 +139,7 @@ export function settingsFromBand(band: AgeDefaultBand): ChildSettings {
     attempt_goal: [...band.attempt_goal],
     show_text: band.show_text,
     reward_every: band.reward_every,
+    listening_items: band.listening_items,
     visual_complexity: band.visual_complexity,
   };
 }

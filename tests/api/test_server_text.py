@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from app.messages import CODES
 from scripts.export_server_codes import render
-from tests.api.conftest import approve_k_goal, attempt_body, create_child
+from tests.api.conftest import WEBM, approve_k_goal, attempt_body, create_child
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "app"
@@ -187,16 +187,23 @@ def test_nothing_to_practise_has_coded_skip_reasons(signed_in) -> None:
 
 
 def test_skips_in_a_running_plan_carry_codes(signed_in) -> None:
-    c, _ = signed_in()
-    child = create_child(c, approach_id="minimal_pairs")
-    approve_k_goal(
-        c, child["id"], kind="pattern", process_id="fronting", phoneme_id=None, position=None
-    )
+    c, household_id = signed_in()
+    child = create_child(c)
+    approve_k_goal(c, child["id"])
+    rec = c.post(
+        f"/api/households/{household_id}/recordings",
+        data={"word_id": "model:isolation:s:sss"},
+        files={"file": ("a.webm", WEBM, "audio/webm")},
+    ).json()
+    picks = [{"kind": "sound", "phoneme_id": "s", "level": "isolation"}]
+    goal = c.post(f"/api/children/{child['id']}/goals/from-lists", json={"picks": picks}).json()
+    assert c.post(f"/api/goals/{goal['id']}/approve").status_code == 200
+    c.delete(f"/api/households/{household_id}/recordings/{rec['id']}")
     r = c.post(f"/api/children/{child['id']}/sessions")
     assert r.status_code == 201, r.text
-    listening = [s for s in r.json()["plan"]["skipped"] if s["activity_id"] == "listening"]
-    assert listening and all(s["code"] == "activity_not_built" for s in listening)
-    assert listening[0]["params"] == {"activity": "listening"}
+    skipped = r.json()["plan"]["skipped"]
+    assert [s["code"] for s in skipped] == ["needs_recording"]
+    assert skipped[0]["params"]["level"] == "isolation"
 
 
 # --- LLM goal import (SPEC 16: prompts stay clinical) -------------------------------------------

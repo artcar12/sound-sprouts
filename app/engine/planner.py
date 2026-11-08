@@ -1,10 +1,16 @@
 """Stage 1 session planner (SPEC.md section 10). Not a Scheduler: it makes no level decisions.
 
-`plan_session` walks the approach's `session_template`, skips activities that are not built
-yet (listening in the minimal_pairs and cycles templates), and gives each active target an
-entry per remaining activity at the target's current level. The child's attempt goal is split
-evenly over the entries; the session's caps are the top of the child's attempt-goal and
-session-minutes ranges (the session ends at whichever comes first, SPEC 10).
+`plan_session` walks the approach's `session_template`, skips activities that are not built,
+and gives each active target an entry per remaining activity at the target's current level,
+target by target (so cycles' [listening, say_it, listening] bombards before and after each
+target's practice). The child's attempt goal is split evenly over the scored entries; the
+session's caps are the top of the child's attempt-goal and session-minutes ranges (the session
+ends at whichever comes first, SPEC 10).
+
+Listening (SPEC 9.3) has its own item count: each listening slot of the template gets the
+child's `listening_items` words, shared evenly by the targets in it (at least one word each).
+Its exposures are not attempts, so it never takes a share of the attempt goal. A target gets
+listening only when one of its scored entries is planned, so a session is never only listening.
 
 A target is left out (with a reason) when the approach doesn't take its kind, or when an
 activity can't run at its level (minimal pairs above word level, say-it isolation without a
@@ -97,6 +103,11 @@ def _context(
     )
 
 
+def _scored(activity_id: str) -> bool:
+    builder = get_activity(activity_id)
+    return builder is not None and builder.scored
+
+
 def plan_session(
     child: ChildProfile,
     approach: Approach,
@@ -117,7 +128,7 @@ def plan_session(
         else:
             template.append(activity_id)
 
-    pairs: list[tuple[str, TargetSpec]] = []
+    pairs: list[tuple[str, TargetSpec]] = []  # (activity, target), target by target
     for target in targets:
         if target.status != "active":
             continue
@@ -143,11 +154,13 @@ def plan_session(
         skipped.append(_skip("*", None, say("no_active_targets", "no active targets")))
 
     attempt_goal = child.settings.attempt_goal[1]
-    planned: list[PlannedActivity] = []
-    if pairs:
-        base, extra = divmod(attempt_goal, len(pairs))
-        for i, (activity_id, target) in enumerate(pairs):
-            count = base + (1 if i < extra else 0)
+    counts: dict[int, int] = {}  # index in `pairs` -> item count
+    scored = [i for i, (a, _) in enumerate(pairs) if _scored(a)]
+    if scored:
+        base, extra = divmod(attempt_goal, len(scored))
+        for n, i in enumerate(scored):
+            activity_id, target = pairs[i]
+            count = base + (1 if n < extra else 0)
             if not count:
                 said = say(
                     "attempt_goal_used",
@@ -156,14 +169,21 @@ def plan_session(
                 )
                 skipped.append(_skip(activity_id, target.id, said))
             else:
-                planned.append(
-                    PlannedActivity(
-                        activity_id=activity_id,
-                        target_id=target.id,
-                        level=target.level,
-                        item_count=count,
-                    )
-                )
+                counts[i] = count
+    practised = {pairs[i][1].id for i in counts}
+    listening = [i for i, (a, t) in enumerate(pairs) if not _scored(a) and t.id in practised]
+    sharing = len({pairs[i][1].id for i in listening})
+    for i in listening:
+        counts[i] = max(1, child.settings.listening_items // sharing)
+    planned = [
+        PlannedActivity(
+            activity_id=pairs[i][0],
+            target_id=pairs[i][1].id,
+            level=pairs[i][1].level,
+            item_count=counts[i],
+        )
+        for i in sorted(counts)
+    ]
     return SessionPlan(
         approach_id=approach.id,
         attempt_goal=attempt_goal,
@@ -182,8 +202,12 @@ def build_rounds(
     recorded_models: Sequence[RecordedModel] = (),
     rng: random.Random | None = None,
 ) -> list[BaseModel]:
-    """One round per planned activity, in plan order."""
+    """One round per planned activity, in plan order.
+
+    Listening exposures are not recent use: hearing a word doesn't push it back in the word
+    rotation, so the bombardment and the practice after it can share words."""
     rng = rng or random.Random()
+    recent = [a for a in recent if a.result is not None]
     rounds: list[BaseModel] = []
     for entry in plan.activities:
         builder = get_activity(entry.activity_id)

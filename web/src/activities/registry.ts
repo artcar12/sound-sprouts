@@ -1,3 +1,4 @@
+import { Listening } from "./Listening";
 import { MinimalPairs } from "./MinimalPairs";
 import { SayIt } from "./SayIt";
 import type { ActivityRegistry } from "./types";
@@ -11,4 +12,5 @@ import type { ActivityRegistry } from "./types";
 export const activityRegistry = {
   say_it: SayIt,
   minimal_pairs: MinimalPairs,
+  listening: Listening,
 } satisfies ActivityRegistry;

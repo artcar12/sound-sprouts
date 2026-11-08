@@ -165,6 +165,7 @@ const kid = {
   "kid.reward.text": "Sticker!",
   "kid.menu.title": "Parent menu",
   "kid.menu.summary": "{attempts} tries: {correct} correct, {close} close, {notYet} not yet.",
+  "kid.menu.heard": { one: "Heard {count} word in listening.", other: "Heard {count} words in listening." },
   "kid.menu.saving": "Saving the session…",
   "kid.menu.pending": {
     one: "{count} try is waiting to be saved. They'll be sent when the connection is back.",
@@ -210,6 +211,9 @@ const kid = {
   "activity.secondTap.skip": "Skip",
   "activity.secondTap.tip": "Optional: tap what you heard, or {skip}. Next time this closes by itself.",
   "activity.next": "Next",
+  "activity.listening.start": "Listen!",
+  "activity.listening.progress": "{n} of {total}",
+  "activity.listening.parentLine": "Just listen together. Your child doesn't need to say these words.",
   "activity.sound": "Sound: {label}",
   "activity.model": "Model: {text}",
   "activity.heard": "Heard “{word}”",

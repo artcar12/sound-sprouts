@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RoundOf } from "../api/types";
 import { resetAudioForTests } from "../kid/audio";
 import { allFeedback, FEEDBACK_BANNED } from "../kid/feedback";
-import { pairsRound, sayItRound } from "../test/fixtures";
+import { listeningRound, pairsRound, sayItRound } from "../test/fixtures";
 import { TextProvider } from "../text";
 import { mockMediaPlay, mockSpeech, noSpeech } from "../test/media";
+import { Listening } from "./Listening";
 import { MinimalPairs } from "./MinimalPairs";
 import { SayIt } from "./SayIt";
 import type { ActivityEnv, AttemptEvent } from "./types";
@@ -26,6 +27,7 @@ const env: ActivityEnv = {
 
 const say = (r = sayItRound()) => r as RoundOf<"say_it">;
 const pairs = (r = pairsRound()) => r as RoundOf<"minimal_pairs">;
+const listen = (r = listeningRound()) => r as RoundOf<"listening">;
 
 function banned(text: string): string | undefined {
   const lower = ` ${text.toLowerCase().replace(/[^a-z' ]/g, " ")} `;
@@ -336,5 +338,83 @@ describe("first-session second-tap hint (SPEC 10, TASK-32.2)", () => {
     expect(screen.queryByText(HINT)).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(screen.queryByRole("group", { name: /what did you hear/i })).toBeNull();
+  });
+});
+
+describe("listening (SPEC 9.3)", () => {
+  const listenEnv: ActivityEnv = { ...env, listenGapMs: 500 };
+
+  it("plays nothing until Listen is tapped, then plays every word in turn and logs one exposure each", async () => {
+    const speech = mockSpeech();
+    const media = mockMediaPlay();
+    const events: AttemptEvent[] = [];
+    const onItemEnd = vi.fn();
+    const onDone = vi.fn();
+    render(<Listening round={listen()} env={listenEnv} onAttempt={(e) => events.push(e)} onItemEnd={onItemEnd} onDone={onDone} />);
+    expect(screen.getByRole("img", { name: "key" })).toBeTruthy();
+    // No production and no scoring: no score bar, no feedback.
+    expect(screen.queryByRole("group", { name: /score/i })).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(media.play).not.toHaveBeenCalled();
+    expect(speech.synth.speak).not.toHaveBeenCalled();
+    expect(events).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: /listen/i }));
+    // Async timer steps only: the fake clip's "ended" must fire after playback is listening for it.
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(media.recordings()).toEqual(["/api/media/rec0000000000000001"]);
+    expect(events).toEqual([]); // logged once the word has played and its pause is over
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(screen.getByRole("img", { name: "cup" })).toBeTruthy();
+    expect(speech.texts()).toEqual(["cup"]);
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(speech.texts()).toEqual(["cup", "car"]);
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(onDone).toHaveBeenCalledTimes(1);
+
+    expect(events).toEqual(
+      ["key", "cup", "car"].map((w) => ({ target_id: 21, word_id: w, level: "word", result: null, error_process_id: null })),
+    );
+    expect(onItemEnd).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("still moves on, and tells the grown-up, when no speech can play", async () => {
+    noSpeech();
+    const events: AttemptEvent[] = [];
+    const onDone = vi.fn();
+    const round = listen(listeningRound({ items: [{ word_id: "cup", word: "cup", picture: { kind: "emoji", value: "☕" }, model_recording_key: null }] }));
+    render(<Listening round={round} env={listenEnv} onAttempt={(e) => events.push(e)} onItemEnd={() => undefined} onDone={onDone} />);
+    expect(screen.getByRole("status").textContent).toMatch(/speech isn't available/i);
+    fireEvent.click(screen.getByRole("button", { name: /listen/i }));
+    await act(() => vi.advanceTimersByTimeAsync(2500));
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(events.map((e) => [e.word_id, e.result])).toEqual([["cup", null]]);
+  });
+
+  it("stops when it unmounts mid-list (the session ended)", async () => {
+    mockSpeech();
+    mockMediaPlay();
+    const events: AttemptEvent[] = [];
+    const { unmount } = render(<Listening round={listen()} env={listenEnv} onAttempt={(e) => events.push(e)} onItemEnd={() => undefined} onDone={() => undefined} />);
+    fireEvent.click(screen.getByRole("button", { name: /listen/i }));
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    unmount();
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(events.length).toBeLessThanOrEqual(1);
+  });
+
+  it("shows the parent line in both term sets and names the activity in each", () => {
+    mockSpeech();
+    const { unmount } = render(<Listening round={listen()} env={listenEnv} onAttempt={() => undefined} onItemEnd={() => undefined} onDone={() => undefined} />);
+    expect(screen.getByRole("region", { name: "Listening" })).toBeTruthy();
+    expect(screen.getByText(/doesn't need to say these words/)).toBeTruthy();
+    unmount();
+    render(
+      <TextProvider terms="clinical">
+        <Listening round={listen()} env={listenEnv} onAttempt={() => undefined} onItemEnd={() => undefined} onDone={() => undefined} />
+      </TextProvider>,
+    );
+    expect(screen.getByRole("region", { name: "Auditory bombardment" })).toBeTruthy();
   });
 });

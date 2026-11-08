@@ -29,6 +29,8 @@ export type ActivityEnv = {
   onSecondTapTip?: () => void;
   /** How long child-facing feedback shows before the next item. */
   feedbackMs?: number;
+  /** Listening: the pause after each word before the next one plays. */
+  listenGapMs?: number;
 };
 
 export type ActivityProps<K extends ActivityId> = {

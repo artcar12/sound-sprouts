@@ -47,8 +47,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # before it serves anything, and every app instance (tests, OpenAPI export) has it.
     # Raises ReferenceDataError naming each bad file and entry.
     reference = load_reference(settings.content_dir)
-    # Every activity id in approaches.yaml has a round builder or is on the Stage 1
-    # not-yet-implemented list (listening); raises ActivityRegistryError otherwise.
+    # Every activity id in approaches.yaml has a round builder or is on the
+    # not-yet-implemented list (empty today); raises ActivityRegistryError otherwise.
     check_activity_ids(reference)
 
     @asynccontextmanager

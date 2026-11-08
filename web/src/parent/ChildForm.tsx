@@ -10,7 +10,7 @@ import { type TFn, useText } from "../text";
 import { ErrorBanner, Loading, ReviewBadge, splitList, useReviewSuffix } from "../ui";
 
 /** The number fields, held as text while editing so a parent can clear one and retype it. */
-type NumKey = "minutesLo" | "minutesHi" | "triesLo" | "triesHi" | "reward";
+type NumKey = "minutesLo" | "minutesHi" | "triesLo" | "triesHi" | "reward" | "listening";
 type NumText = Record<NumKey, string>;
 type NumErrors = Partial<Record<NumKey, string>>;
 
@@ -20,6 +20,7 @@ const numText = (s: ChildSettings): NumText => ({
   triesLo: String(s.attempt_goal[0]),
   triesHi: String(s.attempt_goal[1]),
   reward: String(s.reward_every),
+  listening: String(s.listening_items),
 });
 
 /** Whole numbers of 1 or more, with shortest <= longest and fewest <= most. */
@@ -38,7 +39,7 @@ export function parseNumbers(t: TFn, text: NumText): { values: Record<NumKey, nu
 }
 
 function withNumbers(s: ChildSettings, v: Record<NumKey, number>): ChildSettings {
-  return { ...s, session_minutes: [v.minutesLo, v.minutesHi], attempt_goal: [v.triesLo, v.triesHi], reward_every: v.reward };
+  return { ...s, session_minutes: [v.minutesLo, v.minutesHi], attempt_goal: [v.triesLo, v.triesHi], reward_every: v.reward, listening_items: v.listening };
 }
 
 /** Add a child (settings from the age defaults) or edit one (editing a setting makes it custom). */
@@ -290,6 +291,7 @@ function SettingsEditor({
         {field("triesLo", t("parent.childForm.triesLo"))}
         {field("triesHi", t("parent.childForm.triesHi"))}
         {field("reward", t("parent.childForm.reward"))}
+        {field("listening", t("term.listeningItems.field"))}
         <label>
           {t("parent.childForm.showText")}
           <select

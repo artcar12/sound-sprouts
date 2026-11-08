@@ -406,6 +406,7 @@ const CHILD_FACING: El[] = [
   el("span", "reward-text"),
   el("section", "activity", "say-it"),
   el("section", "activity", "minimal-pairs"),
+  el("section", "activity", "listening"),
   el("div", "stage"),
   el("div", "mismatch"),
   el("div", "pair"),
@@ -524,7 +525,7 @@ function kidLeaks(rules: Rule[]): string[] {
   return leaks;
 }
 
-const KID_SOURCES = ["kid/KidMode.tsx", "activities/shared.tsx", "activities/MinimalPairs.tsx", "activities/SayIt.tsx"].map((f) => ({
+const KID_SOURCES = ["kid/KidMode.tsx", "activities/shared.tsx", "activities/MinimalPairs.tsx", "activities/SayIt.tsx", "activities/Listening.tsx"].map((f) => ({
   file: f,
   text: readFileSync(join(__dirname, f), "utf8"),
 }));

@@ -20,8 +20,9 @@ from app.messages import Said, say
 from app.reference import Reference
 from app.reference.models import Level, PairSet, Word
 
-# Stage 1: listening (SPEC 9.3) is Stage 2 (TASK-11). Nothing else may be missing.
-NOT_YET_IMPLEMENTED: frozenset[str] = frozenset({"listening"})
+# Activities approaches.yaml may name before their builder exists. Empty since listening
+# landed (TASK-11); kept so a future activity can ship its approach entry first.
+NOT_YET_IMPLEMENTED: frozenset[str] = frozenset()
 
 
 class ActivityError(Exception):

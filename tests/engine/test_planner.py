@@ -2,8 +2,9 @@
 
 import random
 
+from app.children import supported_levels
 from app.engine.goals import GoalPick, draft_target
-from app.engine.inputs import RecordedModel, TargetSpec
+from app.engine.inputs import RecentAttempt, RecordedModel, TargetSpec
 from app.engine.planner import build_rounds, plan_session
 from app.engine.wordbank import WordBank
 from app.reference import Reference
@@ -26,33 +27,117 @@ def spec(bank: WordBank, target_id: str, pick: GoalPick, level: Level = "word") 
     )
 
 
-def test_minimal_pairs_template_skips_listening(ref: Reference, bank: WordBank) -> None:
+def test_minimal_pairs_template_places_listening_first(ref: Reference, bank: WordBank) -> None:
     approach = ref.approaches["minimal_pairs"]
     assert approach.session_template == ("listening", "minimal_pairs")
     child = fake_child(ref, approach_id="minimal_pairs")
     fronting = spec(bank, "t1", GoalPick(kind="pattern", process_id="final_consonant_deletion"))
     plan = plan_session(child, approach, [fronting], bank)
-    assert [a.activity_id for a in plan.activities] == ["minimal_pairs"]
-    assert [(s.activity_id, s.target_id) for s in plan.skipped] == [("listening", None)]
+    assert [a.activity_id for a in plan.activities] == ["listening", "minimal_pairs"]
+    assert plan.skipped == ()
     assert plan.attempt_goal == child.settings.attempt_goal[1]
     assert plan.time_limit_minutes == child.settings.session_minutes[1]
-    assert sum(a.item_count for a in plan.activities) == plan.attempt_goal
+    # Listening has its own item count; the attempt goal goes to the scored entries only.
+    listening, pairs = plan.activities
+    assert listening.item_count == child.settings.listening_items
+    assert pairs.item_count == plan.attempt_goal
 
 
-def test_cycles_template_skips_both_listenings(ref: Reference, bank: WordBank) -> None:
+def test_cycles_template_bombards_before_and_after_each_target(
+    ref: Reference, bank: WordBank
+) -> None:
     approach = ref.approaches["cycles"]
     assert approach.session_template == ("listening", "say_it", "listening")
     child = fake_child(ref, age_months=40, approach_id="cycles")
+    assert child.settings.listening_items == 6  # under-4 band
     t1 = spec(bank, "t1", GoalPick(kind="pattern", process_id="fronting"))
     t2 = spec(bank, "t2", GoalPick(kind="pattern", process_id="stopping"))
     plan = plan_session(child, approach, [t1, t2], bank)
-    assert [(a.activity_id, a.target_id) for a in plan.activities] == [
-        ("say_it", "t1"),
-        ("say_it", "t2"),
+    assert [(a.activity_id, a.target_id, a.item_count) for a in plan.activities] == [
+        # Each listening slot's words are shared by the targets in it (6 / 2 each);
+        # the attempt goal [10, 20] -> 20 is split over the say-it entries only.
+        ("listening", "t1", 3),
+        ("say_it", "t1", 10),
+        ("listening", "t1", 3),
+        ("listening", "t2", 3),
+        ("say_it", "t2", 10),
+        ("listening", "t2", 3),
     ]
-    assert [s.activity_id for s in plan.skipped] == ["listening", "listening"]
-    # Under-4 band: attempt goal [10, 20] -> 20, split evenly.
-    assert [a.item_count for a in plan.activities] == [10, 10]
+    assert plan.skipped == ()
+    scored = [a for a in plan.activities if a.activity_id != "listening"]
+    assert sum(a.item_count for a in scored) == plan.attempt_goal
+
+
+def test_listening_gives_each_target_at_least_one_word(ref: Reference, bank: WordBank) -> None:
+    approach = ref.approaches["minimal_pairs"]
+    child = fake_child(ref, approach_id="minimal_pairs")
+    child = child.model_copy(
+        update={"settings": child.settings.model_copy(update={"listening_items": 1})}
+    )
+    targets = [
+        spec(bank, "t1", GoalPick(kind="pattern", process_id="final_consonant_deletion")),
+        spec(bank, "t2", GoalPick(kind="pattern", process_id="fronting")),
+    ]
+    plan = plan_session(child, approach, targets, bank)
+    counts = [(a.target_id, a.item_count) for a in plan.activities if a.activity_id == "listening"]
+    assert counts == [("t1", 1), ("t2", 1)]
+
+
+def test_no_listening_for_a_target_with_no_scored_practice(ref: Reference, bank: WordBank) -> None:
+    """A target whose say-it can't run (isolation, no model) gets no bombardment either, so a
+    session is never only listening; the say-it skip says why."""
+    approach = ref.approaches["cycles"]
+    child = fake_child(ref, approach_id="cycles")
+    iso = spec(bank, "t-iso", GoalPick(kind="pattern", process_id="fronting"), level="isolation")
+    plan = plan_session(child, approach, [iso], bank)
+    assert plan.activities == ()
+    assert [(s.activity_id, s.target_id, s.code) for s in plan.skipped] == [
+        ("say_it", "t-iso", "needs_recording")
+    ]
+    word = spec(bank, "t-word", GoalPick(kind="pattern", process_id="stopping"))
+    plan = plan_session(child, approach, [iso, word], bank)
+    assert {a.target_id for a in plan.activities} == {"t-word"}
+
+
+def test_build_rounds_makes_listening_rounds(ref: Reference, bank: WordBank) -> None:
+    approach = ref.approaches["cycles"]
+    child = fake_child(ref, approach_id="cycles")
+    target = spec(bank, "t1", GoalPick(kind="pattern", process_id="fronting"))
+    plan = plan_session(child, approach, [target], bank)
+    rounds = build_rounds(plan, child, {"t1": target}, bank, rng=random.Random(3))
+    assert [r.activity_id for r in rounds] == ["listening", "say_it", "listening"]
+    for rnd, entry in zip(rounds, plan.activities, strict=True):
+        assert len(rnd.items) <= entry.item_count
+    assert len(rounds[1].items) == plan.attempt_goal
+
+
+def test_exposures_are_not_recent_use(ref: Reference, bank: WordBank) -> None:
+    """Hearing a word in listening doesn't push it back in say-it's word rotation."""
+    approach = ref.approaches["traditional"]
+    child = fake_child(ref)
+    target = spec(bank, "t1", GoalPick(kind="sound", phoneme_id="k"))
+    target = target.model_copy(
+        update={"words": tuple(w for w in target.words if w.word_id in ("key", "cat"))}
+    )
+    plan = plan_session(child, approach, [target], bank)
+    plan = plan.model_copy(
+        update={"activities": (plan.activities[0].model_copy(update={"item_count": 1}),)}
+    )
+    heard = tuple(
+        RecentAttempt(target_id="t1", word_id="key", activity_id="listening", result=None)
+        for _ in range(3)
+    )
+    said = (RecentAttempt(target_id="t1", word_id="cat", activity_id="say_it", result="correct"),)
+    for seed in range(10):
+        rounds = build_rounds(
+            plan, child, {"t1": target}, bank, recent=heard + said, rng=random.Random(seed)
+        )
+        assert rounds[0].items[0].word_id == "key"
+
+
+def test_listening_does_not_make_a_level_runnable(ref: Reference) -> None:
+    """Listening plays words at any level, but practises none (SPEC 9.3)."""
+    assert supported_levels(ref.approaches["minimal_pairs"]) == {"word"}
 
 
 def test_plan_keeps_levels_and_skips_what_cant_run(ref: Reference, bank: WordBank) -> None:
@@ -87,9 +172,8 @@ def test_build_rounds_follows_the_plan(ref: Reference, bank: WordBank) -> None:
     target = spec(bank, "t1", GoalPick(kind="pattern", process_id="final_consonant_deletion"))
     plan = plan_session(child, approach, [target], bank)
     rounds = build_rounds(plan, child, {"t1": target}, bank, rng=random.Random(3))
-    assert len(rounds) == 1
-    assert rounds[0].activity_id == "minimal_pairs"
-    assert len(rounds[0].items) == plan.activities[0].item_count
+    assert [r.activity_id for r in rounds] == ["listening", "minimal_pairs"]
+    assert len(rounds[1].items) == plan.activities[1].item_count
 
 
 def test_entries_beyond_the_attempt_goal_are_reported(ref: Reference, bank: WordBank) -> None:

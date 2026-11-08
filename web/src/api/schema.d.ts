@@ -775,6 +775,8 @@ export interface components {
                 number,
                 number
             ];
+            /** Listening Items */
+            listening_items: number;
             /** Max Age Months */
             max_age_months: number | null;
             /** Reward Every */
@@ -1074,6 +1076,11 @@ export interface components {
                 number,
                 number
             ];
+            /**
+             * Listening Items
+             * @default 8
+             */
+            listening_items: number;
             /** Reward Every */
             reward_every: number;
             /** Session Minutes */
@@ -1427,6 +1434,33 @@ export interface components {
              * @enum {string}
              */
             to_level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+        };
+        /** ListeningItem */
+        ListeningItem: {
+            /** Model Recording Key */
+            model_recording_key?: string | null;
+            picture: components["schemas"]["Picture"];
+            /** Word */
+            word: string;
+            /** Word Id */
+            word_id: string;
+        };
+        /** ListeningRound */
+        ListeningRound: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            activity_id: "listening";
+            /** Items */
+            items: components["schemas"]["ListeningItem"][];
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** Target Id */
+            target_id: string;
         };
         /** LoginIn */
         LoginIn: {
@@ -1876,7 +1910,7 @@ export interface components {
             id: number;
             plan: components["schemas"]["SessionPlan"];
             /** Rounds */
-            rounds: (components["schemas"]["SayItRound"] | components["schemas"]["MinimalPairsRound"])[];
+            rounds: (components["schemas"]["SayItRound"] | components["schemas"]["MinimalPairsRound"] | components["schemas"]["ListeningRound"])[];
             /**
              * Started At
              * Format: date-time
@@ -1912,7 +1946,7 @@ export interface components {
             id: number;
             plan: components["schemas"]["SessionPlan"];
             /** Rounds */
-            rounds: (components["schemas"]["SayItRound"] | components["schemas"]["MinimalPairsRound"])[];
+            rounds: (components["schemas"]["SayItRound"] | components["schemas"]["MinimalPairsRound"] | components["schemas"]["ListeningRound"])[];
             /**
              * Started At
              * Format: date-time
@@ -1927,6 +1961,11 @@ export interface components {
             child_id: number;
             /** Ended At */
             ended_at: string | null;
+            /**
+             * Exposure Count
+             * @default 0
+             */
+            exposure_count: number;
             /** Id */
             id: number;
             scored: components["schemas"]["ScoreCounts"];

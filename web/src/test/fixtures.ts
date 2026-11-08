@@ -16,9 +16,9 @@ export const reference: Reference = {
     minimal_pairs: { id: "minimal_pairs", levels: ["word"], scored: true },
   },
   age_defaults: [
-    { max_age_months: 47, session_minutes: [3, 5], attempt_goal: [10, 20], show_text: false, reward_every: 3, visual_complexity: "simple" },
-    { max_age_months: 59, session_minutes: [5, 10], attempt_goal: [20, 40], show_text: false, reward_every: 5, visual_complexity: "game" },
-    { max_age_months: null, session_minutes: [10, 15], attempt_goal: [30, 50], show_text: "optional", reward_every: 8, visual_complexity: "game" },
+    { max_age_months: 47, session_minutes: [3, 5], attempt_goal: [10, 20], show_text: false, reward_every: 3, visual_complexity: "simple", listening_items: 6 },
+    { max_age_months: 59, session_minutes: [5, 10], attempt_goal: [20, 40], show_text: false, reward_every: 5, visual_complexity: "game", listening_items: 8 },
+    { max_age_months: null, session_minutes: [10, 15], attempt_goal: [30, 50], show_text: "optional", reward_every: 8, visual_complexity: "game", listening_items: 10 },
   ],
   approaches: {
     traditional: {
@@ -78,7 +78,7 @@ export function child(overrides: Partial<Child> = {}): Child {
     age_months: 50,
     interests: ["dinosaurs"],
     approach: { id: "traditional", name: "Traditional articulation", plain_name: "One sound at a time", review_status: "unreviewed" },
-    settings: { session_minutes: [5, 10], attempt_goal: [20, 40], show_text: false, reward_every: 5, visual_complexity: "game" },
+    settings: { session_minutes: [5, 10], attempt_goal: [20, 40], show_text: false, reward_every: 5, visual_complexity: "game", listening_items: 8 },
     settings_source: "age_default",
     band_offer: null,
     settings_moved_from: null,
@@ -158,6 +158,21 @@ export function sayItRound(overrides: Partial<Extract<Round, { activity_id: "say
   };
 }
 
+/** A listening round for the /k/ target: key (recorded model), cup and car (TTS). */
+export function listeningRound(overrides: Partial<Extract<Round, { activity_id: "listening" }>> = {}): Round {
+  return {
+    activity_id: "listening",
+    target_id: "21",
+    level: "word",
+    items: [
+      { word_id: "key", word: "key", picture: { kind: "emoji", value: "🔑" }, model_recording_key: "rec0000000000000001" },
+      { word_id: "cup", word: "cup", picture: { kind: "emoji", value: "☕" }, model_recording_key: null },
+      { word_id: "car", word: "car", picture: { kind: "emoji", value: "🚗" }, model_recording_key: null },
+    ],
+    ...overrides,
+  };
+}
+
 /** A fronting minimal-pairs round: key/tea, intended key, shown tea first. */
 export function pairsRound(overrides: Partial<Extract<Round, { activity_id: "minimal_pairs" }>> = {}): Round {
   return {
@@ -193,13 +208,14 @@ export function sessionStart(rounds: Round[], plan: Partial<SessionStart["plan"]
   };
 }
 
-export function sessionSummary(attempts = 0): SessionSummary {
+export function sessionSummary(attempts = 0, exposures = 0): SessionSummary {
   return {
     id: 99,
     child_id: 3,
     started_at: "2026-11-05T10:00:00Z",
     ended_at: "2026-11-05T10:04:00Z",
     attempt_count: attempts,
+    exposure_count: exposures,
     scored: { correct: attempts, close: 0, not_yet: 0 },
     suggestions: [],
   };

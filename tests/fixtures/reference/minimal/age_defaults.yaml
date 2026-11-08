@@ -5,9 +5,11 @@
   show_text: false
   reward_every: 3
   visual_complexity: simple
+  listening_items: 2
 - max_age_months: null
   session_minutes: [5, 6]
   attempt_goal: [7, 8]
   show_text: optional
   reward_every: 9
   visual_complexity: game
+  listening_items: 5

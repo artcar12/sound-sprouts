@@ -15,6 +15,7 @@ BAND_4_TO_5 = {
     "show_text": False,
     "reward_every": 5,
     "visual_complexity": "game",
+    "listening_items": 8,
 }
 BAND_5_UP = {
     "session_minutes": [10, 15],
@@ -22,6 +23,7 @@ BAND_5_UP = {
     "show_text": "optional",
     "reward_every": 8,
     "visual_complexity": "game",
+    "listening_items": 10,
 }
 
 
@@ -291,3 +293,24 @@ def test_reactivating_unsupported_kind_refused(signed_in) -> None:
     assert c.get(f"/api/targets/{tid}").json()["status"] == "archived"
     c.post(f"/api/children/{child['id']}/approach", json={"approach_id": "minimal_pairs"})
     assert c.patch(f"/api/targets/{tid}", json={"status": "active"}).status_code == 200
+
+
+def test_listening_items_is_a_setting_with_a_default_for_old_rows(signed_in, db: Session) -> None:
+    """TASK-11: settings stored before listening_items existed read as 8; a PATCH sets it."""
+    c, _ = signed_in()
+    child = create_child(c)
+    row = db.get(Child, child["id"])
+    row.settings = {k: v for k, v in row.settings.items() if k != "listening_items"}
+    db.add(row)
+    db.commit()
+    assert c.get(f"/api/children/{child['id']}").json()["settings"]["listening_items"] == 8
+    r = c.patch(
+        f"/api/children/{child['id']}", json={"settings": BAND_4_TO_5 | {"listening_items": 4}}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["settings"]["listening_items"] == 4
+    assert r.json()["settings_source"] == "custom"
+    bad = c.patch(
+        f"/api/children/{child['id']}", json={"settings": BAND_4_TO_5 | {"listening_items": 0}}
+    )
+    assert bad.status_code == 422

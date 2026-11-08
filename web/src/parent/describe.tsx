@@ -68,6 +68,8 @@ export function SettingsList({ settings }: { settings: ChildSettings }) {
       <dd>{t("parent.settingsList.triesValue", { min: settings.attempt_goal[0], max: settings.attempt_goal[1] })}</dd>
       <dt>{t("parent.settingsList.reward")}</dt>
       <dd>{t("parent.settingsList.rewardValue", { n: settings.reward_every })}</dd>
+      <dt>{t("term.listeningItems.label")}</dt>
+      <dd>{t("term.listeningItems.value", { count: settings.listening_items })}</dd>
       <dt>{t("parent.settingsList.showText")}</dt>
       <dd>{showText(t, settings.show_text)}</dd>
       <dt>{t("parent.settingsList.look")}</dt>

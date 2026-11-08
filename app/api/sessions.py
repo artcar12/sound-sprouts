@@ -2,10 +2,12 @@
 
 Starting a session closes any open one for the child (ended_at = its last attempt, or its start
 if it has none), then plans with the Stage 1 planner and returns rounds as a union
-discriminated on `activity_id`. `POST /sessions/{id}/end` closes the same way and is
-idempotent. Attempt batches are idempotent through `client_id`; a batch is validated as a whole
-and either logged (new ids) or refused (422) with nothing logged. Attempts that arrive after a
-session closed (an offline batch) are still logged.
+discriminated on `activity_id` (say_it, minimal_pairs, listening). Listening logs one attempt
+per word with `result = null` (an exposure); only unscored activities may send a null result,
+and summaries count exposures apart from attempts (SPEC 9.3). `POST /sessions/{id}/end` closes
+the same way and is idempotent. Attempt batches are idempotent through `client_id`; a batch is
+validated as a whole and either logged (new ids) or refused (422) with nothing logged. Attempts
+that arrive after a session closed (an offline batch) are still logged.
 """
 
 import uuid
@@ -85,7 +87,8 @@ class SessionSummary(BaseModel):
     child_id: int
     started_at: datetime
     ended_at: datetime | None
-    attempt_count: int
+    attempt_count: int  # scored attempts only; listening exposures are counted apart
+    exposure_count: int = 0  # words heard in listening (result null, SPEC 9.3)
     scored: ScoreCounts
     suggestions: list[SuggestionOut]
 
@@ -162,14 +165,16 @@ def _detail(model: type[SessionDetail], s: PracticeSession) -> SessionDetail:
 def _summary(db: Session, s: PracticeSession) -> SessionSummary:
     assert s.id is not None
     counts = ScoreCounts()
-    total = 0
+    total = exposures = 0
     for result, n in db.exec(
         select(Attempt.result, func.count())
         .where(Attempt.session_id == s.id)
         .group_by(Attempt.result)
     ):
-        total += n
-        if result is not None:
+        if result is None:
+            exposures += n
+        else:
+            total += n
             setattr(counts, result, n)
     return SessionSummary(
         id=s.id,
@@ -177,6 +182,7 @@ def _summary(db: Session, s: PracticeSession) -> SessionSummary:
         started_at=s.started_at,
         ended_at=s.ended_at,
         attempt_count=total,
+        exposure_count=exposures,
         scored=counts,
         suggestions=[],
     )

@@ -247,6 +247,7 @@ describe("swapping the dictionary at runtime (TASK-34.1 AC #3)", () => {
     show_text: false,
     reward_every: 5,
     visual_complexity: "simple",
+    listening_items: 8,
   };
   const flag: AgeNormFlag = {
     kind: "typical_for_age",

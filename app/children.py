@@ -126,11 +126,12 @@ def child_targets(db: Session, child_id: int, *, status: str | None = None) -> l
 
 
 def supported_levels(approach: Approach) -> frozenset[Level]:
-    """Levels at least one built activity in the approach can run (SPEC 9, 11)."""
+    """Levels at least one built activity in the approach practises (SPEC 9, 11). Only scored
+    activities count: listening plays a target's words at any level but practises none (9.3)."""
     levels: set[Level] = set()
     for activity_id in approach.activities:
         builder = get_activity(activity_id)
-        if builder is not None:
+        if builder is not None and builder.scored:
             levels |= builder.levels
     return frozenset(levels)
 
@@ -145,7 +146,7 @@ def runnable_levels(
     levels: set[Level] = set()
     for activity_id in approach.activities:
         builder = get_activity(activity_id)
-        if builder is not None:
+        if builder is not None and builder.scored:
             levels |= builder.runnable_levels(ref, target, models)
     return frozenset(levels)
 

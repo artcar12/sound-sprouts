@@ -223,6 +223,7 @@ class AgeDefaultBand(_Frozen):
     show_text: bool | Literal["optional"]
     reward_every: PositiveInt
     visual_complexity: Literal["simple", "game"]
+    listening_items: PositiveInt  # words per listening slot (SPEC 9.3)
 
     @model_validator(mode="after")
     def _ranges_ordered(self) -> "AgeDefaultBand":

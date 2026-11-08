@@ -1,10 +1,10 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AttemptIn, DisplaySettings, Round } from "../api/types";
+import type { AttemptIn, DisplaySettings, Round, RoundOf } from "../api/types";
 import { activityRegistry } from "../activities/registry";
 import type { Handler, Reply, RouteKey } from "../test/api";
-import { child, pairsRound, sayItRound, sessionStart, sessionSummary, target } from "../test/fixtures";
+import { child, listeningRound, pairsRound, sayItRound, sessionStart, sessionSummary, target } from "../test/fixtures";
 import { mockMediaPlay, mockSpeech } from "../test/media";
 import { navigate } from "../router";
 import { DEFAULT_DISPLAY, displaySettings, renderAt, signedInRoutes, storedSettings } from "../test/render";
@@ -32,7 +32,7 @@ function kidRoutes(
   const logged: AttemptIn[] = [];
   const routes: Partial<Record<RouteKey, Handler | Reply>> = {
     ...signedInRoutes(),
-    "GET /api/children/{child_id}": { body: child({ settings: { session_minutes: [3, 5], attempt_goal: [3, 4], show_text: false, reward_every: 2, visual_complexity: "game" } }) },
+    "GET /api/children/{child_id}": { body: child({ settings: { session_minutes: [3, 5], attempt_goal: [3, 4], show_text: false, reward_every: 2, visual_complexity: "game", listening_items: 8 } }) },
     "GET /api/children/{child_id}/targets": { body: [target(), target({ id: 22, kind: "pattern", phoneme: null, process: { id: "fronting", name: "Velar fronting", plain_name: "Front sounds for back sounds (t for k)", review_status: "unreviewed" } })] },
     "POST /api/children/{child_id}/sessions": { status: 201, body: sessionStart(rounds, plan) },
     "POST /api/sessions/{session_id}/attempts": (c) => {
@@ -216,6 +216,83 @@ describe("kid mode session flow (SPEC 10)", () => {
   });
 });
 
+describe("listening in a session (SPEC 9.3)", () => {
+  function cycles() {
+    const all = (listeningRound() as RoundOf<"listening">).items;
+    const closing = listeningRound({ items: all.slice(0, 2) });
+    const laterTarget = sayItRound({ target_id: "22" });
+    return [listeningRound(), words(6), closing, laterTarget, listeningRound({ target_id: "22" })];
+  }
+  const endWithCounts = (logged: AttemptIn[]) => () => ({
+    body: sessionSummary(logged.filter((a) => a.result !== null).length, logged.filter((a) => a.result === null).length),
+  });
+
+  async function listenThrough(words: number) {
+    fireEvent.click(await screen.findByRole("button", { name: /listen/i }));
+    for (let i = 0; i < words; i++) await act(() => vi.advanceTimersByTimeAsync(1300));
+  }
+
+  it("logs exposures with no result that count toward neither the goal nor the stickers, then plays the closing bombardment", async () => {
+    mockSpeech();
+    const { routes, logged } = kidRoutes(cycles(), { attempt_goal: 3 });
+    routes["POST /api/sessions/{session_id}/end"] = endWithCounts(logged);
+    const { api } = renderAt("/kid/3", routes);
+    fireEvent.click(await screen.findByRole("button", { name: /let's play/i }));
+
+    // Opening bombardment: three words heard, no score bar, no sticker (reward_every = 2).
+    expect(await screen.findByRole("region", { name: "Listening" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: /score/i })).toBeNull();
+    await listenThrough(3);
+    expect(screen.queryByRole("button", { name: /sticker/i })).toBeNull();
+    expect(screen.getByLabelText("0 of 3 tries")).toBeTruthy();
+
+    // Say it: the second scored try earns the first sticker, the third reaches the goal.
+    await screen.findByRole("group", { name: /score/i });
+    await score("Correct");
+    expect(screen.queryByRole("button", { name: /sticker/i })).toBeNull();
+    await score("Correct");
+    fireEvent.click(screen.getByRole("button", { name: /sticker/i }));
+    await score("Correct");
+
+    // The goal is reached: the closing bombardment still plays, then the session ends without
+    // the later target's rounds.
+    expect(screen.queryByRole("region", { name: "All done" })).toBeNull();
+    await listenThrough(2);
+    expect(await screen.findByRole("region", { name: "All done" })).toBeTruthy();
+    await vi.waitFor(() => expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1));
+
+    expect(logged.map((a) => [a.activity_id, a.word_id, a.result, a.scorer])).toEqual([
+      ["listening", "key", null, null],
+      ["listening", "cup", null, null],
+      ["listening", "car", null, null],
+      ["say_it", "key", "correct", "parent"],
+      ["say_it", "cup", "correct", "parent"],
+      ["say_it", "kite", "correct", "parent"],
+      ["listening", "key", null, null],
+      ["listening", "cup", null, null],
+    ]);
+    expect(logged.every((a) => a.target_id === 21)).toBe(true);
+
+    // The parent's summary keeps exposures apart from tries.
+    const menu = await passGate();
+    expect(within(menu).getByText(/3 tries: 3 correct/).textContent).toMatch(/Heard 5 words in listening\./);
+  });
+
+  it("at the time limit an opening listening round stops after the word playing", async () => {
+    mockSpeech();
+    const { routes, logged } = kidRoutes(cycles(), { attempt_goal: 40, time_limit_minutes: 1 });
+    const { api } = renderAt("/kid/3", routes);
+    fireEvent.click(await screen.findByRole("button", { name: /let's play/i }));
+    const listen = await screen.findByRole("button", { name: /listen/i });
+    await act(() => vi.advanceTimersByTimeAsync(60_000)); // time is up before Listen is tapped
+    fireEvent.click(listen);
+    await act(() => vi.advanceTimersByTimeAsync(1300));
+    expect(await screen.findByRole("region", { name: "All done" })).toBeTruthy();
+    await vi.waitFor(() => expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1));
+    expect(logged.map((a) => [a.activity_id, a.word_id, a.result])).toEqual([["listening", "key", null]]);
+  });
+});
+
 describe("parent gate (SPEC 10)", () => {
   it("needs a full 2-second hold, then the adult question; then a parent can end the session", async () => {
     mockSpeech();
@@ -321,7 +398,7 @@ describe("parent gate (SPEC 10)", () => {
 
 describe("activity registry in kid mode", () => {
   it("has a component for every round kind the session can return", () => {
-    for (const r of [sayItRound(), pairsRound()]) expect(activityRegistry[r.activity_id]).toBeTypeOf("function");
+    for (const r of [sayItRound(), pairsRound(), listeningRound()]) expect(activityRegistry[r.activity_id]).toBeTypeOf("function");
   });
 });
 

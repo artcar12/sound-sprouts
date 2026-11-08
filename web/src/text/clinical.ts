@@ -42,7 +42,10 @@ export const clinical: TermSet = {
 
   "term.activity.say_it": "Say it",
   "term.activity.minimal_pairs": "Minimal pairs",
-  "term.activity.listening": "Listening",
+  "term.listeningItems.field": "Auditory bombardment words per slot",
+  "term.listeningItems.label": "Auditory bombardment",
+  "term.listeningItems.value": { one: "{count} word per slot", other: "{count} words per slot" },
+  "term.activity.listening": "Auditory bombardment",
 
   "term.scheduler.accuracy": "accuracy",
   "term.scheduler.time_based": "time based",

@@ -52,6 +52,20 @@ describe("child form", () => {
     expect(sent.settings.attempt_goal).toEqual([20, 30]);
   });
 
+  it("edits the listening words per slot (TASK-11)", async () => {
+    const { api } = renderAt("/parent/children/3/edit", {
+      ...signedInRoutes(),
+      "PATCH /api/children/{child_id}": ({ body }) => ({ body: child({ ...(body as Partial<Child>), settings_source: "custom" } as Partial<Child>) }),
+    });
+    const field = await screen.findByLabelText("Words to listen to (each listening part)");
+    expect((field as HTMLInputElement).value).toBe("8");
+    fireEvent.change(field, { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(1));
+    const sent = api.callsTo("PATCH /api/children/{child_id}")[0]?.body as { settings: { listening_items: number } };
+    expect(sent.settings.listening_items).toBe(5);
+  });
+
   it("lets a number field be cleared and retyped", async () => {
     const { api } = renderAt("/parent/children/3/edit", {
       ...signedInRoutes(),
@@ -118,7 +132,7 @@ describe("child form", () => {
 });
 
 describe("age band crossing", () => {
-  const offer = { session_minutes: [10, 15] as [number, number], attempt_goal: [30, 50] as [number, number], show_text: "optional" as const, reward_every: 8, visual_complexity: "game" as const };
+  const offer = { session_minutes: [10, 15] as [number, number], attempt_goal: [30, 50] as [number, number], show_text: "optional" as const, reward_every: 8, visual_complexity: "game" as const, listening_items: 10 };
 
   it("offers new defaults to a custom child, applied or dismissed by the parent", async () => {
     const custom = child({ age_months: 60, settings_source: "custom", band_offer: offer });
@@ -154,7 +168,7 @@ describe("age band crossing", () => {
   });
 
   it("tells the parent an age-default child's settings moved, until acknowledged", async () => {
-    const moved = child({ settings_moved_from: { session_minutes: [3, 5], attempt_goal: [10, 20], show_text: false, reward_every: 3, visual_complexity: "simple" } });
+    const moved = child({ settings_moved_from: { session_minutes: [3, 5], attempt_goal: [10, 20], show_text: false, reward_every: 3, visual_complexity: "simple", listening_items: 6 } });
     const { api } = renderAt("/parent/children/3", {
       ...signedInRoutes(),
       "GET /api/children/{child_id}": { body: moved },

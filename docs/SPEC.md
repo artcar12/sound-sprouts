@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.31, 2026-11-07. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.32, 2026-11-07. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -341,19 +341,24 @@ Derived pairs: two words whose transcriptions are one edit apart (one substituti
   show_text: false
   reward_every: 3
   visual_complexity: simple
+  listening_items: 6        # words per listening slot (9.3)
 - max_age_months: 59        # 4 to 5
   session_minutes: [5, 10]
   attempt_goal: [20, 40]
   show_text: false
   reward_every: 5
   visual_complexity: game
+  listening_items: 8
 - max_age_months: null      # 5 and up
   session_minutes: [10, 15]
   attempt_goal: [30, 50]
   show_text: optional
   reward_every: 8
   visual_complexity: game
+  listening_items: 10
 ```
+
+`listening_items` is the number of words each listening slot of a session plays (9.3); like the other settings it is copied into the child's settings and editable per child. Settings stored before it existed have no key and read as 8.
 
 ## 6. Data model
 
@@ -569,6 +574,7 @@ Notes:
 - Every media row (`WORD_RECORDING`, uploads, attempt recordings, probes) records its owning household and is served only through the media endpoint in section 18, never from a path under `media/`.
 - `Literal` fields use SQLAlchemy `Enum(native_enum=False)` so Alembic handles them.
 - Support tables: `AUTH_SESSION` holds server-side logins (section 18), keyed by the SHA-256 of the random cookie token. `MEDIA_FILE` lists every stored file with its owning household and sniffed content type; the media endpoint serves only keys listed there, from `media/<household_id>/<key>`. `PICTURE_UPLOAD` maps a household's uploaded picture to a word id, so it resolves before the word's own picture key (section 17).
+- `Child.settings` holds the child's copy of the age-band settings (5.6): `session_minutes`, `attempt_goal`, `show_text`, `reward_every`, `visual_complexity` and `listening_items` (TASK-11; a stored object without it reads as 8).
 - `Child.settings_band` names the age band (`to_47`, `to_59`, `open`) the settings were last copied from or offered for; it is a band label, not an age. When the child's current band differs, `age_default` settings move to the new band and `custom` settings get an offer (section 7). `Child.settings_moved_from` holds the band an automatic move came from until the parent acknowledges it, so the UI can say the settings changed.
 - `Household.display_settings` holds the household's parent-mode display preferences as one typed object (`DisplaySettings`), read and changed through `GET`/`PATCH /api/households/{id}/display-settings` and edited on the parent Settings screen. They are per household, not per device, so they follow the parent across devices, and the app reads them once after sign-in and applies a change at once. A key missing from the stored JSON reads as its default, so existing households get the default and a new key needs no data migration; a PATCH changes only the keys sent and refuses unknown keys. Keys today: `show_review_badges` (default false): the Unreviewed and SLP changed labels on reference data (section 5); `terms` (`"plain"` or `"clinical"`, default `"plain"`): everyday words or clinical terms for reference names, levels, kinds and other term-bearing wording in parent mode (3.1, 5); display only, stored ids and everything the server does stay clinical; `walkthrough` (default true): the getting-started tips (TASK-32), the lines that say why a step is needed under the next-step prompts (child page: make a goal, or check and approve the newest draft, while the child has no approved goal; goal review: start practice, on an approved goal), plus one-time tips such as the kid-mode scoring card. The prompts' titles and links always show and go away once their step is done; every tip has a Hide tips link that saves `walkthrough: false`, and Settings has a Show getting-started tips checkbox; `walkthrough_seen` (list of step ids, default empty, only `"scoring"` today): one-time tips already seen. A PATCH replaces the whole list and refuses an unknown step id (422); a stored id this version doesn't know is dropped on read; a repeated id is stored once. Turning tips on from Settings sends `{walkthrough: true, walkthrough_seen: []}`, so the one-time tips show again; `style` (`"soft"`, `"playful"`, `"calm"` or `"plain"`, default `"soft"`, TASK-35.2): the parent UI's look (3.2), picked from four radios under Look in Settings; a stored value this version doesn't know reads as `"soft"`, and a PATCH refuses an unknown value or null (422). Kid mode's child-facing look never changes with it. Later display preferences join this object.
 - `CONFUSION_ANALYSIS.entry_ids` are the entries the run read (entries deleted later stay named; reads report `new_entries` and `removed_entries` against the current log). `result` holds the per-entry labels, `unmapped_words`, the ranked `processes` and `substitutions`, `inconsistent_words`, the threshold used (`min_heard_forms`) and `mention_to_slp` (`{text, code, params}` or null). Target suggestions are not stored: they are recomputed for the child's current approach on every read (12).
@@ -585,7 +591,7 @@ Notes:
   - `Target.status`: `active`, `mastered`, `archived`.
   - Isolation and syllable models (9.2) are `WORD_RECORDING` rows whose `word_id` is `model:<level>:<phoneme_id>:<label>` (e.g. `model:isolation:s:sss`); attempts on them log that id as `word_id`.
   - `TargetKind`: `pattern`, `sound`, `sound_position`
-  - `Attempt.result`: `correct`, `close`, `not_yet`, or null for unscored activities
+  - `Attempt.result`: `correct`, `close`, `not_yet`, or null for unscored activities (a listening exposure, 9.3); the attempt endpoint refuses null for a scored activity and a result for an unscored one. An exposure's `level` is the target's level and its `scorer` is null.
   - `Attempt.scorer`: `parent`, `auto`
   - `Goal.status`: `draft`, `approved`, `archived`
   - `Suggestion.kind`: `level_up`, `step_back`, `resolved`, `mention_to_slp`
@@ -691,7 +697,7 @@ classDiagram
 - Builders register with `@register_activity`. The session endpoint returns rounds as a union discriminated on `activity_id`, so the generated TypeScript is a tagged union.
 - The frontend registry is typed as `satisfies { [K in ActivityId]: ActivityComponent<K> }`, so a backend activity with no React component is a compile error.
 - `RoundContext` contains the target, level, the target's word list, pair sets, the child's settings and interests, and recent attempts (to avoid repeating the same word too often).
-- Every activity declares the levels it supports (`levels`). The scheduler only offers level changes to levels that at least one activity in the child's approach supports, and a manual override to an unsupported level is refused with an explanation, so a target can never sit at a level with no way to practice it.
+- Every activity declares the levels it supports (`levels`) and whether it is `scored`. The scheduler only offers level changes to levels that at least one scored activity in the child's approach supports (listening plays at any level but practises none, 9.3), and a manual override to an unsupported level is refused with an explanation, so a target can never sit at a level with no way to practice it.
 
 ### 9.1 Minimal pairs
 
@@ -728,6 +734,12 @@ A picture and a model pronunciation (recorded or TTS), the child says the word, 
 ### 9.3 Listening (auditory bombardment)
 
 A short list of target words with pictures, played one after another. No production and no scoring. It logs one attempt per word with `result = null` so exposure can be counted. Exposures count toward neither the session's attempt goal, `reward_every`, nor any accuracy calculation; the plan gives listening its own item count.
+
+- **Builder.** `ListeningBuilder` (`scored = False`) builds a round from the target's picturable words (`role = target`) at any of the five levels, since the child only listens: a target at phrase level, or at isolation with a recorded model, still hears its words. Because it practises no level, it never makes a level runnable for an approach (9, 11). Interest words come first, as for say-it; each word appears once, so a target with fewer words than the count plays a shorter list. A parent's word recording plays instead of TTS. A target with no picturable word is skipped with `no_picturable_words`.
+- **Item count.** Each listening slot of the approach's `session_template` plays the child's `listening_items` words (5.6), shared evenly by the targets in that slot, at least one word each. The attempt goal is split over the scored entries only. Entries are placed target by target, so cycles' `[listening, say_it, listening]` bombards before and after each target's practice. A target gets listening only when one of its scored entries is planned, so a session is never only listening; the scored entry's skip says why.
+- **Word rotation.** Exposures are not recent use: the word rotation (9) ignores them, so the words a child just heard are still the ones practised next.
+- **Kid mode.** One tap on Listen starts the list (17); each word shows its picture, plays, and after a short pause the next follows by itself, with "n of total" under the picture and a line for the parent that the child needn't say the words. There is no score bar, feedback or sticker. If speech can't play, the parent is told and the words still move on. Each word logs its exposure (`scorer` null) through the same batched attempt queue once it has played.
+- **Counts.** Session summaries report `attempt_count` (scored attempts only) and `exposure_count` (words heard); kid mode's end-of-session summary for the parent adds "Heard N words in listening".
 
 ## 10. Sessions and scoring
 
@@ -771,7 +783,7 @@ Kid mode hides navigation and settings. The parent gate is a 2-second press-and-
 
 ### Rewards
 
-Every `reward_every` attempts there's a small reward (a sticker or animation themed by interests), plus a bigger end-of-session reward. The session ends at the attempt goal or the time limit, whichever comes first.
+Every `reward_every` attempts there's a small reward (a sticker or animation themed by interests), plus a bigger end-of-session reward. The session ends at the attempt goal or the time limit, whichever comes first. Listening exposures count toward neither (9.3). When the goal or the time limit is reached in a scored round that a listening round follows (cycles' closing bombardment), the listening rounds straight after it play before the session ends; at the time limit any other listening round stops after the word playing.
 
 ### Targets that can't run
 
@@ -795,6 +807,7 @@ class Scheduler(ABC):
 
 Schedulers register with `@register_scheduler`. Per-target state is JSON on the target; per-child state (the Cycles rotation position) is JSON on the child.
 
+- **Scored attempts only.** Accuracy, windows and probes count attempts with a result; listening exposures (`result = null`, 9.3) are dropped first, so they never fill a window, shift a percentage or count toward "needs N more". `app/engine/scoring.py` (`scored_attempts`, `window`, `weighted_accuracy`) is the one place this is computed.
 - **Accuracy-based** (traditional articulation, minimal pairs): suggests moving up a level once weighted accuracy reaches `threshold` (default 0.8) over the target's last `window_attempts` scored attempts at its current level (default 20). The window is counted in attempts per target, not sessions, because a 4-year-old's 20 to 40 attempts per session are shared across every active target and a session-based window might never fill. Until the window is full the dashboard shows "needs N more tries" rather than nothing. It suggests stepping back when windowed accuracy is below `step_back_threshold` (default 0.3). Suggestions are not applied until the parent approves.
 - **Time-based** (Cycles): rotates through the active targets every `rotate_every_sessions` sessions, whatever the accuracy. After the last target it starts a new cycle. Rotation is automatic, because the rotation is the method. Rotation order and current position are child-level and live in `Child.scheduler_state`. The **probe** is the first `probe_attempts` (default 5) scored say-it attempts on a target each time its turn comes around; when probe accuracy reaches `resolved_threshold` (default 0.8) at the start of a new cycle the scheduler suggests "looks resolved".
 - **Manual override:** the parent can set any target's level or status at any time, logged as a `LevelChange` with `reason = manual`.
@@ -901,7 +914,7 @@ How the analysis is built (TASK-10):
 
 Both sit behind provider interfaces so implementations can change without touching the rest of the app.
 
-- **TTS, stage 1:** browser `speechSynthesis` for words, phrases and sentences, US English voice. Parents can record their own model per word (stored in `WORD_RECORDING`, scoped to the household), and recordings take priority over TTS. Audio never auto-plays: iOS Safari speaks only after a user gesture and loads voices asynchronously, so the session start tap primes `speechSynthesis` with a silent utterance and each model plays on a tap.
+- **TTS, stage 1:** browser `speechSynthesis` for words, phrases and sentences, US English voice. Parents can record their own model per word (stored in `WORD_RECORDING`, scoped to the household), and recordings take priority over TTS. Audio never auto-plays: iOS Safari speaks only after a user gesture and loads voices asynchronously, so the session start tap primes `speechSynthesis` with a silent utterance and each model plays on a tap. Listening is the one sequence: a tap on Listen starts it and the words after the first play on their own (9.3).
 - **TTS, later:** Azure Speech with SSML `<phoneme alphabet="ipa">` for isolation and syllable models; generated audio is cached in `media/` by text and voice.
 - **Recording:** `MediaRecorder` (works in iOS Safari; mp4/aac there, webm elsewhere). Stored with a retention setting per household (default: keep until deleted).
 - **Pictures:** `PictureProvider.resolve(picture_key, *, word_id=None)`. Picture keys are `emoji:<emoji>` or `upload:<media_key>`. Stage 1 chains two providers: parent uploads (per household, in `media/`) then emoji; `word_id` lets an upload replace a seed word's picture. A word with neither is unpicturable and is left out of pair derivation and word lists until a parent adds a picture; the parent UI lists those words. Later options: a symbol set (Mulberry, CC BY-SA, commercial use OK; ARASAAC is non-commercial only) or AI images generated once per word and cached.
@@ -1007,3 +1020,4 @@ flowchart LR
 - 1.29 (2026-11-07): TASK-9: confusion log quick-add. Where it lives (a child-page panel and `/parent/children/<id>/confusion`), hold-to-record behaviour, one multipart create request, `meant` and `heard` trimmed to 1 to 80 characters, list newest first with a `limit`, and delete of an entry with its recording (also on deleting the child) (12, 6).
 - 1.30 (2026-11-07): TASK-10: confusion log analysis. `POST`/`GET /api/children/{child_id}/confusion/analysis` (run and store, newest), normalising rules, transcription from the word bank then an optional `CMUDICT_PATH` file, unmapped words reported as `not_in_dictionary` or `private` (redacted entries are not sent), counting and ranking rules, suggestions recomputed for the current approach (sounds-only approaches get the most-changed consonant), the inconsistency threshold `inconsistency_min_heard_forms` (default 3) in `content/analysis.yaml`, analysis-specific LLM error codes, the panel on the confusion log page (12); `CONFUSION_ANALYSIS` contents (6); goal source 3 through `POST .../goals/from-confusion` with no second LLM call (8); `CMUDICT_PATH` (16).
 - 1.31 (2026-11-07): TASK-10 fix round 1: step 3 attributes each substitution to the labelled processes whose reference rules match it (leftovers to a labelled process that matches nothing), so per-process instances, the "mostly" line and the sounds-only suggestion use only that process's changes; counts are recomputed from stored labels on read (12). A set but unreadable `CMUDICT_PATH` is logged at startup and on first use (12); where CMUdict comes from is a new open item (22). Source 3 no longer listed with the LLM-proposal sources (8).
+- 1.32 (2026-11-07): TASK-11: listening (auditory bombardment). `ListeningBuilder` is unscored, plays a target's picturable words once each at any level, and never makes a level runnable (9, 9.3); a new child setting `listening_items` (6, 8, 10 by age band, 8 for settings stored without it) gives each listening slot its word count, shared by the slot's targets, while the attempt goal goes to scored entries only; a target gets listening only with planned scored practice; exposures are not recent use for word rotation (5.6, 6, 9.3). Kid mode: one tap starts the list, words advance by themselves (17); exposures log with `result` and `scorer` null and count toward neither the goal nor stickers; the closing bombardment after the goal still plays (10). Summaries add `exposure_count` and `attempt_count` excludes exposures; accuracy is computed in one place that drops null results (11).

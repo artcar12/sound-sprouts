@@ -29,9 +29,11 @@ def test_start_returns_plan_and_tagged_rounds(signed_in) -> None:
     s = _start(c, child["id"])
     assert s["plan"]["approach_id"] == "minimal_pairs"
     assert s["plan"]["attempt_goal"] == 40
-    assert any(x["activity_id"] == "listening" for x in s["plan"]["skipped"])
-    assert [r["activity_id"] for r in s["rounds"]] == ["minimal_pairs"]
-    assert s["rounds"][0]["items"][0]["pair_set_id"] == "derived:fronting:key:tea"
+    assert s["plan"]["skipped"] == []
+    assert [r["activity_id"] for r in s["rounds"]] == ["listening", "minimal_pairs"]
+    assert s["rounds"][1]["items"][0]["pair_set_id"] == "derived:fronting:key:tea"
+    listening = s["rounds"][0]
+    assert listening["items"] and all(i["picture"] and i["word"] for i in listening["items"])
     assert s["ended_at"] is None
 
 
@@ -47,7 +49,7 @@ def test_openapi_round_union_is_discriminated(client: TestClient) -> None:
     schema = client.get("/openapi.json").json()
     start = schema["components"]["schemas"]["SessionStart"]["properties"]["rounds"]["items"]
     assert start["discriminator"]["propertyName"] == "activity_id"
-    assert set(start["discriminator"]["mapping"]) == {"say_it", "minimal_pairs"}
+    assert set(start["discriminator"]["mapping"]) == {"say_it", "minimal_pairs", "listening"}
 
 
 def test_start_closes_stale_session_at_last_attempt(
@@ -222,3 +224,92 @@ def test_recent_attempts_are_in_arrival_order(
     )
     recent = recent_attempts(db, world_a.child_id)
     assert [a.word_id for a in recent[:2]] == ["cup", "cat"]
+
+
+# --- Listening exposures (SPEC 9.3, TASK-11) ------------------------------------------------------
+
+
+def _exposure(client_id: str, target_id: int, **kw) -> dict:
+    return attempt_body(client_id, target_id, activity_id="listening", result=None) | kw
+
+
+def test_listening_logs_exposures_with_a_null_result(world_a: World, db: Session) -> None:
+    c = world_a.client
+    ok = _exposure(str(uuid.uuid4()), world_a.target_id)
+    phrase = _exposure(str(uuid.uuid4()), world_a.target_id, level="phrase")
+    assert _post(c, world_a.session_id, ok, phrase).status_code == 200
+    logged = {str(a.client_id): a for a in db.exec(select(Attempt)).all()}
+    assert logged[ok["client_id"]].result is None
+    assert logged[ok["client_id"]].activity_id == "listening"
+
+
+def test_null_results_only_for_listening(world_a: World) -> None:
+    c = world_a.client
+    for bad in (
+        attempt_body(str(uuid.uuid4()), world_a.target_id, result=None),  # say it
+        attempt_body(
+            str(uuid.uuid4()), world_a.target_id, activity_id="minimal_pairs", result=None
+        ),
+        _exposure(str(uuid.uuid4()), world_a.target_id, result="correct"),  # listening scored
+    ):
+        r = _post(c, world_a.session_id, bad)
+        assert r.status_code == 422, bad
+        assert r.json()["code"] == "invalid_attempts"
+
+
+def test_summary_counts_exposures_apart_from_attempts(world_a: World) -> None:
+    c = world_a.client
+    batch = [_exposure(str(uuid.uuid4()), world_a.target_id) for _ in range(5)]
+    batch.append(attempt_body(str(uuid.uuid4()), world_a.target_id, result="close"))
+    assert _post(c, world_a.session_id, *batch).status_code == 200
+    summary = c.post(f"/api/sessions/{world_a.session_id}/end").json()
+    # The world's own correct attempt plus one close; five words heard.
+    assert summary["attempt_count"] == 2
+    assert summary["exposure_count"] == 5
+    assert summary["scored"] == {"correct": 1, "close": 1, "not_yet": 0}
+    listed = c.get(f"/api/children/{world_a.child_id}/sessions").json()
+    assert (listed[0]["attempt_count"], listed[0]["exposure_count"]) == (2, 5)
+
+
+def _play(c: TestClient, session: dict) -> None:
+    """Play every round as kid mode would: an exposure per listening word, a score per item."""
+    attempts = []
+    for rnd in session["rounds"]:
+        for item in rnd["items"]:
+            word = item.get("word_id") or item.get("intended_word_id")
+            scored = rnd["activity_id"] != "listening"
+            attempts.append(
+                attempt_body(
+                    str(uuid.uuid4()),
+                    int(rnd["target_id"]),
+                    word_id=word,
+                    activity_id=rnd["activity_id"],
+                    level=rnd["level"],
+                    result="correct" if scored else None,
+                )
+            )
+    assert _post(c, session["id"], *attempts).status_code == 200
+
+
+def test_every_approach_plans_and_plays_end_to_end(signed_in) -> None:
+    """Stage 2 (SPEC 21): each approach's session template plans, every round builds, and a
+    played session logs and ends with exposures kept apart from the attempt goal."""
+    c, _ = signed_in()
+    fronting = {"kind": "pattern", "process_id": "fronting", "phoneme_id": None, "position": None}
+    picks = {"traditional": {}, "minimal_pairs": fronting, "cycles": fronting}
+    expected = {
+        "traditional": ["say_it"],
+        "minimal_pairs": ["listening", "minimal_pairs"],
+        "cycles": ["listening", "say_it", "listening"],
+    }
+    for approach, pick in picks.items():
+        child = create_child(c, approach_id=approach)
+        approve_k_goal(c, child["id"], **pick)
+        s = _start(c, child["id"])
+        assert [r["activity_id"] for r in s["rounds"]] == expected[approach], approach
+        _play(c, s)
+        summary = c.post(f"/api/sessions/{s['id']}/end").json()
+        heard = sum(len(r["items"]) for r in s["rounds"] if r["activity_id"] == "listening")
+        assert summary["attempt_count"] == s["plan"]["attempt_goal"], approach
+        assert summary["exposure_count"] == heard, approach
+        assert (heard > 0) == ("listening" in expected[approach])

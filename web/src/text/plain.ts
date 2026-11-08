@@ -42,6 +42,9 @@ export const plain = {
 
   "term.activity.say_it": "Say it",
   "term.activity.minimal_pairs": "Word pairs",
+  "term.listeningItems.field": "Words to listen to (each listening part)",
+  "term.listeningItems.label": "Listening",
+  "term.listeningItems.value": { one: "{count} word each time", other: "{count} words each time" },
   "term.activity.listening": "Listening",
 
   "term.scheduler.accuracy": "how often your child gets it right",
