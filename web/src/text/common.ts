@@ -8,6 +8,7 @@ import { goalReviewText } from "./parent/goalReview";
 import { householdWordsText } from "./parent/householdWords";
 import { intelligibilityText } from "./parent/intelligibility";
 import { privacyPageText } from "./parent/privacyPage";
+import { progressText } from "./parent/progress";
 import { suggestionsText } from "./parent/suggestions";
 import { walkthroughText } from "./parent/walkthrough";
 import { wordsPageText } from "./parent/wordsPage";
@@ -250,6 +251,7 @@ export const commonParts: Record<string, Record<string, Entry>> = {
   suggestionsText,
   walkthroughText,
   intelligibilityText,
+  progressText,
   rateText,
 };
 
@@ -269,5 +271,6 @@ export const common = {
   ...suggestionsText,
   ...walkthroughText,
   ...intelligibilityText,
+  ...progressText,
   ...rateText,
 };

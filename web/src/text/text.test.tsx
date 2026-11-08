@@ -12,6 +12,7 @@ import { SERVER_CODES } from "../api/serverCodes";
 import { FEEDBACK_BANNED, type Result } from "../kid/feedback";
 import { NormLine, SettingsList } from "../parent/describe";
 import { IPA_SOURCES, TRANSCRIPTION_ROUTES, VOWEL_IDS } from "../parent/HouseholdWords";
+import { CHANGE_REASONS, GROUPS, RANGE_WEEKS } from "../parent/ProgressPage";
 import { RecordingWarning, SOUND_LEVELS } from "../parent/soundModels";
 import { ACTIVITY_NAMES, LEVELS, POSITIONS, SCHEDULER_CONFIG_KEYS, SCHEDULER_IDS, TARGET_KINDS } from "../reference";
 import { reference } from "../test/fixtures";
@@ -74,6 +75,10 @@ const FAMILIES: Record<string, readonly string[]> = {
   "activity.score.": Object.keys(RESULTS),
   "kid.scoringTips.score.": Object.keys(RESULTS),
   // Household words (TASK-15): vowel labels, transcription routes and sources.
+  // Progress screen (TASK-17): range choices, period groups, level change reasons.
+  "parent.progress.range.": RANGE_WEEKS.map(String),
+  "parent.progress.group.": GROUPS,
+  "parent.progress.why.": CHANGE_REASONS,
   "term.vowel.": VOWEL_IDS,
   "term.vowelShort.": VOWEL_IDS,
   "parent.householdWords.route.": TRANSCRIPTION_ROUTES,

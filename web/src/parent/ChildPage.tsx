@@ -93,7 +93,7 @@ export function ChildPage({ childId }: { childId: number }) {
 
       <GoalsSection childId={c.id} goals={goals.data} error={goals.error} loading={goals.loading} />
 
-      <TargetsSection targets={targets.data} error={targets.error} loading={targets.loading} />
+      <TargetsSection childId={c.id} targets={targets.data} error={targets.error} loading={targets.loading} />
 
       <ConfusionSection childId={c.id} />
       <IntelligibilitySection childId={c.id} />
@@ -493,13 +493,28 @@ function GoalsSection({ childId, goals, error, loading }: { childId: number; goa
   );
 }
 
-function TargetsSection({ targets, error, loading }: { targets: Target[] | undefined; error: string | null; loading: boolean }) {
+function TargetsSection({
+  childId,
+  targets,
+  error,
+  loading,
+}: {
+  childId: number;
+  targets: Target[] | undefined;
+  error: string | null;
+  loading: boolean;
+}) {
   const { reference } = useHousehold();
   const { t } = useText();
   const live = (targets ?? []).filter((tg) => tg.status !== "archived");
   return (
     <section aria-label={t("parent.childPage.targetsAria")} className="panel">
-      <h2>{t("parent.childPage.targetsTitle")}</h2>
+      <div className="panel-head">
+        <h2>{t("parent.childPage.targetsTitle")}</h2>
+        <Link to={`/parent/children/${childId}/progress`} className="button secondary small">
+          {t("parent.progress.open")}
+        </Link>
+      </div>
       <ErrorBanner message={error} />
       {loading && <Loading />}
       {!loading && live.length === 0 && <p>{t("parent.childPage.noTargets")}</p>}

@@ -230,6 +230,10 @@ export const clinical: TermSet = {
   // Intelligibility probes (SPEC 13, TASK-16)
   "term.intelligibility": "Intelligibility",
   "term.intelligibility.percent": "{percent}% words understood",
+  // Progress screen chart titles (SPEC 14, TASK-17).
+  "term.progress.accuracy": "Accuracy per target",
+  "term.progress.accuracyHint": "Weighted accuracy per target and level. Markers show level and status changes.",
+  "term.progress.errors": "Error types",
   "term.probeKind.naming": "Picture naming",
   "term.probeKind.free_speech": "Connected speech",
   "server.probe_too_few_words": "Only {available} picturable, age-appropriate words; a probe needs {needed}.",
@@ -247,4 +251,6 @@ export const clinical: TermSet = {
   "server.intelligibility_llm_unavailable": "The LLM provider is unavailable ({cause}). Try again later.",
   "server.intelligibility_llm_invalid_reply": "The LLM's reply didn't match the schema after {retries} retries. Try again.",
   "server.intelligibility_reason": "{target}: {reason}",
+  "server.progress_range_invalid": "The start date must be on or before the end date, and the range at most {max_days} days.",
+  "server.unknown_timezone": "Unknown IANA time zone: {tz}.",
 };

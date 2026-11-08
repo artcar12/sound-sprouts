@@ -123,6 +123,9 @@ CODES: dict[str, str] = {
     "intelligibility_llm_unavailable": "cause (the provider error's class name)",
     "intelligibility_llm_invalid_reply": "retries",
     "intelligibility_reason": "target, reason (the LLM's own words)",
+    # Progress views (SPEC 14, TASK-17)
+    "progress_range_invalid": "max_days",
+    "unknown_timezone": "tz (the zone name sent)",
 }
 
 Params = dict[str, Any]

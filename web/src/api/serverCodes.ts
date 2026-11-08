@@ -85,6 +85,8 @@ export const SERVER_CODES = [
   "intelligibility_llm_unavailable",
   "intelligibility_llm_invalid_reply",
   "intelligibility_reason",
+  "progress_range_invalid",
+  "unknown_timezone",
 ] as const;
 
 export type ServerCode = (typeof SERVER_CODES)[number];

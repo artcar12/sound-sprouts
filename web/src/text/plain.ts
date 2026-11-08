@@ -235,6 +235,10 @@ export const plain = {
   // Intelligibility probes (SPEC 13, TASK-16)
   "term.intelligibility": "How well others understand",
   "term.intelligibility.percent": "{percent}% of words understood",
+  // Progress screen chart titles (SPEC 14, TASK-17).
+  "term.progress.accuracy": "How often it was right",
+  "term.progress.accuracyHint": "Per sound, how often your child said it right. A new line color means a new level; a marker shows when it changed.",
+  "term.progress.errors": "What you heard",
   "term.probeKind.naming": "Naming pictures",
   "term.probeKind.free_speech": "Free talk",
   "server.probe_too_few_words": "Only {available} words with a picture suit your child's age, and a check needs {needed}.",
@@ -252,4 +256,6 @@ export const plain = {
   "server.intelligibility_llm_unavailable": "The goal maker can't be reached right now ({cause}). Try again later.",
   "server.intelligibility_llm_invalid_reply": "The goal maker's answer didn't make sense, even after {retries} more tries. Try again.",
   "server.intelligibility_reason": "{target}: {reason}",
+  "server.progress_range_invalid": "Pick a start date on or before the end date, and at most {max_days} days in all.",
+  "server.unknown_timezone": "This device's time zone ({tz}) isn't one the app knows.",
 } satisfies Record<string, Entry>;

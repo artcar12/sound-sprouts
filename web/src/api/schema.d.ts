@@ -354,6 +354,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/children/{child_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Child Progress
+         * @description Accuracy per target and level, error types, practice volume and the intelligibility
+         *     trend over whole days `start` to `end` in time zone `tz` (default: the 12 weeks up to
+         *     today, weekly, UTC), worked out from the attempts and ratings on every read.
+         */
+        get: operations["getChildProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/children/{child_id}/sessions": {
         parameters: {
             query?: never;
@@ -1067,6 +1089,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccuracyPoint */
+        AccuracyPoint: {
+            /** Accuracy */
+            accuracy: number;
+            /** Attempts */
+            attempts: number;
+            /** Close */
+            close: number;
+            /** Correct */
+            correct: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** Not Yet */
+            not_yet: number;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+        };
         /** ActivityInfo */
         ActivityInfo: {
             /** Id */
@@ -1382,6 +1427,39 @@ export interface components {
             nicknames?: string[] | null;
             settings?: components["schemas"]["ChildSettings"] | null;
         };
+        /** ChildProgress */
+        ChildProgress: {
+            /** Child Id */
+            child_id: number;
+            /** Close Weight */
+            close_weight: number;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            errors: components["schemas"]["ErrorTrend"];
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "day" | "week";
+            /** Intelligibility */
+            intelligibility: components["schemas"]["IntelligibilityPoint"][];
+            /** Periods */
+            periods: string[];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Targets */
+            targets: components["schemas"]["TargetSeries"][];
+            /** Tz */
+            tz: string;
+            /** Volume */
+            volume: components["schemas"]["VolumePeriod"][];
+        };
         /**
          * ChildSettings
          * @description A child's practice settings (SPEC 5.6). Ranges as in age_defaults.yaml.
@@ -1542,6 +1620,29 @@ export interface components {
             substitutions: components["schemas"]["SubstitutionLabel"][];
             /** Unmapped */
             unmapped?: string | null;
+        };
+        /** ErrorPeriod */
+        ErrorPeriod: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Missed */
+            missed: number;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Untagged */
+            untagged: number;
+        };
+        /** ErrorTrend */
+        ErrorTrend: {
+            /** Error Types */
+            error_types: string[];
+            /** Periods */
+            periods: components["schemas"]["ErrorPeriod"][];
         };
         /** Example */
         Example: {
@@ -1767,6 +1868,29 @@ export interface components {
             /** Meant */
             meant: string;
         };
+        /** IntelligibilityPoint */
+        IntelligibilityPoint: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "naming" | "free_speech";
+            /** Percent Understood */
+            percent_understood: number;
+            /** Probe Id */
+            probe_id: number;
+            /** Ratings */
+            ratings: components["schemas"]["RatingPoint"][];
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Words Total */
+            words_total: number;
+            /** Words Understood */
+            words_understood: number;
+        };
         /** LevelChangeOut */
         LevelChangeOut: {
             /**
@@ -1790,6 +1914,38 @@ export interface components {
             reason: "manual" | "approach_change" | "scheduler";
             /** Target Id */
             target_id: number;
+            /**
+             * To Level
+             * @enum {string}
+             */
+            to_level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** To Status */
+            to_status: ("active" | "mastered" | "archived") | null;
+        };
+        /** LevelMark */
+        LevelMark: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * From Level
+             * @enum {string}
+             */
+            from_level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** From Status */
+            from_status: ("active" | "mastered" | "archived") | null;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "manual" | "approach_change" | "scheduler";
             /**
              * To Level
              * @enum {string}
@@ -2194,6 +2350,22 @@ export interface components {
             id: number;
             /** Items */
             items: components["schemas"]["Verdict"][];
+            /** Percent */
+            percent: number | null;
+            /**
+             * Rated At
+             * Format: date-time
+             */
+            rated_at: string;
+            /** Rater Relation */
+            rater_relation: string;
+            /** Words Total */
+            words_total: number;
+            /** Words Understood */
+            words_understood: number;
+        };
+        /** RatingPoint */
+        RatingPoint: {
             /** Percent */
             percent: number | null;
             /**
@@ -2663,6 +2835,38 @@ export interface components {
             /** Window Attempts */
             window_attempts?: number | null;
         };
+        /** TargetSeries */
+        TargetSeries: {
+            /** In Cluster */
+            in_cluster: boolean | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pattern" | "sound" | "sound_position";
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
+            /** Level Changes */
+            level_changes: components["schemas"]["LevelMark"][];
+            /** Phoneme Id */
+            phoneme_id: string | null;
+            /** Points */
+            points: components["schemas"]["AccuracyPoint"][];
+            /** Position */
+            position: ("initial" | "medial" | "final") | null;
+            /** Process Id */
+            process_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "mastered" | "archived";
+            /** Target Id */
+            target_id: number;
+        };
         /** TargetWord */
         TargetWord: {
             /** Pair Set Id */
@@ -2769,6 +2973,20 @@ export interface components {
             understood: boolean;
             /** Word */
             word: string;
+        };
+        /** VolumePeriod */
+        VolumePeriod: {
+            /** Exposures */
+            exposures: number;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Scored Attempts */
+            scored_attempts: number;
+            /** Sessions */
+            sessions: number;
         };
         /** WordOut */
         WordOut: {
@@ -3606,6 +3824,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    getChildProgress: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                group?: "day" | "week";
+                tz?: string;
+            };
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildProgress"];
+                };
+            };
+            /** @description Start after end, a range too long, or an unknown time zone */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

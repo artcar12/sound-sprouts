@@ -38,6 +38,15 @@
   --info-line: #6a8fbd;
   --neutral-bg: #efe9e0;
 
+  /* Chart series (TASK-17): categorical, used in this order, checked for color-blind separation
+     and 3:1 on the panel. "Other" folds what the five can't hold. */
+  --chart-1: #2a78d6;
+  --chart-2: #c4501f;
+  --chart-3: #008670;
+  --chart-4: #6250d6;
+  --chart-5: #b83f72;
+  --chart-other: #8f8477;
+
   /* Shape and depth */
   --radius: 18px;
   --radius-control: 14px;
@@ -1250,4 +1259,30 @@ a.tap-link {
 }
 .second-tap-tip {
   margin: 0 4px 6px;
+}
+
+/* Progress charts (TASK-17): the chart takes the panel's width; the numbers table scrolls on a phone. */
+.chart-box {
+  width: 100%;
+  overflow: hidden;
+}
+
+.chart-box svg {
+  overflow: visible;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.data-table {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.data-table th,
+.data-table td {
+  padding: 4px 12px 4px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
 }

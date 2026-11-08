@@ -227,6 +227,13 @@ const NON_TEXT_PAIRS: [string, string][] = [
   ["--warn-line", "--panel"],
   ["--error-line", "--panel"],
   ["--info-line", "--panel"],
+  // Chart series on the panel they sit on (TASK-17).
+  ["--chart-1", "--panel"],
+  ["--chart-2", "--panel"],
+  ["--chart-3", "--panel"],
+  ["--chart-4", "--panel"],
+  ["--chart-5", "--panel"],
+  ["--chart-other", "--panel"],
 ];
 
 const STYLES = styles(RULES);

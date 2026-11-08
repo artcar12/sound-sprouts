@@ -11,6 +11,7 @@ import { GoalReview } from "./GoalReview";
 import { IntelligibilityPage } from "./IntelligibilityPage";
 import { ParentLayout } from "./ParentLayout";
 import { PrivacyPage } from "./PrivacyPage";
+import { ProgressPage } from "./ProgressPage";
 import { SettingsPage } from "./SettingsPage";
 import { WordsPage } from "./WordsPage";
 
@@ -27,6 +28,7 @@ const page = (node: ReactNode) => <ParentLayout>{node}</ParentLayout>;
  *   /parent/children/:id/goals/paste     goal from SLP text (?replaces=<goal id>)
  *   /parent/children/:id/confusion       confusion log quick-add and recent entries
  *   /parent/children/:id/intelligibility intelligibility checks, listening links, answers (?replaces=)
+ *   /parent/children/:id/progress        progress charts: accuracy, error types, practice, intelligibility
  *   /parent/goals/:id                    review, edit, approve, regenerate
  *   /parent/words                        pictures, model recordings, missing pictures (?q=)
  *   /parent/privacy                      household redaction list
@@ -44,6 +46,7 @@ export const parentRoutes: Route[] = [
     path: "/parent/children/:id/intelligibility",
     render: (p) => page(<IntelligibilityPage key={p.id} childId={id(p.id)} />),
   },
+  { path: "/parent/children/:id/progress", render: (p) => page(<ProgressPage key={p.id} childId={id(p.id)} />) },
   { path: "/parent/goals/:id", render: (p) => page(<GoalReview key={p.id} goalId={id(p.id)} />) },
   { path: "/parent/words", render: () => page(<WordsPage />) },
   { path: "/parent/privacy", render: () => page(<PrivacyPage />) },
