@@ -394,6 +394,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/children/{child_id}/slp-summary.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Slp Summary Pdf
+         * @description A PDF for the child's SLP covering whole days `start` to `end` in time zone `tz`
+         *     (default: the 12 weeks up to today), by week, in clinical terms.
+         */
+        get: operations["getSlpSummaryPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/children/{child_id}/suggestions": {
         parameters: {
             query?: never;
@@ -3927,6 +3948,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    getSlpSummaryPdf: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                tz?: string;
+            };
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary as a PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Start after end, a range too long, or an unknown time zone */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

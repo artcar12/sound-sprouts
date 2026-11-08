@@ -23,6 +23,7 @@ from app.api import (
     progress,
     rate,
     reference,
+    reports,
     sessions,
     suggestions,
     targets,
@@ -44,6 +45,7 @@ for module in (
     confusion,
     intelligibility,
     progress,
+    reports,
     media,
 ):
     api_router.include_router(module.router)

@@ -5,7 +5,7 @@
 Household-scoped through `ChildDep` like every child route.
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Query
@@ -17,6 +17,7 @@ from app.messages import Problem
 from app.reports.progress import (
     MAX_DAYS,
     ChildProgress,
+    ProgressRange,
     RangeError,
     UnknownTimeZone,
     child_progress,
@@ -44,8 +45,16 @@ def get_child_progress(
     """Accuracy per target and level, error types, practice volume and the intelligibility
     trend over whole days `start` to `end` in time zone `tz` (default: the 12 weeks up to
     today, weekly, UTC), worked out from the attempts and ratings on every read."""
+    rng = range_or_problem(clock.now(), start=start, end=end, group=group, tz=tz)
+    return child_progress(db, ref, child, rng)
+
+
+def range_or_problem(
+    now: datetime, *, start: date | None, end: date | None, group: Group, tz: str
+) -> ProgressRange:
+    """`resolve_range`, with its errors as the 422s the progress and SLP summary routes share."""
     try:
-        rng = resolve_range(clock.now(), start=start, end=end, group=group, tz=tz)
+        return resolve_range(now, start=start, end=end, group=group, tz=tz)
     except UnknownTimeZone:
         raise Problem(422, "unknown_timezone", f"unknown time zone {tz!r}", tz=tz) from None
     except RangeError:
@@ -55,4 +64,3 @@ def get_child_progress(
             f"the start must not be after the end, and the range at most {MAX_DAYS} days",
             max_days=MAX_DAYS,
         ) from None
-    return child_progress(db, ref, child, rng)

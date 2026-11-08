@@ -234,6 +234,8 @@ export const clinical: TermSet = {
   "term.progress.accuracy": "Accuracy per target",
   "term.progress.accuracyHint": "Weighted accuracy per target and level. Markers show level and status changes.",
   "term.progress.errors": "Error types",
+  "term.progress.slpSummary": "Download SLP summary (PDF)",
+  "term.progress.slpSummaryHint": "A PDF of the weeks shown, in clinical terms, for the child's SLP. The child's name is left off.",
   "term.probeKind.naming": "Picture naming",
   "term.probeKind.free_speech": "Connected speech",
   "server.probe_too_few_words": "Only {available} picturable, age-appropriate words; a probe needs {needed}.",

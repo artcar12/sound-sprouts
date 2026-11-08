@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<title>Home practice summary for the SLP</title>
+<style>
+  @page {
+    size: Letter;
+    margin: 16mm 14mm 20mm 14mm;
+    @bottom-left { content: "Parent scoring at home is not a clinical assessment."; font-size: 8pt; color: #5b665f; font-family: "DejaVu Sans", "Helvetica Neue", Arial, sans-serif; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #5b665f; font-family: "DejaVu Sans", "Helvetica Neue", Arial, sans-serif; }
+  }
+  body { font-family: "DejaVu Sans", "Helvetica Neue", Arial, sans-serif; font-size: 9.5pt; color: #1f2a24; line-height: 1.35; }
+  h1 { font-size: 16pt; margin: 0 0 2mm; }
+  h2 { font-size: 12pt; margin: 6mm 0 2mm; border-bottom: 1px solid #d9dcd6; padding-bottom: 1mm; break-after: avoid; }
+  h3 { font-size: 10pt; margin: 4mm 0 1mm; break-after: avoid; }
+  p { margin: 1mm 0 2mm; }
+  .muted { color: #5b665f; }
+  .disclaimer { border-left: 3px solid #c4501f; padding: 2mm 3mm; background: #f7f3ee; margin: 3mm 0; }
+  .facts td { padding: 0.5mm 4mm 0.5mm 0; border: none; }
+  table { border-collapse: collapse; margin: 1mm 0 3mm; width: 100%; }
+  th, td { border: 1px solid #d9dcd6; padding: 1mm 1.5mm; text-align: left; vertical-align: top; }
+  th { background: #f2f3ef; font-weight: bold; }
+  td.n, th.n { text-align: right; }
+  .target { break-inside: avoid; }
+  svg { display: block; margin: 1mm 0; width: 100%; height: auto; }
+  .keep { break-inside: avoid; }
+  .name-line { margin-top: 4mm; font-size: 8.5pt; }
+</style>
+</head>
+<body>
+<h1>Home practice summary</h1>
+<table class="facts">
+  <tr><td><strong>Date range</strong></td><td>{{ s.range_text }}</td></tr>
+  <tr><td><strong>Child's age</strong></td><td>{{ s.age }} on {{ day_text(s.generated, year=True) }}</td></tr>
+  <tr><td><strong>Practice</strong></td><td>{{ s.sessions }} session{{ "" if s.sessions == 1 else "s" }}, {{ s.scored_attempts }} scored attempt{{ "" if s.scored_attempts == 1 else "s" }}</td></tr>
+  <tr><td><strong>Prepared</strong></td><td>{{ day_text(s.generated, year=True) }}, by the parent, from Sound Sprouts</td></tr>
+</table>
+<p class="disclaimer">{{ s.disclaimer }}</p>
+<p class="muted">Accuracy counts Correct as 1, Close as {{ "%g"|format(s.close_weight) }} and Not yet as 0. Weeks run Monday to Sunday{% if s.partial_weeks %}; a week marked "part week" is cut by the start or end of the range{% endif %}.</p>
+
+<h2>Targets and levels</h2>
+{% if s.targets %}
+<table>
+  <tr><th>Target</th><th>Current level</th><th>Status</th><th>Level changes in this range</th></tr>
+  {% for t in s.targets %}
+  <tr>
+    <td>{{ t.name }}</td><td>{{ t.level }}</td><td>{{ t.status }}</td>
+    <td>{% for c in t.changes %}{{ c.week }}: {{ c.text }}{% if not loop.last %}<br>{% endif %}{% else %}<span class="muted">None</span>{% endfor %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No targets were active in this range.</p>
+{% endif %}
+
+<h2>Accuracy per target</h2>
+{% for t in s.targets %}
+<div class="target">
+  <h3>{{ t.name }} <span class="muted">(now {{ t.level }}, {{ t.status|lower }})</span></h3>
+  {% if t.chart %}
+  {{ t.chart }}
+  <table>
+    <tr><th>Week</th><th>Level</th><th class="n">Attempts</th><th class="n">Correct</th><th class="n">Close</th><th class="n">Not yet</th><th class="n">Accuracy</th></tr>
+    {% for r in t.rows %}
+    <tr><td>{{ r.week }}</td><td>{{ r.level }}</td><td class="n">{{ r.attempts }}</td><td class="n">{{ r.correct }}</td><td class="n">{{ r.close }}</td><td class="n">{{ r.not_yet }}</td><td class="n">{{ r.accuracy }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">No scored practice in this range.</p>
+  {% endif %}
+</div>
+{% else %}
+<p class="muted">No targets to show.</p>
+{% endfor %}
+
+<div class="keep">
+<h2>Error types on missed attempts</h2>
+<p class="muted">After a Close or Not yet, the parent may pick what they heard (a phonological process, a distortion or another error).</p>
+{% if s.errors.chart %}{{ s.errors.chart }}{% endif %}
+</div>
+{% if s.errors.chart %}
+<table>
+  <tr><th>Week</th><th class="n">Missed</th>{% for c in s.errors.columns %}<th class="n">{{ c }}</th>{% endfor %}<th class="n">Not tagged</th></tr>
+  {% for r in s.errors.rows %}
+  <tr><td>{{ r.week }}</td><td class="n">{{ r.missed }}</td>{% for n in r.counts %}<td class="n">{{ n }}</td>{% endfor %}<td class="n">{{ r.untagged }}</td></tr>
+  {% endfor %}
+</table>
+{% if s.errors.totals %}
+<h3>All error types in this range</h3>
+<table>
+  <tr><th>Error type</th><th class="n">Times picked</th></tr>
+  {% for name, n in s.errors.totals %}<tr><td>{{ name }}</td><td class="n">{{ n }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% else %}
+<p class="muted">No missed attempts in this range.</p>
+{% endif %}
+
+<div class="keep">
+<h2>Intelligibility</h2>
+<p class="muted">Percent of words understood in a short recording, rated by a listener through a link (pooled when several listeners rated one check). Only rated checks are shown; the words themselves are not printed.</p>
+{% if s.intelligibility.rows %}{{ s.intelligibility.chart }}{% endif %}
+</div>
+{% if s.intelligibility.rows %}
+<table>
+  <tr><th>Recorded</th><th>Kind</th><th class="n">Understood</th><th class="n">Words</th><th class="n">Percent</th><th>Rated by</th></tr>
+  {% for r in s.intelligibility.rows %}
+  <tr><td>{{ r.date }}</td><td>{{ r.kind }}</td><td class="n">{{ r.understood }}</td><td class="n">{{ r.total }}</td><td class="n">{{ r.percent }}</td><td>{{ r.raters }}</td></tr>
+  {% endfor %}
+</table>
+<p class="muted">Ratings by: {% for name, n in s.intelligibility.raters %}{{ name }} ({{ n }}){% if not loop.last %}, {% endif %}{% endfor %}.</p>
+{% else %}
+<p class="muted">No rated intelligibility checks in this range.</p>
+{% endif %}
+
+<h2>Confusion log highlights</h2>
+<p class="muted">Real-life misunderstandings the parent logged ("meant" and "sounded like"), labelled by the app's analysis and counted for this range.</p>
+{% set c = s.confusion %}
+{% if c.entries == 0 %}
+<p class="muted">No mix-ups were logged in this range.</p>
+{% else %}
+<p>{{ c.entries }} logged in this range{% if c.analysed_on %}; {{ c.analysed }} labelled by the analysis of {{ day_text(c.analysed_on, year=True) }}{% else %}; not analysed yet{% endif %}.</p>
+{% if c.patterns %}
+<table>
+  <tr><th>Process</th><th class="n">Entries explained</th><th class="n">Instances</th><th>Most common</th></tr>
+  {% for p in c.patterns %}<tr><td>{{ p.name }}</td><td class="n">{{ p.entries }}</td><td class="n">{{ p.instances }}</td><td>{{ p.examples }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% if c.substitutions %}
+<table>
+  <tr><th>Substitution</th><th class="n">Entries</th><th class="n">Instances</th></tr>
+  {% for r in c.substitutions %}<tr><td>{{ r.text }}</td><td class="n">{{ r.entries }}</td><td class="n">{{ r.instances }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% if c.inconsistent %}
+<h3>Words logged with {{ c.min_heard_forms }} or more different forms</h3>
+<table>
+  <tr><th>Meant</th><th>Sounded like</th></tr>
+  {% for w in c.inconsistent %}<tr><td>{{ w.meant }}</td><td>{{ w.heard|join(", ") }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% endif %}
+
+<h2>Notes for the SLP</h2>
+{% if s.mentions %}
+{% for m in s.mentions %}
+<p><strong>{{ m.date }}</strong> ({{ m.status }}): {{ m.text }}{% if m.words %} Words: {{ m.words|join(", ") }}.{% endif %}</p>
+{% endfor %}
+{% else %}
+<p class="muted">No notes for the SLP were raised in this range.</p>
+{% endif %}
+
+<p class="disclaimer">{{ s.disclaimer }}</p>
+<p class="name-line muted">{{ s.name_note }}</p>
+</body>
+</html>

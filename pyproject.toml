@@ -8,12 +8,14 @@ dependencies = [
     "argon2-cffi==25.1.0",
     "fastapi==0.159.1",
     "instructor==1.17.0",
+    "jinja2==3.1.6",
     "litellm==1.106.2",
     "pydantic-settings==2.16.1",
     "python-multipart==0.0.32",
     "pyyaml==6.0.3",
     "sqlmodel==0.0.48",
     "uvicorn[standard]==0.54.0",
+    "weasyprint==70.0",
 ]
 
 [dependency-groups]

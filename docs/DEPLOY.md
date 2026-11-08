@@ -387,6 +387,19 @@ new VM; destroy the old VM so it can never resume replicating.
 |---|---|---|---|---|---|
 | (pending: first drill to be run once production is live) | | | | | |
 
+## Developer setup
+
+- **Python:** `uv sync` (or `make install`) into `.venv`.
+- **Frontend:** Node 24 from `nvm` per command (the machine default is 18 on purpose), `npm --prefix web ci`.
+- **PDF (WeasyPrint):** the SLP summary PDF (SPEC 14) needs Pango and HarfBuzz from the system.
+  On a Mac: `brew install pango` (Homebrew formula only; it brings HarfBuzz, cairo and glib).
+  If WeasyPrint still says it cannot load `libpango-1.0-0`, point the loader at Homebrew's
+  libraries for that command: `DYLD_FALLBACK_LIBRARY_PATH=$(brew --prefix)/lib`. On the VM
+  `deploy/install.sh` installs `libpango-1.0-0 libharfbuzz0b libpangoft2-1.0-0
+  libharfbuzz-subset0 fonts-dejavu-core`; re-run it once after the deploy that adds the PDF,
+  or the PDF route answers 500 (the rest of the app is unaffected, WeasyPrint is imported only
+  when a PDF is made).
+
 ## Dependency updates
 
 The supply-chain rule (SPEC 16): nothing newer than two weeks at the time it is pinned.

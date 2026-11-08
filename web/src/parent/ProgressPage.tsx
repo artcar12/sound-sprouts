@@ -56,6 +56,13 @@ function rangeFor(weeks: Weeks): { start: string; end: string; group: "day" | "w
   return { start: iso(start), end: iso(today), group: weeks <= 4 ? "day" : "week" };
 }
 
+/** The SLP summary PDF for the same range (SPEC 14, TASK-18): a plain GET the browser downloads. */
+export function slpSummaryHref(childId: number, weeks: Weeks): string {
+  const { start, end } = rangeFor(weeks);
+  const query = new URLSearchParams({ start, end, tz: deviceTimeZone() });
+  return `/api/children/${childId}/slp-summary.pdf?${query.toString()}`;
+}
+
 function deviceTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -107,6 +114,12 @@ export function ProgressPage({ childId }: { childId: number }) {
           ))}
         </select>
       </label>
+      <p className="row wrap">
+        <a className="button secondary" href={slpSummaryHref(childId, weeks)} download>
+          {t("term.progress.slpSummary")}
+        </a>
+        <span className="hint">{t("term.progress.slpSummaryHint")}</span>
+      </p>
       <ErrorBanner message={progress.error} />
       {progress.loading && <Loading />}
       {data && (

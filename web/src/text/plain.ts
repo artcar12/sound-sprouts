@@ -239,6 +239,8 @@ export const plain = {
   "term.progress.accuracy": "How often it was right",
   "term.progress.accuracyHint": "Per sound, how often your child said it right. A new line color means a new level; a marker shows when it changed.",
   "term.progress.errors": "What you heard",
+  "term.progress.slpSummary": "Download a summary for the speech therapist (PDF)",
+  "term.progress.slpSummaryHint": "A printable page of the weeks shown here, with charts, to hand to your child's speech therapist. Your child's name is left off, so write it on if you need to.",
   "term.probeKind.naming": "Naming pictures",
   "term.probeKind.free_speech": "Free talk",
   "server.probe_too_few_words": "Only {available} words with a picture suit your child's age, and a check needs {needed}.",

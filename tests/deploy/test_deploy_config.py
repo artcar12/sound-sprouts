@@ -154,6 +154,22 @@ def test_pinned_downloads_have_sha256() -> None:
     assert "sha256sum -c" in install
 
 
+def test_install_brings_the_libraries_weasyprint_needs() -> None:
+    """The SLP summary PDF (SPEC 14, TASK-18): WeasyPrint's wheel loads Pango and HarfBuzz from
+    the system (its docs list these for Ubuntu), and the PDF needs a font."""
+    install = (DEPLOY / "install.sh").read_text().replace("\\\n", " ")
+    lines = [ln for ln in install.splitlines() if ln.startswith("apt-get install")]
+    packages = {word for ln in lines for word in ln.split()}
+    for pkg in (
+        "libpango-1.0-0",
+        "libharfbuzz0b",
+        "libpangoft2-1.0-0",
+        "libharfbuzz-subset0",
+        "fonts-dejavu-core",
+    ):
+        assert pkg in packages, pkg
+
+
 @pytest.mark.skipif(shutil.which("rsync") is None, reason="needs rsync")
 def test_rsync_filter_ships_runtime_files_only(tmp_path: Path) -> None:
     src = tmp_path / "src"

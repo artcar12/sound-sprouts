@@ -208,6 +208,30 @@ describe("progress screen", () => {
     expect(days).toBeLessThan(28);
   });
 
+  it("offers the SLP summary PDF for the range on screen (TASK-18)", async () => {
+    const { api } = await open(full());
+    const link = screen.getByRole("link", { name: "Download a summary for the speech therapist (PDF)" });
+    expect(link.hasAttribute("download")).toBe(true);
+    const progressCall = api.calls.find((c) => c.path === "/api/children/3/progress");
+    const href = new URL(link.getAttribute("href") ?? "", "https://app.test");
+    expect(href.pathname).toBe("/api/children/3/slp-summary.pdf");
+    expect(href.searchParams.get("start")).toBe(progressCall?.search.get("start"));
+    expect(href.searchParams.get("end")).toBe(progressCall?.search.get("end"));
+    expect(href.searchParams.get("tz")).toBe(progressCall?.search.get("tz"));
+    expect(screen.getByText(/name is left off/)).toBeTruthy();
+    // The range follows the Show choice.
+    fireEvent.change(screen.getByRole("combobox", { name: /Show/ }), { target: { value: "52" } });
+    const later = new URL(link.getAttribute("href") ?? "", "https://app.test");
+    expect(Date.parse(later.searchParams.get("start") ?? "")).toBeLessThan(
+      Date.parse(href.searchParams.get("start") ?? ""),
+    );
+  });
+
+  it("names the SLP summary in clinical terms", async () => {
+    await open(full(), clinicalTerms());
+    expect(screen.getByRole("link", { name: "Download SLP summary (PDF)" })).toBeTruthy();
+  });
+
   it("is linked from the child page", async () => {
     renderAt("/parent/children/3", signedInRoutes());
     const link = await screen.findByRole("link", { name: "See progress" });

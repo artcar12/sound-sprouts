@@ -51,6 +51,10 @@ log "base packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q python3 sqlite3 rsync curl ca-certificates ufw unattended-upgrades
+# WeasyPrint (the SLP summary PDF, SPEC 14) needs Pango and HarfBuzz from the system, as its
+# docs list them for a wheel install on Ubuntu, plus a font for the PDF text.
+apt-get install -y -q libpango-1.0-0 libharfbuzz0b libpangoft2-1.0-0 libharfbuzz-subset0 \
+  fonts-dejavu-core
 
 # Downloads a pinned release asset, checks its sha256, prints the local path.
 fetch() {
