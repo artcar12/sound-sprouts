@@ -6,10 +6,12 @@ import { goalFromListsText } from "./parent/goalFromLists";
 import { goalFromTextText } from "./parent/goalFromText";
 import { goalReviewText } from "./parent/goalReview";
 import { householdWordsText } from "./parent/householdWords";
+import { intelligibilityText } from "./parent/intelligibility";
 import { privacyPageText } from "./parent/privacyPage";
 import { suggestionsText } from "./parent/suggestions";
 import { walkthroughText } from "./parent/walkthrough";
 import { wordsPageText } from "./parent/wordsPage";
+import { rateText } from "./rate";
 
 /**
  * Wording that does not change with the terms setting (SPEC 3.1): buttons, headings, hints,
@@ -247,6 +249,8 @@ export const commonParts: Record<string, Record<string, Entry>> = {
   privacyPageText,
   suggestionsText,
   walkthroughText,
+  intelligibilityText,
+  rateText,
 };
 
 export const common = {
@@ -264,4 +268,6 @@ export const common = {
   ...privacyPageText,
   ...suggestionsText,
   ...walkthroughText,
+  ...intelligibilityText,
+  ...rateText,
 };

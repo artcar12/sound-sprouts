@@ -3,7 +3,8 @@ import "./styles.css";
 import { kidRoutes } from "./kid/routes";
 import { LoginPage } from "./LoginPage";
 import { parentRoutes } from "./parent/routes";
-import { Redirect, type Route, Router } from "./router";
+import { RatePage } from "./rate/RatePage";
+import { matchPath, Redirect, type Route, Router, useLocation } from "./router";
 import { HouseholdProvider, SessionProvider, useSession } from "./session";
 import { TextProvider, useText } from "./text";
 import { Loading } from "./ui";
@@ -57,6 +58,16 @@ function Shell() {
 }
 
 export function App() {
+  // A rater link (SPEC 13, TASK-16) is public: no session check, no household, plain words.
+  const { pathname } = useLocation();
+  const rate = matchPath("/rate/:token", pathname);
+  if (rate) {
+    return (
+      <TextProvider>
+        <RatePage token={rate.token ?? ""} />
+      </TextProvider>
+    );
+  }
   // Outer text provider: the plain set for the login screen and session errors, which come
   // before any household. HouseholdProvider nests an inner one that follows the household's
   // terms display setting (SPEC 3.1, TASK-34.2).

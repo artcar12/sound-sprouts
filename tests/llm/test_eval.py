@@ -9,9 +9,11 @@ from app.config import REPO_ROOT
 from app.llm.evaluate import (
     ConfusionCase,
     GoalCase,
+    IntelligibilityCase,
     TranscriptionCase,
     check_cases,
     load_cases,
+    load_intelligibility_cases,
     load_transcription_cases,
     replay_clients,
     report,
@@ -38,7 +40,15 @@ def test_shipped_cases_are_valid_and_recorded(ref: Reference) -> None:
     words = load_transcription_cases(EVALS / "cases")
     check_cases(ref, goals, confusion, words)
     assert len(words) >= 3
-    for task, cases in (("goals", goals), ("confusion", confusion), ("transcription", words)):
+    rated = load_intelligibility_cases(EVALS / "cases")
+    check_cases(ref, goals, confusion, words, rated)
+    assert len(rated) >= 2
+    for task, cases in (
+        ("goals", goals),
+        ("confusion", confusion),
+        ("transcription", words),
+        ("intelligibility", rated),
+    ):
         for c in cases:
             assert (HANDWRITTEN / task / f"{c.id}.json").is_file(), c.id
 
@@ -120,7 +130,10 @@ def test_bad_cases_are_refused(ref: Reference) -> None:
 def test_script_replay(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--replay", str(HANDWRITTEN)]) == 0
     out = capsys.readouterr().out
-    assert "LLM eval: 7 goal texts, 3 confusion sets, 4 household words" in out
+    assert (
+        "LLM eval: 7 goal texts, 3 confusion sets, 4 household words, 2 intelligibility sets" in out
+    )
+    assert "| replay:handwritten | intelligibility | 2 | 0.75 | 1.00 |" in out
     assert "| replay:handwritten | transcription | 4 | 0.75 | 0.75 |" in out
     assert "| replay:handwritten | confusion | 3 | 0.95 | 1.00 |" in out
     assert "levels right" in out and "unmapped extra" in out
@@ -166,3 +179,33 @@ def test_bad_transcription_cases_are_refused(ref: Reference, tmp_path: Path) -> 
     # A missing recording is an error, every expected item missed.
     t = run_eval(ref, [], [], replay_clients(tmp_path), bad[:1])["transcription"]
     assert (t.errors, t.fn) == (1, 1)
+
+
+def test_intelligibility_replay_scores(ref: Reference) -> None:
+    """TASK-16: goal source 4, with a retry (i02) and an extra target recorded."""
+    rated = load_intelligibility_cases(EVALS / "cases")
+    scores = run_eval(ref, [], [], replay_clients(HANDWRITTEN), (), rated)
+    s = scores["intelligibility"]
+    assert (s.cases, s.tp, s.fp, s.fn, s.errors) == (2, 3, 1, 0, 0)
+    assert any("i02_stopping_final: missed -; extra sound_position:z:initial" in n for n in s.notes)
+
+
+def test_bad_intelligibility_cases_are_refused(ref: Reference, tmp_path: Path) -> None:
+    bad = IntelligibilityCase.model_validate(
+        {
+            "id": "x",
+            "age_months": 50,
+            "words_understood": 1,
+            "words_total": 2,
+            "missed": [{"word": "zzzz", "missed": 1, "rated": 1}],
+            "common_words": [{"word": "qqqq", "attempts": 3}],
+            "confusion": ["frontin"],
+            "targets": ["pattern:nope"],
+        }
+    )
+    with pytest.raises(ValueError) as e:
+        check_cases(ref, [], [], [], [bad])
+    for problem in ("zzzz", "qqqq", "frontin", "pattern:nope"):
+        assert problem in str(e.value)
+    s = run_eval(ref, [], [], replay_clients(tmp_path), (), [bad])["intelligibility"]
+    assert (s.errors, s.fn) == (1, 1)

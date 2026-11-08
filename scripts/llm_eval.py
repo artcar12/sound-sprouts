@@ -20,6 +20,7 @@ from app.llm.evaluate import (
     check_cases,
     live_clients,
     load_cases,
+    load_intelligibility_cases,
     load_transcription_cases,
     replay_clients,
     report,
@@ -44,25 +45,26 @@ def main(argv: list[str] | None = None) -> int:
     ref = load_reference(settings.content_dir)
     goals, confusion = load_cases(args.cases)
     words = load_transcription_cases(args.cases)
-    check_cases(ref, goals, confusion, words)
+    rated = load_intelligibility_cases(args.cases)
+    check_cases(ref, goals, confusion, words, rated)
 
     results = {}
     for recordings in args.replay:
         if not recordings.is_dir():
             p.error(f"no recordings at {recordings}")
         results[f"replay:{recordings.name}"] = run_eval(
-            ref, goals, confusion, replay_clients(recordings), words
+            ref, goals, confusion, replay_clients(recordings), words, rated
         )
     for model in args.model:
         if not settings.llm_api_key:
             p.error("LLM_API_KEY is not set (.env); live runs call the provider")
         record = EVALS / "recordings" / model.replace("/", "__") if args.record else None
         results[model] = run_eval(
-            ref, goals, confusion, live_clients(model, record, settings), words
+            ref, goals, confusion, live_clients(model, record, settings), words, rated
         )
     print(
         f"LLM eval: {len(goals)} goal texts, {len(confusion)} confusion sets, "
-        f"{len(words)} household words\n"
+        f"{len(words)} household words, {len(rated)} intelligibility sets\n"
     )
     print(report(results))
     return 0

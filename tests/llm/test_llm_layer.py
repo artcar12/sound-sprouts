@@ -58,11 +58,13 @@ def test_env_values_kept(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LLM_API_KEY", "not-a-real-key")
     monkeypatch.setenv("LLM_API_BASE", "https://llm.example.test/v1")
     monkeypatch.setenv("LLM_MODEL_GOALS", "provider/goals")
+    monkeypatch.setenv("LLM_MODEL_INTELLIGIBILITY", "provider/rated")
     s = Settings(_env_file=None)  # type: ignore[call-arg]
     assert s.llm_api_key == SecretStr("not-a-real-key")
     client = LLMClient(s)
     assert client.model_for("goals") == "provider/goals"
     assert client.model_for("analysis") == "provider/main"
+    assert client.model_for("intelligibility") == "provider/rated"
 
 
 # --- schemas ---------------------------------------------------------------------------------
@@ -270,10 +272,27 @@ def test_llm_log_records_reach_a_handler(
 
 def test_prompts_use_clinical_names_only(ref: Reference) -> None:
     """TASK-34.2 AC #5: the terms setting is display only; prompts keep the clinical names."""
-    from app.llm.tasks import analysis_messages, goals_messages
+    from app.llm.tasks import (
+        IntelligibilityInput,
+        MissedWord,
+        analysis_messages,
+        goals_messages,
+        intelligibility_messages,
+    )
 
     entries = [ConfusionInput(meant="key", meant_ipa=[["k", "iy"]], heard="tea")]
-    built = (goals_messages(ref, "fake goal text", 52), analysis_messages(ref, entries, 52))
+    rated = IntelligibilityInput(
+        age_months=52,
+        words_understood=1,
+        words_total=2,
+        missed=[MissedWord(word="key", ipa=[["k", "iy"]], missed=1, rated=1, heard=["tea"])],
+        common_words=[],
+    )
+    built = (
+        goals_messages(ref, "fake goal text", 52),
+        analysis_messages(ref, entries, 52),
+        intelligibility_messages(ref, rated),
+    )
     for messages in built:
         system = messages[0]["content"]
         assert "Velar fronting" in system

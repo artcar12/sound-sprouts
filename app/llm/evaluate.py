@@ -12,12 +12,16 @@ Layout (under `evals/`):
   case's `meant_ipa`.
 - `cases/transcription.yaml`: household words a dictionary would lack, with the expected
   syllables of phoneme ids (SPEC 5.4). A reply is right only when every syllable matches.
+- `cases/intelligibility.yaml`: probe ratings (missed words with what listeners heard, the
+  child's most practised words, the confusion log's patterns) with the expected target keys,
+  keyed like the goal cases (SPEC 8 source 4, 13).
 - `recordings/<name>/<task>/<case id>.json`: recorded replies (`{"model", "replies": [...]}`),
   in call order, retries included. Replay mode plays them back with no network; `--record` on a
   live run writes them.
 
-Scoring is micro-averaged: goals over (case, target key), confusion over (case, entry,
-process id), transcription over cases (a wrong transcription is one false positive and one miss).
+Scoring is micro-averaged: goals and intelligibility over (case, target key), confusion over
+(case, entry, process id), transcription over cases (a wrong transcription is one false positive
+and one miss).
 A case that errors counts every expected item as missed.
 """
 
@@ -32,11 +36,20 @@ from pydantic import BaseModel, Field
 
 from app.config import Settings
 from app.llm.client import LLMClient, LLMError, ReplayCompletion, reply_text
-from app.llm.tasks import ConfusionInput, label_confusions, propose_goals, transcribe_word
+from app.llm.tasks import (
+    CommonWord,
+    ConfusionInput,
+    IntelligibilityInput,
+    MissedWord,
+    label_confusions,
+    propose_from_intelligibility,
+    propose_goals,
+    transcribe_word,
+)
 from app.reference import Reference
 from app.reference.models import Level
 
-TASKS = ("goals", "confusion", "transcription")
+TASKS = ("goals", "confusion", "transcription", "intelligibility")
 
 
 class GoalCase(BaseModel):
@@ -65,6 +78,30 @@ class TranscriptionCase(BaseModel):
     id: str
     word: str
     ipa: list[list[str]] = Field(min_length=1)
+
+
+class MissedWordCase(BaseModel):
+    word: str
+    ipa: list[list[str]] | None = None  # when the word isn't in the bank
+    missed: int
+    rated: int
+    heard: list[str] = []
+
+
+class CommonWordCase(BaseModel):
+    word: str  # a bank word
+    attempts: int
+
+
+class IntelligibilityCase(BaseModel):
+    id: str
+    age_months: int
+    words_understood: int
+    words_total: int
+    missed: list[MissedWordCase]
+    common_words: list[CommonWordCase] = []
+    confusion: list[str] = []  # process ids, most mix-ups first
+    targets: list[str]  # expected target keys, as in goals.yaml
 
 
 def target_key(t: Any) -> str:
@@ -126,16 +163,67 @@ def load_transcription_cases(cases_dir: Path) -> list[TranscriptionCase]:
     return [TranscriptionCase.model_validate(c) for c in data]
 
 
+def load_intelligibility_cases(cases_dir: Path) -> list[IntelligibilityCase]:
+    data = yaml.safe_load((cases_dir / "intelligibility.yaml").read_text())
+    return [IntelligibilityCase.model_validate(c) for c in data]
+
+
+def _bank_ipa(ref: Reference, word: str) -> list[list[str]] | None:
+    found = next((w for w in ref.words.values() if w.word == word), None)
+    return [list(s) for s in found.ipa] if found else None
+
+
+def intelligibility_input(ref: Reference, case: IntelligibilityCase) -> IntelligibilityInput:
+    """The task input a case stands for, IPA from the word bank unless the case gives it."""
+    return IntelligibilityInput(
+        age_months=case.age_months,
+        words_understood=case.words_understood,
+        words_total=case.words_total,
+        missed=[
+            MissedWord(
+                word=m.word,
+                ipa=m.ipa or _bank_ipa(ref, m.word),
+                missed=m.missed,
+                rated=m.rated,
+                heard=m.heard,
+            )
+            for m in case.missed
+        ],
+        common_words=[
+            CommonWord(word=c.word, ipa=_bank_ipa(ref, c.word) or [], attempts=c.attempts)
+            for c in case.common_words
+        ],
+        confusion_process_ids=case.confusion,
+    )
+
+
 def check_cases(
     ref: Reference,
     goals: list[GoalCase],
     confusion: list[ConfusionCase],
     transcription: Iterable[TranscriptionCase] = (),
+    intelligibility: Iterable[IntelligibilityCase] = (),
 ) -> None:
     """Expected ids must exist in the reference data, so a typo can't skew the scores."""
     from app.engine.transcription import check_transcription
 
     problems = []
+    words = {w.word for w in ref.words.values()}
+    for c in intelligibility:
+        problems += _key_problems(ref, f"intelligibility {c.id}", c.targets)
+        for m in c.missed:
+            if m.ipa is None and m.word not in words:
+                problems.append(f"intelligibility {c.id}: {m.word!r} not in the bank, give ipa")
+        problems += [
+            f"intelligibility {c.id}: common word {w.word!r} not in the bank"
+            for w in c.common_words
+            if w.word not in words
+        ]
+        problems += [
+            f"intelligibility {c.id}: unknown process {p!r}"
+            for p in c.confusion
+            if p not in ref.processes
+        ]
     for t in transcription:
         said = check_transcription(ref, t.ipa)
         if said is not None:
@@ -145,16 +233,7 @@ def check_cases(
             if key not in g.targets:
                 problems.append(f"goals {g.id}: level given for {key!r}, not an expected target")
                 continue
-            base, _, cluster = key.partition("+")
-            if cluster not in ("", "cluster", "singleton"):
-                problems.append(f"goals {g.id}: {key!r} suffix must be +cluster or +singleton")
-            kind, ident, *rest = base.split(":")
-            known = ref.processes if kind == "pattern" else ref.phonemes
-            if kind not in ("pattern", "sound", "sound_position") or ident not in known:
-                problems.append(f"goals {g.id}: unknown target {key!r}")
-            if (kind == "sound_position") != bool(rest):
-                problems.append(f"goals {g.id}: {key!r} position mismatch")
-    words = {w.word for w in ref.words.values()}
+            problems += _key_problems(ref, f"goals {g.id}", [key])
     for c in confusion:
         for e in c.entries:
             if e.meant_ipa is None and e.meant not in words:
@@ -166,6 +245,21 @@ def check_cases(
             ]
     if problems:
         raise ValueError("bad eval cases:\n" + "\n".join(problems))
+
+
+def _key_problems(ref: Reference, where: str, keys: Iterable[str]) -> list[str]:
+    problems = []
+    for key in keys:
+        base, _, cluster = key.partition("+")
+        if cluster not in ("", "cluster", "singleton"):
+            problems.append(f"{where}: {key!r} suffix must be +cluster or +singleton")
+        kind, ident, *rest = base.split(":")
+        known = ref.processes if kind == "pattern" else ref.phonemes
+        if kind not in ("pattern", "sound", "sound_position") or ident not in known:
+            problems.append(f"{where}: unknown target {key!r}")
+        if (kind == "sound_position") != bool(rest):
+            problems.append(f"{where}: {key!r} position mismatch")
+    return problems
 
 
 def _meant_ipa(ref: Reference, e: ConfusionEntryCase) -> list[list[str]]:
@@ -199,6 +293,7 @@ def live_clients(model: str, record_dir: Path | None, base: Settings) -> ClientF
             "llm_model_goals": None,
             "llm_model_analysis": None,
             "llm_model_transcription": None,
+            "llm_model_intelligibility": None,
         }
     )
 
@@ -232,6 +327,7 @@ def run_eval(
     confusion: list[ConfusionCase],
     client_for: ClientFor,
     transcription: Iterable[TranscriptionCase] = (),
+    intelligibility: Iterable[IntelligibilityCase] = (),
 ) -> dict[str, Score]:
     scores = {task: Score() for task in TASKS}
     for g in goals:
@@ -294,6 +390,20 @@ def run_eval(
         finally:
             done()
         s.add(t.id, [want], [_syllables(reply.syllables)])
+    for c in intelligibility:
+        s = scores["intelligibility"]
+        s.cases += 1
+        client, done = client_for("intelligibility", c.id)
+        try:
+            proposal = propose_from_intelligibility(client, ref, intelligibility_input(ref, c))
+        except (LLMError, AssertionError) as e:
+            s.errors += 1
+            s.add(c.id, c.targets, [])
+            s.notes.append(f"{c.id}: error {type(e).__name__}: {e}")
+            continue
+        finally:
+            done()
+        s.add(c.id, c.targets, {target_key(t) for t in proposal.targets})
     return scores
 
 

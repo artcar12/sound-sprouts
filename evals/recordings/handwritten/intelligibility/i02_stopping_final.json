@@ -1,0 +1,7 @@
+{
+  "model": "handwritten",
+  "replies": [
+    "{\"targets\": [{\"kind\": \"pattern\", \"process_id\": \"stopping\"}], \"unmapped\": []}",
+    "{\"targets\": [{\"kind\": \"pattern\", \"process_id\": \"stopping\", \"reason\": \"sun, fish and soap came out with t or p for s and f.\"}, {\"kind\": \"pattern\", \"process_id\": \"final_consonant_deletion\", \"reason\": \"bus and dog lost their last sound.\"}, {\"kind\": \"sound_position\", \"phoneme_id\": \"z\", \"position\": \"initial\", \"reason\": \"Zorblat was not understood.\"}], \"unmapped\": [{\"text\": \"Zorblat\", \"reason\": \"unclear why it was missed\"}], \"suggested_approach_id\": \"cycles\"}"
+  ]
+}

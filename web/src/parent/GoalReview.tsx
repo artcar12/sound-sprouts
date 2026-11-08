@@ -82,7 +82,12 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
       ? `/parent/children/${goal.child_id}/goals/paste?replaces=${goal.id}`
       : goal.source === "confusion"
         ? `/parent/children/${goal.child_id}/confusion?replaces=${goal.id}`
-        : `/parent/children/${goal.child_id}/goals/new?replaces=${goal.id}`;
+        : goal.source === "intelligibility"
+          ? `/parent/children/${goal.child_id}/intelligibility?replaces=${goal.id}`
+          : `/parent/children/${goal.child_id}/goals/new?replaces=${goal.id}`;
+  // Source 4 (SPEC 8) explains each target from the listeners' answers: shown on their own.
+  const reasons = goal.notes.filter((n) => n.code === "intelligibility_reason");
+  const changes = goal.notes.filter((n) => n.code !== "intelligibility_reason");
 
   return (
     <div className="stack">
@@ -132,11 +137,22 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
         </section>
       )}
 
-      {goal.notes.length > 0 && (
+      {reasons.length > 0 && (
+        <section aria-label={t("parent.goalReview.why")} className="panel">
+          <h2>{t("parent.goalReview.why")}</h2>
+          <ul>
+            {reasons.map((n, i) => (
+              <li key={i}>{server(n, n.text)}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {changes.length > 0 && (
         <section aria-label={t("parent.goalReview.changed")} className="panel">
           <h2>{t("parent.goalReview.changed")}</h2>
           <ul>
-            {goal.notes.map((n, i) => (
+            {changes.map((n, i) => (
               <li key={i}>{server(n, n.text)}</li>
             ))}
           </ul>

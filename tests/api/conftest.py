@@ -118,6 +118,10 @@ class World:
     confusion_key: str
     suggestion_id: int
     household_word_id: int
+    probe_id: int
+    probe_key: str
+    rating_id: int
+    rater_token: str
 
     def ids(self) -> dict[str, Any]:
         return {
@@ -132,6 +136,8 @@ class World:
             "entry_id": self.entry_id,
             "suggestion_id": self.suggestion_id,
             "household_word_id": self.household_word_id,
+            "probe_id": self.probe_id,
+            "rating_id": self.rating_id,
         }
 
 
@@ -194,6 +200,22 @@ def build_world(app: FastAPI, db: Session, name: str) -> World:
         json={"word": "Zib", "ipa": [["z", "ih", "b"]], "picture_key": "emoji:🦓"},
     )
     assert hw.status_code == 201, hw.text
+    probe = client.post(f"/api/children/{child['id']}/probes", json={"kind": "naming"})
+    assert probe.status_code == 201, probe.text
+    probe_id = probe.json()["id"]
+    rec_probe = client.put(
+        f"/api/probes/{probe_id}/recording", files={"file": ("probe.webm", WEBM, "audio/webm")}
+    )
+    assert rec_probe.status_code == 200, rec_probe.text
+    rater_link = client.post(f"/api/probes/{probe_id}/rater-link", json={})
+    assert rater_link.status_code == 200, rater_link.text
+    token = rater_link.json()["rater_link"]["token"]
+    items = [{"understood": True} for _ in probe.json()["items"]]
+    rated = TestClient(app, base_url="https://testserver").post(
+        f"/api/rate/{token}", json={"rater_relation": "neighbour", "items": items}
+    )
+    assert rated.status_code == 201, rated.text
+    rating_id = client.get(f"/api/probes/{probe_id}").json()["ratings"][0]["id"]
     suggestion = Suggestion(
         child_id=child["id"],
         target_id=target_id,
@@ -220,6 +242,10 @@ def build_world(app: FastAPI, db: Session, name: str) -> World:
         confusion_key=entry.json()["audio_key"],
         suggestion_id=suggestion.id,
         household_word_id=hw.json()["id"],
+        probe_id=probe_id,
+        probe_key=rec_probe.json()["recording_key"],
+        rating_id=rating_id,
+        rater_token=token,
     )
 
 

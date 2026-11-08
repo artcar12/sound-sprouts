@@ -1,0 +1,38 @@
+# Intelligibility ratings for `make llm-eval` (SPEC 8 source 4, SPEC 13): the words listeners
+# did not understand (with what they heard), the child's most practised words and the confusion
+# log's patterns, with the target keys a good proposal names (same keys as goals.yaml).
+# Words come from the word bank (give `ipa` for one that isn't there). Invented examples.
+
+- id: i01_fronting
+  age_months: 50
+  words_understood: 11
+  words_total: 20
+  missed:
+    - { word: cookie, missed: 2, rated: 2, heard: [tootie] }
+    - { word: car, missed: 2, rated: 2, heard: [tar] }
+    - { word: cup, missed: 1, rated: 2, heard: [tup] }
+    - { word: duck, missed: 2, rated: 2, heard: [dut] }
+    - { word: goat, missed: 1, rated: 2, heard: [doat] }
+  common_words:
+    - { word: key, attempts: 30 }
+    - { word: cat, attempts: 22 }
+  confusion: [fronting]
+  targets: [pattern:fronting]
+
+# Two patterns and an unclear word; the recorded reply is invalid on the first try (the
+# retry path) and adds a third target the data does not support (an extra).
+- id: i02_stopping_final
+  age_months: 44
+  words_understood: 6
+  words_total: 15
+  missed:
+    - { word: sun, missed: 2, rated: 2, heard: [tun] }
+    - { word: fish, missed: 2, rated: 2, heard: [pish] }
+    - { word: soap, missed: 1, rated: 2, heard: [toap] }
+    - { word: bus, missed: 2, rated: 2, heard: [bu] }
+    - { word: dog, missed: 1, rated: 2, heard: [do] }
+    - { word: Zorblat, ipa: [[z, ao, r], [b, l, ae, t]], missed: 2, rated: 2 }
+  common_words:
+    - { word: sock, attempts: 12 }
+  confusion: []
+  targets: [pattern:stopping, pattern:final_consonant_deletion]

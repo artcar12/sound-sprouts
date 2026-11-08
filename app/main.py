@@ -3,6 +3,8 @@
 Run with `uvicorn app.main:create_app --factory`.
 """
 
+import logging
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
@@ -12,7 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
 from sqlmodel import Session
 
-from app.api import api_router
+from app.api import api_router, rate_router
 from app.api.deps import warn_unreadable_cmudict
 from app.config import Settings, get_settings
 from app.db import Clock, make_engine
@@ -35,6 +37,31 @@ CACHE_REVALIDATE = "no-cache"
 # 404s say so explicitly: without a header Cloudflare applies its browser cache TTL (4 hours)
 # to them, and a stale 404 for a just-deployed hashed asset would stick.
 CACHE_NONE = "no-store"
+
+
+# Rater links carry their token in the path (SPEC 13, 18). uvicorn's access log writes the path
+# of every request, so this filter replaces the token before the record is formatted.
+_RATER_PATH = re.compile(r"(/rate/)[^/?\s]+")
+
+
+class RaterTokenFilter(logging.Filter):
+    """Hides rater tokens in uvicorn access records (`/rate/<token>` -> `/rate/[token]`)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                _RATER_PATH.sub(r"\1[token]", a) if isinstance(a, str) else a for a in record.args
+            )
+        if isinstance(record.msg, str):
+            record.msg = _RATER_PATH.sub(r"\1[token]", record.msg)
+        return True
+
+
+def hide_rater_tokens() -> None:
+    """Install the filter on uvicorn's access logger once (idempotent)."""
+    access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, RaterTokenFilter) for f in access.filters):
+        access.addFilter(RaterTokenFilter())
 
 
 def _not_found(detail: str = "Not Found") -> Problem:
@@ -77,6 +104,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     warn_unreadable_cmudict(settings.cmudict_path)
     app.state.dangling_ids = []
     app.include_router(api_router)
+    app.include_router(rate_router)
+    hide_rater_tokens()
     # Parent-facing errors carry a code and parameters next to `detail` (SPEC 3.1).
     app.add_exception_handler(Problem, problem_handler)
     app.add_exception_handler(RequestValidationError, validation_handler)

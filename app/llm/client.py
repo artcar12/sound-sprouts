@@ -2,7 +2,8 @@
 
 `LLMClient.structured(task, messages, schema)` returns a validated instance of `schema` or
 raises one of the `LLMError`s below. The model comes from Settings (`LLM_MODEL`, with the
-per-task overrides `LLM_MODEL_GOALS`, `LLM_MODEL_ANALYSIS` and `LLM_MODEL_TRANSCRIPTION`), so
+per-task overrides `LLM_MODEL_GOALS`, `LLM_MODEL_ANALYSIS`, `LLM_MODEL_TRANSCRIPTION` and
+`LLM_MODEL_INTELLIGIBILITY`), so
 changing it is a `.env` edit. Invalid replies are sent back with the validation errors at most
 `MAX_RETRIES` times.
 
@@ -26,7 +27,7 @@ from app.config import Settings
 
 log = logging.getLogger("app.llm")
 
-Task = Literal["goals", "analysis", "transcription"]
+Task = Literal["goals", "analysis", "transcription", "intelligibility"]
 Completion = Callable[..., Any]
 Message = dict[str, str]
 M = TypeVar("M", bound=BaseModel)
@@ -121,6 +122,7 @@ class LLMClient:
             "goals": self.settings.llm_model_goals,
             "analysis": self.settings.llm_model_analysis,
             "transcription": self.settings.llm_model_transcription,
+            "intelligibility": self.settings.llm_model_intelligibility,
         }[task]
         return (override or self.settings.llm_model).strip()
 

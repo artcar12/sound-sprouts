@@ -24,7 +24,9 @@ from app.models.types import MediaKind
 KEY_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
-AUDIO_KINDS: frozenset[str] = frozenset({"word_recording", "attempt_recording", "confusion_audio"})
+AUDIO_KINDS: frozenset[str] = frozenset(
+    {"word_recording", "attempt_recording", "confusion_audio", "probe"}
+)
 
 
 def sniff(data: bytes) -> str | None:

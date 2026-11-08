@@ -1,0 +1,6 @@
+{
+  "model": "handwritten",
+  "replies": [
+    "{\"targets\": [{\"kind\": \"pattern\", \"process_id\": \"fronting\", \"reason\": \"cookie, car, cup, duck and goat were heard with t or d for k and g; key and cat are practised most.\", \"suggested_words\": [\"cookie\", \"car\", \"key\"]}], \"unmapped\": [], \"suggested_approach_id\": \"minimal_pairs\"}"
+  ]
+}

@@ -16,6 +16,7 @@ from app.api.deps import (
     member_household_ids,
     require_member,
 )
+from app.api.intelligibility import delete_child_probes
 from app.api.schemas import ReviewRef, TargetOut, approach_ref, target_out
 from app.children import (
     apply_band,
@@ -238,8 +239,9 @@ def update_child(
 @router.delete("/children/{child_id}", operation_id="deleteChild", status_code=204)
 def delete_child(child: ChildDep, db: DbDep, settings: SettingsDep) -> None:
     """Deletes the child and everything recorded for them (goals, targets, sessions, attempts
-    and attempt recordings, confusion entries and their recordings). Household recordings and
-    pictures stay."""
+    and attempt recordings, confusion entries and their recordings, intelligibility probes with
+    their recordings and ratings). Household recordings and pictures stay."""
+    delete_child_probes(db, settings.media_dir, child)
     for entry in child_entries(db, child.id or 0):
         delete_entry_audio(db, settings.media_dir, child.household_id, entry.audio_key)
     keys = db.exec(

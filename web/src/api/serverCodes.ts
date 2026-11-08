@@ -70,6 +70,19 @@ export const SERVER_CODES = [
   "transcription_empty",
   "transcription_unknown_phoneme",
   "transcription_syllable_vowel",
+  "probe_too_few_words",
+  "probe_items_naming",
+  "probe_items_empty",
+  "probe_items_too_many",
+  "probe_rated",
+  "probe_not_ready",
+  "rating_items_mismatch",
+  "rating_limit",
+  "intelligibility_no_ratings",
+  "intelligibility_llm_not_configured",
+  "intelligibility_llm_unavailable",
+  "intelligibility_llm_invalid_reply",
+  "intelligibility_reason",
 ] as const;
 
 export type ServerCode = (typeof SERVER_CODES)[number];

@@ -163,3 +163,29 @@ def transcription_model(ref: Reference) -> type[BaseModel]:
     )
     model.vowels = frozenset(p.id for p in ref.phonemes.values() if p.kind == "vowel")
     return model
+
+
+@_per_reference
+def intelligibility_proposal_model(ref: Reference) -> type[BaseModel]:
+    """The intelligibility-task reply schema (SPEC 8 source 4): the goals reply's targets, each
+    with the reason the LLM gives for it (which words it would make clearer)."""
+    goal = goal_proposal_model(ref)
+    base = goal.model_fields["targets"].annotation.__args__[0]  # type: ignore[union-attr]
+    target = create_model(
+        "IntelligibilityTarget",
+        __base__=base,
+        reason=(
+            str,
+            Field(
+                min_length=1,
+                max_length=300,
+                description="Which of the listed words this target would make clearer, and why.",
+            ),
+        ),
+    )
+    return create_model(
+        "IntelligibilityProposal",
+        targets=(list[target], Field(max_length=5)),  # type: ignore[valid-type]
+        unmapped=(list[UnmappedItem], ...),
+        suggested_approach_id=(_literal(tuple(ref.approaches)) | None, None),
+    )

@@ -1,6 +1,7 @@
 """The LLM tasks: map SLP goal text onto reference ids (SPEC 8 source 2, task `goals`), label
-confusion entries with substitutions and processes (SPEC 12 step 2, task `analysis`) and
-transcribe a household word the dictionary lacks (SPEC 5.4, task `transcription`).
+confusion entries with substitutions and processes (SPEC 12 step 2, task `analysis`),
+transcribe a household word the dictionary lacks (SPEC 5.4, task `transcription`) and propose
+patterns from intelligibility ratings (SPEC 8 source 4, task `intelligibility`).
 
 Inputs are redacted text and an age in months only (SPEC 18); the transcription task gets one
 word that the household's redactors left unchanged, and nothing else. The prompts list the reference
@@ -13,7 +14,12 @@ from typing import Any
 from pydantic import BaseModel
 
 from app.llm.client import LLMClient, Message
-from app.llm.schemas import confusion_labels_model, goal_proposal_model, transcription_model
+from app.llm.schemas import (
+    confusion_labels_model,
+    goal_proposal_model,
+    intelligibility_proposal_model,
+    transcription_model,
+)
 from app.reference import Reference
 
 GOALS_SYSTEM = """\
@@ -153,3 +159,109 @@ def transcribe_word(client: LLMClient, ref: Reference, word: str) -> Any:
     """The validated `Transcription` (syllables of phoneme ids) for one household word."""
     schema = transcription_model(ref)
     return client.structured("transcription", transcription_messages(ref, word), schema)
+
+
+INTELLIGIBILITY_SYSTEM = """\
+You help a parent choose speech-sound targets that would make their young child easier for \
+other people to understand. Listeners heard short recordings of the child and marked each word \
+understood or not, sometimes writing what they heard. You get the words listeners did not \
+understand (with the intended pronunciation as phoneme ids, syllables separated by " . ", when \
+known), the words the child practises most, and, when there is one, the patterns found in the \
+parent's log of everyday mix-ups.
+
+Propose at most 5 targets, most helpful first: the phonological processes or consonants whose \
+errors explain the most missed words, favouring ones that also affect the child's most \
+practised words. Map them onto the reference ids listed below and nothing else.
+
+Target kinds:
+- pattern: a phonological process the child should stop using. Set process_id only.
+- sound: a consonant in any word position. Set phoneme_id only.
+- sound_position: a consonant in one word position (initial, medial or final). Set phoneme_id \
+and position.
+
+Rules:
+- Use only the ids listed below. Never invent an id.
+- reason: name the missed words the target would make clearer, in a short sentence.
+- level: "word" unless the evidence clearly points to another level.
+- suggested_words: up to 10 simple words a young child knows that practise the target \
+(optional).
+- suggested_approach_id: the approach that fits the targets best, or null.
+- Anything the data points to that these ids can't express (vowels, voice, fluency, words \
+that are just unclear) goes in `unmapped` with a short reason.
+
+Phonological processes (process_id: name: description):
+{processes}
+
+Consonants (phoneme_id: IPA):
+{consonants}
+
+Approaches (approach_id: name: target kinds it practises):
+{approaches}
+"""
+
+
+class MissedWord(BaseModel):
+    word: str
+    ipa: list[list[str]] | None  # from the word bank or CMUdict; None when neither knows it
+    missed: int  # times a listener did not understand it
+    rated: int  # times a listener rated it
+    heard: list[str] = []  # what listeners wrote, after redaction
+
+
+class CommonWord(BaseModel):
+    word: str
+    ipa: list[list[str]]
+    attempts: int  # scored practice tries
+
+
+class IntelligibilityInput(BaseModel):
+    age_months: int
+    words_understood: int  # over every rating sent
+    words_total: int
+    missed: list[MissedWord]
+    common_words: list[CommonWord]
+    confusion_process_ids: list[str] = []  # the newest confusion analysis's ranking
+
+
+def _ipa(ipa: list[list[str]] | None) -> str:
+    return " . ".join(" ".join(s) for s in ipa) if ipa else "pronunciation not known"
+
+
+def intelligibility_messages(ref: Reference, data: IntelligibilityInput) -> list[Message]:
+    consonants = "\n".join(
+        f"- {p.id}: /{p.ipa}/" for p in ref.phonemes.values() if p.kind == "consonant"
+    )
+    approaches = "\n".join(
+        f"- {a.id}: {a.name}: {', '.join(a.target_kinds)}" for a in ref.approaches.values()
+    )
+    system = INTELLIGIBILITY_SYSTEM.format(
+        processes=_processes(ref), consonants=consonants, approaches=approaches
+    )
+    missed = [
+        f"- {m.word!r} ({_ipa(m.ipa)}): not understood {m.missed} of {m.rated} times"
+        + (f"; heard as {', '.join(repr(h) for h in m.heard)}" if m.heard else "")
+        for m in data.missed
+    ]
+    common = [f"- {c.word} ({_ipa(c.ipa)}): {c.attempts} tries" for c in data.common_words]
+    lines = [
+        f"Child's age: {data.age_months} months.",
+        f"Listeners understood {data.words_understood} of {data.words_total} words.",
+        "",
+        "Words not understood:",
+        *(missed or ["- none"]),
+        "",
+        "Words the child practises most:",
+        *(common or ["- none yet"]),
+        "",
+        "Patterns in the mix-up log, most mix-ups first: "
+        + (", ".join(data.confusion_process_ids) or "none logged"),
+    ]
+    return [{"role": "system", "content": system}, {"role": "user", "content": "\n".join(lines)}]
+
+
+def propose_from_intelligibility(
+    client: LLMClient, ref: Reference, data: IntelligibilityInput
+) -> Any:
+    """The validated `IntelligibilityProposal` (targets with reasons) for source 4."""
+    schema = intelligibility_proposal_model(ref)
+    return client.structured("intelligibility", intelligibility_messages(ref, data), schema)

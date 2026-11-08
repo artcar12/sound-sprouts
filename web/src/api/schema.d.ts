@@ -87,8 +87,8 @@ export interface paths {
         /**
          * Delete Child
          * @description Deletes the child and everything recorded for them (goals, targets, sessions, attempts
-         *     and attempt recordings, confusion entries and their recordings). Household recordings and
-         *     pictures stay.
+         *     and attempt recordings, confusion entries and their recordings, intelligibility probes with
+         *     their recordings and ratings). Household recordings and pictures stay.
          */
         delete: operations["deleteChild"];
         options?: never;
@@ -244,6 +244,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/children/{child_id}/goals/from-intelligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create From Intelligibility
+         * @description Source 4 (SPEC 8): the LLM proposes patterns from the probe ratings (words missed and
+         *     what listeners heard), the child's most practised words and the confusion log's patterns.
+         *     The draft is built like a pasted SLP goal's; each target's reason is a note.
+         */
+        post: operations["createGoalFromIntelligibility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/children/{child_id}/goals/from-lists": {
         parameters: {
             query?: never;
@@ -301,6 +323,31 @@ export interface paths {
          *     Nothing is sent to the LLM and nothing is stored or logged.
          */
         post: operations["previewGoalRedaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/children/{child_id}/probes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Probes
+         * @description The child's probes, newest first, with their ratings (TASK-17 graphs these).
+         */
+        get: operations["listProbes"];
+        put?: never;
+        /**
+         * Create Probe
+         * @description Start a probe. Picture naming gets its words now, so the parent can show the pictures
+         *     while recording; free talk gets its words after (`PUT .../items`).
+         */
+        post: operations["createProbe"];
         delete?: never;
         options?: never;
         head?: never;
@@ -723,6 +770,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/probe-ratings/{rating_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Rating
+         * @description Remove one rating (a mistaken or junk one).
+         */
+        delete: operations["deleteProbeRating"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/probes/{probe_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Probe */
+        get: operations["getProbe"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Probe
+         * @description Delete a probe with its recording and ratings; its rater link stops working.
+         */
+        delete: operations["deleteProbe"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/probes/{probe_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Probe Items
+         * @description Free talk: what the child said, one item per word (up to 100).
+         */
+        put: operations["setProbeItems"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/probes/{probe_id}/rater-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Rater Link
+         * @description Create or renew the probe's rater link: a new random token valid for `days` days. The
+         *     old token, if any, stops working. Needs a recording and at least one word.
+         */
+        post: operations["createRaterLink"];
+        /**
+         * Revoke Rater Link
+         * @description Stop the rater link now. Ratings already given stay.
+         */
+        delete: operations["revokeRaterLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/probes/{probe_id}/recording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload Probe Recording
+         * @description The probe's recording; a new upload replaces the old one until someone has rated it.
+         */
+        put: operations["uploadProbeRecording"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rate/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rating Probe */
+        get: operations["getRatingProbe"];
+        put?: never;
+        /** Rate Probe */
+        post: operations["rateProbe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rate/{token}/recording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rating Recording */
+        get: operations["getRatingRecording"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reference": {
         parameters: {
             query?: never;
@@ -1093,6 +1281,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_uploadProbeRecording */
+        Body_uploadProbeRecording: {
+            /** File */
+            file: string;
+        };
         /** Body_uploadRecording */
         Body_uploadRecording: {
             /** File */
@@ -1357,6 +1550,11 @@ export interface components {
         FromConfusionIn: {
             /** Process Ids */
             process_ids: string[];
+            /** Replaces Goal Id */
+            replaces_goal_id?: number | null;
+        };
+        /** FromIntelligibilityIn */
+        FromIntelligibilityIn: {
             /** Replaces Goal Id */
             replaces_goal_id?: number | null;
         };
@@ -1787,6 +1985,62 @@ export interface components {
             /** Target Id */
             target_id: string;
         };
+        /** ProbeIn */
+        ProbeIn: {
+            /**
+             * Item Count
+             * @default 15
+             */
+            item_count: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "naming" | "free_speech";
+        };
+        /** ProbeItemOut */
+        ProbeItemOut: {
+            picture: components["schemas"]["Picture"] | null;
+            /** Word */
+            word: string;
+            /** Word Id */
+            word_id: string | null;
+        };
+        /** ProbeItemsIn */
+        ProbeItemsIn: {
+            /** Text */
+            text: string;
+        };
+        /** ProbeOut */
+        ProbeOut: {
+            /** Child Id */
+            child_id: number;
+            /** Id */
+            id: number;
+            /** Items */
+            items: components["schemas"]["ProbeItemOut"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "naming" | "free_speech";
+            /** Percent Understood */
+            percent_understood: number | null;
+            rater_link: components["schemas"]["RaterLinkOut"] | null;
+            /** Ratings */
+            ratings: components["schemas"]["RatingOut"][];
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Recording Key */
+            recording_key: string | null;
+            /** Words Total */
+            words_total: number;
+            /** Words Understood */
+            words_understood: number;
+        };
         /** Process */
         Process: {
             /** Description */
@@ -1858,6 +2112,97 @@ export interface components {
              * @default []
              */
             words: components["schemas"]["TargetWord"][];
+        };
+        /**
+         * RateProbeOut
+         * @description What a rater sees: the words to listen for and nothing about the child or household.
+         */
+        RateProbeOut: {
+            /** Already Rated */
+            already_rated: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Has Recording */
+            has_recording: boolean;
+            /** Items */
+            items: components["schemas"]["RateWord"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "naming" | "free_speech";
+        };
+        /** RateWord */
+        RateWord: {
+            /** Word */
+            word: string;
+        };
+        /** RaterLinkIn */
+        RaterLinkIn: {
+            /**
+             * Days
+             * @default 14
+             */
+            days: number;
+        };
+        /** RaterLinkOut */
+        RaterLinkOut: {
+            /** Expired */
+            expired: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Token */
+            token: string;
+        };
+        /** RatingDone */
+        RatingDone: {
+            /** Words Total */
+            words_total: number;
+            /** Words Understood */
+            words_understood: number;
+        };
+        /**
+         * RatingIn
+         * @description A rating. Deliberately no name: the relation says who listened ("grandparent").
+         */
+        RatingIn: {
+            /** Items */
+            items: components["schemas"]["RatingItemIn"][];
+            /** Rater Relation */
+            rater_relation: string;
+        };
+        /** RatingItemIn */
+        RatingItemIn: {
+            /** Heard */
+            heard?: string | null;
+            /** Understood */
+            understood: boolean;
+        };
+        /** RatingOut */
+        RatingOut: {
+            /** Id */
+            id: number;
+            /** Items */
+            items: components["schemas"]["Verdict"][];
+            /** Percent */
+            percent: number | null;
+            /**
+             * Rated At
+             * Format: date-time
+             */
+            rated_at: string;
+            /** Rater Relation */
+            rater_relation: string;
+            /** Words Total */
+            words_total: number;
+            /** Words Understood */
+            words_understood: number;
         };
         /**
          * RecordingNeed
@@ -2411,6 +2756,15 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** Verdict */
+        Verdict: {
+            /** Heard */
+            heard?: string | null;
+            /** Understood */
+            understood: boolean;
+            /** Word */
+            word: string;
         };
         /** WordOut */
         WordOut: {
@@ -3017,6 +3371,55 @@ export interface operations {
             };
         };
     };
+    createGoalFromIntelligibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FromIntelligibilityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The LLM's replies didn't validate, retries included */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The LLM is not configured or unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     createGoalFromLists: {
         parameters: {
             query?: never;
@@ -3123,6 +3526,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RedactionPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listProbes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createProbe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeOut"];
                 };
             };
             /** @description Validation Error */
@@ -4048,6 +4517,335 @@ export interface operations {
             header?: never;
             path: {
                 key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteProbeRating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rating_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getProbe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                probe_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteProbe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                probe_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setProbeItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                probe_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeItemsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createRaterLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                probe_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RaterLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revokeRaterLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                probe_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uploadProbeRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                probe_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_uploadProbeRecording"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeOut"];
+                };
+            };
+            /** @description Not an audio recording */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getRatingProbe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateProbeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rateProbe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingDone"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getRatingRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
             };
             cookie?: never;
         };

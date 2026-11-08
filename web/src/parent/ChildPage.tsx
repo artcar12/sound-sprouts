@@ -20,6 +20,7 @@ import { ConfirmButton, ErrorBanner, Loading, RefLabel, useReviewSuffix } from "
 import { WalkthroughTip } from "../walkthrough";
 import { SettingsList, TargetName } from "./describe";
 import { EntryList } from "./ConfusionPage";
+import { percentText } from "./IntelligibilityPage";
 import { NeedWarning } from "./soundModels";
 import { SuggestionList } from "./suggestions";
 
@@ -95,6 +96,7 @@ export function ChildPage({ childId }: { childId: number }) {
       <TargetsSection targets={targets.data} error={targets.error} loading={targets.loading} />
 
       <ConfusionSection childId={c.id} />
+      <IntelligibilitySection childId={c.id} />
 
       <section aria-label={t("parent.childPage.removeAria")} className="panel danger-zone">
         <h2>{t("parent.childPage.removeTitle", { name: c.name })}</h2>
@@ -588,6 +590,27 @@ function ConfusionSection({ childId }: { childId: number }) {
           {t("parent.confusion.seeAll")}
         </Link>
       )}
+    </section>
+  );
+}
+
+/** Intelligibility (SPEC 13, TASK-16): the latest rated check's percent and a link to the page. */
+function IntelligibilitySection({ childId }: { childId: number }) {
+  const { t } = useText();
+  const probes = useLoad(() => unwrap(api.GET("/api/children/{child_id}/probes", { params: { path: { child_id: childId } } })), [childId]);
+  const latest = probes.data?.find((p) => p.percent_understood !== null);
+  const percent = percentText(t, latest?.percent_understood);
+  return (
+    <section aria-label={t("term.intelligibility")} className="panel">
+      <div className="panel-head">
+        <h2>{t("term.intelligibility")}</h2>
+        <Link to={`/parent/children/${childId}/intelligibility`} className="button primary small">
+          {t("parent.intelligibility.open")}
+        </Link>
+      </div>
+      <p className="hint">{t("parent.intelligibility.sectionHint")}</p>
+      <ErrorBanner message={probes.error} />
+      {probes.data && <p>{percent ? t("parent.intelligibility.latest", { percent }) : t("parent.intelligibility.noneRated")}</p>}
     </section>
   );
 }

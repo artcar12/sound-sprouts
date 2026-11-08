@@ -106,6 +106,21 @@ CODES: dict[str, str] = {
     "transcription_empty": "",
     "transcription_unknown_phoneme": "phoneme_id",
     "transcription_syllable_vowel": "syllable (1-based)",
+    # Intelligibility probes and rater links (SPEC 13, TASK-16)
+    "probe_too_few_words": "available (words that can be pictured), needed",
+    "probe_items_naming": "",
+    "probe_items_empty": "",
+    "probe_items_too_many": "max",
+    "probe_rated": "",
+    "probe_not_ready": "missing (recording, items)",
+    "rating_items_mismatch": "expected (how many items the probe has)",
+    "rating_limit": "max",
+    # Goal source 4 (SPEC 8)
+    "intelligibility_no_ratings": "",
+    "intelligibility_llm_not_configured": "",
+    "intelligibility_llm_unavailable": "cause (the provider error's class name)",
+    "intelligibility_llm_invalid_reply": "retries",
+    "intelligibility_reason": "target, reason (the LLM's own words)",
 }
 
 Params = dict[str, Any]

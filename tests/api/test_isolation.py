@@ -12,8 +12,17 @@ from app.config import Settings
 from app.main import create_app
 from tests.api.conftest import World
 
+# Rater links (SPEC 13, 18): the one exception to household media access. These routes take a
+# probe's unexpired token instead of a session, so they are left out of the login, CSRF and
+# cross-household sweeps on purpose; test_rater_routes_* below and tests/api/
+# test_intelligibility.py prove the token gate instead.
+RATER = {
+    ("GET", "/api/rate/{token}"),
+    ("GET", "/api/rate/{token}/recording"),
+    ("POST", "/api/rate/{token}"),
+}
 # Routes that need no login.
-PUBLIC = {("POST", "/api/auth/login"), ("GET", "/api/health")}
+PUBLIC = {("POST", "/api/auth/login"), ("GET", "/api/health"), *RATER}
 
 
 def _routes() -> list[tuple[str, str]]:
@@ -29,7 +38,7 @@ def _routes() -> list[tuple[str, str]]:
 
 
 ROUTES = _routes()
-SCOPED = [r for r in ROUTES if "{" in r[1]]
+SCOPED = [r for r in ROUTES if "{" in r[1] and r not in RATER]
 
 
 def _fill(path: str, ids: dict[str, object]) -> str:
@@ -71,8 +80,7 @@ def test_other_household_ids_are_not_found(
 def test_every_route_needs_login(method: str, path: str, client: TestClient) -> None:
     ids = {k: 1 for k in ("household_id", "child_id", "goal_id", "target_id", "session_id")}
     ids |= {"recording_id": 1, "key": "a" * 24, "word_id": "key", "entry_id": 1}
-    ids["suggestion_id"] = 1
-    ids["household_word_id"] = 1
+    ids |= {"suggestion_id": 1, "household_word_id": 1, "probe_id": 1, "rating_id": 1}
     r = _call(client, method, _fill(path, ids))
     assert r.status_code == 401, f"{method} {path}: {r.status_code}"
 
@@ -125,21 +133,67 @@ def test_other_households_attempt_client_id_is_not_revealed(world_a: World, worl
 
 
 def test_media_keys_of_other_household(app: FastAPI, world_a: World, world_b: World) -> None:
-    for key in (world_a.recording_key, world_a.picture_key, world_a.confusion_key):
+    for key in (
+        world_a.recording_key,
+        world_a.picture_key,
+        world_a.confusion_key,
+        world_a.probe_key,
+    ):
         assert world_b.client.get(f"/api/media/{key}").status_code == 404
         assert world_a.client.get(f"/api/media/{key}").status_code == 200
 
 
-UNSAFE = [r for r in ROUTES if r[0] != "GET"]
+UNSAFE = [r for r in ROUTES if r[0] != "GET" and r not in RATER]
 
 
 @pytest.mark.parametrize(("method", "path"), UNSAFE, ids=[f"{m} {p}" for m, p in UNSAFE])
 def test_every_state_changing_route_needs_csrf_header(method: str, path: str, app: FastAPI) -> None:
     ids = {k: 1 for k in ("household_id", "child_id", "goal_id", "target_id", "session_id")}
     ids |= {"recording_id": 1, "key": "a" * 24, "word_id": "key", "entry_id": 1}
-    ids["suggestion_id"] = 1
-    ids["household_word_id"] = 1
+    ids |= {"suggestion_id": 1, "household_word_id": 1, "probe_id": 1, "rating_id": 1}
     bare = TestClient(app, base_url="https://testserver")
     r = _call(bare, method, _fill(path, ids))
     assert r.status_code == 403, f"{method} {path}: {r.status_code}"
     assert "X-Requested-With" in r.text
+
+
+def test_rater_routes_are_the_only_token_routes() -> None:
+    """A new route under /api/rate must be added to RATER deliberately (and so get a token
+    gate test), never slip out of the login sweep by accident."""
+    assert {r for r in ROUTES if r[1].startswith("/api/rate")} == RATER
+    assert {r for r in ROUTES if "{token}" in r[1]} == RATER
+
+
+def test_a_rater_token_opens_nothing_else(app: FastAPI, world_a: World) -> None:
+    """The token is not a login: offered as the session cookie, a bearer header or a query
+    parameter, every other route still answers 401 (or 403 for a missing CSRF header)."""
+    from app.auth import COOKIE_NAME
+
+    token = world_a.rater_token
+    bare = TestClient(app, base_url="https://testserver", headers={"X-Requested-With": "x"})
+    bare.cookies.set(COOKIE_NAME, token)
+    for method, path in ROUTES:
+        if (method, path) in PUBLIC:
+            continue
+        url = _fill(path, world_a.ids()) + f"?token={token}"
+        r = bare.request(
+            method,
+            url,
+            headers={"Authorization": f"Bearer {token}"},
+            **({"json": {}} if method in ("POST", "PUT", "PATCH") else {}),
+        )
+        assert r.status_code == 401, f"{method} {path}: {r.status_code}"
+    # And the token itself still works for its own probe, without a session.
+    assert (
+        TestClient(app, base_url="https://testserver").get(f"/api/rate/{token}").status_code == 200
+    )
+
+
+def test_another_households_token_still_serves_only_its_probe(
+    app: FastAPI, world_a: World, world_b: World
+) -> None:
+    """Holding B's link gives B's probe and nothing of A's, whoever holds it."""
+    seen = world_a.client.get(f"/api/rate/{world_b.rater_token}").json()
+    b = world_b.client.get(f"/api/probes/{world_b.probe_id}").json()
+    assert seen["items"] == [{"word": i["word"]} for i in b["items"]]
+    assert world_a.probe_key not in str(seen) and "id" not in seen

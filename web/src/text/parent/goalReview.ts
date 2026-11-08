@@ -17,6 +17,7 @@ export const goalReviewText = {
     "To switch, use the approach section on your {link}. It shows what would happen to what your child is practising first.",
   "parent.goalReview.suggested.childPage": "child's page",
   "parent.goalReview.changed": "What the app changed",
+  "parent.goalReview.why": "Why the app suggests these",
   "parent.goalReview.unmapped.title": "Not turned into practice",
   "parent.goalReview.unmapped.hint":
     "Parts of the text the app couldn't turn into practice. None of this is practised. Talk them over with your SLP.",

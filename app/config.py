@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     llm_model_goals: str | None = None
     llm_model_analysis: str | None = None
     llm_model_transcription: str | None = None
+    llm_model_intelligibility: str | None = None
     # Seconds per LLM call before it counts as unavailable (503); LiteLLM's default is 600.
     llm_timeout: float = Field(default=60, gt=0)
 
@@ -30,6 +31,7 @@ class Settings(BaseSettings):
         "llm_model_goals",
         "llm_model_analysis",
         "llm_model_transcription",
+        "llm_model_intelligibility",
         "cmudict_path",
         mode="before",
     )
