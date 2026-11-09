@@ -1,7 +1,7 @@
 ---
 id: TASK-41
 title: 'Confusion log, household words and probes: small fixes and test gaps'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
@@ -71,6 +71,8 @@ Decisions:
 - #1: the record button mirrors HoldButton in kid/gate.tsx (pointer ref, primary button only, capture in a try, pointerleave ends the hold only when not captured, lostpointercapture clears the flag).
 - #2: ConfusionPage passes entries.reload to QuickAdd and EntryList; useLoad drops the stale response when two reloads overlap.
 Validation: make test run 1 green (578 vitest; pytest summary not captured), run 2 pytest 1435 passed and vitest failed only the known children.test.tsx flake, run 3 fully green (ruff, 1435 pytest, tsc, 578 vitest). New confusion vitests fail against the old ConfusionPage (checked). make types left schema.d.ts and serverCodes.ts unchanged.
+
+Committed as acce6fe.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
