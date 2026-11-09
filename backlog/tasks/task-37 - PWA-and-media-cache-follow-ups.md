@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:25'
-updated_date: '2026-11-09 13:56'
+updated_date: '2026-11-09 14:19'
 labels:
   - follow-up
 dependencies: []
@@ -65,6 +65,14 @@ Decisions:
 - #7: warning shows for queued tries, a pending session end, or refused tries; nothing waiting means sign-out at once as before. The Privacy page's sign-out after a household delete is unchanged (that household's queues are already cleared).
 - #8: Vite 8 is rolldown, so build.rolldownOptions.output.codeSplitting groups (react, vendor) instead of rollup manualChunks. Result: index 279 kB, react 219 kB, vendor 391 kB, no warning. Lazy parent pages skipped: Recharts is only on ProgressPage but the vendor group would need a finer split for a lazy page to help, and every chunk is precached for the installed app anyway.
 Validation: make test green (ruff, pytest 1380 passed, tsc, vitest 551 passed); make build without the chunk warning, dist/sw.js lists all five assets; make types no change.
+
+Fix round 1 (reviewer Lows):
+- Finding 1: pwa/mediaRoute.ts stores the 200 in ss-media best effort: a rejected cache.put (QuotaExceededError) or a failed delete in trimMedia is caught and the page still gets the server's 200. Two vitests (put rejects, nothing stored; trim delete rejects, file still answered). SPEC 19.1 says so.
+- Finding 2: SPEC 18 now says a file stored before 1.49 under max-age=86400 can still answer a load outside the worker (uncontrolled first load, hard reload, no worker) for what is left of its 24 h, so a signed-out page can show such a picture for up to a day after that deploy; the 1.49 changelog line is narrowed to files stored after the release.
+- Finding 3: docs/DEPLOY.md rule also keeps the answer fields the previous release reads (session start with its rounds, attempt batch answer, /api/media).
+- Perf note taken: sliceRange reads the stored body with blob() and slices it instead of arrayBuffer(), so a disk-backed cached body is not copied whole into memory per Range request. Decision: mediaRoute.test.ts now runs in the vitest node environment (jsdom's Blob is not readable by Node's Response, and a worker has no DOM); src/test/setup.ts skips the history reset when there is no window.
+- The page still waits for the store before it gets the 200 (reviewer's pre-existing note), left as is.
+Validation: make test green on the first run (ruff, pytest 1380 passed, tsc, vitest 553 passed); make build without the chunk warning. SPEC stays 1.49 with a fix-round sentence in its changelog line.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

@@ -9,6 +9,7 @@ import { MEDIA_MAX_ENTRIES, MEDIA_NETWORK_TIMEOUT_MS, mayStore } from "./rules";
  * complete 200 is kept in `ss-media`. When the network fails or takes longer than the limit,
  * `ss-media` answers; a Range request (how Safari loads audio) gets the asked-for bytes of the
  * stored file as a 206, so a recording plays offline even without kid mode's in-memory copy.
+ * Storing the 200 is best effort: when `ss-media` cannot take it, the page still gets the file.
  */
 
 export type MediaDeps = {
@@ -22,8 +23,14 @@ export async function answerMedia(request: Request, deps: MediaDeps): Promise<Re
   const cache = await deps.open();
   const network = deps.fetch(request, { cache: "no-cache" }).then(async (response) => {
     if (mayStore(response)) {
-      await cache.put(request.url, response.clone());
-      await trimMedia(cache);
+      // Storing is best effort: a full disk (QuotaExceededError on an iPad near its limit) or a
+      // failed trim must not turn the server's 200 into a network error (TASK-37 fix round 1).
+      try {
+        await cache.put(request.url, response.clone());
+        await trimMedia(cache);
+      } catch {
+        // The page still gets the file; it is just not kept for offline use this time.
+      }
     }
     return response;
   });
@@ -79,10 +86,14 @@ export function parseRange(header: string, size: number): ByteRange | "unsatisfi
   return { start, end: b === "" ? size - 1 : Math.min(Number(b), size - 1) };
 }
 
-/** The stored 200 cut to the asked-for range: a 206, a 416, or the whole file. */
+/**
+ * The stored 200 cut to the asked-for range: a 206, a 416, or the whole file. Read as a Blob and
+ * sliced, so a browser whose cached bodies live on disk hands back only the asked-for bytes
+ * rather than copying the whole recording into memory for every one of Safari's range requests.
+ */
 async function sliceRange(stored: Response, header: string): Promise<Response> {
-  const body = await stored.arrayBuffer();
-  const size = body.byteLength;
+  const body = await stored.blob();
+  const size = body.size;
   const range = parseRange(header, size);
   const headers = new Headers(stored.headers);
   headers.set("accept-ranges", "bytes");
@@ -95,6 +106,6 @@ async function sliceRange(stored: Response, header: string): Promise<Response> {
   }
   const part = body.slice(range.start, range.end + 1);
   headers.set("content-range", `bytes ${range.start}-${range.end}/${size}`);
-  headers.set("content-length", String(part.byteLength));
+  headers.set("content-length", String(part.size));
   return new Response(part, { status: 206, headers });
 }

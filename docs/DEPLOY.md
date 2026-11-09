@@ -203,8 +203,12 @@ parent mode or once every tab of the app is closed, so a kid-mode tab (and its q
 keeps running the previous release's frontend across a deploy. Before pushing a change to the
 attempt batch (`POST /api/sessions/{id}/attempts`), session start or session end, check that
 the previous release's payloads are still accepted for at least one deploy cycle: add fields as
-optional, keep old ones, and remove them one release later. A payload the server now answers
-422 comes back to that device as refused tries the parent has to discard.
+optional, keep old ones, and remove them one release later. The same holds for what that old tab
+reads back: keep the fields the previous release reads from their answers (the session start
+answer with its rounds, the attempt batch answer, `/api/media/...`), adding new ones beside them
+and renaming or removing old ones one release later. A payload the server now answers 422 comes
+back to that device as refused tries the parent has to discard; a missing answer field breaks
+the old tab's practice the same way.
 
 ### A migration failed
 

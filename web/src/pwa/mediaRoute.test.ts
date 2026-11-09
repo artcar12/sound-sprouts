@@ -1,7 +1,10 @@
+// @vitest-environment node
+// The worker's globals (Response, Blob, Cache) are Node's here, not jsdom's: jsdom's Blob is not
+// one Node's Response can read, and a service worker has no DOM.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { answerMedia, parseRange } from "./mediaRoute";
-import { MEDIA_NETWORK_TIMEOUT_MS } from "./rules";
+import { MEDIA_MAX_ENTRIES, MEDIA_NETWORK_TIMEOUT_MS } from "./rules";
 
 /**
  * The service worker's media route (SPEC 19.1, TASK-37), run against a stand-in cache and
@@ -54,6 +57,31 @@ describe("media route (SPEC 19.1)", () => {
     expect(await response.text()).toBe(BODY);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0]?.[1]).toEqual({ cache: "no-cache" });
+    expect(cache.store.has(URL_)).toBe(true);
+  });
+
+  it("still answers the server's 200 when ss-media cannot store it (a full disk), with nothing stored", async () => {
+    const { cache, deps } = setup(async () => stored());
+    cache.put = vi.fn(async () => {
+      throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+    });
+    const response = await answerMedia(new Request(URL_), deps);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(BODY);
+    expect(cache.put).toHaveBeenCalledTimes(1);
+    expect(cache.store.size).toBe(0);
+  });
+
+  it("still answers the server's 200 when trimming ss-media fails", async () => {
+    const { cache, deps } = setup(async () => stored());
+    for (let i = 0; i < MEDIA_MAX_ENTRIES; i++) await cache.put(`${URL_}-old${i}`, stored());
+    cache.delete = vi.fn(async () => {
+      throw new DOMException("Delete failed.", "UnknownError");
+    });
+    const response = await answerMedia(new Request(URL_), deps);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(BODY);
+    expect(cache.delete).toHaveBeenCalled();
     expect(cache.store.has(URL_)).toBe(true);
   });
 
