@@ -11,9 +11,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from html import escape
 
-# The screen's series colors in their fixed order (web/src/styles.css, SPEC 3.2).
+# The screen's series colors in their fixed order (web/src/styles.css, SPEC 3.2), with the soft
+# style's values for `--chart-other` (its field-line grey: folded types) and `--chart-untagged`
+# (its muted grey: misses with nothing picked). tests/reports/test_charts.py keeps them equal.
 SERIES_COLORS = ("#2a78d6", "#c4501f", "#008670", "#6250d6", "#b83f72")
-OTHER_COLOR = "#8a8a80"
+OTHER_COLOR = "#8f8477"
+UNTAGGED_COLOR = "#6b6158"
+# SPEC 14: the five most frequent error types each get a series, the sixth on fold into one.
+# The progress screen's TOP_ERROR_TYPES (web/src/parent/ProgressPage.tsx) is the same number.
+FOLD_AFTER = len(SERIES_COLORS)
 INK = "#1f2a24"
 MUTED = "#5b665f"
 GRID = "#d9dcd6"
@@ -193,7 +199,7 @@ def stacked_bars(title: str, x_labels: Sequence[str], segments: Sequence[BarSegm
 
 
 def fold_top(
-    types: Sequence[str], counts: Sequence[dict[str, int]], keep: int = 5
+    types: Sequence[str], counts: Sequence[dict[str, int]], keep: int = FOLD_AFTER
 ) -> tuple[list[str], list[int]]:
     """The `keep` most frequent types (in `types` order, most frequent first) and, per slot, the
     sum of the rest (SPEC 14: the five most frequent types, the rest folded into one)."""

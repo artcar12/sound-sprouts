@@ -39,13 +39,15 @@
   --neutral-bg: #efe9e0;
 
   /* Chart series (TASK-17): categorical, used in this order, checked for color-blind separation
-     and 3:1 on the panel. "Other" folds what the five can't hold. */
+     and 3:1 on the panel. "Other" folds what the five can't hold and follows each style's
+     field-line grey; "untagged" (misses with nothing picked) is its muted grey (TASK-38). */
   --chart-1: #2a78d6;
   --chart-2: #c4501f;
   --chart-3: #008670;
   --chart-4: #6250d6;
   --chart-5: #b83f72;
-  --chart-other: #8f8477;
+  --chart-other: var(--field-line);
+  --chart-untagged: var(--muted);
 
   /* Shape and depth */
   --radius: 18px;
@@ -1259,6 +1261,13 @@ a.tap-link {
 }
 .second-tap-tip {
   margin: 0 4px 6px;
+}
+
+/* The progress range picker (TASK-38): "Show" sits left above the select, which is as wide as
+   its longest choice rather than the whole page. */
+.range-pick {
+  align-self: flex-start;
+  max-width: 100%;
 }
 
 /* Progress charts (TASK-17): the chart takes the panel's width; the numbers table scrolls on a phone. */

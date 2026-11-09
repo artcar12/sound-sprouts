@@ -22,6 +22,7 @@ import { AutoAssistPanel } from "./AutoAssistPanel";
 import { SettingsList, TargetName } from "./describe";
 import { EntryList } from "./ConfusionPage";
 import { percentText } from "./IntelligibilityPage";
+import { DEFAULT_WEEKS, slpSummaryHref } from "./ProgressPage";
 import { NeedWarning } from "./soundModels";
 import { SuggestionList } from "./suggestions";
 
@@ -548,6 +549,13 @@ function TargetsSection({
           </li>
         ))}
       </ul>
+      <p className="row wrap">
+        {/* The SLP summary PDF for the progress page's default range (SPEC 14, TASK-38). */}
+        <a className="button secondary small" href={slpSummaryHref(childId, DEFAULT_WEEKS)} download>
+          {t("term.progress.slpSummary")}
+        </a>
+        <span className="hint">{t("parent.childPage.slpSummaryRange")}</span>
+      </p>
     </section>
   );
 }

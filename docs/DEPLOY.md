@@ -439,8 +439,8 @@ new VM; destroy the old VM so it can never resume replicating.
   libraries for that command: `DYLD_FALLBACK_LIBRARY_PATH=$(brew --prefix)/lib`. On the VM
   `deploy/install.sh` installs `libpango-1.0-0 libharfbuzz0b libpangoft2-1.0-0
   libharfbuzz-subset0 fonts-dejavu-core`; re-run it once after the deploy that adds the PDF,
-  or the PDF route answers 500 (the rest of the app is unaffected, WeasyPrint is imported only
-  when a PDF is made).
+  or the PDF route answers 503 `pdf_unavailable` and logs why (the rest of the app is
+  unaffected, WeasyPrint is imported only when a PDF is made).
 
 ## Dependency updates
 

@@ -5,6 +5,7 @@ is household-scoped like the rest (test_isolation.py sweeps it through World's c
 test here also checks it directly). Children, words and relations are invented.
 """
 
+import dataclasses
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -12,7 +13,9 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlmodel import Session
 
+from app.models import Child
 from tests.api.conftest import NOW, WEBM, FakeClock, World, approve_k_goal, create_child
 
 
@@ -268,6 +271,94 @@ def test_attempts_outside_the_range_are_left_out(parent, clock: FakeClock) -> No
     assert sum(v["sessions"] for v in body["volume"]) == 1
     (point,) = body["targets"][0]["points"]
     assert point["attempts"] == 1
+
+
+def test_an_attempt_in_the_repeated_dst_hour_counts_on_its_local_day(
+    parent, clock: FakeClock
+) -> None:
+    """New York's 2026-11-01 has 25 hours; 01:30 happens twice (TASK-38)."""
+    client, child_id, target_id = parent
+    first = datetime(2026, 11, 1, 5, 30, tzinfo=UTC)  # 01:30 EDT
+    second = datetime(2026, 11, 1, 6, 30, tzinfo=UTC)  # 01:30 EST
+    late = datetime(2026, 11, 2, 4, 30, tzinfo=UTC)  # 23:30 EST, still the 1st
+    next_day = datetime(2026, 11, 2, 5, 30, tzinfo=UTC)  # 00:30 on the 2nd
+    s = start_session(client, clock, child_id, first)
+    clock.current = next_day  # attempts from the future are clamped to the server's time
+    log(
+        client,
+        s,
+        [
+            scored(target_id, first),
+            scored(target_id, second, "not_yet"),
+            scored(target_id, late),
+            scored(target_id, next_day),
+        ],
+    )
+    clock.current = NOW
+    body = progress(
+        client, child_id, group="day", start="2026-11-01", end="2026-11-02", tz="America/New_York"
+    )
+    points = [(p["period"], p["attempts"], p["correct"]) for p in body["targets"][0]["points"]]
+    assert points == [("2026-11-01", 3, 2), ("2026-11-02", 1, 1)]
+    assert [v["scored_attempts"] for v in body["volume"]] == [3, 1]
+
+
+@pytest.mark.parametrize(
+    ("approach_id", "scheduler_id", "weight", "accuracy"),
+    [
+        ("traditional", "accuracy", 0.25, 0.3125),  # (1 + 0.25) / 4
+        ("cycles", "time_based", 0.75, 0.4375),  # (1 + 0.75) / 4
+    ],
+)
+def test_close_weight_follows_the_approach_s_scheduler_config(
+    parent,
+    app: FastAPI,
+    db: Session,
+    clock: FakeClock,
+    monkeypatch: pytest.MonkeyPatch,
+    approach_id: str,
+    scheduler_id: str,
+    weight: float,
+    accuracy: float,
+) -> None:
+    """A fixture reference whose scheduler sets a close weight other than 0.5 (TASK-38)."""
+    ref = app.state.reference
+    approach = ref.approaches[approach_id]
+    assert approach.scheduler.id == scheduler_id
+    changed = approach.model_copy(
+        update={
+            "scheduler": approach.scheduler.model_copy(
+                update={"config": {**approach.scheduler.config, "close_weight": weight}}
+            )
+        }
+    )
+    monkeypatch.setattr(
+        app.state,
+        "reference",
+        dataclasses.replace(ref, approaches={**ref.approaches, approach_id: changed}),
+    )
+    client, child_id, target_id = parent
+    s = start_session(client, clock, child_id, day(2, 9))
+    log(
+        client,
+        s,
+        [
+            scored(target_id, day(2, 9), "correct"),
+            scored(target_id, day(2, 9), "close"),
+            scored(target_id, day(2, 9), "not_yet"),
+            scored(target_id, day(2, 9), "not_yet"),
+        ],
+    )
+    child = db.get(Child, child_id)
+    assert child is not None
+    child.approach_id = approach_id
+    db.add(child)
+    db.commit()
+    clock.current = NOW
+    body = progress(client, child_id)
+    assert body["close_weight"] == weight
+    (point,) = body["targets"][0]["points"]
+    assert point["accuracy"] == pytest.approx(accuracy)
 
 
 # --- range checks ------------------------------------------------------------------------------

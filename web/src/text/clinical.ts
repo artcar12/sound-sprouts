@@ -284,5 +284,6 @@ export const clinical: TermSet = {
   "server.intelligibility_reason": "{target}: {reason}",
   "server.progress_range_invalid": "The start date must be on or before the end date, and the range at most {max_days} days.",
   "server.unknown_timezone": "Unknown IANA time zone: {tz}.",
+  "server.pdf_unavailable": "The PDF engine is not available on the server. Try again later.",
   "server.agreement_range_invalid": "The start date must be on or before the end date.",
 };

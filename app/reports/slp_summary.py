@@ -23,7 +23,7 @@ Household access is the caller's check (load the child through `ChildDep`).
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -37,7 +37,9 @@ from app.engine.inputs import age_in_months
 from app.models import Child, ConfusionEntry, Suggestion
 from app.reference import Reference
 from app.reports.charts import (
+    FOLD_AFTER,
     OTHER_COLOR,
+    UNTAGGED_COLOR,
     BarSegment,
     LineSeries,
     fold_top,
@@ -61,9 +63,8 @@ NAME_LEFT_OFF = (
     "The child's name and date of birth are left off this summary on purpose. "
     "Write the name here if you need it: ____________________"
 )
-TOP_ERROR_TYPES = 5  # SPEC 14: the five most frequent, the rest folded into one
+TOP_ERROR_TYPES = FOLD_AFTER  # SPEC 14: the five most frequent, the rest folded into one
 TOP_PATTERNS = 5
-UNTAGGED_COLOR = "#c9ccc4"
 
 LEVELS = ("isolation", "syllable", "word", "phrase", "sentence")
 LEVEL_NAMES = {
@@ -141,7 +142,11 @@ def day_text(d: date, *, year: bool = False) -> str:
 
 
 def percent_text(v: float | None) -> str:
-    return "" if v is None else f"{v:.0f}%"
+    """One decimal, a trailing .0 dropped (62.5%, 75%), as on the progress screen (SPEC 14)."""
+    if v is None:
+        return ""
+    text = f"{round(v, 1):.1f}"
+    return (text[:-2] if text.endswith(".0") else text) + "%"
 
 
 # --- what the template prints -------------------------------------------------------------------
@@ -285,7 +290,6 @@ class SlpSummary:
     mentions: list[MentionNote]
     disclaimer: str = NOT_A_CLINICAL_ASSESSMENT
     name_note: str = NAME_LEFT_OFF
-    notes: list[str] = field(default_factory=list)
 
     @property
     def range_text(self) -> str:
@@ -496,11 +500,14 @@ def _confusion(
         for s in substitutions[:TOP_PATTERNS]
     ]
     min_forms = ref.analysis.inconsistency_min_heard_forms
-    inconsistent = []
-    for w in inconsistent_words([(e.meant, e.heard) for e in entries], min_forms):
-        if private(w.meant):
-            continue
-        inconsistent.append(InconsistentRow(w.meant, [h for h in w.heard_forms if not private(h)]))
+    # Like the analysis (12), an entry whose meant or heard the redactor changes is dropped
+    # whole before heard forms are counted, so every printed row shows all the forms it counted.
+    shown = [(e.meant, e.heard) for e in entries if not private(e.meant) and not private(e.heard)]
+    inconsistent = [
+        InconsistentRow(w.meant, list(w.heard_forms))
+        for w in inconsistent_words(shown, min_forms)
+        if not private(w.meant) and not any(private(h) for h in w.heard_forms)
+    ]
     return ConfusionSummary(
         entries=len(entries),
         analysed=len(labels),
@@ -589,10 +596,19 @@ def render_html(summary: SlpSummary) -> str:
     return _env.get_template("slp_summary.html").render(s=summary, day_text=day_text)
 
 
+class PdfUnavailable(RuntimeError):
+    """WeasyPrint or the system libraries it loads (Pango) could not be loaded."""
+
+
 def render_pdf(html: str) -> bytes:
     """HTML to PDF with WeasyPrint. Imported here so the app starts without Pango (only this
-    route needs it); on the VM `deploy/install.sh` installs the system libraries."""
-    from weasyprint import HTML
+    route needs it); on the VM `deploy/install.sh` installs the system libraries. A missing
+    WeasyPrint is an ImportError and a missing Pango an OSError when it loads; both raise
+    `PdfUnavailable`, which the route answers as 503 `pdf_unavailable`."""
+    try:
+        from weasyprint import HTML
+    except (ImportError, OSError) as e:
+        raise PdfUnavailable(f"{type(e).__name__}: {e}") from e
 
     return HTML(string=html).write_pdf()
 

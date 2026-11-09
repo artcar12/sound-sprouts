@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ChildProgress, TargetSeries } from "../api/types";
 import { clinicalTerms, renderAt, signedInRoutes } from "../test/render";
+import { accuracyPercent, foldErrorTypes, TOP_ERROR_TYPES } from "./ProgressPage";
 
 /** TASK-17: the progress screen draws the server's series (SPEC 14). Fake data only. */
 
@@ -230,6 +231,83 @@ describe("progress screen", () => {
   it("names the SLP summary in clinical terms", async () => {
     await open(full(), clinicalTerms());
     expect(screen.getByRole("link", { name: "Download SLP summary (PDF)" })).toBeTruthy();
+  });
+
+  it.each([
+    [5, 5, false],
+    [6, 5, true],
+  ])("with exactly %i error types draws %i of them and folds from the sixth (TASK-38)", async (n, drawn, folds) => {
+    const ids = ["fronting", "stopping", "gliding", "cluster_reduction", "distortion", "other"].slice(0, n);
+    const counts = Object.fromEntries(ids.map((id, i) => [id, ids.length - i]));
+    const missed = Object.values(counts).reduce((a, b) => a + b, 0) + 1;
+    await open(
+      empty({
+        errors: {
+          error_types: ids,
+          periods: WEEKS.map((period, i) =>
+            i === 1 ? { period, missed, untagged: 1, counts } : { period, missed: 0, untagged: 0, counts: {} },
+          ),
+        },
+      }),
+    );
+    const errors = screen.getByRole("region", { name: "What you heard" });
+    // One bar series per type drawn, one for "Everything else" when any fold, one for Nothing picked.
+    await waitFor(() => expect(errors.querySelectorAll(".recharts-bar").length).toBe(drawn + (folds ? 1 : 0) + 1));
+    const legend = errors.querySelector(".recharts-legend-wrapper")?.textContent ?? "";
+    expect(legend.includes("Everything else")).toBe(folds);
+    expect(legend).toContain("Nothing picked");
+    // The numbers table always lists every type.
+    expect(within(errors).getAllByRole("columnheader")).toHaveLength(n + 3);
+    // The folded series and Nothing picked use the two greys, never a sixth series color.
+    const fills = [...errors.querySelectorAll(".recharts-legend-item path, .recharts-legend-item rect")].map((el) =>
+      el.getAttribute("fill"),
+    );
+    expect(fills.filter((f) => f === "var(--chart-other)")).toHaveLength(folds ? 1 : 0);
+    expect(fills.filter((f) => f === "var(--chart-untagged)")).toHaveLength(1);
+  });
+
+  it("folds error types by the same rule as the PDF: five, then the rest", () => {
+    expect(TOP_ERROR_TYPES).toBe(5);
+    expect(foldErrorTypes(["a", "b", "c", "d", "e"])).toEqual({ shown: ["a", "b", "c", "d", "e"], folded: [] });
+    expect(foldErrorTypes(["a", "b", "c", "d", "e", "f"])).toEqual({ shown: ["a", "b", "c", "d", "e"], folded: ["f"] });
+  });
+
+  it("rounds accuracy to one decimal in the chart, tooltip and table alike (TASK-38)", async () => {
+    expect(accuracyPercent(0.625)).toBe(62.5);
+    expect(accuracyPercent(2 / 3)).toBe(66.7);
+    expect(accuracyPercent(1)).toBe(100);
+    await open(
+      empty({
+        targets: [
+          kTarget({
+            level_changes: [],
+            points: [{ period: "2026-11-02", level: "word", attempts: 8, correct: 4, close: 2, not_yet: 2, accuracy: 0.625 }],
+          }),
+        ],
+      }),
+    );
+    const article = within(screen.getByRole("region", { name: "How often it was right" })).getByRole("article");
+    const rows = within(article).getAllByRole("row").map((r) => r.textContent);
+    expect(rows[1]).toMatch(/words862\.5%$/);
+  });
+
+  it("puts the range label above its choice, not centred in a row (TASK-38)", async () => {
+    await open(full());
+    const label = screen.getByRole("combobox", { name: /Show/ }).closest("label");
+    expect(label?.className).toBe("range-pick");
+  });
+
+  it("offers the SLP summary PDF on the child page too, for the last 12 weeks (TASK-38)", async () => {
+    renderAt("/parent/children/3", signedInRoutes());
+    const link = await screen.findByRole("link", { name: "Download a summary for the speech therapist (PDF)" });
+    expect(link.hasAttribute("download")).toBe(true);
+    const href = new URL(link.getAttribute("href") ?? "", "https://app.test");
+    expect(href.pathname).toBe("/api/children/3/slp-summary.pdf");
+    const days = (Date.parse(href.searchParams.get("end") ?? "") - Date.parse(href.searchParams.get("start") ?? "")) / 86_400_000;
+    expect(days).toBeGreaterThanOrEqual(77);
+    expect(days).toBeLessThan(84);
+    expect(href.searchParams.get("tz")).toBeTruthy();
+    expect(screen.getByText(/Covers the last 12 weeks/)).toBeTruthy();
   });
 
   it("is linked from the child page", async () => {

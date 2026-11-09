@@ -4369,6 +4369,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The PDF engine (WeasyPrint or Pango) cannot be loaded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     listSuggestions: {

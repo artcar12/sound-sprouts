@@ -24,6 +24,8 @@ import { ErrorBanner, Loading } from "../ui";
 /** The range choices: weeks back, and how the periods are grouped. */
 export const RANGE_WEEKS = [4, 12, 26, 52] as const;
 type Weeks = (typeof RANGE_WEEKS)[number];
+/** The range the page opens on, and the one the child page's PDF link covers. */
+export const DEFAULT_WEEKS: Weeks = 12;
 export const GROUPS = ["day", "week"] as const;
 export const CHANGE_REASONS = ["manual", "scheduler", "approach_change"] as const;
 const LEVEL_ORDER: Level[] = ["isolation", "syllable", "word", "phrase", "sentence"];
@@ -32,8 +34,27 @@ const LEVEL_ORDER: Level[] = ["isolation", "syllable", "word", "phrase", "senten
 // the panel). Assigned in this fixed order, never cycled; a sixth series folds into "other".
 const SERIES = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 const OTHER = "var(--chart-other)";
+const UNTAGGED = "var(--chart-untagged)";
 const color = (i: number): string => SERIES[i % SERIES.length] ?? OTHER;
-const MAX_ERROR_SERIES = SERIES.length - 1; // the last slot goes to "everything else"
+/**
+ * SPEC 14: the five most frequent error types each get a series, the sixth on fold into one.
+ * The PDF folds at the same count (app/reports/charts.py FOLD_AFTER; a pytest reads this line).
+ */
+export const TOP_ERROR_TYPES = 5;
+
+/** The error types drawn as their own series, and the ones folded into "Everything else". */
+export function foldErrorTypes(types: readonly string[]): { shown: string[]; folded: string[] } {
+  return { shown: types.slice(0, TOP_ERROR_TYPES), folded: types.slice(TOP_ERROR_TYPES) };
+}
+
+/** Accuracy from 0 to 1 as a percent with one decimal (62.5), the same in chart, tooltip and table. */
+export function accuracyPercent(accuracy: number): number {
+  return Math.round(accuracy * 1000) / 10;
+}
+
+function percentLabel(n: number): string {
+  return n.toLocaleString([], { maximumFractionDigits: 1 });
+}
 const HEIGHT = 220;
 
 /** "Nov 2" for a period's first day (an ISO date, read on the local calendar). */
@@ -80,7 +101,7 @@ function deviceTimeZone(): string {
  */
 export function ProgressPage({ childId }: { childId: number }) {
   const { t } = useText();
-  const [weeks, setWeeks] = useState<Weeks>(12);
+  const [weeks, setWeeks] = useState<Weeks>(DEFAULT_WEEKS);
   const path = { params: { path: { child_id: childId } } };
   const child = useLoad(() => unwrap(api.GET("/api/children/{child_id}", path)), [childId]);
   const progress = useLoad(() => {
@@ -104,8 +125,8 @@ export function ProgressPage({ childId }: { childId: number }) {
       </Link>
       <h1>{t("parent.progress.pageTitle", { name })}</h1>
       <p className="hint">{t("parent.progress.hint")}</p>
-      <label className="row wrap">
-        {t("parent.progress.rangeLabel")}{" "}
+      <label className="range-pick">
+        {t("parent.progress.rangeLabel")}
         <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value) as Weeks)}>
           {RANGE_WEEKS.map((w) => (
             <option key={w} value={w}>
@@ -199,7 +220,7 @@ function TargetChart({ target, data }: { target: TargetSeries; data: ChildProgre
   const levels = LEVEL_ORDER.filter((lv) => target.points.some((p) => p.level === lv));
   const rows = data.periods.map((period) => {
     const row: Record<string, string | number | null> = { period };
-    for (const p of target.points) if (p.period === period) row[p.level] = Math.round(p.accuracy * 1000) / 10;
+    for (const p of target.points) if (p.period === period) row[p.level] = accuracyPercent(p.accuracy);
     return row;
   });
   const status =
@@ -228,7 +249,7 @@ function TargetChart({ target, data }: { target: TargetSeries; data: ChildProgre
               <YAxis domain={[0, 100]} ticks={[0, 50, 100]} unit="%" width={44} tick={axisTick} stroke="var(--line)" />
               <Tooltip
                 labelFormatter={(v) => periodLabel(t, data.group, String(v))}
-                formatter={(v, key) => [t("parent.progress.right", { percent: String(v) }), t(`term.levelShort.${key as Level}`)]}
+                formatter={(v, key) => [t("parent.progress.right", { percent: percentLabel(Number(v)) }), t(`term.levelShort.${key as Level}`)]}
               />
               {levels.length > 1 && <Legend formatter={(key) => t(`term.levelShort.${key as Level}`)} />}
               {target.level_changes.map((m, i) => (
@@ -282,7 +303,7 @@ function TargetChart({ target, data }: { target: TargetSeries; data: ChildProgre
                 <td>{periodLabel(t, data.group, p.period)}</td>
                 <td>{t(`term.levelShort.${p.level}`)}</td>
                 <td>{p.attempts}</td>
-                <td>{t("parent.progress.right", { percent: Math.round(p.accuracy * 100) })}</td>
+                <td>{t("parent.progress.right", { percent: percentLabel(accuracyPercent(p.accuracy)) })}</td>
               </tr>
             ))}
           </tbody>
@@ -331,8 +352,7 @@ function ErrorsSection({ data }: { data: ChildProgress }) {
   const { t } = useText();
   const errorName = useErrorName();
   const trend: ErrorTrend = data.errors;
-  const shown = trend.error_types.slice(0, MAX_ERROR_SERIES);
-  const folded = trend.error_types.slice(MAX_ERROR_SERIES);
+  const { shown, folded } = foldErrorTypes(trend.error_types);
   const anyMissed = trend.periods.some((p) => p.missed > 0);
   const rows = trend.periods.map((p) => {
     const row: Record<string, string | number> = { period: p.period, untagged: p.untagged };
@@ -361,9 +381,9 @@ function ErrorsSection({ data }: { data: ChildProgress }) {
                   <Bar key={id} dataKey={id} name={errorName(id)} stackId="e" fill={color(i)} stroke="var(--panel)" strokeWidth={2} isAnimationActive={false} />
                 ))}
                 {folded.length > 0 && (
-                  <Bar dataKey="folded" name={t("parent.progress.otherTypes")} stackId="e" fill={color(MAX_ERROR_SERIES)} stroke="var(--panel)" strokeWidth={2} isAnimationActive={false} />
+                  <Bar dataKey="folded" name={t("parent.progress.otherTypes")} stackId="e" fill={OTHER} stroke="var(--panel)" strokeWidth={2} isAnimationActive={false} />
                 )}
-                <Bar dataKey="untagged" name={t("parent.progress.untagged")} stackId="e" fill={OTHER} stroke="var(--panel)" strokeWidth={2} isAnimationActive={false} />
+                <Bar dataKey="untagged" name={t("parent.progress.untagged")} stackId="e" fill={UNTAGGED} stroke="var(--panel)" strokeWidth={2} isAnimationActive={false} />
               </BarChart>
             )}
           </ChartBox>

@@ -1,10 +1,16 @@
 """SVG charts for the SLP summary PDF (SPEC 14, TASK-18): pure functions, no browser."""
 
+import re
 import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
 
 from app.reports.charts import (
+    FOLD_AFTER,
     OTHER_COLOR,
     SERIES_COLORS,
+    UNTAGGED_COLOR,
     BarSegment,
     LineSeries,
     fold_top,
@@ -111,3 +117,41 @@ def test_fold_top_keeps_five_and_sums_the_rest() -> None:
     kept, rest = fold_top(types, counts)
     assert kept == ["a", "b", "c", "d", "e"]
     assert rest == [5, 0]
+
+
+# --- one fold rule and one palette with the progress screen (TASK-38) --------------------------
+
+WEB = Path(__file__).resolve().parents[2] / "web" / "src"
+
+
+@pytest.mark.parametrize(
+    ("n", "kept", "folded"),
+    [(5, ["a", "b", "c", "d", "e"], [0]), (6, ["a", "b", "c", "d", "e"], [6])],
+)
+def test_fold_top_folds_from_the_sixth_type(n: int, kept: list[str], folded: list[int]) -> None:
+    types = ["a", "b", "c", "d", "e", "f"][:n]
+    counts = [{t: i + 1 for i, t in enumerate(types)}]
+    assert FOLD_AFTER == 5
+    assert fold_top(types, counts) == (kept, folded)
+
+
+def test_the_screen_folds_at_the_same_count() -> None:
+    page = (WEB / "parent" / "ProgressPage.tsx").read_text()
+    m = re.search(r"export const TOP_ERROR_TYPES = (\d+);", page)
+    assert m, "ProgressPage.tsx exports TOP_ERROR_TYPES as a number literal"
+    assert int(m.group(1)) == FOLD_AFTER
+
+
+def test_pdf_colors_are_the_soft_style_chart_tokens() -> None:
+    css = (WEB / "styles.css").read_text()
+    root = css[css.index(":root {") : css.index("}", css.index(":root {"))]
+    tokens = dict(re.findall(r"(--[\w-]+):\s*([^;]+);", root))
+
+    def value(name: str) -> str:
+        v = tokens[name].strip()
+        ref = re.fullmatch(r"var\((--[\w-]+)\)", v)
+        return value(ref.group(1)) if ref else v.lower()
+
+    assert tuple(value(f"--chart-{i}") for i in range(1, 6)) == SERIES_COLORS
+    assert value("--chart-other") == OTHER_COLOR
+    assert value("--chart-untagged") == UNTAGGED_COLOR

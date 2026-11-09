@@ -5,6 +5,8 @@ renders (the route's `render_pdf` is swapped for one that keeps it). Children, w
 and notes are invented.
 """
 
+import builtins
+import sys
 import uuid
 from datetime import UTC, date, datetime
 from typing import Any
@@ -220,9 +222,9 @@ def test_the_summary_covers_every_section_in_clinical_terms(family, html_of) -> 
     # Targets and levels, clinical names whatever the term set.
     assert "/k/ initial position" in html
     assert "Syllable → Word (app suggestion, approved by the parent)" in html
-    # Accuracy per target: a chart and the numbers (1 + 0.5 of 4 = 38%).
+    # Accuracy per target: a chart and the numbers (1 + 0.5 of 4 = 37.5%, one decimal).
     assert html.count("<svg") == 3  # accuracy, errors, intelligibility
-    assert '<td>Word</td><td class="n">4</td>' in html and "38%" in html
+    assert '<td>Word</td><td class="n">4</td>' in html and "37.5%" in html
     assert "Close as 0.5" in html
     # Error trends.
     assert "Velar fronting" in html and "Distortion" in html and "Not tagged" in html
@@ -278,6 +280,93 @@ def test_a_mid_week_start_labels_the_part_week(family, html_of) -> None:
     assert "Oct 28 to Nov 1 (part week)" in html
     assert "Nov 2 to 5 (part week)" in html
     assert "cut by the start or end of the range" in html
+
+
+def test_confusion_highlights_recount_only_the_range_and_drop_private_entries_first(
+    signed_in, db: Session, html_of
+) -> None:
+    """A labelled entry logged before the range is not recounted, and an entry whose heard form
+    is private (a sibling's name) is dropped before heard forms are counted, like the analysis
+    (TASK-38)."""
+    client, household_id = signed_in("recount")
+    child_id = create_child(client)["id"]
+    r = client.put(
+        f"/api/households/{household_id}/redaction-terms",
+        json={"terms": [{"kind": "sibling", "text": SIBLING}]},
+    )
+    assert r.status_code == 200, r.text
+    before = ConfusionEntry(child_id=child_id, meant="goat", heard="doat", created_at=at(1, 12, 7))
+    inside = [
+        ConfusionEntry(child_id=child_id, meant="cookie", heard=h, created_at=at(2, 8))
+        for h in ("tootie", "tookie", SIBLING)
+    ]
+    db.add_all([before, *inside])
+    db.flush()
+
+    def label(e: ConfusionEntry, sub: tuple[str, str], process: str) -> EntryLabelOut:
+        return EntryLabelOut(
+            entry_id=e.id or 0,
+            meant=e.meant,
+            heard=e.heard,
+            substitutions=[SubstitutionLabel(from_phoneme=sub[0], to_phoneme=sub[1])],
+            process_ids=[process],
+        )
+
+    result = AnalysisResult(
+        labels=[label(before, ("g", "d"), "fronting"), label(inside[0], ("k", "t"), "fronting")],
+        unmapped_words=[],
+        processes=[],
+        substitutions=[],
+        inconsistent_words=[],
+        min_heard_forms=3,
+        mention_to_slp=None,
+    )
+    db.add(
+        ConfusionAnalysis(
+            child_id=child_id,
+            entry_ids=[before.id or 0, *(e.id or 0 for e in inside)],
+            result=result.model_dump(mode="json"),
+            created_at=at(2, 20),
+        )
+    )
+    db.commit()
+
+    html = summary_html(client, child_id, html_of)
+    assert "3 logged in this range; 1 labelled by the analysis" in html
+    assert "/k/ → /t/" in html
+    assert "/g/ → /d/" not in html  # labelled, but logged before the range
+    assert SIBLING.lower() not in html.lower()
+    # Two forms are left once the private one is dropped: under the threshold of three, so
+    # cookie is not listed as a word that comes out differently each time.
+    assert "<td>cookie</td>" not in html
+    assert "tookie" not in html
+
+
+# --- the PDF engine missing ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("error", [ImportError("no weasyprint"), OSError("cannot load pango")])
+def test_a_missing_pdf_engine_is_a_503_problem(
+    signed_in, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    """WeasyPrint or Pango failing to load answers 503 `pdf_unavailable` (TASK-38)."""
+    real_import = builtins.__import__
+
+    def failing_import(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name == "weasyprint" or name.startswith("weasyprint."):
+            raise error
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.delitem(sys.modules, "weasyprint", raising=False)
+    monkeypatch.setattr(builtins, "__import__", failing_import)
+    client, _ = signed_in("nopdf")
+    child_id = create_child(client)["id"]
+    r = client.get(f"/api/children/{child_id}/slp-summary.pdf")
+    assert r.status_code == 503, r.text
+    body = r.json()
+    assert body["code"] == "pdf_unavailable"
+    assert body["params"] == {}
+    assert r.headers["cache-control"] == "no-store"
 
 
 # --- data assembly -----------------------------------------------------------------------------

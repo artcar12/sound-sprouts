@@ -90,6 +90,7 @@ export const SERVER_CODES = [
   "intelligibility_reason",
   "progress_range_invalid",
   "unknown_timezone",
+  "pdf_unavailable",
   "agreement_range_invalid",
 ] as const;
 

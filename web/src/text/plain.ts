@@ -289,5 +289,6 @@ export const plain = {
   "server.intelligibility_reason": "{target}: {reason}",
   "server.progress_range_invalid": "Pick a start date on or before the end date, and at most {max_days} days in all.",
   "server.unknown_timezone": "This device's time zone ({tz}) isn't one the app knows.",
+  "server.pdf_unavailable": "The summary can't be made right now. Try again later.",
   "server.agreement_range_invalid": "Pick a start date on or before the end date.",
 } satisfies Record<string, Entry>;

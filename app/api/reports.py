@@ -7,6 +7,7 @@ progress route), rendered by `app.reports.slp_summary`. Household-scoped through
 The file name carries the dates only, never the child's name.
 """
 
+import logging
 from datetime import date
 from typing import Annotated
 
@@ -16,7 +17,16 @@ from app.api.deps import ChildDep, ReferenceDep
 from app.api.goals import child_redactor
 from app.api.progress import range_or_problem
 from app.db import ClockDep, DbDep
-from app.reports.slp_summary import generated_at, render_html, render_pdf, slp_summary
+from app.messages import Problem
+from app.reports.slp_summary import (
+    PdfUnavailable,
+    generated_at,
+    render_html,
+    render_pdf,
+    slp_summary,
+)
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["reports"])
 
@@ -28,6 +38,7 @@ router = APIRouter(tags=["reports"])
     responses={
         200: {"content": {"application/pdf": {}}, "description": "The summary as a PDF"},
         422: {"description": "Start after end, a range too long, or an unknown time zone"},
+        503: {"description": "The PDF engine (WeasyPrint or Pango) cannot be loaded"},
     },
 )
 def get_slp_summary_pdf(
@@ -52,7 +63,16 @@ def get_slp_summary_pdf(
         today=generated_at(now, rng),
         redact=lambda text: redactor.redact(text).text,
     )
-    pdf = render_pdf(render_html(summary))
+    try:
+        pdf = render_pdf(render_html(summary))
+    except PdfUnavailable as e:
+        log.error("SLP summary PDF unavailable: %s", e)
+        raise Problem(
+            503,
+            "pdf_unavailable",
+            "the PDF engine is not available on the server",
+            headers={"Cache-Control": "no-store"},
+        ) from e
     filename = f"slp-summary-{rng.start.isoformat()}-to-{rng.end.isoformat()}.pdf"
     return Response(
         content=pdf,

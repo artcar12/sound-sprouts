@@ -1,7 +1,7 @@
 """Progress series (SPEC 14, TASK-17): periods, accuracy per target and level, error-type
 trends, practice volume and the intelligibility trend, worked out from plain facts."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -20,6 +20,7 @@ from app.engine.trends import (
     periods,
     practice_volume,
 )
+from app.reports.progress import resolve_range
 
 UTC_TZ = ZoneInfo("UTC")
 NY = ZoneInfo("America/New_York")
@@ -285,3 +286,39 @@ def test_a_rating_with_no_items_does_not_make_a_point() -> None:
         ratings=(RatingFact(rater_relation="aunt", rated_at=at(3), items=[]),),
     )
     assert intelligibility_points([probe]) == []
+
+
+# --- daylight saving time (TASK-38) ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("day", "hours"),
+    [
+        (date(2026, 3, 8), 23),  # clocks go forward in New York: a 23 h day
+        (date(2026, 11, 1), 25),  # clocks go back: a 25 h day with 01:00 to 02:00 twice
+        (date(2026, 11, 2), 24),
+    ],
+)
+def test_utc_bounds_cover_a_whole_local_day_across_dst(day: date, hours: int) -> None:
+    rng = resolve_range(at(5), start=day, end=day, group="day", tz="America/New_York")
+    lo, hi = rng.utc_bounds
+    assert lo.tzinfo == UTC and hi.tzinfo == UTC
+    assert hi - lo == timedelta(hours=hours)
+    # Local midnight to local midnight.
+    assert lo.astimezone(NY).date() == day and lo.astimezone(NY).hour == 0
+    assert hi.astimezone(NY).date() == day + timedelta(days=1) and hi.astimezone(NY).hour == 0
+
+
+def test_an_attempt_in_the_repeated_hour_lands_on_its_local_day() -> None:
+    # 2026-11-01 01:30 happens twice in New York: 05:30 UTC (EDT) and 06:30 UTC (EST).
+    first = datetime(2026, 11, 1, 5, 30, tzinfo=UTC)
+    second = datetime(2026, 11, 1, 6, 30, tzinfo=UTC)
+    last = datetime(2026, 11, 2, 4, 59, tzinfo=UTC)  # 23:59 EST, still Nov 1
+    for when in (first, second, last):
+        assert period_of(when, NY, "day") == date(2026, 11, 1)
+    assert period_of(datetime(2026, 11, 2, 5, 0, tzinfo=UTC), NY, "day") == date(2026, 11, 2)
+    series = accuracy_series(
+        [att(first), att(second, "not_yet"), att(last)], NY, "day", close_weight=0.5
+    )
+    (point,) = series[1]
+    assert (point.period, point.attempts, point.correct) == (date(2026, 11, 1), 3, 2)

@@ -74,6 +74,7 @@ export const childPageText = {
   "parent.childPage.targetsAria": "Targets",
   "parent.childPage.targetsTitle": "What your child is practising",
   "parent.childPage.noTargets": "Nothing yet. Approve a goal to start practising.",
+  "parent.childPage.slpSummaryRange": "Covers the last 12 weeks. See progress to pick another range.",
   "parent.childPage.mastered": " learned",
   "parent.childPage.wordCount": "{count} words",
   "parent.childPage.leftOut": "Skipped in practice until you record the sound.",

@@ -234,6 +234,7 @@ const NON_TEXT_PAIRS: [string, string][] = [
   ["--chart-4", "--panel"],
   ["--chart-5", "--panel"],
   ["--chart-other", "--panel"],
+  ["--chart-untagged", "--panel"],
 ];
 
 const STYLES = styles(RULES);
@@ -274,6 +275,13 @@ describe("styles.css token blocks", () => {
       const accent = hue(color(tokens, "--accent"));
       expect(hueGap(accent, error)).toBeGreaterThanOrEqual(30);
       expect(hueGap(accent, warn)).toBeGreaterThanOrEqual(30);
+    });
+
+    it("draws folded and untagged chart values in this style's own greys (TASK-38)", () => {
+      expect(color(tokens, "--chart-other")).toEqual(color(tokens, "--field-line"));
+      expect(color(tokens, "--chart-untagged")).toEqual(color(tokens, "--muted"));
+      // The two greys sit side by side in the error bars, so they must not be the same color.
+      expect(color(tokens, "--chart-other")).not.toEqual(color(tokens, "--chart-untagged"));
     });
 
     it("keeps the 44px touch target", () => {
