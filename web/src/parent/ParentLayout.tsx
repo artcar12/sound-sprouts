@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { SyncStatus } from "../kid/SyncStatus";
+import { UpdateBanner } from "../pwa/UpdateBanner";
 import { Link, useLocation } from "../router";
 import { useHousehold, useSession } from "../session";
 import { useText } from "../text";
@@ -46,7 +48,11 @@ export function ParentLayout({ children }: { children: ReactNode }) {
           </button>
         </div>
       </header>
-      <main className="page">{children}</main>
+      <main className="page">
+        <UpdateBanner />
+        <SyncStatus where="parent" />
+        {children}
+      </main>
     </div>
   );
 }

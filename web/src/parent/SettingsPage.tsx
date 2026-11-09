@@ -1,4 +1,5 @@
 import { useAction } from "../api/hooks";
+import { InstallHint } from "../pwa/InstallHint";
 import { STYLE_IDS, useHousehold } from "../session";
 import { useText } from "../text";
 import { ErrorBanner } from "../ui";
@@ -86,6 +87,7 @@ export function SettingsPage() {
         </fieldset>
         <ErrorBanner message={save.error} onDismiss={save.clearError} />
       </section>
+      <InstallHint />
     </div>
   );
 }

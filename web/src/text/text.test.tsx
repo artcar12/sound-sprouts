@@ -219,8 +219,8 @@ describe("t(), tRich() and tList()", () => {
     expect(t("common.age.years", { count: 1 })).toBe("1 year");
     expect(t("common.age.years", { count: 4 })).toBe("4 years");
     expect(t("common.age.years", { count: 0 })).toBe("0 years");
-    expect(t("kid.menu.pending", { count: 1 })).toMatch(/^1 try is waiting/);
-    expect(t("kid.menu.pending", { count: 3 })).toMatch(/^3 tries are waiting/);
+    expect(t("sync.waiting", { count: 1 })).toMatch(/^1 practice try is saved/);
+    expect(t("sync.waiting", { count: 3 })).toMatch(/^3 practice tries are saved/);
   });
 
   it("puts elements into rich text slots", () => {

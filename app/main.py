@@ -4,12 +4,13 @@ Run with `uvicorn app.main:create_app --factory`.
 """
 
 import logging
+import mimetypes
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
 from sqlmodel import Session
@@ -38,6 +39,15 @@ CACHE_REVALIDATE = "no-cache"
 # 404s say so explicitly: without a header Cloudflare applies its browser cache TTL (4 hours)
 # to them, and a stale 404 for a just-deployed hashed asset would stick.
 CACHE_NONE = "no-store"
+
+# The web app manifest (SPEC 19.1). Not every system mime table knows the extension, and the
+# browser wants this type; registered here so the VM and a laptop answer the same.
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+
+
+def _carries_rater_token(path: str) -> bool:
+    """The SPA page and the API routes of a rater link: never stored by any cache (SPEC 18)."""
+    return path in ("/rate", "/api/rate") or path.startswith(("/rate/", "/api/rate/"))
 
 
 # Rater links carry their token in the path (SPEC 13, 18). uvicorn's access log writes the path
@@ -113,6 +123,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(Problem, problem_handler)
     app.add_exception_handler(RequestValidationError, validation_handler)
 
+    @app.middleware("http")
+    async def no_store_rater_routes(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        # Every answer under /api/rate (404s and 422s included) is no-store; the recording's
+        # own `private, no-store` is kept. The service worker never handles these either.
+        response = await call_next(request)
+        path = request.url.path
+        stored = "no-store" in response.headers.get("cache-control", "")
+        if path.startswith("/api/") and _carries_rater_token(path) and not stored:
+            response.headers["Cache-Control"] = CACHE_NONE
+        return response
+
     # Registered after the real routers, so it only catches unknown /api paths and keeps
     # them from falling through to the SPA.
     @app.api_route("/api", methods=ALL_METHODS, include_in_schema=False)
@@ -136,10 +159,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if _is_file_request(path):
                 raise _not_found()
             file = index
-        immutable = file.is_relative_to(dist / ASSETS_DIR)
-        return FileResponse(
-            file, headers={"Cache-Control": CACHE_IMMUTABLE if immutable else CACHE_REVALIDATE}
-        )
+        if _carries_rater_token("/" + path):
+            cache = CACHE_NONE  # the token is in the page's URL
+        elif file.is_relative_to(dist / ASSETS_DIR):
+            cache = CACHE_IMMUTABLE
+        else:
+            cache = CACHE_REVALIDATE  # index.html, sw.js, the manifest, icons (SPEC 19.1)
+        return FileResponse(file, headers={"Cache-Control": cache})
 
     return app
 

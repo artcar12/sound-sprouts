@@ -4,7 +4,9 @@ import { api, setUnauthorizedHandler } from "./api/client";
 import { ApiError, check, unwrap, useErrorText } from "./api/hooks";
 import { ServerTextReference } from "./api/serverText";
 import type { DisplaySettings, DisplaySettingsPatch, Household, Me, Reference } from "./api/types";
-import { recoverStoredAttempts } from "./kid/outbox";
+import { recoverStoredAttempts, resumeOutbox } from "./kid/outbox";
+import { releaseMedia } from "./offline/media";
+import { clearMediaCache } from "./pwa/register";
 import { TextProvider, useText } from "./text";
 
 /**
@@ -43,7 +45,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         else if (response.status === 401) setAuth({ status: "anon", expired: false });
         else setAuth({ status: "error", message: t("error.serverAnswered", { status: response.status }) });
       },
-      () => live && setAuth({ status: "error", message: t("error.unreachableShort") }),
+      () =>
+        live &&
+        setAuth({
+          status: "error",
+          message: globalThis.navigator?.onLine === false ? t("error.offline") : t("error.unreachableShort"),
+        }),
     );
     return () => {
       live = false;
@@ -56,6 +63,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
     return () => setUnauthorizedHandler(null);
   }, []);
+
+  // Signed out or expired: household pictures and recordings leave the device (SPEC 18, 19.1).
+  // The attempt queue stays, so tries made before the login lapsed are sent after the next one.
+  const anon = auth.status === "anon";
+  useEffect(() => {
+    if (!anon) return;
+    releaseMedia();
+    void clearMediaCache();
+  }, [anon]);
 
   const login = useCallback(async (email: string, password: string) => {
     const me = await unwrap(api.POST("/api/auth/login", { body: { email, password } })).catch(
@@ -117,8 +133,12 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
   const { t } = useText();
   const sayError = useErrorText();
 
-  // Practice attempts a closed tab or a reload left unsent are delivered once a parent is in.
-  useEffect(() => recoverStoredAttempts(), [me.id]);
+  // Practice attempts a closed tab, a reload or an offline session left unsent are delivered
+  // once a parent is in, and deliveries a 401 paused carry on (SPEC 10, 19.1).
+  useEffect(() => {
+    resumeOutbox();
+    recoverStoredAttempts();
+  }, [me.id]);
 
   useEffect(() => {
     let live = true;

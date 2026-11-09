@@ -14,8 +14,10 @@ import { type TFn, useText } from "../text";
 import { ErrorBanner } from "../ui";
 import { useWalkthrough } from "../walkthrough";
 import { primeAudio, stopAudio } from "./audio";
-import type { AttemptQueue, QueueStatus } from "./attemptQueue";
+import { keepMediaOffline, mediaKeysOf, releaseMedia } from "../offline/media";
+import type { AttemptQueue } from "./attemptQueue";
 import { finishSession, queueFor } from "./outbox";
+import { SyncStatus } from "./SyncStatus";
 import { errorChoices, processNames } from "./errorTypes";
 import { GateDialog, HoldButton, useHistoryGuard } from "./gate";
 import { stickerFor, type Theme, themeFor } from "./themes";
@@ -32,15 +34,24 @@ import { stickerFor, type Theme, themeFor } from "./themes";
  * (cycles' closing bombardment), those listening rounds play before the end; the next target's
  * opening listening never does. Navigation, ending early and the
  * back button are behind the parent gate.
+ *
+ * Offline (SPEC 19.1): starting needs the server, and offline the start screen says so. Once a
+ * session has started its pictures and recordings are copied into memory, so it plays to the
+ * end without a network; the tries wait in the queue, and the parent menu shows the tally
+ * counted here until the server's summary arrives.
  */
 
 export const REWARD_MS = 2500;
 
 type Session = { id: number; rounds: Round[]; attemptGoal: number; timeLimitMinutes: number };
 type Summary = { attempts: number; exposures: number; correct: number; close: number; notYet: number; suggestions: Suggestion[] };
+/** What this device counted, shown until the server's summary arrives (offline, SPEC 19.1). */
+type Tally = { attempts: number; exposures: number; correct: number; close: number; notYet: number };
+const NO_TALLY: Tally = { attempts: 0, exposures: 0, correct: 0, close: 0, notYet: 0 };
 type Screen =
   | { kind: "start" }
   | { kind: "starting" }
+  | { kind: "offline" }
   | { kind: "empty"; skipped: Skip[] }
   | { kind: "error"; error: ApiError }
   | { kind: "play" }
@@ -164,10 +175,9 @@ export function KidMode({ childId }: { childId: number }) {
   const [gate, setGate] = useState<null | { held: boolean }>(null);
   const [menu, setMenu] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
-  const [queueStatus, setQueueStatus] = useState<QueueStatus>({ pending: 0, dropped: 0, retrying: false });
+  const [tally, setTally] = useState<Tally>(NO_TALLY);
   const [leaving, setLeaving] = useState(false);
   const queue = useRef<AttemptQueue | null>(null);
-  const unsubscribe = useRef<(() => void) | null>(null);
   const ending = useRef(false);
   // Set when the attempt goal or the time limit is reached; the session ends when the activity
   // finishes showing that item (feedback, or the minimal-pairs mismatch picture).
@@ -192,7 +202,6 @@ export function KidMode({ childId }: { childId: number }) {
     live.current = true;
     return () => {
       live.current = false;
-      unsubscribe.current?.();
       stopAudio();
     };
   }, []);
@@ -257,12 +266,18 @@ export function KidMode({ childId }: { childId: number }) {
       explainNext.current = true;
       void walkthrough.markSeen("scoring").catch(() => undefined); // shows again next time
     }
+    // Planning happens on the server: offline, say so instead of trying (SPEC 19.1).
+    const offline = () => globalThis.navigator?.onLine === false;
+    if (offline()) {
+      setScreen({ kind: "offline" });
+      return;
+    }
     setScreen({ kind: "starting" });
     let result;
     try {
       result = await api.POST("/api/children/{child_id}/sessions", { params: { path: { child_id: childId } } });
     } catch {
-      setScreen({ kind: "error", error: new ApiError(0, { kind: "key", key: "unreachable" }) });
+      setScreen(offline() ? { kind: "offline" } : { kind: "error", error: new ApiError(0, { kind: "key", key: "unreachable" }) });
       return;
     }
     const { data, error, response } = result;
@@ -274,11 +289,13 @@ export function KidMode({ childId }: { childId: number }) {
       setScreen({ kind: "error", error: new ApiError(response.status, errorText(error, response)) });
       return;
     }
+    // Copy the session's pictures and recordings into memory before the first round, so the
+    // rest of the session plays offline (waits at most a few seconds; SPEC 19.1).
+    releaseMedia();
+    await keepMediaOffline(mediaKeysOf(data.rounds));
+    if (!live.current) return;
     // The previous session's queue keeps draining in the outbox; only this screen lets go of it.
-    unsubscribe.current?.();
     const q = queueFor(data.id);
-    unsubscribe.current = q.subscribe(setQueueStatus);
-    setQueueStatus(q.status());
     queue.current = q;
     ending.current = false;
     endDue.current = false;
@@ -293,6 +310,7 @@ export function KidMode({ childId }: { childId: number }) {
     setCount(0);
     setStickers([]);
     setSummary(null);
+    setTally(NO_TALLY);
     setTimeUp(false);
     setSecondTapTip(explainNext.current);
     explainNext.current = false;
@@ -304,10 +322,18 @@ export function KidMode({ childId }: { childId: number }) {
     if (event.result === null) {
       // A listening exposure: logged, never counted toward the goal or a sticker.
       queue.current?.add({ ...event, activity_id: round.activity_id, scorer: null });
+      setTally((x) => ({ ...x, exposures: x.exposures + 1 }));
       return;
     }
     if (endDue.current) return;
     queue.current?.add({ ...event, activity_id: round.activity_id, scorer: "parent" });
+    setTally((x) => ({
+      ...x,
+      attempts: x.attempts + 1,
+      correct: x.correct + (event.result === "correct" ? 1 : 0),
+      close: x.close + (event.result === "close" ? 1 : 0),
+      notYet: x.notYet + (event.result === "not_yet" ? 1 : 0),
+    }));
     const n = count + 1;
     setCount(n);
     const every = child.data?.settings.reward_every ?? 0;
@@ -405,6 +431,13 @@ export function KidMode({ childId }: { childId: number }) {
         </section>
       )}
       {screen.kind === "starting" && <section className="kid-center"><p className="loading">{t("kid.gettingReady")}</p></section>}
+      {screen.kind === "offline" && (
+        <section className="kid-center empty-screen">
+          <p className="kid-text">{t("kid.offline.title")}</p>
+          <p>{t("kid.offline.body")}</p>
+          <button type="button" className="big-start" onClick={() => void start()}>{t("common.tryAgain")}</button>
+        </section>
+      )}
       {screen.kind === "error" && (
         <section className="kid-center">
           <p role="alert" className="banner error">{sayError(screen.error)}</p>
@@ -472,7 +505,18 @@ export function KidMode({ childId }: { childId: number }) {
                   {summary.exposures > 0 && <> {t("kid.menu.heard", { count: summary.exposures })}</>}
                 </p>
               ) : (
-                <p>{t("kid.menu.saving")}</p>
+                <>
+                  <p>
+                    {t("kid.menu.localSummary", {
+                      attempts: tally.attempts,
+                      correct: tally.correct,
+                      close: tally.close,
+                      notYet: tally.notYet,
+                    })}
+                    {tally.exposures > 0 && <> {t("kid.menu.heard", { count: tally.exposures })}</>}
+                  </p>
+                  <p>{globalThis.navigator?.onLine === false ? t("kid.menu.syncLater") : t("kid.menu.saving")}</p>
+                </>
               )
             )}
             {screen.kind === "done" && summary && summary.suggestions.length > 0 && (
@@ -489,12 +533,7 @@ export function KidMode({ childId }: { childId: number }) {
                 />
               </section>
             )}
-            {queueStatus.pending > 0 && (
-              <p className="banner warn">{t("kid.menu.pending", { count: queueStatus.pending })}</p>
-            )}
-            {queueStatus.dropped > 0 && (
-              <p className="banner error">{t("kid.menu.dropped", { count: queueStatus.dropped })}</p>
-            )}
+            <SyncStatus where="kid" />
             {screen.kind === "play" && (
               <button type="button" className="secondary" onClick={() => { setMenu(false); endSession(); }}>
                 {t("kid.menu.endNow")}

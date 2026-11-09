@@ -9,6 +9,7 @@ import { householdWordsText } from "./parent/householdWords";
 import { intelligibilityText } from "./parent/intelligibility";
 import { privacyPageText } from "./parent/privacyPage";
 import { progressText } from "./parent/progress";
+import { pwaText } from "./parent/pwa";
 import { suggestionsText } from "./parent/suggestions";
 import { walkthroughText } from "./parent/walkthrough";
 import { wordsPageText } from "./parent/wordsPage";
@@ -172,11 +173,6 @@ const kid = {
   "kid.menu.summary": "{attempts} tries: {correct} correct, {close} close, {notYet} not yet.",
   "kid.menu.heard": { one: "Heard {count} word in listening.", other: "Heard {count} words in listening." },
   "kid.menu.saving": "Saving the session…",
-  "kid.menu.pending": {
-    one: "{count} try is waiting to be saved. They'll be sent when the connection is back.",
-    other: "{count} tries are waiting to be saved. They'll be sent when the connection is back.",
-  },
-  "kid.menu.dropped": "{count} tries couldn't be saved.",
   "kid.menu.endNow": "End the session now",
   "kid.menu.savingShort": "Saving…",
   "kid.menu.keepPractising": "Keep practising",
@@ -270,6 +266,7 @@ export const common = {
   ...privacyPageText,
   ...suggestionsText,
   ...walkthroughText,
+  ...pwaText,
   ...intelligibilityText,
   ...progressText,
   ...rateText,

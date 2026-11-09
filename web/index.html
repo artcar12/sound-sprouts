@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- Rater links carry their token in the path (SPEC 18): never send it on as a Referer. -->
     <meta name="referrer" content="no-referrer" />
+    <!-- Install as an app (SPEC 19.1). Colors are the soft style's --accent and --bg. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#2f7350" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Sprouts" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>Sound Sprouts</title>
   </head>
   <body>
