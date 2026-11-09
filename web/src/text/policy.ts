@@ -51,15 +51,15 @@ export const policyText = {
 
   "policy.privacyTitle.device": "On your device",
   "policy.privacyBody.device": [
-    "So practice keeps going without a connection, the app keeps unsent tries (word and score, no names) and copies of your pictures and word recordings on the device. Signing out removes the pictures and recordings; unsent tries stay until they reach the server.",
+    "So practice keeps going without a connection, the app keeps unsent tries (word and score, no names) and copies of your pictures and word recordings on the device. Signing out removes the pictures and recordings; unsent tries, and tries the server turned down, stay until they reach the server or you discard them. Deleting your household also clears its unsent tries from the device you delete it on; on any other device they can no longer be sent, and you can discard them there.",
   ],
 
   "policy.privacyTitle.howLong": "How long it is kept",
   "policy.privacyBody.howLong": [
     "Everything is kept until you delete it, except recordings of your child's voice when you choose a shorter time in Settings (30 days, 90 days or 1 year). The default is to keep them until you delete them.",
     "Logins last 30 days.",
-    "When you delete a child or your household, it is removed from the server at once. Database backups keep it for up to 14 days. Deleted recordings and pictures stay in the nightly backup's deleted-files area for [period to be decided by the owner].",
-    "The server's logs keep the text sent to and received from the AI (after names are taken out) for [log retention period].",
+    "When you delete a child or your household, it is removed from the server at once. Database backups keep it for up to 14 days. Deleted recordings and pictures stay in the nightly backup's deleted-files area for 90 days [or the period the owner sets], then are deleted from it.",
+    "The server's logs keep the text sent to and received from the AI (after names are taken out) for 30 days [or the period the owner sets].",
   ],
 
   "policy.privacyTitle.rights": "Your choices",
@@ -67,7 +67,8 @@ export const policyText = {
     "See and correct: everything you entered is shown in the app and can be changed there.",
     "Download: on the child's page (one child) or the Privacy page (the whole household), as a zip file with all the data and recordings.",
     "Delete: a child from the child's page, or the whole household from the Privacy page. Confusion log entries, listening checks, your word recordings and pictures can each be deleted where they are shown.",
-    "Recordings: choose how long recordings of your child are kept, in Settings.",
+    "Recordings: choose how long recordings of your child are kept, in Settings, and turn off recording of a child's tries on the child's settings page.",
+    "The household's owner can see on the Privacy page who downloaded or deleted data, and when.",
     "Questions or requests: [contact email].",
   ],
 

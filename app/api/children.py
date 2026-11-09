@@ -18,6 +18,7 @@ from app.api.deps import (
 )
 from app.api.intelligibility import delete_child_probes
 from app.api.schemas import ReviewRef, TargetOut, approach_ref, target_out
+from app.audit import record
 from app.children import (
     apply_band,
     band_by_key,
@@ -35,7 +36,7 @@ from app.children import (
 from app.db import ClockDep, DbDep
 from app.engine.inputs import ChildSettings
 from app.household_data import recorded_models
-from app.media import remove_file
+from app.media import remove_file_after_commit
 from app.messages import Problem
 from app.models import Attempt, Child, LevelChange, MediaFile, PracticeSession, Target
 from app.models.types import SettingsSource
@@ -69,6 +70,9 @@ class ChildOut(BaseModel):
     settings_moved_from: ChildSettings | None
     # Auto-assist scoring opt-in (SPEC 15): suggestions from recordings, shown to the parent.
     auto_assist: bool
+    # Whether tries may be recorded (SPEC 15, 18). Off: no recording of the child's tries is
+    # stored, and auto-assist has nothing to score.
+    record_attempts: bool
 
 
 class ChildIn(BaseModel):
@@ -87,6 +91,7 @@ class ChildPatch(BaseModel):
     interests: list[Interest] | None = None
     settings: ChildSettings | None = None  # any edit makes the settings custom
     auto_assist: bool | None = None  # not a setting: never makes the settings custom
+    record_attempts: bool | None = None  # not a setting either
 
 
 class AgeDefaultsIn(BaseModel):
@@ -141,6 +146,7 @@ def child_out(ref: Reference, child: Child, today: date) -> ChildOut:
         if (moved := band_by_key(ref, child.settings_moved_from))
         else None,
         auto_assist=child.auto_assist,
+        record_attempts=child.record_attempts,
     )
 
 
@@ -229,6 +235,8 @@ def update_child(
         child.interests = body.interests
     if body.auto_assist is not None:
         child.auto_assist = body.auto_assist
+    if body.record_attempts is not None:
+        child.record_attempts = body.record_attempts
     if body.settings is not None:
         child.settings = body.settings.model_dump(mode="json")
         child.settings_source = "custom"
@@ -243,7 +251,9 @@ def update_child(
 
 
 @router.delete("/children/{child_id}", operation_id="deleteChild", status_code=204)
-def delete_child(child: ChildDep, db: DbDep, settings: SettingsDep) -> None:
+def delete_child(
+    child: ChildDep, db: DbDep, user: UserDep, settings: SettingsDep, clock: ClockDep
+) -> None:
     """Deletes the child and everything recorded for them (goals, targets, sessions, attempts
     and every attempt recording uploaded through their sessions, attached to an attempt or not,
     confusion entries and their recordings, intelligibility probes with their recordings and
@@ -263,8 +273,17 @@ def delete_child(child: ChildDep, db: DbDep, settings: SettingsDep) -> None:
         media = db.get(MediaFile, key)
         if media is not None and media.household_id == child.household_id:
             db.delete(media)
-            remove_file(settings.media_dir, media)
+            remove_file_after_commit(db, settings.media_dir, media)
     db.flush()  # before the child's row, whose cascade would take these rows first
+    assert child.id is not None and user.id is not None
+    record(
+        db,
+        household_id=child.household_id,
+        user_id=user.id,
+        action="delete_child",
+        target_id=child.id,
+        now=clock.now(),
+    )
     db.delete(child)  # the database cascades to every child-scoped table
     db.commit()
 

@@ -21,7 +21,7 @@ from app.display_settings import (
 from app.engine.wordbank import WordBank
 from app.household_data import MODEL_PREFIX, build_bank, parse_model_id
 from app.llm.redact import RedactionKind
-from app.media import remove_file, store_upload
+from app.media import remove_file_after_commit, store_upload
 from app.messages import Problem
 from app.models import (
     Household,
@@ -132,7 +132,7 @@ async def upload_picture(
     )
     if old_media is not None:
         db.delete(old_media)
-        remove_file(settings.media_dir, old_media)
+        remove_file_after_commit(db, settings.media_dir, old_media)
     db.commit()
     bank = build_bank(db, ref, household.id)
     word = bank.get(word_id)
@@ -155,7 +155,7 @@ def delete_picture(household: HouseholdDep, word_id: str, db: DbDep, settings: S
     db.flush()
     if media is not None:
         db.delete(media)
-        remove_file(settings.media_dir, media)
+        remove_file_after_commit(db, settings.media_dir, media)
     db.commit()
 
 
@@ -241,7 +241,7 @@ def delete_recording(
     db.flush()
     if media is not None:
         db.delete(media)
-        remove_file(settings.media_dir, media)
+        remove_file_after_commit(db, settings.media_dir, media)
     db.commit()
 
 

@@ -25,6 +25,7 @@ export function signedInRoutes(): Partial<Record<RouteKey, Handler | Reply>> {
     "GET /api/households/{household_id}/redaction-terms": { body: [] },
     "GET /api/households/{household_id}/display-settings": { body: DEFAULT_DISPLAY },
     "GET /api/households/{household_id}/retention": { body: { recording_retention: "keep", removed: 0 } },
+    "GET /api/households/{household_id}/audit-events": { body: [] },
   };
 }
 

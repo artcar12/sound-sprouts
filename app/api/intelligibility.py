@@ -71,7 +71,7 @@ from app.household_data import build_bank
 from app.llm import LLMInvalidReply, LLMNotConfigured, LLMUnavailable
 from app.llm.redact import Redactor
 from app.llm.tasks import CommonWord, IntelligibilityInput, MissedWord, propose_from_intelligibility
-from app.media import remove_file, store_upload
+from app.media import remove_file_after_commit, store_upload
 from app.messages import Problem, Said, say, target_param
 from app.models import (
     Attempt,
@@ -241,7 +241,7 @@ def _remove_media(db: Session, media_dir: Path, household_id: int, key: str | No
     media = db.get(MediaFile, key)
     if media is not None and media.household_id == household_id:
         db.delete(media)
-        remove_file(media_dir, media)
+        remove_file_after_commit(db, media_dir, media)
 
 
 def delete_child_probes(db: Session, media_dir: Path, child: Child) -> None:

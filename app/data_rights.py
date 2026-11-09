@@ -13,7 +13,6 @@ household (their logins cascade), and the household row.
 """
 
 import json
-import shutil
 import zipfile
 from collections.abc import Iterator
 from datetime import datetime
@@ -23,10 +22,17 @@ from typing import Any
 
 from sqlmodel import Session, SQLModel, col, select
 
+from app.audit import forget_household, record
 from app.display_settings import read_display_settings
-from app.media import file_path, household_dir, remove_file
+from app.media import (
+    file_path,
+    household_dir,
+    remove_dir_after_commit,
+    remove_file_after_commit,
+)
 from app.models import (
     Attempt,
+    AuditEvent,
     Child,
     ConfusionAnalysis,
     ConfusionEntry,
@@ -71,6 +77,7 @@ EXPORT_TABLES: dict[str, type[SQLModel]] = {
     "word_recording": WordRecording,
     "picture_upload": PictureUpload,
     "media_file": MediaFile,
+    "audit_event": AuditEvent,
 }
 # Tables whose rows are not exported as rows, and why.
 NOT_EXPORTED: dict[str, str] = {
@@ -113,7 +120,9 @@ data.json
                     session_id). Reference ids (word, phoneme, process, approach) point into
                     the app's built-in word bank and clinical reference data.
                     Each media_file row has "file": the path of its file in this archive,
-                    or null when the file was missing on the server.
+                    or null when the file was missing on the server. audit_event lists
+                    who exported or deleted what and when (ids and times only; household
+                    exports only).
 
 media/
   The recordings and pictures, named <key>.<extension>. Attempt recordings, confusion
@@ -216,6 +225,7 @@ def _household_tables(db: Session, household_id: int) -> dict[str, list[SQLModel
     tables["word_recording"] = by_household(WordRecording, col(WordRecording.id))
     tables["picture_upload"] = by_household(PictureUpload, col(PictureUpload.id))
     tables["media_file"] = by_household(MediaFile, col(MediaFile.created_at), col(MediaFile.key))
+    tables["audit_event"] = by_household(AuditEvent, col(AuditEvent.id))
     return tables
 
 
@@ -258,7 +268,13 @@ def build_export(
     else:
         assert child is not None and child.id is not None
         tables = _child_rows(db, [child.id])
-        for name in ("household_word", "redaction_term", "word_recording", "picture_upload"):
+        for name in (
+            "household_word",
+            "redaction_term",
+            "word_recording",
+            "picture_upload",
+            "audit_event",
+        ):
             tables[name] = []
         tables["media_file"] = list(child_media(db, child))
         what = "everything stored for one child"
@@ -308,17 +324,22 @@ def iter_file(spool: SpooledTemporaryFile, chunk: int = 64 * 1024) -> Iterator[b
         spool.close()
 
 
-def delete_household(db: Session, media_dir: Path, household: Household) -> None:
-    """Delete everything the household owns, its files, and users left with no household."""
+def delete_household(
+    db: Session, media_dir: Path, household: Household, *, user_id: int, now: datetime
+) -> None:
+    """Delete everything the household owns, its files, and users left with no household.
+
+    The database delete is committed first; the files and the household's media folder go
+    only after the commit succeeds, so a failed commit leaves the household whole (SPEC 18)."""
     assert household.id is not None
     hid = household.id
     member_ids = list(
         db.exec(select(Membership.user_id).where(Membership.household_id == hid)).all()
     )
     for media in db.exec(select(MediaFile).where(MediaFile.household_id == hid)).all():
-        remove_file(media_dir, media)
+        remove_file_after_commit(db, media_dir, media)
     # Files with no row (an upload interrupted between the file and the commit) go too.
-    shutil.rmtree(household_dir(media_dir, hid), ignore_errors=True)
+    remove_dir_after_commit(db, household_dir(media_dir, hid))
     for membership in db.exec(select(Membership).where(Membership.household_id == hid)).all():
         db.delete(membership)
     db.flush()
@@ -326,9 +347,12 @@ def delete_household(db: Session, media_dir: Path, household: Household) -> None
     # table (children, goals, targets, sessions, attempts, probes, words, media rows, ...).
     db.delete(household)
     db.flush()
-    for user_id in member_ids:
-        if db.exec(select(Membership).where(Membership.user_id == user_id)).first() is None:
-            user = db.get(User, user_id)
+    for member_id in member_ids:
+        if db.exec(select(Membership).where(Membership.user_id == member_id)).first() is None:
+            user = db.get(User, member_id)
             if user is not None:
                 db.delete(user)  # its logins cascade
+    # The household's audit events go; the delete itself is recorded (ids and a time only).
+    forget_household(db, hid)
+    record(db, household_id=hid, user_id=user_id, action="delete_household", target_id=hid, now=now)
     db.commit()

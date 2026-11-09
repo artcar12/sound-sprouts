@@ -134,6 +134,9 @@ def fill_household(world: World, db: Session) -> None:
     )
     assert r.status_code == 200, r.text
     fill_child(world.client, db, world.child_id, world.household_id)
+    # An audit event (TASK-36): the child's data was downloaded once.
+    r = world.client.get(f"/api/children/{world.child_id}/export")
+    assert r.status_code == 200, r.text
 
 
 def export(client: TestClient, url: str) -> tuple[dict[str, Any], zipfile.ZipFile]:
@@ -290,7 +293,8 @@ def test_delete_child_removes_every_row_and_recording_of_the_child(
 
     r = world.client.delete(f"/api/children/{child['id']}")
     assert r.status_code == 204
-    assert table_counts(db) == before_rows
+    # Back where it was, plus the one audit event that says the child was deleted (TASK-36).
+    assert table_counts(db) == before_rows | {"audit_event": before_rows["audit_event"] + 1}
     assert media_files(settings.media_dir) == before_files
 
 
@@ -316,7 +320,8 @@ def test_delete_household_removes_everything_it_owns(app: FastAPI, db: Session, 
 
     r = delete_household(world.client, world.household_id)
     assert r.status_code == 204, r.text
-    assert table_counts(db) == before_rows
+    # Back where it was, plus the delete's own audit event (ids and a time; TASK-36).
+    assert table_counts(db) == before_rows | {"audit_event": before_rows["audit_event"] + 1}
     assert media_files(settings.media_dir) == before_files
     assert not (settings.media_dir / str(world.household_id)).exists()
     # The login ended with it: the cookie is cleared and the old one no longer works.
@@ -332,17 +337,29 @@ def test_delete_household_removes_everything_it_owns(app: FastAPI, db: Session, 
     assert r.status_code == 401
 
 
-def test_delete_household_needs_the_password(world_a: World, db: Session) -> None:
+def test_delete_household_needs_the_password(world_a: World, db: Session, settings) -> None:
+    """A refused delete changes nothing: every table count, every file, the memberships and
+    the login stay (SPEC 20)."""
+    from app.models import Membership
+
+    fill_household(world_a, db)
+    rows = table_counts(db)
+    files = media_files(settings.media_dir)
+    members = db.exec(select(Membership)).all()
     r = delete_household(world_a.client, world_a.household_id, "wrong password")
     assert r.status_code == 403
     assert r.json()["code"] == "reauth_failed"
     r = world_a.client.request("DELETE", f"/api/households/{world_a.household_id}", json={})
     assert r.status_code == 422
+    assert table_counts(db) == rows
+    assert media_files(settings.media_dir) == files
+    assert db.exec(select(Membership)).all() == members
+    assert world_a.client.get("/api/auth/me").status_code == 200
     assert world_a.client.get(f"/api/children/{world_a.child_id}").status_code == 200
 
 
 def test_delete_household_is_owner_only_and_household_scoped(
-    app: FastAPI, db: Session, world_a: World, world_b: World
+    app: FastAPI, db: Session, settings, world_a: World, world_b: World
 ) -> None:
     from app.auth import hash_password
     from app.models import Membership, User
@@ -353,12 +370,22 @@ def test_delete_household_is_owner_only_and_household_scoped(
     member_id = member.id
     db.add(Membership(user_id=member_id, household_id=world_a.household_id, role="member"))  # type: ignore[arg-type]
     db.commit()
+    fill_household(world_a, db)
     c = make_client(app)
     c.post("/api/auth/login", json={"email": "member@example.test", "password": PASSWORD})
+    rows = table_counts(db)
+    files = media_files(settings.media_dir)
+    members = db.exec(select(Membership)).all()
     r = delete_household(c, world_a.household_id)
     assert r.status_code == 403 and r.json()["code"] == "owner_only"
     # Another household's id looks like it doesn't exist.
     assert delete_household(world_a.client, world_b.household_id).status_code == 404
+    # Neither refusal changed anything: rows, files, memberships, both logins.
+    assert table_counts(db) == rows
+    assert media_files(settings.media_dir) == files
+    assert db.exec(select(Membership)).all() == members
+    assert c.get("/api/auth/me").status_code == 200
+    assert world_a.client.get("/api/auth/me").status_code == 200
     # A member of the deleted household who belongs nowhere else goes with it.
     assert delete_household(world_a.client, world_a.household_id).status_code == 204
     db.expire_all()

@@ -11,8 +11,9 @@ the parent deletes them. A recording is older than the window by its `MediaFile.
 An intelligibility check recording stays while its listening link is live, so a listener with
 the page open can still play it; it goes on the first run after the link ends.
 
-What it does: deletes the file and its `MediaFile` row and clears the key on the row that named
-it (`Attempt.recording_key`, `ConfusionEntry.audio_key`, `IntelligibilityProbe.recording_key`).
+What it does: deletes the `MediaFile` row and clears the key on the row that named it
+(`Attempt.recording_key`, `ConfusionEntry.audio_key`, `IntelligibilityProbe.recording_key`);
+the file goes only once that commit succeeds (SPEC 18).
 The attempt, its score and its auto suggestion, the confusion entry and the check with its
 ratings all stay. It logs counts only, never keys, words or names.
 
@@ -33,7 +34,7 @@ from sqlmodel import Session, col, select
 
 from app.config import get_settings
 from app.db import make_engine, utcnow
-from app.media import remove_file
+from app.media import remove_file_after_commit
 from app.models import Attempt, ConfusionEntry, Household, IntelligibilityProbe, MediaFile
 
 log = logging.getLogger(__name__)
@@ -125,7 +126,7 @@ def apply_retention(
         _clear_references(db, media)
         db.delete(media)
         db.flush()
-        remove_file(media_dir, media)
+        remove_file_after_commit(db, media_dir, media)
         counts.by_kind[media.kind] += 1
     db.commit()
     return counts

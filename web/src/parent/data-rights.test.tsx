@@ -1,7 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
-import { me } from "../test/fixtures";
+import { resetOutboxForTests } from "../kid/outbox";
+import type { Child } from "../api/types";
+import { child, me } from "../test/fixtures";
 import { clinicalTerms, renderAt, signedInRoutes } from "../test/render";
 
 /**
@@ -12,6 +14,11 @@ import { clinicalTerms, renderAt, signedInRoutes } from "../test/render";
 const DELETE_HH = "DELETE /api/households/{household_id}" as const;
 const RETENTION = "GET /api/households/{household_id}/retention" as const;
 const PATCH_RETENTION = "PATCH /api/households/{household_id}/retention" as const;
+
+afterEach(() => {
+  resetOutboxForTests();
+  localStorage.clear();
+});
 
 describe("child page data section", () => {
   it.each([["plain", {}], ["clinical", clinicalTerms()]] as const)(
@@ -70,6 +77,65 @@ describe("privacy page household section", () => {
     expect(call?.body).toEqual({ password: "fake password" });
     // Signed out: the login screen shows.
     expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+  });
+
+  it("clears this household's unsent tries from the device after the delete (TASK-36)", async () => {
+    // Session 41 is this household's (child 3, household 7); 42 is another household's child
+    // this login also sees; 43 the server doesn't know. Only 41's keys may go.
+    const keys = (id: number) => [
+      `ss:attempts:${id}`,
+      `ss:attempts-refused:${id}`,
+      `ss:attempts-owner:${id}`,
+      `ss:session-end:${id}`,
+    ];
+    const queued = JSON.stringify([{ client_id: "11111111-1111-4111-8111-111111111111", word_id: "key" }]);
+    for (const id of [41, 42, 43]) {
+      localStorage.setItem(`ss:attempts:${id}`, queued);
+      localStorage.setItem(`ss:attempts-refused:${id}`, JSON.stringify([{ attempt: {}, status: 422, code: null }]));
+      localStorage.setItem(`ss:attempts-owner:${id}`, JSON.stringify({ tab: "another-tab", at: Date.now() }));
+      localStorage.setItem(`ss:session-end:${id}`, "1");
+    }
+    const session = (id: number, childId: number) => ({ id, child_id: childId, started_at: "2026-11-05T09:00:00Z", ended_at: null, plan: {}, rounds: [] });
+    const { api } = renderAt("/parent/privacy", {
+      ...signedInRoutes(),
+      "GET /api/auth/me": {
+        body: { ...me, households: [...me.households, { id: 8, name: "Other Household", role: "member" }] },
+      },
+      "GET /api/children": { body: [child(), child({ id: 9, household_id: 8, name: "Fakey" })] },
+      "GET /api/sessions/{session_id}": ({ params }) =>
+        params.session_id === "41"
+          ? { body: session(41, 3) }
+          : params.session_id === "42"
+            ? { body: session(42, 9) }
+            : { status: 404, body: { detail: "Not Found", code: "not_found", params: {} } },
+      [DELETE_HH]: { status: 204 },
+      "POST /api/auth/logout": { status: 401, body: { detail: "not signed in", code: "not_signed_in", params: {} } },
+    });
+    const section = await screen.findByRole("region", { name: "Delete your household" });
+    fireEvent.click(within(section).getByRole("button", { name: "Delete our household" }));
+    fireEvent.change(screen.getByLabelText("Your password, to confirm"), { target: { value: "fake password" } });
+    fireEvent.click(screen.getByRole("button", { name: "Delete everything" }));
+    expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+    expect(api.callsTo(DELETE_HH)).toHaveLength(1);
+    for (const key of keys(41)) expect(localStorage.getItem(key), key).toBeNull();
+    for (const key of [...keys(42), ...keys(43)]) expect(localStorage.getItem(key), key).not.toBeNull();
+  });
+
+  it("leaves the device's tries alone when the delete is refused", async () => {
+    localStorage.setItem("ss:attempts-refused:41", JSON.stringify([{ attempt: {}, status: 422, code: null }]));
+    renderAt("/parent/privacy", {
+      ...signedInRoutes(),
+      "GET /api/sessions/{session_id}": {
+        body: { id: 41, child_id: 3, started_at: "2026-11-05T09:00:00Z", ended_at: null, plan: {}, rounds: [] },
+      },
+      [DELETE_HH]: { status: 403, body: { detail: "wrong", code: "reauth_failed", params: {} } },
+    });
+    const section = await screen.findByRole("region", { name: "Delete your household" });
+    fireEvent.click(within(section).getByRole("button", { name: "Delete our household" }));
+    fireEvent.change(screen.getByLabelText("Your password, to confirm"), { target: { value: "nope" } });
+    fireEvent.click(screen.getByRole("button", { name: "Delete everything" }));
+    expect(await screen.findByText("That password isn't right. Nothing was deleted.")).toBeTruthy();
+    expect(localStorage.getItem("ss:attempts-refused:41")).not.toBeNull();
   });
 
   it("shows a wrong password and keeps everything", async () => {
@@ -165,5 +231,76 @@ describe("privacy policy and terms pages", () => {
     await screen.findByRole("button", { name: "Sign in" });
     expect(screen.getByRole("link", { name: "Privacy policy" }).getAttribute("href")).toBe("/privacy");
     expect(screen.getByRole("link", { name: "Terms of use" }).getAttribute("href")).toBe("/terms");
+  });
+});
+
+const AUDIT = "GET /api/households/{household_id}/audit-events" as const;
+
+describe("downloads and deletes log on the Privacy page (TASK-36)", () => {
+  it("lists who did what for the owner, naming children and windows", async () => {
+    const { api } = renderAt("/parent/privacy", {
+      ...signedInRoutes(),
+      [AUDIT]: {
+        body: [
+          { id: 4, action: "delete_child", created_at: "2026-11-08T10:00:00Z", by: null, child_id: 9, child_name: null, recording_retention: null },
+          { id: 3, action: "retention_change", created_at: "2026-11-07T10:00:00Z", by: "parent@example.test", child_id: null, child_name: null, recording_retention: "30_days" },
+          { id: 2, action: "export_child", created_at: "2026-11-06T10:00:00Z", by: "parent@example.test", child_id: 3, child_name: "Testy", recording_retention: null },
+          { id: 1, action: "export_household", created_at: "2026-11-05T10:00:00Z", by: "parent@example.test", child_id: null, child_name: null, recording_retention: null },
+        ],
+      },
+    });
+    const section = await screen.findByRole("region", { name: "Downloads and deletes" });
+    expect(await within(section).findByText(/Removed a removed child, by a former member/)).toBeTruthy();
+    expect(within(section).getByText(/Recordings kept: 30 days, by parent@example.test/)).toBeTruthy();
+    expect(within(section).getByText(/Downloaded Testy's data, by parent@example.test/)).toBeTruthy();
+    expect(within(section).getByText(/Downloaded all the household's data/)).toBeTruthy();
+    expect(api.callsTo(AUDIT)[0]?.params).toEqual({ household_id: "7" });
+  });
+
+  it("says when there is nothing yet, in both term sets", async () => {
+    for (const extra of [{}, clinicalTerms()]) {
+      const view = renderAt("/parent/privacy", { ...signedInRoutes(), ...extra, [AUDIT]: { body: [] } });
+      const section = await screen.findByRole("region", { name: "Downloads and deletes" });
+      expect(await within(section).findByText("Nothing yet.")).toBeTruthy();
+      view.unmount();
+    }
+  });
+
+  it("is not shown to a member who isn't the owner", async () => {
+    const { api } = renderAt("/parent/privacy", {
+      ...signedInRoutes(),
+      "GET /api/auth/me": { body: { ...me, households: [{ id: 7, name: "Test Household", role: "member" }] } },
+    });
+    await screen.findByRole("region", { name: "Your household's data" });
+    expect(screen.queryByRole("region", { name: "Downloads and deletes" })).toBeNull();
+    expect(api.callsTo(AUDIT)).toHaveLength(0);
+  });
+});
+
+describe("recording tries switch in the child form (TASK-36)", () => {
+  it.each([
+    ["plain", {}, /record testy's tries/i],
+    ["clinical", clinicalTerms(), /record attempts for testy/i],
+  ] as const)("is on by default and sends only record_attempts (%s terms)", async (_terms, extra, name) => {
+    const { api } = renderAt("/parent/children/3/edit", {
+      ...signedInRoutes(),
+      ...extra,
+      "PATCH /api/children/{child_id}": ({ body }) => ({ body: child({ ...(body as Partial<Child>) }) }),
+    });
+    const box = (await screen.findByRole("checkbox", { name })) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(1));
+    expect(api.callsTo("PATCH /api/children/{child_id}")[0]?.body).toEqual({ record_attempts: false });
+  });
+
+  it("shows a child whose tries aren't recorded as off", async () => {
+    renderAt("/parent/children/3/edit", {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}": { body: child({ record_attempts: false }) },
+    });
+    const box = (await screen.findByRole("checkbox", { name: /record testy's tries/i })) as HTMLInputElement;
+    expect(box.checked).toBe(false);
   });
 });

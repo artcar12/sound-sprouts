@@ -6,6 +6,7 @@ import {
   AttemptQueue,
   clearRefused,
   dropLease,
+  forgetStored,
   idsWithPrefix,
   lastSyncAt,
   LEASE_MS,
@@ -208,6 +209,60 @@ export function retryRefused(): void {
 /** Forget the refused attempts (the parent's Discard). */
 export function discardRefused(): void {
   refusedSessionIds().forEach((id) => clearRefused(id));
+}
+
+// --- household delete (SPEC 18) ----------------------------------------------------------------
+
+/** Every session id the device holds anything for: queued or refused tries, an unsent end, a lease. */
+export function sessionIdsOnDevice(): number[] {
+  return [...new Set([...storedSessionIds(), ...refusedSessionIds(), ...idsWithPrefix(END), ...storedLeaseIds()])];
+}
+
+/**
+ * The sessions on this device that belong to a household, asked before it is deleted (the keys
+ * name only a session id). A session another login owns, one already gone, or one the server
+ * can't be asked about right now is left alone.
+ */
+export async function householdSessionsOnDevice(householdId: number): Promise<number[]> {
+  const ids = sessionIdsOnDevice();
+  if (!ids.length) return [];
+  try {
+    const { data: children } = await syncApi.GET("/api/children");
+    const kids = new Set((children ?? []).filter((c) => c.household_id === householdId).map((c) => c.id));
+    if (!kids.size) return [];
+    const found = await Promise.all(
+      ids.map(async (id) => {
+        try {
+          const { data } = await syncApi.GET("/api/sessions/{session_id}", { params: { path: { session_id: id } } });
+          return data && kids.has(data.child_id) ? id : null;
+        } catch {
+          return null;
+        }
+      }),
+    );
+    return found.filter((id): id is number => id !== null);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Forget these sessions on this device: their household was deleted, so nothing queued for them
+ * can ever reach the server (SPEC 18). Stops their queues and removes every key they have.
+ */
+export function forgetSessions(ids: Iterable<number>): void {
+  for (const id of ids) {
+    queues.get(id)?.close();
+    queues.delete(id);
+    endRetrying.delete(id);
+    forgetStored(id);
+    try {
+      safeStorage()?.removeItem(END + id);
+    } catch {
+      // ignore
+    }
+  }
+  emitSyncChange();
 }
 
 // --- sync state for the indicator -------------------------------------------------------------

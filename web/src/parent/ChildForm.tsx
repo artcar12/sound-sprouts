@@ -69,6 +69,7 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
   const [nums, setNums] = useState<NumText | null>(initial ? numText(initial.settings) : null);
   const [showErrors, setShowErrors] = useState(false);
   const [autoAssist, setAutoAssist] = useState(initial?.auto_assist ?? false);
+  const [recordAttempts, setRecordAttempts] = useState(initial?.record_attempts ?? true);
 
   useEffect(() => {
     if (child) {
@@ -110,6 +111,8 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
     if (settingsDirty && effective) patch.settings = effective;
     // Not a practice setting: never makes the settings custom (SPEC 15).
     if (autoAssist !== child.auto_assist) patch.auto_assist = autoAssist;
+    // Data minimisation (SPEC 18): not a practice setting either.
+    if (recordAttempts !== child.record_attempts) patch.record_attempts = recordAttempts;
     const updated = await unwrap(api.PATCH("/api/children/{child_id}", { params: { path: { child_id: child.id } }, body: patch }));
     setChild(updated);
     navigate(`/parent/children/${updated.id}`);
@@ -209,6 +212,16 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
             {t("term.autoAssist.toggle")}
           </label>
           <p className="hint">{t("term.autoAssist.toggleHint")}</p>
+        </fieldset>
+      )}
+      {child && (
+        <fieldset className="stack">
+          <legend>{t("term.recordAttempts.title")}</legend>
+          <label className="check">
+            <input type="checkbox" checked={recordAttempts} onChange={(e) => setRecordAttempts(e.target.checked)} />
+            {t("term.recordAttempts.toggle", { name: child.name })}
+          </label>
+          <p className="hint">{t("term.recordAttempts.toggleHint", { name: child.name })}</p>
         </fieldset>
       )}
       {showErrors && parsed && !parsed.values && (

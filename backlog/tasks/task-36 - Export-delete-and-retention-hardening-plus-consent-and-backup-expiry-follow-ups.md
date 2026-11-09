@@ -3,9 +3,11 @@ id: TASK-36
 title: >-
   Export, delete and retention hardening, plus consent and backup-expiry
   follow-ups
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-09 02:25'
+updated_date: '2026-11-09 13:03'
 labels:
   - follow-up
 dependencies: []
@@ -30,17 +32,40 @@ Never put real child data in tests or fixtures.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Household delete and retention commit the database change first and remove files after the commit; a forced commit failure leaves both the rows and the files in place (test per route: delete_household, retention run, household word delete)
-- [ ] #2 After a successful household delete the device attempt queue keys (ss:attempts-*, ss:attempts-refused:*, ss:attempts-owner:*, ss:session-end:*) for that household are cleared, covered by the delete-flow vitest, and the policy draft wording about unsent tries matches
-- [ ] #3 A refused household delete (reauth_failed and owner_only) leaves every table count, every media file, memberships and the user unchanged, asserted with table_counts and media_files taken before and after
-- [ ] #4 The media-deleted/ prefix has an expiry (lifecycle rule or prune step) and the systemd journal has a documented retention, both described in docs/DEPLOY.md and docs/COPPA.md
+- [x] #1 Household delete and retention commit the database change first and remove files after the commit; a forced commit failure leaves both the rows and the files in place (test per route: delete_household, retention run, household word delete)
+- [x] #2 After a successful household delete the device attempt queue keys (ss:attempts-*, ss:attempts-refused:*, ss:attempts-owner:*, ss:session-end:*) for that household are cleared, covered by the delete-flow vitest, and the policy draft wording about unsent tries matches
+- [x] #3 A refused household delete (reauth_failed and owner_only) leaves every table count, every media file, memberships and the user unchanged, asserted with table_counts and media_files taken before and after
+- [x] #4 The media-deleted/ prefix has an expiry (lifecycle rule or prune step) and the systemd journal has a documented retention, both described in docs/DEPLOY.md and docs/COPPA.md
 - [ ] #5 Consent record for signup and invites exists once the owner has chosen the method (blocked on the TASK-22 consent decision; leave this AC unchecked until then)
-- [ ] #6 Per-child "no recordings" switch is either built (kid mode and uploads respect it, tested) or explicitly dropped with a note in SPEC 18
-- [ ] #7 Audit log of exports and deletes (who, when, what, no content) is either built with tests or explicitly dropped with a note in SPEC 18
+- [x] #6 Per-child "no recordings" switch is either built (kid mode and uploads respect it, tested) or explicitly dropped with a note in SPEC 18
+- [x] #7 Audit log of exports and deletes (who, when, what, no content) is either built with tests or explicitly dropped with a note in SPEC 18
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. #1: queue file removals on the SQLAlchemy session and run them in after_commit (forget on rollback); route every remove_file call (household delete, retention, household word delete, child delete, picture delete/replace, word recording delete, confusion entry delete, probe delete/recording replace) through it; uploads in a rolled-back transaction are removed. Tests force the commit to fail per route.
+2. #3: refused household delete tests snapshot table_counts, media_files, memberships and logins.
+3. #2: before the delete, ask the server which device-stored session ids belong to the household; after success stop their queues and remove the four key families; vitest; policy wording.
+4. #4: prune step in deploy/media-backup.sh (date folders older than MEDIA_DELETED_DAYS, default 90, dry run, counts only) and a journald drop-in installed by install.sh; DEPLOY.md, COPPA.md, deploy config tests.
+5. #7: audit_event table (no FKs), written by export/delete/retention routes, owner-only list on the Privacy page, in the household export. #6: Child.record_attempts column, recordings route 422 recording_disabled, child form switch. One migration f5a1c7e3d9b2 with upgrade/downgrade test.
+6. #5 blocked on TASK-22 consent method: not built.
+7. SPEC 1.47 (6, 15, 18, 19, 20), make types, make test, commit.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Originating tasks: TASK-22 review Lows 1 to 3 and builder Suggested follow-up tickets; TASK-15 review Low 4 (same file-before-commit ordering). Item 5 depends on the owner decisions tracked under TASK-22.
+
+Built #1 to #4, #6, #7; #5 NOT built: it waits on the owner's choice of consent method (TASK-22). Task stays In Progress for that reason.
+
+Decisions:
+- #1: one mechanism instead of per-route reordering: app/media.py remove_file_after_commit / remove_dir_after_commit queue paths in session.info; an after_commit listener removes them, after_transaction_end (root) forgets them. Every former remove_file caller uses it (household delete incl. its folder, retention, child delete, household word delete, picture delete and replace, word recording delete, confusion entry delete, probe delete and recording replace). store_upload also registers its file so a rolled-back transaction removes it (otherwise a failed picture replace left an orphan). Tests (tests/api/test_delete_ordering.py) patch Session.commit to flush then raise OperationalError, assert every table count and file unchanged, then repeat with a working commit.
+- #2: localStorage keys carry only a session id, so before the DELETE the page asks GET /api/children and GET /api/sessions/{id} for each stored id; only ids whose child is in the household are cleared after a successful delete (other households and unknown sessions stay). Other devices are not reachable; policy text says so.
+- #4: prune by the media-deleted/<YYYY-MM-DD>/ folder date, not object modtime (rclone keeps the original file's modtime, so --min-age would purge a just-deleted old file). MEDIA_DELETED_DAYS in backup.env, default 90, prune runs after every sync, 'prune --dry-run' mode, counts only. Journal: deploy/journald/sound-sprouts.conf (MaxRetentionSec=30day, SystemMaxUse=500M), installed by install.sh with a journald restart.
+- #6: built as a Child column record_attempts (default true, migration f5a1c7e3d9b2), not a ChildSettings key as first suggested: age-band moves rebuild ChildSettings from the band and would silently turn recording back on. Kid mode does not record tries yet (SPEC 15), so the switch acts at the upload route (422 recording_disabled). It covers attempt recordings only; confusion audio and probe recordings are parent-initiated.
+- #7: audit_event table with no foreign keys so the delete_household event outlives the household; household delete removes the household's other events. Saving the same retention window is not logged; the retention job is not logged as events. Owner-only GET /api/households/{id}/audit-events (403 owner_only); owner_only wording made generic ('can do this'). Included in the household export as tables.audit_event.
+
+Validation: make test green: ruff clean, pytest 1365, tsc clean, vitest 532 (no flakes this run).
 <!-- SECTION:NOTES:END -->

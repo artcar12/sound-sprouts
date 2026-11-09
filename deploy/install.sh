@@ -138,6 +138,10 @@ install -m 0755 "$here/restore.sh" /usr/local/sbin/sound-sprouts-restore
 install -m 0755 "$here/backup-check.sh" /usr/local/sbin/sound-sprouts-backup-check
 install -m 0755 "$here/run-as-service.sh" /usr/local/sbin/sound-sprouts-run
 install -m 0644 "$here"/systemd/*.service "$here"/systemd/*.timer /etc/systemd/system/
+# Journal retention (SPEC 19): entries older than 30 days go, with a size cap.
+install -d -m 0755 /etc/systemd/journald.conf.d
+install -m 0644 "$here/journald/sound-sprouts.conf" /etc/systemd/journald.conf.d/sound-sprouts.conf
+systemctl restart systemd-journald
 
 sudoers=$(mktemp)
 sed "s/__DEPLOY_USER__/$DEPLOY_USER/" "$here/sudoers" >"$sudoers"

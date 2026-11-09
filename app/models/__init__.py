@@ -2,6 +2,7 @@
 
 from app.models.tables import (
     Attempt,
+    AuditEvent,
     AuthSession,
     Child,
     ConfusionAnalysis,
@@ -26,6 +27,7 @@ from app.models.tables import (
 
 __all__ = [
     "Attempt",
+    "AuditEvent",
     "AuthSession",
     "Child",
     "ConfusionAnalysis",

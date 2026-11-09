@@ -9,16 +9,21 @@
   kept; a PATCH applies the new window to this household at once and says how many went.
 """
 
+from datetime import datetime
+
 from fastapi import APIRouter, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from sqlmodel import col, select
 
 from app.api.deps import ChildDep, HouseholdDep, SettingsDep, UserDep
+from app.audit import household_events, record
 from app.auth import COOKIE_NAME, authenticate
 from app.data_rights import build_export, delete_household, iter_file
 from app.db import ClockDep, DbDep
 from app.messages import Problem
-from app.models import Membership
+from app.models import Child, Membership, User
+from app.models.types import AuditAction
 from app.retention import Retention, apply_retention, read_retention, write_retention
 
 router = APIRouter(tags=["data"])
@@ -47,12 +52,22 @@ def _zip_response(spool, filename: str) -> StreamingResponse:  # type: ignore[no
     responses=ZIP_RESPONSE,
 )
 def export_child(
-    child: ChildDep, db: DbDep, settings: SettingsDep, clock: ClockDep
+    child: ChildDep, db: DbDep, user: UserDep, settings: SettingsDep, clock: ClockDep
 ) -> StreamingResponse:
     """Everything stored for this child: profile, settings, goals, targets, level changes,
     sessions, attempts (with auto suggestions), suggestions, confusion log and analyses,
     intelligibility checks and ratings, and every recording of the child."""
     now = clock.now()
+    assert child.id is not None and user.id is not None
+    record(
+        db,
+        household_id=child.household_id,
+        user_id=user.id,
+        action="export_child",
+        target_id=child.id,
+        now=now,
+    )
+    db.commit()
     spool = build_export(db, settings.media_dir, now, child=child)
     return _zip_response(spool, f"sound-sprouts-child-{child.id}-{now.date().isoformat()}.zip")
 
@@ -64,11 +79,22 @@ def export_child(
     responses=ZIP_RESPONSE,
 )
 def export_household(
-    household: HouseholdDep, db: DbDep, settings: SettingsDep, clock: ClockDep
+    household: HouseholdDep, db: DbDep, user: UserDep, settings: SettingsDep, clock: ClockDep
 ) -> StreamingResponse:
     """Everything stored for the household: every child's data, household words, the
-    redaction list, display and retention settings, members, recordings and pictures."""
+    redaction list, display and retention settings, members, recordings, pictures and the
+    audit log."""
     now = clock.now()
+    assert household.id is not None and user.id is not None
+    record(
+        db,
+        household_id=household.id,
+        user_id=user.id,
+        action="export_household",
+        target_id=household.id,
+        now=now,
+    )
+    db.commit()
     spool = build_export(db, settings.media_dir, now, household=household)
     name = f"sound-sprouts-household-{household.id}-{now.date().isoformat()}.zip"
     return _zip_response(spool, name)
@@ -92,6 +118,7 @@ def delete_household_route(
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
+    clock: ClockDep,
 ) -> None:
     """Delete the household and everything it holds: children and all their data, words,
     recordings, pictures, settings, memberships, and logins that belong to no other
@@ -103,7 +130,8 @@ def delete_household_route(
     checked = authenticate(db, user.email, body.password)
     if checked is None or checked.id != user.id:
         raise Problem(403, "reauth_failed", "that password is not right")
-    delete_household(db, settings.media_dir, household)
+    assert user.id is not None
+    delete_household(db, settings.media_dir, household, user_id=user.id, now=clock.now())
     response.delete_cookie(
         COOKIE_NAME, path="/", httponly=True, secure=settings.cookie_secure, samesite="lax"
     )
@@ -127,14 +155,87 @@ def get_retention(household: HouseholdDep) -> RetentionOut:
 
 @router.patch("/households/{household_id}/retention", operation_id="updateRetention")
 def update_retention(
-    household: HouseholdDep, body: RetentionIn, db: DbDep, settings: SettingsDep, clock: ClockDep
+    household: HouseholdDep,
+    body: RetentionIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    clock: ClockDep,
 ) -> RetentionOut:
     """Set the window and apply it to this household now: recordings older than it are
     deleted at once (their attempts, entries and checks stay). Parent word recordings and
     pictures are never affected."""
+    assert household.id is not None and user.id is not None
+    if read_retention(household) != body.recording_retention:
+        record(
+            db,
+            household_id=household.id,
+            user_id=user.id,
+            action="retention_change",
+            target_id=household.id,
+            now=clock.now(),
+            detail=body.recording_retention,
+        )
     write_retention(household, body.recording_retention)
     db.add(household)
     db.commit()
     db.refresh(household)
     counts = apply_retention(db, settings.media_dir, household, clock.now())
     return RetentionOut(recording_retention=read_retention(household), removed=counts.total)
+
+
+class AuditEventOut(BaseModel):
+    id: int
+    action: AuditAction
+    created_at: datetime
+    # Who: the member's email, or null when that login no longer exists.
+    by: str | None
+    # A child action's child id (null for household actions); its name while the child exists.
+    child_id: int | None
+    child_name: str | None
+    # A retention change's new window.
+    recording_retention: Retention | None
+
+
+@router.get(
+    "/households/{household_id}/audit-events",
+    operation_id="listAuditEvents",
+    responses={403: {"description": "Not the household's owner"}},
+)
+def list_audit_events(household: HouseholdDep, db: DbDep, user: UserDep) -> list[AuditEventOut]:
+    """The household's latest 100 exports, deletes and retention changes, newest first
+    (SPEC 18). Owner only, like household delete."""
+    membership = db.get(Membership, (user.id, household.id))
+    if membership is None or membership.role != "owner":
+        raise Problem(403, "owner_only", "only the household's owner can see this")
+    assert household.id is not None
+    events = household_events(db, household.id)
+    user_ids = {e.user_id for e in events}
+    emails = dict(db.exec(select(User.id, User.email).where(col(User.id).in_(user_ids))).all())
+    child_ids = {e.target_id for e in events if e.action in CHILD_ACTIONS}
+    names = dict(
+        db.exec(
+            select(Child.id, Child.name).where(
+                col(Child.id).in_(child_ids), Child.household_id == household.id
+            )
+        ).all()
+    )
+    out = []
+    for e in events:
+        assert e.id is not None
+        child_id = e.target_id if e.action in CHILD_ACTIONS else None
+        out.append(
+            AuditEventOut(
+                id=e.id,
+                action=e.action,
+                created_at=e.created_at,
+                by=emails.get(e.user_id),
+                child_id=child_id,
+                child_name=names.get(child_id) if child_id is not None else None,
+                recording_retention=e.detail if e.action == "retention_change" else None,  # type: ignore[arg-type]
+            )
+        )
+    return out
+
+
+CHILD_ACTIONS: frozenset[str] = frozenset({"export_child", "delete_child"})

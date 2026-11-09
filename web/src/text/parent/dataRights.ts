@@ -31,6 +31,20 @@ export const dataRightsText = {
   "parent.dataRights.deletePassword": "Your password, to confirm",
   "parent.dataRights.deleteConfirm": "Delete everything",
 
+  // Privacy page, activity log (owner only; TASK-36)
+  "parent.dataRights.auditTitle": "Downloads and deletes",
+  "parent.dataRights.auditHint":
+    "Who downloaded or deleted data, or changed how long recordings are kept, and when. Only you, as the owner, see this.",
+  "parent.dataRights.auditEmpty": "Nothing yet.",
+  "parent.dataRights.auditBy": "{action}, by {who}",
+  "parent.dataRights.auditFormerMember": "a former member",
+  "parent.dataRights.auditAction.export_household": "Downloaded all the household's data",
+  "parent.dataRights.auditAction.export_child": "Downloaded {name}'s data",
+  "parent.dataRights.auditAction.delete_child": "Removed {name}",
+  "parent.dataRights.auditAction.delete_household": "Deleted the household",
+  "parent.dataRights.auditAction.retention_change": "Recordings kept: {window}",
+  "parent.dataRights.auditRemovedChild": "a removed child",
+
   // Settings, retention
   "parent.dataRights.retentionTitle": "Recordings of your child",
   "parent.dataRights.retentionHint":

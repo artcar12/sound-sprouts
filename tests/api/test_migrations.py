@@ -130,6 +130,49 @@ def test_child_auto_assist_upgrades_and_downgrades_an_existing_row(tmp_path: Pat
     engine.dispose()
 
 
+def test_record_attempts_and_audit_event_upgrade_and_downgrade_existing_rows(
+    tmp_path: Path,
+) -> None:
+    """TASK-36: an existing child may still be recorded after the upgrade (on); the audit table
+    starts empty and takes a row; the downgrade drops both and keeps the child as it was."""
+    from sqlalchemy import text
+
+    url = f"sqlite:///{tmp_path / 'audit.db'}"
+    cfg = Config(str(REPO_ROOT / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "e2b6c8d4f1a3")
+    engine = make_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO household (id, name, settings) VALUES (1, 'Fake', '{}')"))
+        conn.execute(
+            text(
+                "INSERT INTO child (id, household_id, name, nicknames, dob, interests,"
+                " approach_id, settings, settings_source, settings_band, scheduler_state,"
+                " auto_assist) VALUES (3, 1, 'Testy', '[]', '2022-07-01', '[]', 'traditional',"
+                " '{\"reward_every\": 5}', 'custom', 'to_59', '{}', 1)"
+            )
+        )
+    command.upgrade(cfg, "f5a1c7e3d9b2")
+    with engine.begin() as conn:
+        row = conn.execute(text("SELECT name, record_attempts FROM child WHERE id = 3")).one()
+        assert tuple(row) == ("Testy", 1)
+        assert conn.execute(text("SELECT count(*) FROM audit_event")).scalar() == 0
+        conn.execute(
+            text(
+                "INSERT INTO audit_event (household_id, user_id, action, target_id, created_at)"
+                " VALUES (1, 1, 'export_child', 3, '2026-11-09 08:00:00')"
+            )
+        )
+        conn.execute(text("UPDATE child SET record_attempts = 0 WHERE id = 3"))
+    command.downgrade(cfg, "e2b6c8d4f1a3")
+    assert "record_attempts" not in {c["name"] for c in inspect(engine).get_columns("child")}
+    assert "audit_event" not in inspect(engine).get_table_names()
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT name, settings, auto_assist FROM child WHERE id = 3")).one()
+    assert tuple(row) == ("Testy", '{"reward_every": 5}', 1)
+    engine.dispose()
+
+
 def test_media_file_child_id_upgrades_and_downgrades_an_existing_row(tmp_path: Path) -> None:
     """TASK-20 fix round 1: the upgrade fills `media_file.child_id` for an attempt recording an
     attempt already names (from its session's child); one no attempt names, and every other

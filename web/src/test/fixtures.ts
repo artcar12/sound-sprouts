@@ -83,6 +83,7 @@ export function child(overrides: Partial<Child> = {}): Child {
     band_offer: null,
     settings_moved_from: null,
     auto_assist: false,
+    record_attempts: true,
     ...overrides,
   };
 }

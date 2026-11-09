@@ -2,8 +2,9 @@ import { type FormEvent, useEffect, useState } from "react";
 
 import { api } from "../api/client";
 import { check, unwrap, useAction, useLoad } from "../api/hooks";
-import type { RedactionKind, RedactionTermIn } from "../api/types";
+import type { AuditEvent, RedactionKind, RedactionTermIn } from "../api/types";
 import { navigate } from "../router";
+import { forgetSessions, householdSessionsOnDevice } from "../kid/outbox";
 import { useHousehold, useSession } from "../session";
 import { useText } from "../text";
 import { ErrorBanner, Loading } from "../ui";
@@ -118,8 +119,62 @@ function HouseholdData() {
           {t("parent.dataRights.householdExport")}
         </a>
       </section>
+      {household.role === "owner" && <AuditLog householdId={household.id} />}
       {household.role === "owner" && <DeleteHousehold householdId={household.id} />}
     </>
+  );
+}
+
+/** Who downloaded or deleted what, and when (SPEC 18, TASK-36). Owner only, like delete. */
+function AuditLog({ householdId }: { householdId: number }) {
+  const { t } = useText();
+  const events = useLoad(
+    () => unwrap(api.GET("/api/households/{household_id}/audit-events", { params: { path: { household_id: householdId } } })),
+    [householdId],
+  );
+  const windowLabel = (w: AuditEvent["recording_retention"]) =>
+    w === "30_days"
+      ? t("parent.dataRights.retention30")
+      : w === "90_days"
+        ? t("parent.dataRights.retention90")
+        : w === "1_year"
+          ? t("parent.dataRights.retention365")
+          : t("parent.dataRights.retentionKeep");
+  const action = (e: AuditEvent) => {
+    const name = e.child_name ?? t("parent.dataRights.auditRemovedChild");
+    switch (e.action) {
+      case "export_child":
+        return t("parent.dataRights.auditAction.export_child", { name });
+      case "delete_child":
+        return t("parent.dataRights.auditAction.delete_child", { name });
+      case "export_household":
+        return t("parent.dataRights.auditAction.export_household");
+      case "delete_household":
+        return t("parent.dataRights.auditAction.delete_household");
+      case "retention_change":
+        return t("parent.dataRights.auditAction.retention_change", { window: windowLabel(e.recording_retention) });
+    }
+  };
+  return (
+    <section aria-labelledby="household-audit" className="panel stack">
+      <h2 id="household-audit">{t("parent.dataRights.auditTitle")}</h2>
+      <p className="hint">{t("parent.dataRights.auditHint")}</p>
+      <ErrorBanner message={events.error} />
+      {events.loading && <Loading />}
+      {events.data && events.data.length === 0 && <p>{t("parent.dataRights.auditEmpty")}</p>}
+      {events.data && events.data.length > 0 && (
+        <ul className="list">
+          {events.data.map((e) => (
+            <li key={e.id}>
+              {t("parent.dataRights.auditBy", { action: action(e), who: e.by ?? t("parent.dataRights.auditFormerMember") })}{" "}
+              <time className="hint" dateTime={e.created_at}>
+                {new Date(e.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+              </time>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -133,12 +188,17 @@ function DeleteHousehold({ householdId }: { householdId: number }) {
   const [asking, setAsking] = useState(false);
   const [password, setPassword] = useState("");
   const del = useAction(async () => {
+    // Which unsent tries on this device are this household's: asked first, while the login
+    // still works (the keys name only a session id).
+    const onDevice = await householdSessionsOnDevice(householdId);
     await check(
       api.DELETE("/api/households/{household_id}", {
         params: { path: { household_id: householdId } },
         body: { password },
       }),
     );
+    // Those tries can never reach the server now: they go from the device too.
+    forgetSessions(onDevice);
     // The server ended the login with the household; clear the app's state too.
     await logout();
     navigate("/parent", { replace: true });

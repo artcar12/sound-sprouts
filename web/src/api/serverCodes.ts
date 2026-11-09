@@ -15,6 +15,7 @@ export const SERVER_CODES = [
   "expected_image",
   "unknown_word",
   "no_uploaded_picture",
+  "recording_disabled",
   "bad_model_id",
   "dob_future",
   "unknown_approach",

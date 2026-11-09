@@ -16,6 +16,7 @@ from app.engine.inputs import AttemptResult, TargetStatus, WordRole
 __all__ = [
     "AttemptResult",
     "AttemptScorer",
+    "AuditAction",
     "GoalSource",
     "GoalStatus",
     "IpaSource",
@@ -43,6 +44,10 @@ AttemptScorer = Literal["parent", "auto"]
 # manual: parent override (SPEC 11); approach_change: SPEC 7; scheduler: an approved suggestion
 # or a Cycles rotation (Stage 2).
 LevelChangeReason = Literal["manual", "approach_change", "scheduler"]
+# What the audit log records (SPEC 18, TASK-36): exports, deletes and retention changes.
+AuditAction = Literal[
+    "export_child", "export_household", "delete_child", "delete_household", "retention_change"
+]
 MediaKind = Literal["word_recording", "picture", "attempt_recording", "confusion_audio", "probe"]
 ProbeKind = Literal["naming", "free_speech"]
 SuggestionKind = Literal["level_up", "step_back", "resolved", "mention_to_slp"]

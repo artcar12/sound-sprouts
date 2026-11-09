@@ -652,6 +652,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Audit Events
+         * @description The household's latest 100 exports, deletes and retention changes, newest first
+         *     (SPEC 18). Owner only, like household delete.
+         */
+        get: operations["listAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/display-settings": {
         parameters: {
             query?: never;
@@ -686,7 +707,8 @@ export interface paths {
         /**
          * Export Household
          * @description Everything stored for the household: every child's data, household words, the
-         *     redaction list, display and retention settings, members, recordings and pictures.
+         *     redaction list, display and retention settings, members, recordings, pictures and the
+         *     audit log.
          */
         get: operations["exportHousehold"];
         put?: never;
@@ -1159,6 +1181,8 @@ export interface paths {
          *     assesses only these, never a parent's model recording. The row names the child whether or
          *     not an attempt ever names the key, so deleting the child removes it (SPEC 18). An ended
          *     session still takes uploads: queued attempts reach a session after it closed (SPEC 10).
+         *     Refused with 422 `recording_disabled` when the child's tries are not to be recorded
+         *     (`Child.record_attempts`, SPEC 18).
          */
         post: operations["uploadAttemptRecording"];
         delete?: never;
@@ -1510,6 +1534,29 @@ export interface components {
             /** Recording Key */
             recording_key: string;
         };
+        /** AuditEventOut */
+        AuditEventOut: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "export_child" | "export_household" | "delete_child" | "delete_household" | "retention_change";
+            /** By */
+            by: string | null;
+            /** Child Id */
+            child_id: number | null;
+            /** Child Name */
+            child_name: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Recording Retention */
+            recording_retention: ("keep" | "30_days" | "90_days" | "1_year") | null;
+        };
         /** AutoAssistAgreement */
         AutoAssistAgreement: {
             /** Agreed */
@@ -1668,6 +1715,8 @@ export interface components {
             name: string;
             /** Nicknames */
             nicknames: string[];
+            /** Record Attempts */
+            record_attempts: boolean;
             settings: components["schemas"]["ChildSettings"];
             settings_moved_from: components["schemas"]["ChildSettings"] | null;
             /**
@@ -1688,6 +1737,8 @@ export interface components {
             name?: string | null;
             /** Nicknames */
             nicknames?: string[] | null;
+            /** Record Attempts */
+            record_attempts?: boolean | null;
             settings?: components["schemas"]["ChildSettings"] | null;
         };
         /** ChildProgress */
@@ -4632,6 +4683,44 @@ export interface operations {
             };
         };
     };
+    listAuditEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventOut"][];
+                };
+            };
+            /** @description Not the household's owner */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getDisplaySettings: {
         parameters: {
             query?: never;
@@ -5842,14 +5931,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Recording this child's tries is turned off */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };

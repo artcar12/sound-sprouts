@@ -42,6 +42,7 @@ CODES: dict[str, str] = {
     "expected_image": "",
     "unknown_word": "word",
     "no_uploaded_picture": "",
+    "recording_disabled": "",
     "bad_model_id": "",
     # Children and approaches
     "dob_future": "",

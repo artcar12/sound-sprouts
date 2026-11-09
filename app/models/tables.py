@@ -15,13 +15,14 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Column, Text, UniqueConstraint, false, text
+from sqlalchemy import JSON, Boolean, Column, Text, UniqueConstraint, false, text, true
 from sqlmodel import Field, SQLModel
 
 from app.llm.redact import RedactionKind
 from app.models.types import (
     AttemptResult,
     AttemptScorer,
+    AuditAction,
     GoalSource,
     GoalStatus,
     IpaSource,
@@ -61,6 +62,24 @@ class User(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     email: str = Field(unique=True, index=True)  # stored lower-cased
     password_hash: str
+
+
+class AuditEvent(SQLModel, table=True):
+    """Who exported or deleted what, and when (SPEC 18, TASK-36). Ids, an action and a time,
+    never content. `household_id` and `user_id` are plain numbers, not foreign keys: the event
+    of a household delete outlives the household and its users, and is the one row left."""
+
+    __tablename__ = "audit_event"
+
+    id: int | None = Field(default=None, primary_key=True)
+    household_id: int = Field(index=True)
+    user_id: int
+    action: AuditAction = enum_field(AuditAction)
+    # The child for a child export or delete; the household otherwise.
+    target_id: int
+    # A retention change's new window (`keep`, `30_days`, ...); null for every other action.
+    detail: str | None = Field(default=None, max_length=20)
+    created_at: datetime = time_field()
 
 
 class Membership(SQLModel, table=True):
@@ -110,6 +129,11 @@ class Child(SQLModel, table=True):
     # bands, and a band move must never switch this on or off.
     auto_assist: bool = Field(
         default=False, sa_column=Column(Boolean, nullable=False, server_default=false())
+    )
+    # Whether tries may be recorded (SPEC 15, 18; TASK-36). Off: the recording upload refuses
+    # and kid mode records nothing. Not part of `settings`, for the same reason as auto_assist.
+    record_attempts: bool = Field(
+        default=True, sa_column=Column(Boolean, nullable=False, server_default=true())
     )
 
 

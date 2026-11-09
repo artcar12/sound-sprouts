@@ -283,3 +283,90 @@ def test_retention_runs_daily_as_the_service_user_before_the_media_backup() -> N
     # VM before its restore must not leave a database behind.
     install = (DEPLOY / "install.sh").read_text()
     assert "systemctl enable --now sound-sprouts-retention.timer" in install
+
+
+FAKE_RCLONE = """#!/usr/bin/env bash
+echo "$*" >>"$RCLONE_LOG"
+case "$1 $2" in
+  "lsf --dirs-only") printf '%s\\n' 2000-01-01/ "$RECENT/" not-a-date/ ;;
+  "lsf -R") printf 'a1\\nb2\\n' ;;
+esac
+"""
+
+
+def run_media_backup(tmp_path: Path, *args: str, days: str = "90") -> tuple[str, list[str]]:
+    from datetime import UTC, datetime
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    fake = bin_dir / "rclone"
+    fake.write_text(FAKE_RCLONE)
+    fake.chmod(0o755)
+    log = tmp_path / "rclone.log"
+    log.unlink(missing_ok=True)
+    env = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "RCLONE_LOG": str(log),
+        "RECENT": datetime.now(UTC).date().isoformat(),
+        "MEDIA_DIR": str(tmp_path / "media"),
+        "MEDIA_DELETED_DAYS": days,
+        "BACKUP_BUCKET": "fake-bucket",
+        "BACKUP_ENDPOINT": "https://fake.example.test",
+        "BACKUP_ACCESS_KEY_ID": "fake",
+        "BACKUP_SECRET_ACCESS_KEY": "fake",
+    }
+    out = subprocess.run(
+        ["bash", str(DEPLOY / "media-backup.sh"), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    calls = log.read_text().splitlines() if log.exists() else []
+    return f"{out.returncode}\n{out.stdout}{out.stderr}", calls
+
+
+def test_media_backup_prunes_deleted_files_older_than_the_window(tmp_path: Path) -> None:
+    """SPEC 18, 19, TASK-36: after the sync, media-deleted/<date>/ folders older than
+    MEDIA_DELETED_DAYS are purged; recent and non-date folders stay. Counts only in the log."""
+    out, calls = run_media_backup(tmp_path)
+    assert out.startswith("0\n"), out
+    assert calls[0].startswith("sync ")
+    assert "--backup-dir backup:fake-bucket/media-deleted/" in calls[0]
+    purges = [c for c in calls if c.startswith("purge")]
+    assert purges == ["purge backup:fake-bucket/media-deleted/2000-01-01"]
+    assert "removed 2 files in 1 folders older than 90 days" in out
+    assert "a1" not in out and "2000-01-01" not in out
+
+
+def test_media_backup_prune_dry_run_deletes_nothing(tmp_path: Path) -> None:
+    out, calls = run_media_backup(tmp_path, "prune", "--dry-run")
+    assert out.startswith("0\n"), out
+    assert not any(c.startswith(("purge", "sync", "delete")) for c in calls)
+    assert "would remove 2 files in 1 folders" in out
+
+
+@pytest.mark.parametrize("days", ["0", "ninety", "-5"])
+def test_media_backup_refuses_a_bad_window(tmp_path: Path, days: str) -> None:
+    out, calls = run_media_backup(tmp_path, "prune", days=days)
+    assert out.startswith("2\n"), out
+    assert calls == []
+
+
+def test_media_deleted_window_is_in_the_backup_env_template() -> None:
+    assert "MEDIA_DELETED_DAYS=90" in (DEPLOY / "backup.env.example").read_text()
+
+
+def test_journal_keeps_30_days_and_install_puts_the_drop_in_in_place() -> None:
+    """SPEC 19, TASK-36: the journal (app, Caddy, jobs) has a documented retention."""
+    conf = configparser.ConfigParser(interpolation=None)
+    conf.optionxform = str  # type: ignore[assignment,method-assign]
+    conf.read(DEPLOY / "journald" / "sound-sprouts.conf")
+    assert conf["Journal"]["MaxRetentionSec"] == "30day"
+    assert conf["Journal"]["SystemMaxUse"] == "500M"
+    install = (DEPLOY / "install.sh").read_text()
+    assert (
+        'install -m 0644 "$here/journald/sound-sprouts.conf" '
+        "/etc/systemd/journald.conf.d/sound-sprouts.conf" in install
+    )
+    assert "systemctl restart systemd-journald" in install

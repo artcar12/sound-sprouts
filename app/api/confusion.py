@@ -66,7 +66,7 @@ from app.llm import LLMInvalidReply, LLMNotConfigured, LLMUnavailable
 from app.llm.redact import Redactor
 from app.llm.schemas import ProposedTargetBase
 from app.llm.tasks import ConfusionInput, label_confusions
-from app.media import remove_file, store_upload
+from app.media import remove_file_after_commit, store_upload
 from app.messages import Problem, Said, say
 from app.models import Child, ConfusionAnalysis, ConfusionEntry, MediaFile
 from app.progress import store_mention
@@ -123,7 +123,7 @@ def delete_entry_audio(db: Session, media_dir: Path, household_id: int, key: str
     media = db.get(MediaFile, key)
     if media is not None and media.household_id == household_id:
         db.delete(media)
-        remove_file(media_dir, media)
+        remove_file_after_commit(db, media_dir, media)
 
 
 @router.get("/children/{child_id}/confusion", operation_id="listConfusionEntries")

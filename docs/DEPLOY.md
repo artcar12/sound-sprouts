@@ -271,6 +271,12 @@ Logs: `journalctl -u sound-sprouts -f`, `-u sound-sprouts-migrate`, `-u caddy`,
 `-u sound-sprouts-litestream`, `-u sound-sprouts-media-backup`. LLM prompts and replies are
 logged redacted to the app's journal (SPEC 16).
 
+Journal retention (SPEC 19): `install.sh` installs `deploy/journald/sound-sprouts.conf` as
+`/etc/systemd/journald.conf.d/sound-sprouts.conf` and restarts journald. Entries older than 30
+days are deleted (`MaxRetentionSec=30day`), and the journal never grows past 500 MB
+(`SystemMaxUse=500M`), whichever comes first. Check with `journalctl --disk-usage` and
+`journalctl --list-boots | head -1`.
+
 Rater tokens (SPEC 18): the app's access log writes `/rate/[token]`, and the shipped Caddyfile
 filters `request>uri` the same way in its access log and its runtime log (`format filter`,
 `wrap console`, a `regexp` on `/rate/<token>`). That filter must be live on the VM before any
@@ -319,9 +325,14 @@ that use it. For the deploy key, add the new public key with
 - **Deleted data in backups:** deleting a child or a household (SPEC 18), or recordings by
   the retention job (SPEC 17), removes them from the server at once. The database replica
   keeps them until the snapshots that hold them age out (14 days). Deleted media files are
-  moved to `media-deleted/<date>/` by the next nightly sync and stay there with no expiry:
-  pruning that prefix (a bucket lifecycle rule, or a step in `media-backup.sh`) is an owner
-  decision listed in `docs/COPPA.md`, and the privacy policy draft states whatever is chosen.
+  moved to `media-deleted/<date>/` by the next nightly sync. After each sync the same run
+  deletes the `media-deleted/<date>/` folders older than `MEDIA_DELETED_DAYS` days
+  (`/etc/sound-sprouts/backup.env`, default 90; the folder's date is the day the file left the
+  server). So a deleted recording is gone from every backup within that many days plus one.
+  It logs counts only (`journalctl -u sound-sprouts-media-backup`). To see what a prune would
+  delete without deleting: `sudo -u sound-sprouts bash -c 'set -a; . /etc/sound-sprouts/backup.env;
+  /usr/local/lib/sound-sprouts/media-backup.sh prune --dry-run'`. The privacy policy draft
+  should name the period chosen.
 - **Recording retention:** `sound-sprouts-retention.timer` runs `python -m app.retention`
   daily at 03:00 as the service user (before the 03:30 media sync), and the app runs it once
   at startup. It logs counts only (`journalctl -u sound-sprouts-retention`). It does nothing

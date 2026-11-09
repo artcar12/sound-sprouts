@@ -40,7 +40,7 @@ from app.llm import LLMError
 from app.llm.redact import RedactionTerm as Term
 from app.llm.redact import Redactor
 from app.llm.tasks import transcribe_word
-from app.media import remove_file
+from app.media import remove_file_after_commit
 from app.messages import Problem
 from app.models import (
     Attempt,
@@ -414,7 +414,7 @@ def delete_household_word(
     for m in media:
         if m is not None:
             db.delete(m)
-            remove_file(settings.media_dir, m)
+            remove_file_after_commit(db, settings.media_dir, m)
     if targets or goals or attempted is not None:
         row.deleted_at = clock.now()
         db.add(row)

@@ -203,6 +203,17 @@ export function clearRefused(sessionId: number, storage: Storage | null = safeSt
   emitSyncChange();
 }
 
+/** Remove every key this device holds for a session: queued tries, refused tries, the lease. */
+export function forgetStored(sessionId: number, storage: Storage | null = safeStorage()): void {
+  for (const prefix of [PREFIX, REFUSED, OWNER]) {
+    try {
+      storage?.removeItem(prefix + sessionId);
+    } catch {
+      // ignore
+    }
+  }
+}
+
 export function lastSyncAt(storage: Storage | null = safeStorage()): string | null {
   try {
     return storage?.getItem(LAST_SYNC) ?? null;

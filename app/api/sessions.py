@@ -355,7 +355,10 @@ def _validate(
     "/sessions/{session_id}/recordings",
     operation_id="uploadAttemptRecording",
     status_code=201,
-    responses={415: {"description": "Not an audio recording"}},
+    responses={
+        415: {"description": "Not an audio recording"},
+        422: {"description": "Recording this child's tries is turned off"},
+    },
 )
 async def upload_attempt_recording(
     ctx: SessionDep,
@@ -368,7 +371,11 @@ async def upload_attempt_recording(
     household and child), to be named by an attempt's `recording_key`. Auto-assist (SPEC 15)
     assesses only these, never a parent's model recording. The row names the child whether or
     not an attempt ever names the key, so deleting the child removes it (SPEC 18). An ended
-    session still takes uploads: queued attempts reach a session after it closed (SPEC 10)."""
+    session still takes uploads: queued attempts reach a session after it closed (SPEC 10).
+    Refused with 422 `recording_disabled` when the child's tries are not to be recorded
+    (`Child.record_attempts`, SPEC 18)."""
+    if not ctx.child.record_attempts:
+        raise Problem(422, "recording_disabled", "recordings of this child's tries are turned off")
     media = await store_upload(
         db,
         settings.media_dir,
