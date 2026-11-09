@@ -13,6 +13,7 @@ import { FEEDBACK_BANNED, type Result } from "../kid/feedback";
 import { NormLine, SettingsList } from "../parent/describe";
 import { IPA_SOURCES, TRANSCRIPTION_ROUTES, VOWEL_IDS } from "../parent/HouseholdWords";
 import { CHANGE_REASONS, GROUPS, RANGE_WEEKS } from "../parent/ProgressPage";
+import { POLICY_SECTIONS, TERMS_SECTIONS } from "../PolicyPages";
 import { RecordingWarning, SOUND_LEVELS } from "../parent/soundModels";
 import { ACTIVITY_NAMES, LEVELS, POSITIONS, SCHEDULER_CONFIG_KEYS, SCHEDULER_IDS, TARGET_KINDS } from "../reference";
 import { reference } from "../test/fixtures";
@@ -83,6 +84,11 @@ const FAMILIES: Record<string, readonly string[]> = {
   "term.vowelShort.": VOWEL_IDS,
   "parent.householdWords.route.": TRANSCRIPTION_ROUTES,
   "parent.householdWords.source.": IPA_SOURCES,
+  // Privacy policy and terms sections (TASK-22).
+  "policy.privacyTitle.": POLICY_SECTIONS,
+  "policy.privacyBody.": POLICY_SECTIONS,
+  "policy.termsTitle.": TERMS_SECTIONS,
+  "policy.termsBody.": TERMS_SECTIONS,
 };
 
 function sourceFiles(dir: string): string[] {

@@ -225,6 +225,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/children/{child_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Child
+         * @description Everything stored for this child: profile, settings, goals, targets, level changes,
+         *     sessions, attempts (with auto suggestions), suggestions, confusion log and analyses,
+         *     intelligibility checks and ratings, and every recording of the child.
+         */
+        get: operations["exportChild"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/children/{child_id}/goals": {
         parameters: {
             query?: never;
@@ -607,6 +629,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Household Route
+         * @description Delete the household and everything it holds: children and all their data, words,
+         *     recordings, pictures, settings, memberships, and logins that belong to no other
+         *     household. Files go from the server at once; backups keep them for a limited time
+         *     (SPEC 18). This can't be undone.
+         */
+        delete: operations["deleteHousehold"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/display-settings": {
         parameters: {
             query?: never;
@@ -629,6 +674,27 @@ export interface paths {
          * @description Change the keys sent; the rest keep their values. Returns the whole object.
          */
         patch: operations["updateDisplaySettings"];
+        trace?: never;
+    };
+    "/api/households/{household_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Household
+         * @description Everything stored for the household: every child's data, household words, the
+         *     redaction list, display and retention settings, members, recordings and pictures.
+         */
+        get: operations["exportHousehold"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/households/{household_id}/household-words": {
@@ -778,6 +844,32 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Retention
+         * @description How long recordings of the children's voices are kept (SPEC 17).
+         */
+        get: operations["getRetention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Retention
+         * @description Set the window and apply it to this household now: recordings older than it are
+         *     deleted at once (their attempts, entries and checks stay). Parent word recordings and
+         *     pictures are never affected.
+         */
+        patch: operations["updateRetention"];
         trace?: never;
     };
     "/api/households/{household_id}/words": {
@@ -1718,6 +1810,11 @@ export interface components {
             from: string;
             /** To */
             to: string | null;
+        };
+        /** DeleteHouseholdIn */
+        DeleteHouseholdIn: {
+            /** Password */
+            password: string;
         };
         /**
          * DisplaySettings
@@ -2671,6 +2768,24 @@ export interface components {
             count: number;
             /** Label */
             label: string;
+        };
+        /** RetentionIn */
+        RetentionIn: {
+            /**
+             * Recording Retention
+             * @enum {string}
+             */
+            recording_retention: "keep" | "30_days" | "90_days" | "1_year";
+        };
+        /** RetentionOut */
+        RetentionOut: {
+            /**
+             * Recording Retention
+             * @enum {string}
+             */
+            recording_retention: "keep" | "30_days" | "90_days" | "1_year";
+            /** Removed */
+            removed: number;
         };
         /** Review */
         Review: {
@@ -3738,6 +3853,37 @@ export interface operations {
             };
         };
     };
+    exportChild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A zip of data.json and media/ */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listGoals: {
         parameters: {
             query?: never;
@@ -4446,6 +4592,46 @@ export interface operations {
             };
         };
     };
+    deleteHousehold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteHouseholdIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong password, or not the household's owner */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getDisplaySettings: {
         parameters: {
             query?: never;
@@ -4499,6 +4685,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DisplaySettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exportHousehold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A zip of data.json and media/ */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
                 };
             };
             /** @description Validation Error */
@@ -4936,6 +5153,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RedactionTermOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetentionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionOut"];
                 };
             };
             /** @description Validation Error */

@@ -165,6 +165,8 @@ sudo sound-sprouts-run .venv/bin/python scripts/seed.py --household "<name>" --e
 # Backups, production only, once the database exists.
 systemctl enable --now sound-sprouts-litestream.service sound-sprouts-media-backup.timer
 systemctl start sound-sprouts-media-backup.service   # first media sync now rather than tonight
+# Recording retention (SPEC 17), once the database exists (production or a restored VM).
+systemctl enable --now sound-sprouts-retention.timer
 ```
 
 Check: `https://<hostname>` shows the login page; `curl -sk https://<vm-ip>/` fails the TLS
@@ -314,6 +316,16 @@ that use it. For the deploy key, add the new public key with
   at about 03:30 server time, and at the next boot if the VM was off. Files deleted on the
   server are moved to `media-deleted/<date>/` in the bucket rather than dropped. Recordings
   made since the last run are not yet backed up.
+- **Deleted data in backups:** deleting a child or a household (SPEC 18), or recordings by
+  the retention job (SPEC 17), removes them from the server at once. The database replica
+  keeps them until the snapshots that hold them age out (14 days). Deleted media files are
+  moved to `media-deleted/<date>/` by the next nightly sync and stay there with no expiry:
+  pruning that prefix (a bucket lifecycle rule, or a step in `media-backup.sh`) is an owner
+  decision listed in `docs/COPPA.md`, and the privacy policy draft states whatever is chosen.
+- **Recording retention:** `sound-sprouts-retention.timer` runs `python -m app.retention`
+  daily at 03:00 as the service user (before the 03:30 media sync), and the app runs it once
+  at startup. It logs counts only (`journalctl -u sound-sprouts-retention`). It does nothing
+  until a household picks a window other than "keep" in Settings.
 - **Not backed up, by design:** the code (in git), the env files and certificates (in the
   owner's password manager and Cloudflare).
 

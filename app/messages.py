@@ -33,6 +33,8 @@ CODES: dict[str, str] = {
     "not_signed_in": "",
     "csrf_missing": "header",
     "bad_login": "",
+    "reauth_failed": "",
+    "owner_only": "",
     # Uploads
     "file_too_large": "mb",
     "file_empty": "",

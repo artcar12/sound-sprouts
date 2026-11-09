@@ -266,3 +266,20 @@ def test_caddy_logs_never_keep_a_rater_token() -> None:
             out = re.sub(pattern, replacement, uri)
             assert token not in out and "/rate/[token]" in out
         assert re.sub(pattern, replacement, "/api/children/3/probes") == "/api/children/3/probes"
+
+
+def test_retention_runs_daily_as_the_service_user_before_the_media_backup() -> None:
+    """SPEC 17, TASK-22: the job runs the app's module with the app's environment, and the
+    timer fires before the 03:30 media backup so deleted recordings leave the next backup."""
+    service = unit("sound-sprouts-retention.service")["Service"]
+    assert service["User"] == "sound-sprouts"
+    assert service["EnvironmentFile"] == "/etc/sound-sprouts/.env"
+    assert service["ExecStart"].endswith("python -m app.retention")
+    assert service["ReadWritePaths"] == "/var/lib/sound-sprouts"
+    timer = unit("sound-sprouts-retention.timer")["Timer"]
+    assert timer["OnCalendar"] == "*-*-* 03:00:00"
+    assert timer["Persistent"] == "true"
+    # Enabled by hand once the database exists, like the backups: a timer firing on a fresh
+    # VM before its restore must not leave a database behind.
+    install = (DEPLOY / "install.sh").read_text()
+    assert "systemctl enable --now sound-sprouts-retention.timer" in install

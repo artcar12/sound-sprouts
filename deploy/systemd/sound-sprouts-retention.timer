@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Sound Sprouts recording retention
+
+[Timer]
+# Before the nightly media backup (03:30), so the backup sees the deletions the same night.
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

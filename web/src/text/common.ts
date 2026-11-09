@@ -2,6 +2,7 @@ import type { Entry } from "./index";
 import { childFormText } from "./parent/childForm";
 import { childPageText } from "./parent/childPage";
 import { confusionText } from "./parent/confusion";
+import { dataRightsText } from "./parent/dataRights";
 import { goalFromListsText } from "./parent/goalFromLists";
 import { goalFromTextText } from "./parent/goalFromText";
 import { goalReviewText } from "./parent/goalReview";
@@ -13,6 +14,7 @@ import { pwaText } from "./parent/pwa";
 import { suggestionsText } from "./parent/suggestions";
 import { walkthroughText } from "./parent/walkthrough";
 import { wordsPageText } from "./parent/wordsPage";
+import { policyText } from "./policy";
 import { rateText } from "./rate";
 
 /**
@@ -66,6 +68,7 @@ const app = {
   "login.email": "Email",
   "login.password": "Password",
   "login.signIn": "Sign in",
+  "login.policyLinks": "{privacy} · {terms}",
 
   "review.unreviewed": "Unreviewed",
   "review.changed": "SLP changed",
@@ -249,6 +252,8 @@ export const commonParts: Record<string, Record<string, Entry>> = {
   intelligibilityText,
   progressText,
   rateText,
+  dataRightsText,
+  policyText,
 };
 
 export const common = {
@@ -270,4 +275,6 @@ export const common = {
   ...intelligibilityText,
   ...progressText,
   ...rateText,
+  ...dataRightsText,
+  ...policyText,
 };

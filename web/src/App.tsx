@@ -3,6 +3,7 @@ import "./styles.css";
 import { kidRoutes } from "./kid/routes";
 import { LoginPage } from "./LoginPage";
 import { parentRoutes } from "./parent/routes";
+import { PrivacyPolicyPage, TermsPage } from "./PolicyPages";
 import { RatePage } from "./rate/RatePage";
 import { matchPath, Redirect, type Route, Router, useLocation } from "./router";
 import { HouseholdProvider, SessionProvider, useSession } from "./session";
@@ -67,6 +68,10 @@ export function App() {
         <RatePage token={rate.token ?? ""} />
       </TextProvider>
     );
+  }
+  // The privacy policy and terms (SPEC 18) are public too: readable before signing in.
+  if (pathname === "/privacy" || pathname === "/terms") {
+    return <TextProvider>{pathname === "/privacy" ? <PrivacyPolicyPage /> : <TermsPage />}</TextProvider>;
   }
   // Outer text provider: the plain set for the login screen and session errors, which come
   // before any household. HouseholdProvider nests an inner one that follows the household's

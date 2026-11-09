@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { api } from "../api/client";
-import { unwrap, useAction, useLoad } from "../api/hooks";
+import { check, unwrap, useAction, useLoad } from "../api/hooks";
 import type { RedactionKind, RedactionTermIn } from "../api/types";
-import { useHousehold } from "../session";
+import { navigate } from "../router";
+import { useHousehold, useSession } from "../session";
 import { useText } from "../text";
 import { ErrorBanner, Loading } from "../ui";
 
@@ -92,6 +93,99 @@ export function PrivacyPage() {
           {saved && <p className="banner ok">{t("parent.privacyPage.saved")}</p>}
         </>
       )}
+      <HouseholdData />
     </div>
+  );
+}
+
+/** Export and delete for the whole household, and the policy links (SPEC 18, TASK-22). */
+function HouseholdData() {
+  const { t, tRich } = useText();
+  const { household } = useHousehold();
+  return (
+    <>
+      <section aria-labelledby="household-data" className="panel stack">
+        <h2 id="household-data">{t("parent.dataRights.householdTitle")}</h2>
+        <p>
+          {tRich("parent.dataRights.policyLinks", {
+            privacy: <a href="/privacy">{t("parent.dataRights.privacyLink")}</a>,
+            terms: <a href="/terms">{t("parent.dataRights.termsLink")}</a>,
+          })}
+        </p>
+        <p className="hint">{t("parent.dataRights.householdExportHint")}</p>
+        {/* A plain link: the browser downloads the zip with the login cookie. */}
+        <a className="button secondary" href={`/api/households/${household.id}/export`} download>
+          {t("parent.dataRights.householdExport")}
+        </a>
+      </section>
+      {household.role === "owner" && <DeleteHousehold householdId={household.id} />}
+    </>
+  );
+}
+
+/**
+ * Deleting the household asks twice: a button opens the confirmation, which says what goes and
+ * that it can't be undone, and the owner's password is checked again on the server.
+ */
+function DeleteHousehold({ householdId }: { householdId: number }) {
+  const { t } = useText();
+  const { logout } = useSession();
+  const [asking, setAsking] = useState(false);
+  const [password, setPassword] = useState("");
+  const del = useAction(async () => {
+    await check(
+      api.DELETE("/api/households/{household_id}", {
+        params: { path: { household_id: householdId } },
+        body: { password },
+      }),
+    );
+    // The server ended the login with the household; clear the app's state too.
+    await logout();
+    navigate("/parent", { replace: true });
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void del.run();
+  };
+  return (
+    <section aria-labelledby="household-delete" className="panel danger-zone stack">
+      <h2 id="household-delete">{t("parent.dataRights.deleteTitle")}</h2>
+      <p className="hint">{t("parent.dataRights.deleteHint")}</p>
+      {!asking ? (
+        <button type="button" className="danger" onClick={() => setAsking(true)}>
+          {t("parent.dataRights.deleteButton")}
+        </button>
+      ) : (
+        <form className="confirm stack" role="group" aria-label={t("parent.dataRights.deleteButton")} onSubmit={submit}>
+          <p>{t("parent.dataRights.deleteQuestion")}</p>
+          <label>
+            {t("parent.dataRights.deletePassword")}
+            <input
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          <ErrorBanner message={del.error} onDismiss={del.clearError} />
+          <div className="row">
+            <button type="submit" className="danger" disabled={del.busy || !password}>
+              {t("parent.dataRights.deleteConfirm")}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setAsking(false);
+                setPassword("");
+              }}
+            >
+              {t("common.cancel")}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }

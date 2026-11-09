@@ -7,6 +7,8 @@ export const SERVER_CODES = [
   "not_signed_in",
   "csrf_missing",
   "bad_login",
+  "reauth_failed",
+  "owner_only",
   "file_too_large",
   "file_empty",
   "expected_audio",

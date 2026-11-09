@@ -222,14 +222,47 @@ def test_manual_level_override(signed_in, db: Session) -> None:
     assert history[-1]["to_status"] == "mastered"
 
 
-def test_delete_child_removes_everything(world_a, db: Session) -> None:
-    from app.models import Attempt, Goal, PracticeSession
+def test_delete_child_removes_everything(world_a, db: Session, settings) -> None:
+    """The household's only child: every child-scoped table is empty afterwards and the
+    child's recordings are gone from disk; the parent's recording and picture stay.
+    tests/api/test_data_rights.py counts every table and file for a fully filled child."""
+    from app.models import (
+        Attempt,
+        ConfusionAnalysis,
+        ConfusionEntry,
+        Goal,
+        IntelligibilityProbe,
+        LevelChange,
+        MediaFile,
+        PracticeSession,
+        ProbeRating,
+        Suggestion,
+        TargetWord,
+    )
 
+    folder = settings.media_dir / str(world_a.household_id)
+    assert (folder / world_a.confusion_key).is_file() and (folder / world_a.probe_key).is_file()
     r = world_a.client.delete(f"/api/children/{world_a.child_id}")
     assert r.status_code == 204
     db.expire_all()
-    for model in (Child, Goal, Target, PracticeSession, Attempt):
+    for model in (
+        Child,
+        Goal,
+        Target,
+        TargetWord,
+        LevelChange,
+        PracticeSession,
+        Attempt,
+        Suggestion,
+        ConfusionEntry,
+        ConfusionAnalysis,
+        IntelligibilityProbe,
+        ProbeRating,
+    ):
         assert db.exec(select(model)).all() == [], model
+    keys = set(db.exec(select(MediaFile.key)).all())
+    assert keys == {world_a.recording_key, world_a.picture_key}
+    assert {p.name for p in folder.iterdir()} == keys
 
 
 def test_child_scoped_by_household_list(signed_in) -> None:

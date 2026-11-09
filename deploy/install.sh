@@ -180,4 +180,6 @@ Next (docs/DEPLOY.md):
   - first deploy from GitHub Actions (or deploy/push.sh $DEPLOY_USER@<host>)
   - production only, once the database exists:
       systemctl enable --now sound-sprouts-litestream.service sound-sprouts-media-backup.timer
+  - once the database exists (production or a restored drill), recording retention (SPEC 17):
+      systemctl enable --now sound-sprouts-retention.timer
 MSG

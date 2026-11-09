@@ -15,6 +15,7 @@ from app.api import (
     auto_assist,
     children,
     confusion,
+    data_rights,
     goals,
     health,
     household_words,
@@ -48,6 +49,7 @@ for module in (
     progress,
     reports,
     auto_assist,
+    data_rights,
     media,
 ):
     api_router.include_router(module.router)

@@ -108,6 +108,8 @@ export const clinical: TermSet = {
   "server.not_signed_in": "Not signed in. Please sign in again.",
   "server.csrf_missing": "The request was refused: missing {header} header. Reload the page and try again.",
   "server.bad_login": "That email and password don't match.",
+  "server.reauth_failed": "Incorrect password. Nothing was deleted.",
+  "server.owner_only": "Only the household owner can delete the household.",
   "server.file_too_large": "The file is larger than {mb} MB.",
   "server.file_empty": "The file is empty.",
   "server.expected_audio": "Expected an audio recording.",

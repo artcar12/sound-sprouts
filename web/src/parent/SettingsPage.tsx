@@ -1,8 +1,12 @@
-import { useAction } from "../api/hooks";
+import { useState } from "react";
+
+import { api } from "../api/client";
+import { unwrap, useAction, useLoad } from "../api/hooks";
+import type { Retention } from "../api/types";
 import { InstallHint } from "../pwa/InstallHint";
 import { STYLE_IDS, useHousehold } from "../session";
 import { useText } from "../text";
-import { ErrorBanner } from "../ui";
+import { ConfirmButton, ErrorBanner, Loading } from "../ui";
 
 /**
  * Household settings: how parent mode looks (SPEC 6, display settings). The values live on the
@@ -87,8 +91,102 @@ export function SettingsPage() {
         </fieldset>
         <ErrorBanner message={save.error} onDismiss={save.clearError} />
       </section>
+      <RetentionSection />
       <InstallHint />
     </div>
+  );
+}
+
+/** Retention windows in days, `keep` as no limit (SPEC 17); the order is the radios' order. */
+export const RETENTION_DAYS: Record<Retention, number> = {
+  keep: Number.POSITIVE_INFINITY,
+  "30_days": 30,
+  "90_days": 90,
+  "1_year": 365,
+};
+const RETENTION_IDS = Object.keys(RETENTION_DAYS) as Retention[];
+
+/**
+ * How long recordings of the child's voice are kept (SPEC 17, TASK-22). A shorter window
+ * deletes older recordings at once on the server, so saving one asks first.
+ */
+function RetentionSection() {
+  const { t } = useText();
+  const { household } = useHousehold();
+  const path = { params: { path: { household_id: household.id } } };
+  const current = useLoad(() => unwrap(api.GET("/api/households/{household_id}/retention", path)), [household.id]);
+  // The radio picked but not saved yet; until then the stored value shows (no effect, so the
+  // first render with data is already right).
+  const [picked, setPicked] = useState<Retention | null>(null);
+  const [removed, setRemoved] = useState<number | null>(null);
+  const saved = current.data?.recording_retention;
+  const choice: Retention = picked ?? saved ?? "keep";
+  const save = useAction(async () => {
+    const out = await unwrap(
+      api.PATCH("/api/households/{household_id}/retention", { ...path, body: { recording_retention: choice } }),
+    );
+    current.setData({ ...out, removed: 0 });
+    setPicked(null);
+    setRemoved(out.removed);
+  });
+  const label = (id: Retention) =>
+    id === "keep"
+      ? t("parent.dataRights.retentionKeep")
+      : id === "30_days"
+        ? t("parent.dataRights.retention30")
+        : id === "90_days"
+          ? t("parent.dataRights.retention90")
+          : t("parent.dataRights.retention365");
+  const shorter = saved !== undefined && RETENTION_DAYS[choice] < RETENTION_DAYS[saved];
+  return (
+    <section aria-labelledby="settings-retention" className="stack">
+      <h2 id="settings-retention">{t("parent.dataRights.retentionTitle")}</h2>
+      <p className="hint">{t("parent.dataRights.retentionHint")}</p>
+      <ErrorBanner message={current.error} />
+      {current.loading && <Loading />}
+      {current.data && (
+        <fieldset className="stack">
+          <legend>{t("parent.dataRights.retentionTitle")}</legend>
+          {RETENTION_IDS.map((id) => (
+            <label key={id} className="check">
+              <input
+                type="radio"
+                name="retention"
+                value={id}
+                checked={choice === id}
+                disabled={save.busy}
+                onChange={() => {
+                  setPicked(id);
+                  setRemoved(null);
+                }}
+              />
+              <span>{label(id)}</span>
+            </label>
+          ))}
+          {choice !== saved &&
+            (shorter ? (
+              <ConfirmButton
+                label={t("parent.dataRights.retentionSave")}
+                question={t("parent.dataRights.retentionShorter", { window: label(choice) })}
+                confirmLabel={t("parent.dataRights.retentionShorterConfirm")}
+                danger
+                disabled={save.busy}
+                onConfirm={() => void save.run()}
+              />
+            ) : (
+              <button type="button" className="primary" disabled={save.busy} onClick={() => void save.run()}>
+                {t("parent.dataRights.retentionSave")}
+              </button>
+            ))}
+        </fieldset>
+      )}
+      <ErrorBanner message={save.error} onDismiss={save.clearError} />
+      {removed !== null && (
+        <p className="banner ok" role="status">
+          {removed > 0 ? t("parent.dataRights.retentionSaved", { count: removed }) : t("parent.dataRights.retentionSavedNone")}
+        </p>
+      )}
+    </section>
   );
 }
 

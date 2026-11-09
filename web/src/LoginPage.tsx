@@ -8,7 +8,7 @@ import { ErrorBanner } from "./ui";
 
 export function LoginPage({ expired }: { expired: boolean }) {
   const { login } = useSession();
-  const { t } = useText();
+  const { t, tRich } = useText();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const action = useAction(() => login(email.trim(), password));
@@ -44,6 +44,12 @@ export function LoginPage({ expired }: { expired: boolean }) {
           {t("login.signIn")}
         </button>
       </form>
+      <p className="hint">
+        {tRich("login.policyLinks", {
+          privacy: <a href="/privacy">{t("policy.otherPrivacy")}</a>,
+          terms: <a href="/terms">{t("policy.otherTerms")}</a>,
+        })}
+      </p>
     </main>
   );
 }

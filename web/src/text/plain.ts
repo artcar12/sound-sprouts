@@ -113,6 +113,8 @@ export const plain = {
   "server.not_signed_in": "Please sign in again.",
   "server.csrf_missing": "The server refused the request ({header}). Reload the page and try again.",
   "server.bad_login": "That email and password don't match.",
+  "server.reauth_failed": "That password isn't right. Nothing was deleted.",
+  "server.owner_only": "Only the person who set up the household can delete it.",
   "server.file_too_large": "That file is too big. The limit is {mb} MB.",
   "server.file_empty": "That file is empty.",
   "server.expected_audio": "That isn't a sound recording. Try recording again.",

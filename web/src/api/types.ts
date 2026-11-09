@@ -71,3 +71,4 @@ export type ErrorTrend = S["ErrorTrend"];
 export type VolumePeriod = S["VolumePeriod"];
 export type IntelligibilityPoint = S["IntelligibilityPoint"];
 export type RatingIn = S["RatingIn"];
+export type Retention = S["RetentionOut"]["recording_retention"];

@@ -25,6 +25,7 @@ from app.llm.client import configure_logging
 from app.messages import Problem, problem_handler, validation_handler
 from app.models.integrity import report_dangling_ids
 from app.reference import load_reference
+from app.retention import run_at_startup
 from app.speech.assess import make_assessor
 
 ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
@@ -95,6 +96,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # OpenAPI export never touches a database.
         with Session(app.state.engine) as db:
             app.state.dangling_ids = report_dangling_ids(db, app.state.reference)
+        # Recording retention (SPEC 17): once at startup, then daily from the systemd timer.
+        run_at_startup(app.state.engine, app.state.settings.media_dir)
         yield
 
     app = FastAPI(

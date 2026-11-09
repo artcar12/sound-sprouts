@@ -100,6 +100,15 @@ export function ChildPage({ childId }: { childId: number }) {
       <IntelligibilitySection childId={c.id} />
       {c.auto_assist && <AutoAssistPanel childId={c.id} />}
 
+      <section aria-labelledby="child-data" className="panel">
+        <h2 id="child-data">{t("parent.dataRights.childTitle", { name: c.name })}</h2>
+        <p className="hint">{t("parent.dataRights.childExportHint", { name: c.name })}</p>
+        {/* A plain link: the browser downloads the zip with the login cookie (SPEC 18). */}
+        <a className="button secondary" href={`/api/children/${c.id}/export`} download>
+          {t("parent.dataRights.childExport", { name: c.name })}
+        </a>
+      </section>
+
       <section aria-label={t("parent.childPage.removeAria")} className="panel danger-zone">
         <h2>{t("parent.childPage.removeTitle", { name: c.name })}</h2>
         <DeleteChild child={c} />

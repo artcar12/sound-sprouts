@@ -1,0 +1,23 @@
+# Recording retention (SPEC 17, 18): deletes recordings of a child's voice older than the
+# household's retention window, as the service user with the app's environment
+# (`python -m app.retention`, app/retention.py). Started daily by
+# sound-sprouts-retention.timer; the app also runs it once at startup.
+[Unit]
+Description=Sound Sprouts recording retention
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sound-sprouts
+Group=sound-sprouts
+WorkingDirectory=/opt/sound-sprouts/current
+EnvironmentFile=/etc/sound-sprouts/.env
+ExecStart=/opt/sound-sprouts/current/.venv/bin/python -m app.retention
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/sound-sprouts
+UMask=0027
