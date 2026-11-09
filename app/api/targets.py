@@ -100,7 +100,7 @@ def update_target(
     reactivating needs a kind and level the approach can practise (SPEC 7, 11). Isolation and
     syllable also need a recorded model of the target's sound (SPEC 9.2): refused with what to
     record otherwise. Logged as a LevelChange with reason `manual`, which closes the target's
-    open suggestions as stale (SPEC 11)."""
+    open suggestions as stale and resets its scheduler state (SPEC 11)."""
     target, child = ctx.target, ctx.child
     assert target.id is not None
     new_level = body.level or target.level
@@ -147,6 +147,9 @@ def update_target(
         )
         target.level = new_level
         target.status = new_status
+        # The history starts again here, so the scheduler's own record of the target does too:
+        # under Cycles the next turn's probe is a fresh baseline (SPEC 11, TASK-40).
+        target.scheduler_state = {}
         db.add(target)
         close_open_suggestions(db, [target.id], clock.now())
         db.commit()

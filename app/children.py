@@ -91,7 +91,7 @@ def child_profile(child: Child, today: date) -> ChildProfile:
         age_months=child_age(child, today),
         interests=tuple(child.interests),
         approach_id=child.approach_id,
-        settings=ChildSettings.model_validate(child.settings),
+        settings=ChildSettings.from_stored(child.settings),
     )
 
 

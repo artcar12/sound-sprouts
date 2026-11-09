@@ -19,8 +19,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, File, Request, UploadFile
 from pydantic import BaseModel, Field, TypeAdapter
-from sqlalchemy import func
+from sqlalchemy import func, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import Session, select
 
 from app.api.deps import ChildDep, ReferenceDep, SessionDep, SettingsDep
@@ -134,7 +135,9 @@ class AttemptRecordingOut(BaseModel):
 def close_session(db: Session, ref: Reference, session: PracticeSession, now: datetime) -> None:
     """End a session at its last attempt (or its start) and run the child's scheduler's
     `evaluate`, storing its suggestions (SPEC 10, 11). Idempotent: an ended session is left
-    alone, so it is evaluated once. Does not commit."""
+    alone, so it is evaluated once. The close is claimed with a conditional UPDATE (`ended_at
+    IS NULL`), so of two closes racing (an end call and the next start, or two tabs) only the
+    one whose UPDATE changed the row evaluates (TASK-40). Does not commit."""
     if session.ended_at is not None:
         return
     last = db.exec(
@@ -145,8 +148,20 @@ def close_session(db: Session, ref: Reference, session: PracticeSession, now: da
         last = datetime.fromisoformat(last)
     if last is not None and last.tzinfo is None:
         last = last.replace(tzinfo=UTC)
-    session.ended_at = max(last, session.started_at) if last else session.started_at
-    db.add(session)
+    ended = max(last, session.started_at) if last else session.started_at
+    claimed = db.exec(
+        update(PracticeSession)
+        .where(
+            PracticeSession.id == session.id,  # type: ignore[arg-type]
+            PracticeSession.ended_at.is_(None),  # type: ignore[union-attr]
+        )
+        .values(ended_at=ended)
+        .execution_options(synchronize_session=False)
+    )
+    if claimed.rowcount != 1:  # another request closed it first: it evaluated
+        db.refresh(session)
+        return
+    set_committed_value(session, "ended_at", ended)
     evaluate_session(db, ref, session, now)
 
 

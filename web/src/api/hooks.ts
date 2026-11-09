@@ -82,6 +82,12 @@ export function errorText(error: unknown, response?: Response): ErrorText {
   return fallback;
 }
 
+/** The server's code and params when `e` is an ApiError the server coded, else null. */
+export function serverCode(e: unknown): { code: string; params: Record<string, unknown> } | null {
+  if (!(e instanceof ApiError) || e.said.kind !== "server" || !e.said.coded.code) return null;
+  return { code: e.said.coded.code, params: e.said.coded.params ?? {} };
+}
+
 export function toError(e: unknown): ApiError {
   if (e instanceof ApiError) return e;
   // fetch itself rejects with a TypeError: offline, server down, proxy error.

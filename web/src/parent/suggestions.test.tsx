@@ -97,16 +97,50 @@ describe("child page: suggestions", () => {
     expect(api.callsTo("GET /api/children/{child_id}/targets").length).toBe(before);
   });
 
-  it("shows a stale approval's reason and keeps the card", async () => {
-    page([suggestion()], {
+  it("after 409 suggestion_stale keeps the card with its reason, without buttons, and reloads the targets", async () => {
+    const { api } = page([suggestion(), MENTION], {
       "POST /api/suggestions/{suggestion_id}/approve": {
         status: 409,
         body: { detail: "no longer applies", code: "suggestion_stale", params: {} },
       },
     });
     const section = await panel();
+    const before = api.callsTo("GET /api/children/{child_id}/targets").length;
+    const card = within(section).getAllByRole("listitem")[0] as HTMLElement;
+    fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
+    expect((await within(card).findByRole("alert")).textContent).toContain("This suggestion no longer fits");
+    expect(within(card).getByText("No longer applies.")).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(within(card).queryByRole("button", { name: "Dismiss" })).toBeNull();
+    expect(within(section).getAllByRole("listitem")).toHaveLength(2);
+    await waitFor(() => expect(api.callsTo("GET /api/children/{child_id}/targets").length).toBe(before + 1));
+  });
+
+  it("after 409 suggestion_resolved shows the outcome it was given elsewhere, without buttons", async () => {
+    page([suggestion()], {
+      "POST /api/suggestions/{suggestion_id}/dismiss": {
+        status: 409,
+        body: { detail: "already", code: "suggestion_resolved", params: { status: "approved" } },
+      },
+    });
+    const section = await panel();
+    fireEvent.click(within(section).getByRole("button", { name: "Dismiss" }));
+    expect((await within(section).findByRole("alert")).textContent).toContain("already been dealt with");
+    expect(within(section).getByText("Approved.")).toBeTruthy();
+    expect(within(section).queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(within(section).queryByRole("button", { name: "Dismiss" })).toBeNull();
+  });
+
+  it("another error keeps the buttons so the parent can try again", async () => {
+    page([suggestion()], {
+      "POST /api/suggestions/{suggestion_id}/approve": {
+        status: 409,
+        body: { detail: "record first", code: "needs_recording", params: { phoneme: "k", level: "syllable", what: "a syllable" } },
+      },
+    });
+    const section = await panel();
     fireEvent.click(within(section).getByRole("button", { name: "Approve" }));
-    expect((await within(section).findByRole("alert")).textContent).toContain("This suggestion no longer fits");
-    expect(within(section).getAllByRole("listitem")).toHaveLength(1);
+    await within(section).findByRole("alert");
+    expect(within(section).getByRole("button", { name: "Approve" })).toBeTruthy();
   });
 });

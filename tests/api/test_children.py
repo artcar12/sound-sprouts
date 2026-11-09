@@ -377,3 +377,29 @@ def test_old_age_default_rows_get_their_bands_listening_items(signed_in, db: Ses
     got = c.get(f"/api/children/{custom['id']}").json()
     assert got["settings"]["listening_items"] == 8
     assert got["settings_source"] == "custom"
+
+
+def test_stored_settings_with_unknown_keys_still_read(signed_in, db: Session) -> None:
+    """TASK-40: a later release may store setting keys this one doesn't know; after a rollback
+    the child still loads, plans a session and edits, while a request body with an unknown key
+    is still refused."""
+    c, _ = signed_in()
+    child = create_child(c)
+    approve_k_goal(c, child["id"])
+    row = db.get(Child, child["id"])
+    row.settings = dict(row.settings) | {"from_a_later_release": True}
+    db.add(row)
+    db.commit()
+
+    r = c.get(f"/api/children/{child['id']}")
+    assert r.status_code == 200, r.text
+    assert r.json()["settings"] == BAND_4_TO_5
+    assert c.get("/api/children").status_code == 200
+    assert c.post(f"/api/children/{child['id']}/sessions").status_code == 201
+    r = c.patch(
+        f"/api/children/{child['id']}",
+        json={"settings": BAND_4_TO_5 | {"from_a_later_release": True}},
+    )
+    assert r.status_code == 422
+    r = c.patch(f"/api/children/{child['id']}", json={"settings": BAND_4_TO_5})
+    assert r.status_code == 200, r.text

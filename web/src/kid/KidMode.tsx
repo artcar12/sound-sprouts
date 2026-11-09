@@ -528,7 +528,8 @@ export function KidMode({ childId }: { childId: number }) {
                   targets={targets.data}
                   reference={reference}
                   onResolved={(updated) =>
-                    setSummary({ ...summary, suggestions: summary.suggestions.map((x) => (x.id === updated.id ? updated : x)) })
+                    // Functional: two answers in flight each update the summary they land on.
+                    setSummary((cur) => cur && { ...cur, suggestions: cur.suggestions.map((x) => (x.id === updated.id ? updated : x)) })
                   }
                 />
               </section>

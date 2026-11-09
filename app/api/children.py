@@ -103,6 +103,11 @@ class AgeDefaultsIn(BaseModel):
 class ApproachChangeIn(BaseModel):
     approach_id: str
     archive_unsupported: bool = False
+    # The ids the preview listed as unsupported (SPEC 7, TASK-40). When sent, the change goes
+    # ahead only if the targets it would put away are exactly these; otherwise 409
+    # approach_change_confirm again, so nothing the parent never saw is archived. Optional so
+    # the previous shell's payload still works for a deploy cycle (docs/DEPLOY.md).
+    unsupported_ids: list[int] | None = None
 
 
 class LevelMove(BaseModel):
@@ -139,7 +144,7 @@ def child_out(ref: Reference, child: Child, today: date) -> ChildOut:
             plain_name=child.approach_id,
             review_status="unreviewed",
         ),
-        settings=ChildSettings.model_validate(child.settings),
+        settings=ChildSettings.from_stored(child.settings),
         settings_source=child.settings_source,
         band_offer=ChildSettings.from_band(offer) if offer else None,
         settings_moved_from=ChildSettings.from_band(moved)
@@ -369,20 +374,30 @@ def preview_approach_change(
 @router.post(
     "/children/{child_id}/approach",
     operation_id="changeApproach",
-    responses={409: {"description": "Unsupported targets need archive_unsupported=true"}},
+    responses={
+        409: {
+            "description": "Unsupported targets need archive_unsupported=true, or they are "
+            "no longer the unsupported_ids the preview listed"
+        }
+    },
 )
 def change_approach(
     child: ChildDep, body: ApproachChangeIn, db: DbDep, ref: ReferenceDep, clock: ClockDep
 ) -> ChildOut:
     """SPEC 7: keep targets of kinds the new approach takes, reset their scheduler state and
     log LevelChange(approach_change); a kept target whose level the new approach can't run
-    moves to the nearest supported level; archive the others once confirmed."""
+    moves to the nearest supported level; archive the others once confirmed. With
+    `unsupported_ids` the confirmation is bound to what the preview showed: a different set
+    (a goal approved or a target reactivated since) answers 409 approach_change_confirm."""
     today = clock.now().date()
     _check_approach(ref, body.approach_id)
     if body.approach_id == child.approach_id:
         return child_out(ref, child, today)
     kept, unsupported = _split_targets(db, ref, child, body.approach_id)
-    if unsupported and not body.archive_unsupported:
+    changed = body.unsupported_ids is not None and set(body.unsupported_ids) != {
+        t.id for t in unsupported
+    }
+    if (unsupported and not body.archive_unsupported) or changed:
         raise Problem(
             409,
             "approach_change_confirm",

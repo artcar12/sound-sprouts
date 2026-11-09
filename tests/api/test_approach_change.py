@@ -264,3 +264,90 @@ def test_a_switch_lets_a_dismissed_suggestion_be_raised_again(signed_in, clock: 
     [again] = _end(c, s)["suggestions"]
     assert again["id"] != sug["id"]
     assert (again["kind"], again["detail"]["to_level"]) == ("level_up", "phrase")
+
+
+def test_the_confirmation_is_bound_to_the_previewed_set(signed_in, db: Session) -> None:
+    """TASK-40: with `unsupported_ids` the switch archives only what the preview showed. A goal
+    approved in another tab after the preview adds an unsupported target the parent never saw:
+    409 approach_change_confirm again with the new count, and nothing changes."""
+    c, _ = signed_in()
+    child = create_child(c, approach_id="minimal_pairs")
+    kept = approve_k_goal(c, child["id"])["target_ids"][0]
+    fronting = approve_k_goal(c, child["id"], **FRONTING)["target_ids"][0]
+    preview = _preview(c, child["id"], "traditional")
+    seen = [t["id"] for t in preview["unsupported"]]
+    assert seen == [fronting]
+
+    stopping = approve_k_goal(c, child["id"], **STOPPING)["target_ids"][0]  # the other tab
+    url = f"/api/children/{child['id']}/approach"
+    body = {"approach_id": "traditional", "archive_unsupported": True, "unsupported_ids": seen}
+    r = c.post(url, json=body)
+    assert r.status_code == 409, r.text
+    assert (r.json()["code"], r.json()["params"]) == (
+        "approach_change_confirm",
+        {"count": 2, "approach": "traditional"},
+    )
+    db.expire_all()
+    assert db.get(Child, child["id"]).approach_id == "minimal_pairs"
+    assert db.exec(select(LevelChange)).all() == []
+    assert {db.get(Target, t).status for t in (kept, fronting, stopping)} == {"active"}
+
+    # The fresh preview lists both; confirming that set goes ahead.
+    again = [t["id"] for t in _preview(c, child["id"], "traditional")["unsupported"]]
+    assert sorted(again) == sorted([fronting, stopping])
+    _switch(c, child["id"], "traditional", archive_unsupported=True, unsupported_ids=again)
+    db.expire_all()
+    assert (db.get(Target, fronting).status, db.get(Target, stopping).status) == (
+        "archived",
+        "archived",
+    )
+    assert db.get(Target, kept).status == "active"
+
+
+def test_a_previewed_set_that_shrank_also_asks_again(signed_in, db: Session) -> None:
+    """A target put away elsewhere since the preview: the set differs, so the parent looks
+    again; an empty set sent for a switch with nothing to archive goes ahead."""
+    c, _ = signed_in()
+    child = create_child(c, approach_id="minimal_pairs")
+    approve_k_goal(c, child["id"])
+    fronting = approve_k_goal(c, child["id"], **FRONTING)["target_ids"][0]
+    seen = [t["id"] for t in _preview(c, child["id"], "traditional")["unsupported"]]
+    assert c.patch(f"/api/targets/{fronting}", json={"status": "archived"}).status_code == 200
+    r = c.post(
+        f"/api/children/{child['id']}/approach",
+        json={"approach_id": "traditional", "archive_unsupported": True, "unsupported_ids": seen},
+    )
+    assert (r.status_code, r.json()["code"]) == (409, "approach_change_confirm")
+    db.expire_all()
+    assert db.get(Child, child["id"]).approach_id == "minimal_pairs"
+    _switch(c, child["id"], "traditional", unsupported_ids=[])
+    db.expire_all()
+    assert db.get(Child, child["id"]).approach_id == "traditional"
+
+
+def test_a_kept_mastered_target_moves_to_a_level_it_can_run(signed_in, db: Session) -> None:
+    """TASK-40, SPEC 7: a mastered target is kept and stays mastered, and like an active one
+    it moves to the nearest level the new approach can run, so reactivating it later never
+    lands on a level it can't be practised at. The preview lists the move."""
+    c, household_id = signed_in()
+    child = create_child(c)  # traditional
+    _record(c, household_id, "model:isolation:k:kkk")
+    tid = approve_k_goal(c, child["id"], level="isolation")["target_ids"][0]
+    assert c.patch(f"/api/targets/{tid}", json={"status": "mastered"}).status_code == 200
+
+    preview = _preview(c, child["id"], "minimal_pairs")
+    assert [t["id"] for t in preview["kept"]] == [tid]
+    assert preview["level_moves"] == [
+        {"target_id": tid, "from_level": "isolation", "to_level": "word"}
+    ]
+    _switch(c, child["id"], "minimal_pairs")
+    db.expire_all()
+    t = db.get(Target, tid)
+    assert (t.level, t.status) == ("word", "mastered")
+    last = _changes(db, tid)[-1]
+    assert (last.reason, last.from_level, last.to_level) == ("approach_change", "isolation", "word")
+    assert (last.from_status, last.to_status) == (None, None)
+    # Reactivated under the new approach, it is at a level minimal pairs runs.
+    r = c.patch(f"/api/targets/{tid}", json={"status": "active"})
+    assert r.status_code == 200, r.text
+    assert r.json()["level"] == "word"

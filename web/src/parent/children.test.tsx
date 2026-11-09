@@ -227,6 +227,7 @@ describe("approach change", () => {
       expect(api.callsTo("POST /api/children/{child_id}/approach")[0]?.body).toEqual({
         approach_id: "minimal_pairs",
         archive_unsupported: true,
+        unsupported_ids: [2],
       }),
     );
   });
@@ -263,9 +264,46 @@ describe("approach change", () => {
     expect(api.callsTo("POST /api/children/{child_id}/approach")[0]?.body).toEqual({
       approach_id: "minimal_pairs",
       archive_unsupported: false,
+      unsupported_ids: [],
     });
     expect(api.callsTo("GET /api/children/{child_id}/suggestions").length).toBe(2);
     expect(api.callsTo("GET /api/children/{child_id}/targets").length).toBe(targetsBefore + 1);
+  });
+
+  it("asks again with the new preview when the targets changed since it was shown", async () => {
+    let previews = 0;
+    const { api } = renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}/approach-change": () => {
+        previews += 1;
+        const unsupported = previews === 1 ? [target({ id: 2 })] : [target({ id: 2 }), target({ id: 4, level: "sentence" })];
+        return { body: { ...movePreview, unsupported } };
+      },
+      "POST /api/children/{child_id}/approach": (c) =>
+        (c.body as { unsupported_ids: number[] }).unsupported_ids.length === 2
+          ? { body: child({ approach: MP }) }
+          : { status: 409, body: { detail: "confirm", code: "approach_change_confirm", params: { count: 2, approach: "minimal_pairs" } } },
+    });
+    const section = await screen.findByRole("region", { name: "Approach" });
+    fireEvent.change(within(section).getByLabelText("Switch to"), { target: { value: "minimal_pairs" } });
+    fireEvent.click(within(section).getByRole("button", { name: "Preview the change" }));
+    let preview = await screen.findByRole("region", { name: /what changes/i });
+    fireEvent.click(within(preview).getByLabelText(/put away these 1 target/i));
+    fireEvent.click(within(preview).getByRole("button", { name: "Switch approach" }));
+    // The other tab added a target: the preview shows both and must be confirmed again.
+    expect((await within(preview).findByRole("alert")).textContent).toMatch(/2 targets don't fit/);
+    preview = screen.getByRole("region", { name: /what changes/i });
+    const box = within(preview).getByLabelText(/put away these 2 targets/i) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    const apply = within(preview).getByRole("button", { name: "Switch approach" }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    fireEvent.click(box);
+    fireEvent.click(apply);
+    await waitFor(() => expect(screen.queryByRole("region", { name: /what changes/i })).toBeNull());
+    expect(api.callsTo("POST /api/children/{child_id}/approach").map((c) => c.body)).toEqual([
+      { approach_id: "minimal_pairs", archive_unsupported: true, unsupported_ids: [2] },
+      { approach_id: "minimal_pairs", archive_unsupported: true, unsupported_ids: [2, 4] },
+    ]);
   });
 
   it("words the preview in clinical terms when the household chose them", async () => {

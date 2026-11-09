@@ -1,5 +1,5 @@
 import { api } from "../api/client";
-import { unwrap, useAction } from "../api/hooks";
+import { serverCode, unwrap, useAction } from "../api/hooks";
 import { useServerText } from "../api/serverText";
 import type { Level, Reference, Suggestion, Target } from "../api/types";
 import { LEVELS } from "../reference";
@@ -12,8 +12,15 @@ import { TargetName } from "./describe";
  * analysis noticed, each with Approve and Dismiss. Nothing changes until the parent approves.
  * Used on the child page (the open ones) and in kid mode's parent menu behind the gate (the ones
  * the session's end raised). A suggestion that is no longer open shows its outcome instead of
- * the buttons.
+ * the buttons, also when approving or dismissing answers 409 suggestion_stale or
+ * suggestion_resolved (TASK-40).
  */
+/**
+ * Called with the suggestion as it now stands. `elsewhere` is true when the answer was a 409:
+ * it was resolved, or stopped applying, somewhere else, so this card's action changed nothing.
+ */
+export type Resolved = (updated: Suggestion, elsewhere?: boolean) => void;
+
 export function SuggestionList({
   suggestions,
   targets,
@@ -23,7 +30,7 @@ export function SuggestionList({
   suggestions: Suggestion[];
   targets: Target[] | undefined;
   reference: Reference;
-  onResolved: (updated: Suggestion) => void;
+  onResolved: Resolved;
 }) {
   return (
     <ul className="list suggestions">
@@ -86,6 +93,11 @@ function statusText(t: TFn, status: Suggestion["status"]): string {
   }
 }
 
+/** The status a 409 suggestion_resolved names; stale when it names none the app knows. */
+function resolvedStatus(v: unknown): Suggestion["status"] {
+  return v === "approved" || v === "dismissed" ? v : "stale";
+}
+
 function SuggestionItem({
   suggestion: s,
   target,
@@ -95,7 +107,7 @@ function SuggestionItem({
   suggestion: Suggestion;
   target: Target | undefined;
   reference: Reference;
-  onResolved: (updated: Suggestion) => void;
+  onResolved: Resolved;
 }) {
   const { t } = useText();
   const server = useServerText();
@@ -105,7 +117,16 @@ function SuggestionItem({
       action === "approve"
         ? api.POST("/api/suggestions/{suggestion_id}/approve", path)
         : api.POST("/api/suggestions/{suggestion_id}/dismiss", path);
-    onResolved(await unwrap(call));
+    try {
+      onResolved(await unwrap(call));
+    } catch (e) {
+      // Resolved elsewhere (another tab, the other screen) or no longer applying: the card shows
+      // the outcome instead of its buttons, and the error says why nothing changed here.
+      const coded = serverCode(e);
+      if (coded?.code === "suggestion_stale") onResolved({ ...s, status: "stale" }, true);
+      if (coded?.code === "suggestion_resolved") onResolved({ ...s, status: resolvedStatus(coded.params.status) }, true);
+      throw e;
+    }
   });
   const judged = judgedLine(t, s);
   const mention = s.kind === "mention_to_slp" && typeof s.detail.text === "string" ? s.detail : null;

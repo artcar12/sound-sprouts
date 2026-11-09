@@ -7,8 +7,9 @@
 - `RecordedModel` from WORD_RECORDING.
 """
 
+from collections.abc import Mapping
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -48,6 +49,13 @@ class ChildSettings(_Input):
     @classmethod
     def from_band(cls, band: AgeDefaultBand) -> "ChildSettings":
         return cls.model_validate(band.model_dump(exclude={"max_age_months"}))
+
+    @classmethod
+    def from_stored(cls, data: Mapping[str, Any]) -> "ChildSettings":
+        """`Child.settings` as stored. Keys this release doesn't know (written by a later one)
+        are left out rather than refused, so rolling back a release never fails on rows it
+        rewrote (TASK-40). Request bodies stay strict (extra keys are a 422)."""
+        return cls.model_validate({k: v for k, v in data.items() if k in cls.model_fields})
 
 
 def band_for_age(bands: tuple[AgeDefaultBand, ...], age_months: int) -> AgeDefaultBand:

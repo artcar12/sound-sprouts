@@ -42,7 +42,7 @@ GoalStatus = Literal["draft", "approved", "archived"]
 IpaSource = Literal["dictionary", "parent"]
 AttemptScorer = Literal["parent", "auto"]
 # manual: parent override (SPEC 11); approach_change: SPEC 7; scheduler: an approved suggestion
-# or a Cycles rotation (Stage 2).
+# (SPEC 11). A Cycles rotation changes no level and logs none.
 LevelChangeReason = Literal["manual", "approach_change", "scheduler"]
 # What the audit log records (SPEC 18, TASK-36): exports, deletes and retention changes.
 AuditAction = Literal[

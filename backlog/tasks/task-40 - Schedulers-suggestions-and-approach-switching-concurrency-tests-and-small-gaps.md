@@ -3,10 +3,11 @@ id: TASK-40
 title: >-
   Schedulers, suggestions and approach switching: concurrency, tests and small
   gaps
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-09 02:26'
+updated_date: '2026-11-09 19:18'
 labels:
   - follow-up
 dependencies: []
@@ -36,23 +37,57 @@ Notes: ConfusionSection analysis does not reload the lifted suggestions list, so
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Scheduler history cutoff uses server-side facts only; tests for a device clock behind and ahead
-- [ ] #2 close_session claims the close atomically; a test closes the same session twice and sees one evaluation, one suggestion and one sessions_in_turn increment
-- [ ] #3 Cycles successor lookup uses the merged order; engine test for leave-and-join in one gap
-- [ ] #4 turns_done resets with the history (or SPEC 11 says it is intended); test for archive then reactivate
-- [ ] #5 Suggestion cards hide Approve and Dismiss after 409 suggestion_stale or suggestion_resolved and call onResolved; vitest for both codes
-- [ ] #6 KidMode onResolved uses a functional state update; vitest approves two suggestions in flight
-- [ ] #7 Concurrent approvals of one suggestion give exactly one LevelChange and a 409 for the other; API test
-- [ ] #8 The LevelChangeReason comment is corrected
-- [ ] #9 An API test approves a Cycles resolved suggestion end to end
-- [ ] #10 The approach change POST is bound to the previewed set (409 approach_change_confirm when it differs) or a test documents current-data behaviour
-- [ ] #11 A test covers a kept mastered target moved by an approach change, or SPEC 7 and _level_moves are changed to skip it
-- [ ] #12 Running a confusion analysis reloads the child page suggestions list
-- [ ] #13 ChildSettings ignores unknown stored keys, so a manual rollback does not fail validation on rewritten rows (test)
+- [x] #1 Scheduler history cutoff uses server-side facts only; tests for a device clock behind and ahead
+- [x] #2 close_session claims the close atomically; a test closes the same session twice and sees one evaluation, one suggestion and one sessions_in_turn increment
+- [x] #3 Cycles successor lookup uses the merged order; engine test for leave-and-join in one gap
+- [x] #4 turns_done resets with the history (or SPEC 11 says it is intended); test for archive then reactivate
+- [x] #5 Suggestion cards hide Approve and Dismiss after 409 suggestion_stale or suggestion_resolved and call onResolved; vitest for both codes
+- [x] #6 KidMode onResolved uses a functional state update; vitest approves two suggestions in flight
+- [x] #7 Concurrent approvals of one suggestion give exactly one LevelChange and a 409 for the other; API test
+- [x] #8 The LevelChangeReason comment is corrected
+- [x] #9 An API test approves a Cycles resolved suggestion end to end
+- [x] #10 The approach change POST is bound to the previewed set (409 approach_change_confirm when it differs) or a test documents current-data behaviour
+- [x] #11 A test covers a kept mastered target moved by an approach change, or SPEC 7 and _level_moves are changed to skip it
+- [x] #12 Running a confusion analysis reloads the child page suggestions list
+- [x] #13 ChildSettings ignores unknown stored keys, so a manual rollback does not fail validation on rewritten rows (test)
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. AC1: attempt_history cuts on PracticeSession.started_at >= LevelChange.at (server clock), tests for device clock behind/ahead.
+2. AC2: close_session claims with UPDATE ... WHERE ended_at IS NULL, evaluates only on rowcount 1; test closes one session from two DB sessions.
+3. AC3: rotation() reads the successor from old order + newcomers; engine test.
+4. AC4: reset Target.scheduler_state on manual LevelChange and approved suggestion; API tests (archive/reactivate, manual move).
+5. AC7: approve/dismiss claim the suggestion with UPDATE ... WHERE status=open; race tests via a second request between checks and claim.
+6. AC8 comment; AC9 Cycles resolved approval API test.
+7. AC10: ApproachChangeIn.unsupported_ids binds the confirm (409 approach_change_confirm when the set differs); ChildPage sends it and reloads the preview on that 409; API + vitest.
+8. AC11: test pins that a kept mastered target is moved.
+9. AC5/AC6/AC12 frontend: suggestion cards on 409 stale/resolved, functional setSummary, analysis-then-child-page vitest.
+10. AC13: ChildSettings.from_stored drops unknown keys on read.
+11. SPEC 7/10/11/20 + 1.52, make types, make test.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Originating tasks: TASK-12 review Lows 1, 3, 4, 5 (Low 2 was fixed in TASK-13); TASK-13 review Lows 2 to 4 (Low 1 fixed by TASK-14) and Notes; TASK-14 review Lows 1 and 2 and Notes; TASK-11 builder Outside the ticket.
+
+Decisions:
+- AC1: the cutoff is PracticeSession.started_at >= LevelChange.at (both server clock), no migration. Attempts reaching a session started before the change (late batches, or practice in a session open across a manual change) count toward the old level. The device-clock-behind case was already covered by the attempt route clamping created_at to [session start, now]; the new test pins it. The ahead case (a late batch clamped to now) leaked before and fails on the old code.
+- AC2: close_session claims with UPDATE session SET ended_at WHERE id AND ended_at IS NULL; only rowcount 1 evaluates, otherwise the object is refreshed. Test: two DB sessions both read the session open, both close it; sessions_in_turn 1, one suggestion.
+- AC4: chose the reset (not 'or document'). Every LevelChange (manual PATCH, approved suggestion; approach change already did) sets Target.scheduler_state = {}. SPEC 11 says so.
+- AC7: approve and dismiss claim with UPDATE suggestion SET status WHERE id AND status='open' (the stale path too); rowcount 0 rolls back and answers 409 suggestion_resolved with the status found. The race test patches _claim to run the other tab's request between this request's checks and its claim.
+- AC10: chose binding. ApproachChangeIn.unsupported_ids (optional, so the previous shell's payload still works per docs/DEPLOY.md); a set that differs at all (grew or shrank) answers 409 approach_change_confirm with the current count. Only the unsupported (archived) set is bound; level moves are not, since a move never hides anything. ChildPage sends the ids and, on that 409, reloads the preview and unticks the confirm box while the error shows. OpenAPI changed: schema.d.ts regenerated (serverCodes.ts unchanged, no new code).
+- AC11: chose the test (current behaviour kept): a kept mastered target moves like an active one and stays mastered; SPEC 7 says so; reactivating it lands at a runnable level.
+- AC12: no code change needed. The analysis now runs on ConfusionPage (its own route), so returning to the child page remounts it and loads the suggestions list; the TASK-14 note described the older ConfusionSection. A vitest runs the analysis, navigates to the child page and sees the stored mention_to_slp loaded after the run.
+- AC5: SuggestionList's onResolved gets a second 'elsewhere' flag on a 409; KidMode replaces the card, ChildPage keeps the card with its outcome and reason (no buttons) and reloads the targets. Other errors (needs_recording) keep the buttons. The old 'keeps the card' and kid 'dismiss after 409 then retry' vitests were rewritten to the new behaviour.
+- AC13: ChildSettings.from_stored drops unknown keys on read (child_profile, child_out); request bodies stay extra=forbid (a 422).
+Validation: make test green on the first run (ruff, pytest 1432 passed, tsc, vitest 572 passed); make types-check clean. The new API/engine tests fail on the previous code (5 of them checked in a throwaway worktree; the in-flight KidMode vitest checked against the old setSummary).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+History cutoff on session start (server clock), atomic session close and suggestion answers via conditional UPDATEs, Cycles successor from the merged order, target scheduler state reset on every LevelChange, approach change bound to the previewed unsupported_ids, ChildSettings ignoring unknown stored keys, suggestion cards resolving on 409 stale/resolved with a functional KidMode update; tests for all 13 ACs (tests/api/test_scheduler_followups.py, test_approach_change.py, test_children.py, engine test_schedulers.py, vitests); SPEC 7, 10, 11, 20 and 1.52. Verified with make test (1432 pytest, 572 vitest) and make types-check.
+<!-- SECTION:FINAL_SUMMARY:END -->

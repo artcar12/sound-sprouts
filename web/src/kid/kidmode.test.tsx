@@ -802,20 +802,44 @@ describe("kid mode: the session's suggestions behind the gate (SPEC 10, TASK-13)
     expect(api.callsTo("POST /api/suggestions/{suggestion_id}/approve").map((c) => c.params.suggestion_id)).toEqual(["51"]);
   });
 
-  it("dismisses, and shows an error without losing the card", async () => {
-    let fail = true;
-    const { menu } = await endWith([suggestion()], {
-      "POST /api/suggestions/{suggestion_id}/dismiss": () =>
-        fail
-          ? { status: 409, body: { detail: "already", code: "suggestion_resolved", params: { status: "approved" } } }
-          : { body: suggestion({ status: "dismissed", resolved_at: "2026-11-05T10:05:00Z" }) },
+  it("after 409 suggestion_resolved or suggestion_stale shows the outcome without buttons", async () => {
+    const { menu } = await endWith([suggestion(), suggestion({ id: 52, target_id: 22 })], {
+      "POST /api/suggestions/{suggestion_id}/dismiss": { status: 409, body: { detail: "already", code: "suggestion_resolved", params: { status: "approved" } } },
+      "POST /api/suggestions/{suggestion_id}/approve": { status: 409, body: { detail: "no longer", code: "suggestion_stale", params: {} } },
     });
     const list = await within(menu).findByRole("region", { name: "Suggestions from this session" });
-    fireEvent.click(within(list).getByRole("button", { name: "Dismiss" }));
-    expect((await within(list).findByRole("alert")).textContent).toContain("already been dealt with");
-    fail = false;
-    fireEvent.click(within(list).getByRole("button", { name: "Dismiss" }));
-    expect(await within(list).findByText("Dismissed.")).toBeTruthy();
+    const [first, second] = within(list).getAllByRole("listitem") as [HTMLElement, HTMLElement];
+    fireEvent.click(within(first).getByRole("button", { name: "Dismiss" }));
+    expect((await within(first).findByRole("alert")).textContent).toContain("already been dealt with");
+    expect(within(first).getByText("Approved.")).toBeTruthy();
+    expect(within(first).queryByRole("button")).toBeNull();
+    fireEvent.click(within(second).getByRole("button", { name: "Approve" }));
+    expect((await within(second).findByRole("alert")).textContent).toContain("no longer fits");
+    expect(within(second).getByText("No longer applies.")).toBeTruthy();
+    expect(within(second).queryByRole("button")).toBeNull();
+  });
+
+  it("keeps both outcomes when two approvals are in flight at once", async () => {
+    const waiting = new Map<string, () => void>();
+    const { menu } = await endWith([suggestion(), suggestion({ id: 52, target_id: 22 })], {
+      "POST /api/suggestions/{suggestion_id}/approve": (c) =>
+        new Promise((resolve) => {
+          const id = String(c.params.suggestion_id);
+          waiting.set(id, () => resolve({ body: suggestion({ id: Number(id), status: "approved", resolved_at: "2026-11-05T10:05:00Z" }) }));
+        }),
+    });
+    const list = await within(menu).findByRole("region", { name: "Suggestions from this session" });
+    const [first, second] = within(list).getAllByRole("listitem") as [HTMLElement, HTMLElement];
+    fireEvent.click(within(first).getByRole("button", { name: "Approve" }));
+    fireEvent.click(within(second).getByRole("button", { name: "Approve" }));
+    await vi.waitFor(() => expect(waiting.size).toBe(2));
+    waiting.get("51")?.();
+    expect(await within(first).findByText("Approved.")).toBeTruthy();
+    waiting.get("52")?.();
+    expect(await within(second).findByText("Approved.")).toBeTruthy();
+    // The second answer did not put the first card back to open.
+    expect(within(first).getByText("Approved.")).toBeTruthy();
+    expect(within(list).queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
   it("shows no list when the session raised none", async () => {

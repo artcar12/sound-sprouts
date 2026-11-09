@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { api } from "../api/client";
-import { check, type Loaded, unwrap, useAction, useLoad } from "../api/hooks";
+import { check, type Loaded, serverCode, unwrap, useAction, useLoad } from "../api/hooks";
 import type { ApproachChangePreview, Child, Goal, Suggestion, Target } from "../api/types";
 import {
   bandLabel,
@@ -74,7 +74,7 @@ export function ChildPage({ childId }: { childId: number }) {
 
       {next && <NextStep childId={c.id} next={next} />}
 
-      <SuggestionsSection open={suggestions} targets={targets.data} onApproved={reloadTargets} />
+      <SuggestionsSection open={suggestions} targets={targets.data} onApproved={reloadTargets} onTargetsChanged={targets.reload} />
 
       <section aria-label={t("parent.childPage.settingsAria")} className="panel">
         <div className="panel-head">
@@ -122,16 +122,19 @@ export function ChildPage({ childId }: { childId: number }) {
 /**
  * The child's open suggestions (SPEC 14, TASK-13), shown only when there are some. Approving
  * one reloads the targets and the list (its level or status changed); either answer takes it
- * off the list at once.
+ * off the list at once. One resolved or gone stale elsewhere (a 409) stays with its outcome and
+ * the reason, without its buttons, and the targets reload (TASK-40).
  */
 function SuggestionsSection({
   open,
   targets,
   onApproved,
+  onTargetsChanged,
 }: {
   open: Loaded<Suggestion[]>;
   targets: Target[] | undefined;
   onApproved: () => void;
+  onTargetsChanged: () => void;
 }) {
   const { reference } = useHousehold();
   const { t } = useText();
@@ -146,7 +149,12 @@ function SuggestionsSection({
         suggestions={list}
         targets={targets}
         reference={reference}
-        onResolved={(updated) => {
+        onResolved={(updated, elsewhere) => {
+          if (elsewhere) {
+            open.setData(list.map((s) => (s.id === updated.id ? updated : s)));
+            onTargetsChanged();
+            return;
+          }
           open.setData(list.filter((s) => s.id !== updated.id));
           if (updated.status === "approved") onApproved();
         }}
@@ -329,12 +337,32 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
   });
   const apply = useAction(async () => {
     if (!preview) return;
-    const updated = await unwrap(
-      api.POST("/api/children/{child_id}/approach", {
-        params: { path: { child_id: child.id } },
-        body: { approach_id: preview.approach.id, archive_unsupported: preview.unsupported.length > 0 && confirmArchive },
-      }),
-    );
+    let updated: Child;
+    try {
+      updated = await unwrap(
+        api.POST("/api/children/{child_id}/approach", {
+          params: { path: { child_id: child.id } },
+          body: {
+            approach_id: preview.approach.id,
+            archive_unsupported: preview.unsupported.length > 0 && confirmArchive,
+            // Bound to what the parent saw: a different set answers 409 (SPEC 7, TASK-40).
+            unsupported_ids: preview.unsupported.map((tg) => tg.id),
+          },
+        }),
+      );
+    } catch (e) {
+      // The targets changed since the preview: show the new one, to be confirmed again.
+      if (serverCode(e)?.code === "approach_change_confirm") {
+        const fresh = await unwrap(
+          api.GET("/api/children/{child_id}/approach-change", {
+            params: { path: { child_id: child.id }, query: { approach_id: preview.approach.id } },
+          }),
+        );
+        setConfirmArchive(false);
+        setPreview(fresh);
+      }
+      throw e;
+    }
     setPreview(null);
     onChanged(updated);
   });

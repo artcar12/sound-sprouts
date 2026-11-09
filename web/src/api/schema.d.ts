@@ -131,7 +131,9 @@ export interface paths {
          * Change Approach
          * @description SPEC 7: keep targets of kinds the new approach takes, reset their scheduler state and
          *     log LevelChange(approach_change); a kept target whose level the new approach can't run
-         *     moves to the nearest supported level; archive the others once confirmed.
+         *     moves to the nearest supported level; archive the others once confirmed. With
+         *     `unsupported_ids` the confirmation is bound to what the preview showed: a different set
+         *     (a goal approved or a target reactivated since) answers 409 approach_change_confirm.
          */
         post: operations["changeApproach"];
         delete?: never;
@@ -1247,7 +1249,7 @@ export interface paths {
          *     reactivating needs a kind and level the approach can practise (SPEC 7, 11). Isolation and
          *     syllable also need a recorded model of the target's sound (SPEC 9.2): refused with what to
          *     record otherwise. Logged as a LevelChange with reason `manual`, which closes the target's
-         *     open suggestions as stale (SPEC 11).
+         *     open suggestions as stale and resets its scheduler state (SPEC 11).
          */
         patch: operations["updateTarget"];
         trace?: never;
@@ -1441,6 +1443,8 @@ export interface components {
              * @default false
              */
             archive_unsupported: boolean;
+            /** Unsupported Ids */
+            unsupported_ids?: number[] | null;
         };
         /** ApproachChangePreview */
         ApproachChangePreview: {
@@ -3671,7 +3675,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChildOut"];
                 };
             };
-            /** @description Unsupported targets need archive_unsupported=true */
+            /** @description Unsupported targets need archive_unsupported=true, or they are no longer the unsupported_ids the preview listed */
             409: {
                 headers: {
                     [name: string]: unknown;

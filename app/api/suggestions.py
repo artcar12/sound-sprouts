@@ -6,13 +6,19 @@ Approving re-checks that the suggestion still applies (open; the target still ac
 logs `LevelChange(reason = scheduler)`, which starts the target's history window again and
 closes its other open suggestions as stale. A `mention_to_slp` has nothing to apply: approving
 it records that the parent noted it. Dismissing records `resolved_at`. A suggestion that is no
-longer open answers 409 to both, so a double tap or a second device can't apply it twice.
+longer open answers 409 to both, so a double tap or a second device can't apply it twice: the
+status change is claimed with a conditional UPDATE (`status = 'open'`), so of two requests
+racing past the open check only one changes the row and applies the move; the other answers
+409 `suggestion_resolved` and writes nothing (TASK-40).
 """
 
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter
-from sqlmodel import col, select
+from sqlalchemy import update
+from sqlalchemy.orm.attributes import set_committed_value
+from sqlmodel import Session, col, select
 
 from app.api.deps import ChildDep, ReferenceDep, SuggestionDep
 from app.api.schemas import SuggestionOut
@@ -55,14 +61,39 @@ def list_suggestions(
     return [_out(r) for r in db.exec(q)]
 
 
+def _resolved(row: Suggestion) -> Problem:
+    return Problem(
+        409,
+        "suggestion_resolved",
+        f"this suggestion is already {row.status}",
+        status=row.status,
+    )
+
+
 def _require_open(row: Suggestion) -> None:
     if row.status != "open":
-        raise Problem(
-            409,
-            "suggestion_resolved",
-            f"this suggestion is already {row.status}",
-            status=row.status,
+        raise _resolved(row)
+
+
+def _claim(db: Session, row: Suggestion, status: str, now: datetime) -> None:
+    """Move the suggestion from open to `status` (uncommitted) only if it is still open in the
+    database. When another request got there first, roll back and answer 409
+    `suggestion_resolved` with the status it left."""
+    claimed = db.exec(
+        update(Suggestion)
+        .where(
+            Suggestion.id == row.id,  # type: ignore[arg-type]
+            Suggestion.status == "open",  # type: ignore[arg-type]
         )
+        .values(status=status, resolved_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    if claimed.rowcount != 1:
+        db.rollback()
+        db.refresh(row)
+        raise _resolved(row)
+    set_committed_value(row, "status", status)
+    set_committed_value(row, "resolved_at", now)
 
 
 @router.post(
@@ -81,9 +112,7 @@ def approve_suggestion(
             or target.status != "active"
             or target.level != row.detail.get("from_level")
         ):
-            row.status = "stale"
-            row.resolved_at = now
-            db.add(row)
+            _claim(db, row, "stale", now)
             db.commit()
             raise Problem(
                 409,
@@ -110,6 +139,7 @@ def approve_suggestion(
             if reason := unrunnable_level_reason(ref, approach, spec, to_level, models):
                 raise Problem.of(409, reason)
         assert target.id is not None
+        _claim(db, row, "approved", now)
         new_level = to_level or target.level
         db.add(
             LevelChange(
@@ -125,11 +155,11 @@ def approve_suggestion(
         target.level = new_level
         if to_status:
             target.status = to_status
+        target.scheduler_state = {}  # its history starts again (SPEC 11)
         db.add(target)
         close_open_suggestions(db, [target.id], now, keep=row.id)
-    row.status = "approved"
-    row.resolved_at = now
-    db.add(row)
+    else:
+        _claim(db, row, "approved", now)
     db.commit()
     db.refresh(row)
     return _out(row)
@@ -141,9 +171,7 @@ def approve_suggestion(
 def dismiss_suggestion(ctx: SuggestionDep, db: DbDep, clock: ClockDep) -> SuggestionOut:
     row = ctx.suggestion
     _require_open(row)
-    row.status = "dismissed"
-    row.resolved_at = clock.now()
-    db.add(row)
+    _claim(db, row, "dismissed", clock.now())
     db.commit()
     db.refresh(row)
     return _out(row)

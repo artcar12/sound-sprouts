@@ -108,9 +108,11 @@ def rotation(state: ChildPracticeState) -> CyclesState:
         st.sessions_in_turn = 0
         st.turn_number = max(st.turn_number, 1)
     elif st.turn not in order:
-        # The turn's target was archived, mastered or removed: the next one still active in the
-        # old order takes over, or a new cycle starts.
-        later = old.order[old.order.index(st.turn) + 1 :] if st.turn in old.order else []
+        # The turn's target was archived, mastered or removed: the next one still active takes
+        # over, or a new cycle starts. "Next" is read from the merged order (the old order with
+        # newcomers at the end), so a target that joined in the same gap is not skipped.
+        merged = old.order + [i for i in order if i not in old.order]
+        later = merged[merged.index(st.turn) + 1 :] if st.turn in merged else []
         nxt = next((i for i in later if i in order), None)
         if nxt is None:
             st.cycle += 1

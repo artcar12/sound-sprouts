@@ -13,6 +13,10 @@ writes their results back:
 Attempt history: for each active target, its scored attempts made since its last `LevelChange`
 (a level or status override, an approach change), newest first, at most `HISTORY` of them.
 So a window or a probe starts again after a level change, even back to a level held before.
+"Since" is decided on server facts only: attempts in sessions the server started at or after
+the change (`PracticeSession.started_at` against `LevelChange.at`, both server clock), never
+`Attempt.created_at`, which is the device's clock (TASK-40). Attempts that reach a session
+started before the change, late or during it, belong to the old level.
 
 Storing a scheduler suggestion follows SPEC 11 (TASK-13), per target: one the same as an open
 suggestion (kind, from level, to level, to status) is not stored again; one the parent dismissed
@@ -113,7 +117,8 @@ def last_level_change(db: Session, target_id: int | None) -> datetime | None:
 
 
 def attempt_history(db: Session, targets: Sequence[Target]) -> list[RecentAttempt]:
-    """Each target's scored attempts since its last LevelChange, newest first (by arrival)."""
+    """Each target's scored attempts since its last LevelChange, newest first (by arrival).
+    "Since" means in a session started at or after the change: both times are the server's."""
     out: list[RecentAttempt] = []
     for t in targets:
         since = last_level_change(db, t.id)
@@ -122,7 +127,10 @@ def attempt_history(db: Session, targets: Sequence[Target]) -> list[RecentAttemp
             Attempt.result.is_not(None),  # type: ignore[union-attr]
         )
         if since is not None:
-            q = q.where(Attempt.created_at >= since)  # type: ignore[operator]
+            q = q.join(
+                PracticeSession,
+                PracticeSession.id == Attempt.session_id,  # type: ignore[arg-type]
+            ).where(PracticeSession.started_at >= since)  # type: ignore[operator]
         rows = db.exec(q.order_by(Attempt.id.desc()).limit(HISTORY))  # type: ignore[union-attr]
         out.extend(
             RecentAttempt(

@@ -398,6 +398,28 @@ def test_a_target_put_away_mid_turn_passes_the_turn_on(ref: Reference, bank: Wor
     assert c.child_state["cycle"] == 2
 
 
+def test_a_target_leaving_and_one_joining_in_the_same_gap(ref: Reference, bank: WordBank) -> None:
+    """TASK-40: the successor comes from the merged order, so the newcomer gets its turn."""
+    c = Cycles(ref, bank)
+    c.play(), c.play(), c.play()
+    assert c.play() == "t2"  # t2's turn, the last in the order
+    c.specs["t2"] = c.specs["t2"].model_copy(update={"status": "mastered"})
+    c.specs["t3"] = _drafted(
+        bank, "t3", GoalPick(kind="pattern", process_id="final_consonant_deletion")
+    )
+    assert c.play() == "t3"  # not t1: the cycle isn't over while t3 waits
+    assert c.child_state["order"] == ["t1", "t3"]
+    assert c.child_state["cycle"] == 1
+    assert c.child_state["sessions_in_turn"] == 1
+    # The same in the middle of the order: t1 leaves while t4 joins; t3 still comes next.
+    c2 = Cycles(ref, bank, ids=("t1", "t2", "t3"))
+    c2.play()
+    c2.specs["t1"] = c2.specs["t1"].model_copy(update={"status": "archived"})
+    c2.specs["t4"] = _drafted(bank, "t4", GoalPick(kind="pattern", process_id="fronting"))
+    assert c2.play() == "t2"
+    assert c2.child_state["order"] == ["t2", "t3", "t4"]
+
+
 def test_a_target_that_cant_run_passes_its_turn(ref: Reference, bank: WordBank) -> None:
     c = Cycles(ref, bank)
     c.specs["t1"] = c.specs["t1"].model_copy(update={"level": "isolation"})  # no model recorded

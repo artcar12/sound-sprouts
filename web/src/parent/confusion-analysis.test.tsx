@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ConfusionAnalysis } from "../api/types";
-import { goal } from "../test/fixtures";
+import { navigate } from "../router";
+import { goal, suggestion } from "../test/fixtures";
 import { clinicalTerms, renderAt, signedInRoutes } from "../test/render";
 
 /** TASK-10: the confusion log analysis panel and the goal from it (SPEC 12, SPEC 8 source 3). */
@@ -182,5 +183,34 @@ describe("goal from the confusion log", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Make a goal from these" }));
     await waitFor(() => expect(api.callsTo(MAKE)).toHaveLength(1));
     expect(api.callsTo(MAKE)[0]?.body).toEqual({ process_ids: ["fronting", "stopping"], replaces_goal_id: 21 });
+  });
+
+  it("the child page lists the suggestion a run just stored (TASK-40)", async () => {
+    let ran = false;
+    const stored = suggestion({
+      id: 60,
+      kind: "mention_to_slp",
+      target_id: null,
+      detail: { from_level: null, to_level: null, analysis_id: 7, code: "mention_to_slp", params: { words: 1 }, text: MENTION, words: ["cookie"] },
+    });
+    const { api } = renderAt(LOG, {
+      ...signedInRoutes(),
+      [RUN]: () => {
+        ran = true;
+        return { status: 201, body: analysis({ mention_to_slp: { code: "mention_to_slp", params: { words: 1 }, text: MENTION } }) };
+      },
+      "GET /api/children/{child_id}/suggestions": () => ({ body: ran ? [stored] : [] }),
+    });
+    const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+    await within(panel).findByText("Not looked yet.");
+    fireEvent.click(within(panel).getByRole("button", { name: "Look for patterns" }));
+    await within(panel).findByRole("note", { name: "Something to tell your SLP" });
+    act(() => navigate("/parent/children/3"));
+    const list = await screen.findByRole("region", { name: "Suggestions" });
+    expect(list.textContent).toContain("Mention to the SLP");
+    expect(list.textContent).toContain(MENTION);
+    const [run] = api.callsTo(RUN);
+    const loads = api.callsTo("GET /api/children/{child_id}/suggestions").map((c) => api.calls.indexOf(c));
+    expect(loads.some((i) => i > api.calls.indexOf(run as (typeof api.calls)[number]))).toBe(true);
   });
 });
