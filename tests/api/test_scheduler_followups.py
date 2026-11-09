@@ -216,6 +216,30 @@ def test_a_manual_level_move_resets_cycles_target_state(signed_in, db: Session) 
     assert target.scheduler_state == {}
 
 
+def test_a_session_open_across_a_level_change_still_counts_toward_the_turn(
+    signed_in, db: Session, clock: FakeClock
+) -> None:
+    """The turn counts the session's own scored attempts on the turn's target, whatever the
+    history cutoff: a level change mid-session leaves those attempts out of the probe window
+    but the session still uses up the turn (SPEC 11 Cycles)."""
+    c, _ = signed_in()
+    child_id, (t1, _t2) = _cycles_child(c)
+    s = _start(c, child_id)
+    assert _turn(s) == t1
+    clock.current = NOW + timedelta(minutes=5)
+    assert c.patch(f"/api/targets/{t1}", json={"level": "phrase"}).status_code == 200
+    _say(c, s, t1, ["correct"] * 5, level="phrase")
+    _end(c, s)
+    child = db.get(Child, child_id)
+    assert child is not None
+    db.refresh(child)
+    assert child.scheduler_state["sessions_in_turn"] == 1
+    target = db.get(Target, t1)
+    assert target is not None
+    db.refresh(target)
+    assert "probe" not in (target.scheduler_state or {})  # the old session fills no probe
+
+
 # --- Approving a Cycles "looks resolved" end to end (AC 9) --------------------------------------
 
 

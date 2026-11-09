@@ -75,6 +75,7 @@ def practice_state(
     rows: Sequence[Target] | None = None,
     with_bank: bool = False,
     session_id: int | None = None,
+    session_scored: frozenset[str] | None = None,
 ) -> ChildPracticeState:
     assert child.id is not None
     if rows is None:
@@ -99,6 +100,7 @@ def practice_state(
         bank=build_bank(db, ref, child.household_id) if with_bank else None,
         recorded_models=tuple(models),
         session_id=session_id,
+        session_scored=session_scored,
     )
 
 
@@ -309,7 +311,24 @@ def evaluate_session(db: Session, ref: Reference, session: PracticeSession, now:
         return
     scheduler, cfg = scheduler_for(approach)
     rows = child_targets(db, child.id, status="active")
-    state = practice_state(db, ref, child, approach, now.date(), rows=rows, session_id=session.id)
+    scored = db.exec(
+        select(Attempt.target_id)
+        .where(
+            Attempt.session_id == session.id,
+            Attempt.result.is_not(None),  # type: ignore[union-attr]
+        )
+        .distinct()
+    )
+    state = practice_state(
+        db,
+        ref,
+        child,
+        approach,
+        now.date(),
+        rows=rows,
+        session_id=session.id,
+        session_scored=frozenset(str(t) for t in scored if t is not None),
+    )
     evaluation = scheduler.evaluate(state, attempt_history(db, rows), cfg)
     store_evaluation(db, child, rows, evaluation, session.id, now)
 

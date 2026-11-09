@@ -208,12 +208,15 @@ class TimeBasedScheduler(Scheduler):
                     )
                 )
 
-        counted = any(
-            a.target_id == turn
-            and a.result is not None
-            and (state.session_id is None or a.session_id == state.session_id)
-            for a in recent
-        )
+        if state.session_scored is not None:
+            counted = turn in state.session_scored
+        else:
+            counted = any(
+                a.target_id == turn
+                and a.result is not None
+                and (state.session_id is None or a.session_id == state.session_id)
+                for a in recent
+            )
         if counted:
             st.sessions_in_turn += 1
             if st.sessions_in_turn >= cfg.rotate_every_sessions:

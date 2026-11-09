@@ -120,6 +120,10 @@ def test_unsupported_targets_need_confirmation_and_nothing_changes_until_then(
     child = create_child(c, approach_id="minimal_pairs")
     kept = approve_k_goal(c, child["id"])["target_ids"][0]
     pattern = approve_k_goal(c, child["id"], **FRONTING)["target_ids"][0]
+    t = db.get(Target, pattern)
+    t.scheduler_state = {"probe": {"judged": True}}
+    db.add(t)
+    db.commit()
     on_kept = _open_suggestion(db, child["id"], kept)
     on_pattern = _open_suggestion(
         db, child["id"], pattern, detail={"from_level": "word", "to_level": None}
@@ -148,6 +152,7 @@ def test_unsupported_targets_need_confirmation_and_nothing_changes_until_then(
     _switch(c, child["id"], "traditional", archive_unsupported=True)
     db.expire_all()
     assert db.get(Target, pattern).status == "archived"
+    assert db.get(Target, pattern).scheduler_state == {}  # every LevelChange resets it (11)
     assert db.get(Target, kept).status == "active"
     for sid in (on_kept, on_pattern):
         s = db.get(Suggestion, sid)

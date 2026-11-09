@@ -54,6 +54,9 @@ class ChildPracticeState:
     bank: WordBank | None = None  # needed to plan, not to evaluate
     recorded_models: tuple[RecordedModel, ...] = ()
     session_id: int | None = None  # evaluate: the session that just ended
+    # evaluate: targets with a scored attempt in that session, whatever the history cutoff
+    # (SPEC 11 Cycles: such a session counts toward the turn). None falls back to `recent`.
+    session_scored: frozenset[str] | None = None
 
     @property
     def word_bank(self) -> WordBank:

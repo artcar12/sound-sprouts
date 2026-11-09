@@ -437,6 +437,7 @@ def change_approach(
             )
         )
         t.status = "archived"
+        t.scheduler_state = {}
         db.add(t)
     child.approach_id = body.approach_id
     child.scheduler_state = {}
