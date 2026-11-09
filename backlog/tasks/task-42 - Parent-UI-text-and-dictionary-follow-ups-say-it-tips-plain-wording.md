@@ -1,11 +1,11 @@
 ---
 id: TASK-42
 title: 'Parent UI text and dictionary follow-ups (say-it, tips, plain wording)'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-09 23:54'
+updated_date: '2026-11-09 23:55'
 labels:
   - follow-up
 dependencies: []
