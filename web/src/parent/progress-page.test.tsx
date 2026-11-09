@@ -276,6 +276,12 @@ describe("progress screen", () => {
     expect(accuracyPercent(0.625)).toBe(62.5);
     expect(accuracyPercent(2 / 3)).toBe(66.7);
     expect(accuracyPercent(1)).toBe(100);
+    // Half up, the same as the PDF's accuracy_text (pytest test_accuracy_rounds_half_up_like_the_screen).
+    expect(accuracyPercent(0.0625)).toBe(6.3); // one Close in 8 tries at 0.5
+    expect(accuracyPercent(0.3125)).toBe(31.3);
+    expect(accuracyPercent(0.5625)).toBe(56.3);
+    expect(accuracyPercent(0.8125)).toBe(81.3);
+    expect(accuracyPercent(201 / 400)).toBe(50.3); // 0.5025 * 1000 is 502.49999999999994 as a float
     await open(
       empty({
         targets: [

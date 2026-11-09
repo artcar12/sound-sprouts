@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-09 14:43'
+updated_date: '2026-11-09 15:00'
 labels:
   - follow-up
 dependencies: []
@@ -64,6 +64,8 @@ TASK-18:
 Originating tasks: TASK-17 review Lows 1 to 5 and builder notes; TASK-18 review Lows 1 to 3 and Notes for TASK-20/21/22.
 
 Decisions: (1) One fold rule: five types drawn, fold from the sixth, screen TOP_ERROR_TYPES = 5 and PDF charts.FOLD_AFTER = 5; tests/reports/test_charts.py reads the screen constant and fails if they differ; vitest pins exactly five and six types (bar count, legend, legend fills); pytest pins fold_top at five and six. Five drawn types plus folded plus Nothing picked needs seven colors, so a new token --chart-untagged = var(--muted) colors Nothing picked and --chart-other = var(--field-line) colors the folded series. The PDF's OTHER_COLOR/UNTAGGED_COLOR now equal the soft style's field-line and muted (they were #8a8a80 and #c9ccc4, which matched no token); a pytest keeps PDF literals equal to the :root tokens. (2) One decimal everywhere: chart, tooltip and table on screen (accuracyPercent + toLocaleString max 1 fraction digit) and the PDF percent_text (62.5%, 75%); SPEC 14 had no rule that said otherwise. (3) styles.test.ts already resolves var() per style; added --chart-untagged to the 3:1 pairs and a per-style check that the greys equal --field-line and --muted and differ. (6) render_pdf wraps ImportError/OSError in PdfUnavailable; the route logs and raises Problem 503 pdf_unavailable with Cache-Control no-store; DEPLOY.md now says 503 instead of 500. The plain <a download> link still cannot show the text; noted in SPEC 14. (7) Entries with a private meant or heard are dropped whole before inconsistent_words, matching the analysis's private rule. (9) SlpSummary.notes removed (no spec-backed use). (10) Owner decision recorded in SPEC 14. (12) Show label: plain column label with .range-pick (align-self flex-start) instead of .row wrap; child page targets panel gets the Download link for DEFAULT_WEEKS (12) with a range line (new key parent.childPage.slpSummaryRange). Validation: make test green on the first run (ruff, pytest 1394, tsc, vitest 567); fold test mutation (TOP_ERROR_TYPES = 4) fails three vitests.
+
+Fix round 1 (review Low 1): PDF accuracy used Python round(v, 1) (half to even) while the screen used Math.round (half up), so ties like 0.0625 printed 6.2% in the PDF and 6.3% on screen. Now both round half up from the accuracy's shortest decimal form: slp_summary.accuracy_text scales Decimal(repr(a)) by 100 and quantizes ROUND_HALF_UP; percent_text (PDF intelligibility percent) uses the same Decimal half-up rounding. accuracyPercent in ProgressPage.tsx applies toPrecision(12) before Math.round so a float artefact such as 201/400 (0.5025 * 1000 = 502.49999999999994) is 50.3 like the PDF, not 50.2. Ties 0.0625, 0.3125, 0.5625, 0.8125 and 201/400 tested in a pytest and the ProgressPage vitest. SPEC 14 states the half-up rule; 1.50 changelog note extended. Observation, not changed: probes.percent rounds the stored intelligibility percent half to even at the source; screen and PDF both print that stored value, so they agree.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

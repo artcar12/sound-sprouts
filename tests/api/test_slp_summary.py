@@ -28,7 +28,12 @@ from app.models import (
     Suggestion,
 )
 from app.reports.progress import resolve_range
-from app.reports.slp_summary import NOT_A_CLINICAL_ASSESSMENT, slp_summary
+from app.reports.slp_summary import (
+    NOT_A_CLINICAL_ASSESSMENT,
+    accuracy_text,
+    percent_text,
+    slp_summary,
+)
 from tests.api.conftest import NOW, FakeClock, World, approve_k_goal, create_child
 
 CHILD_NAME = "Testy McTestface"
@@ -419,3 +424,28 @@ def test_a_bad_range_is_422(signed_in, query: dict[str, str], code: str) -> None
     child_id = create_child(client)["id"]
     r = client.get(f"/api/children/{child_id}/slp-summary.pdf", params=query)
     assert r.status_code == 422 and r.json()["code"] == code
+
+
+@pytest.mark.parametrize(
+    ("accuracy", "text"),
+    [
+        (0.0625, "6.3%"),  # one Close in 8 tries at close weight 0.5, a tie: half up
+        (0.3125, "31.3%"),
+        (0.5625, "56.3%"),
+        (0.8125, "81.3%"),
+        (201 / 400, "50.3%"),  # 0.5025, whose float times 100 falls just under the tie
+        (0.625, "62.5%"),
+        (2 / 3, "66.7%"),
+        (1.0, "100%"),
+        (0.0, "0%"),
+    ],
+)
+def test_accuracy_rounds_half_up_like_the_screen(accuracy: float, text: str) -> None:
+    # SPEC 14: half up like accuracyPercent in ProgressPage.tsx (its vitest has the same ties).
+    assert accuracy_text(accuracy) == text
+
+
+def test_percent_text_rounds_half_up() -> None:
+    assert percent_text(6.25) == "6.3%"
+    assert percent_text(75.0) == "75%"
+    assert percent_text(None) == ""

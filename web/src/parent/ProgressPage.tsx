@@ -47,9 +47,13 @@ export function foldErrorTypes(types: readonly string[]): { shown: string[]; fol
   return { shown: types.slice(0, TOP_ERROR_TYPES), folded: types.slice(TOP_ERROR_TYPES) };
 }
 
-/** Accuracy from 0 to 1 as a percent with one decimal (62.5), the same in chart, tooltip and table. */
+/**
+ * Accuracy from 0 to 1 as a percent with one decimal (62.5), half up, the same in chart, tooltip
+ * and table, and in the PDF (accuracy_text in app/reports/slp_summary.py). toPrecision(12) drops
+ * the float's last-bit error first, so 0.5025 (502.49999999999994 times 1000) is 50.3 (SPEC 14).
+ */
 export function accuracyPercent(accuracy: number): number {
-  return Math.round(accuracy * 1000) / 10;
+  return Math.round(Number((accuracy * 1000).toPrecision(12))) / 10;
 }
 
 function percentLabel(n: number): string {

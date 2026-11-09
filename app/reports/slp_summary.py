@@ -25,6 +25,7 @@ Household access is the caller's check (load the child through `ChildDep`).
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -141,12 +142,25 @@ def day_text(d: date, *, year: bool = False) -> str:
     return f"{d:%b} {d.day}" + (f", {d.year}" if year else "")
 
 
-def percent_text(v: float | None) -> str:
-    """One decimal, a trailing .0 dropped (62.5%, 75%), as on the progress screen (SPEC 14)."""
-    if v is None:
-        return ""
-    text = f"{round(v, 1):.1f}"
+def _one_decimal_text(d: Decimal) -> str:
+    """Half up to one decimal, a trailing .0 dropped (62.5%, 75%), as on the screen (SPEC 14)."""
+    text = f"{d.quantize(Decimal('0.1'), rounding=ROUND_HALF_UP):.1f}"
     return (text[:-2] if text.endswith(".0") else text) + "%"
+
+
+def percent_text(v: float | None) -> str:
+    """A 0 to 100 percent with one decimal, half up from the float's shortest decimal form."""
+    return "" if v is None else _one_decimal_text(Decimal(repr(v)))
+
+
+def accuracy_text(accuracy: float) -> str:
+    """A 0 to 1 accuracy as a percent, rounded like accuracyPercent in ProgressPage.tsx (SPEC 14).
+
+    The shortest decimal form of the fraction is scaled by 100 exactly, so a tie such as 0.0625 is
+    6.3% (not 6.2% from round half to even) and 0.5025 is 50.3% even though its float times 100 is
+    50.249999...
+    """
+    return _one_decimal_text(Decimal(repr(accuracy)) * 100)
 
 
 # --- what the template prints -------------------------------------------------------------------
@@ -337,7 +351,7 @@ def _targets(ref: Reference, progress: ChildProgress, weeks: Sequence[Week]) -> 
                 correct=p.correct,
                 close=p.close,
                 not_yet=p.not_yet,
-                accuracy=percent_text(p.accuracy * 100),
+                accuracy=accuracy_text(p.accuracy),
             )
             for p in t.points
         ]
