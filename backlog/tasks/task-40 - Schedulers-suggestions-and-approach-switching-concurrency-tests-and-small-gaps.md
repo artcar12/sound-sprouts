@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-09 19:19'
+updated_date: '2026-11-09 19:38'
 labels:
   - follow-up
 dependencies: []
@@ -84,6 +84,8 @@ Decisions:
 - AC5: SuggestionList's onResolved gets a second 'elsewhere' flag on a 409; KidMode replaces the card, ChildPage keeps the card with its outcome and reason (no buttons) and reloads the targets. Other errors (needs_recording) keep the buttons. The old 'keeps the card' and kid 'dismiss after 409 then retry' vitests were rewritten to the new behaviour.
 - AC13: ChildSettings.from_stored drops unknown keys on read (child_profile, child_out); request bodies stay extra=forbid (a 422).
 Validation: make test green on the first run (ruff, pytest 1432 passed, tsc, vitest 572 passed); make types-check clean. The new API/engine tests fail on the previous code (5 of them checked in a throwaway worktree; the in-flight KidMode vitest checked against the old setSummary).
+
+Fix round 1 (336b9c1): approach change now resets scheduler_state on archived targets too (assert added to test_unsupported_targets_need_confirmation_and_nothing_changes_until_then). Cycles counts the turn from the session's own scored attempts on the turn target via ChildPracticeState.session_scored (evaluate_session queries it), independent of the history cutoff; new test test_a_session_open_across_a_level_change_still_counts_toward_the_turn. SPEC 11 clarified, changelog 1.53. make test green (1433 pytest, 572 vitest).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
