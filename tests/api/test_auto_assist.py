@@ -211,22 +211,50 @@ def test_resending_a_batch_does_not_assess_again(
     assert _attempt(db, body[0]["client_id"]).auto_suggestion == first
 
 
-@pytest.mark.parametrize("case", ["no_recording", "word_recording", "exposure", "auto_scorer"])
+@pytest.mark.parametrize("case", ["no_recording", "exposure", "auto_scorer"])
 def test_only_parent_scored_attempts_with_the_childs_recording_are_assessed(
     case: str, world_a: World, db: Session, fake: FakeAssessor
 ) -> None:
+    """A parent's model recording named by an attempt is refused before the gate since TASK-39
+    (tests/api/test_attempt_recordings.py); the gate still refuses one planted past validation
+    (test_a_planted_word_recording_is_not_assessed)."""
     _opt_in(world_a.client, world_a.child_id)
     cid = str(uuid.uuid4())
     body = attempt_body(cid, world_a.target_id)
-    if case == "word_recording":  # a parent's model recording is never sent to an assessor
-        body["recording_key"] = world_a.recording_key
-    elif case == "exposure":
+    if case == "exposure":
         key = _upload(world_a.client, world_a.session_id)
         body |= {"activity_id": "listening", "result": None, "scorer": None, "recording_key": key}
     elif case == "auto_scorer":
         body |= {"scorer": "auto", "recording_key": _upload(world_a.client, world_a.session_id)}
     _log(world_a.client, world_a.session_id, [body])
     assert _attempt(db, cid).auto_suggestion is None
+
+
+def test_a_planted_word_recording_is_not_assessed(
+    app: FastAPI, world_a: World, db: Session, fake: FakeAssessor
+) -> None:
+    """A parent's model recording is never sent to an assessor, even on an attempt row that
+    skipped validation."""
+    _opt_in(world_a.client, world_a.child_id)
+    planted = Attempt(
+        client_id=uuid.uuid4(),
+        session_id=world_a.session_id,
+        target_id=world_a.target_id,
+        word_id="key",
+        activity_id="say_it",
+        result="correct",
+        scorer="parent",
+        recording_key=world_a.recording_key,
+        created_at=NOW,
+    )
+    db.add(planted)
+    db.commit()
+    assert planted.id is not None
+    assess_attempts(
+        app.state.engine, app.state.reference, fake, app.state.settings.media_dir, [planted.id], NOW
+    )
+    db.expire_all()
+    assert db.get(Attempt, planted.id).auto_suggestion is None  # type: ignore[union-attr]
 
 
 def test_an_assessor_failure_logs_the_attempt_without_a_suggestion(
@@ -321,7 +349,7 @@ def test_another_households_recording_cannot_be_attached_or_assessed(
         f"/api/sessions/{world_b.session_id}/attempts",
         json={"attempts": [attempt_body(cid, world_b.target_id, recording_key=key)]},
     )
-    assert r.status_code == 422 and r.json()["code"] == "invalid_attempts"
+    assert r.status_code == 422 and r.json()["code"] == "invalid_attempt_recording"
     db.expire_all()
     assert db.exec(select(Attempt).where(Attempt.client_id == uuid.UUID(cid))).first() is None
 

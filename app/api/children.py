@@ -262,7 +262,9 @@ def delete_child(
     for entry in child_entries(db, child.id or 0):
         delete_entry_audio(db, settings.media_dir, child.household_id, entry.audio_key)
     # Recordings the child's attempts name (rows from before media_file.child_id may have
-    # none), and every attempt recording that names the child, attached or not.
+    # none), and every attempt recording that names the child, attached or not. Only kind
+    # attempt_recording: before TASK-39 an attempt could name a parent's model recording or
+    # other household audio, which is not the child's and stays.
     named = db.exec(
         select(Attempt.recording_key)
         .join(PracticeSession, PracticeSession.id == Attempt.session_id)  # type: ignore[arg-type]
@@ -271,7 +273,11 @@ def delete_child(
     owned = db.exec(select(MediaFile.key).where(MediaFile.child_id == child.id)).all()
     for key in sorted({k for k in named if k} | set(owned)):
         media = db.get(MediaFile, key)
-        if media is not None and media.household_id == child.household_id:
+        if (
+            media is not None
+            and media.household_id == child.household_id
+            and media.kind == "attempt_recording"
+        ):
             db.delete(media)
             remove_file_after_commit(db, settings.media_dir, media)
     db.flush()  # before the child's row, whose cascade would take these rows first

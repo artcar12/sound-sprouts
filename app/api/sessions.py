@@ -39,7 +39,7 @@ from app.household_data import (
     parse_hw_id,
     parse_model_id,
 )
-from app.media import AUDIO_KINDS, store_upload
+from app.media import store_upload
 from app.messages import Problem
 from app.models import Attempt, Child, HouseholdWord, MediaFile, PracticeSession, Target
 from app.models.integrity import ERROR_TYPES
@@ -340,14 +340,25 @@ def _validate(
         a.error_process_id in ref.processes or a.error_process_id in ERROR_TYPES
     ):
         return f"unknown error type {a.error_process_id!r}"
-    if a.recording_key is not None:
-        media = db.get(MediaFile, a.recording_key)
-        if (
-            media is None
-            or media.household_id != child.household_id
-            or media.kind not in AUDIO_KINDS
-        ):
-            return f"unknown recording {a.recording_key!r}"
+    return None
+
+
+def _validate_recording(db: Session, child: Child, a: AttemptIn) -> str | None:
+    """An attempt names only a recording of this child's own try: media of kind
+    `attempt_recording` uploaded through one of the child's sessions (SPEC 15). A parent's model
+    recording, confusion or probe audio, another child's or household's recording, or a row
+    from before `MediaFile.child_id` that names no child, is refused; otherwise deleting the
+    child (which removes what the child's attempts name) could take a household recording."""
+    if a.recording_key is None:
+        return None
+    media = db.get(MediaFile, a.recording_key)
+    if (
+        media is None
+        or media.household_id != child.household_id
+        or media.kind != "attempt_recording"
+        or media.child_id != child.id
+    ):
+        return f"unknown recording {a.recording_key!r}"
     return None
 
 
@@ -357,6 +368,7 @@ def _validate(
     status_code=201,
     responses={
         415: {"description": "Not an audio recording"},
+        409: {"description": "The session has ended"},
         422: {"description": "Recording this child's tries is turned off"},
     },
 )
@@ -370,12 +382,15 @@ async def upload_attempt_recording(
     """Store a recording of the child's try (media kind `attempt_recording`, the session's
     household and child), to be named by an attempt's `recording_key`. Auto-assist (SPEC 15)
     assesses only these, never a parent's model recording. The row names the child whether or
-    not an attempt ever names the key, so deleting the child removes it (SPEC 18). An ended
-    session still takes uploads: queued attempts reach a session after it closed (SPEC 10).
+    not an attempt ever names the key, so deleting the child removes it (SPEC 18).
     Refused with 422 `recording_disabled` when the child's tries are not to be recorded
-    (`Child.record_attempts`, SPEC 18)."""
+    (`Child.record_attempts`, SPEC 18), and with 409 `session_ended` once the session has
+    ended: a recording that no attempt can name yet is where orphans come from. Attempts
+    themselves still reach an ended session (SPEC 10); only new recordings are refused."""
     if not ctx.child.record_attempts:
         raise Problem(422, "recording_disabled", "recordings of this child's tries are turned off")
+    if ctx.session.ended_at is not None:
+        raise Problem(409, "session_ended", "this session has ended; it takes no new recordings")
     media = await store_upload(
         db,
         settings.media_dir,
@@ -410,6 +425,15 @@ def log_attempts(
     ]
     if problems:
         raise Problem(422, "invalid_attempts", "; ".join(problems), detail=problems)
+    # Checked once every other field is fine, so the code says the recording is the only
+    # thing wrong: a client can resend the same tries without their recording keys.
+    problems = [
+        f"attempt {i} ({a.client_id}): {msg}"
+        for i, a in enumerate(body.attempts)
+        if (msg := _validate_recording(db, child, a))
+    ]
+    if problems:
+        raise Problem(422, "invalid_attempt_recording", "; ".join(problems), detail=problems)
 
     for _try in range(2):
         ids = [a.client_id for a in body.attempts]

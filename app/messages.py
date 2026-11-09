@@ -73,6 +73,8 @@ CODES: dict[str, str] = {
     # Sessions and attempts
     "nothing_to_practice": "",
     "invalid_attempts": "",
+    "invalid_attempt_recording": "",
+    "session_ended": "",
     "attempt_conflict": "",
     # Planner skip reasons (SPEC 10, Targets that can't run); needs_recording above too
     "activity_not_built": "activity",

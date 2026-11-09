@@ -200,7 +200,15 @@ def child_media(db: Session, child: Child) -> list[MediaFile]:
     child's attempts, confusion audio and check recordings; only the child's household's."""
     rows = _child_rows(db, [child.id or 0])
     keys: set[str] = set(db.exec(select(MediaFile.key).where(MediaFile.child_id == child.id)).all())
-    keys |= {a.recording_key for a in rows["attempt"] if a.recording_key}  # type: ignore[attr-defined]
+    # Only attempt recordings: an attempt from before TASK-39 may name a parent's model.
+    named = {a.recording_key for a in rows["attempt"] if a.recording_key}  # type: ignore[attr-defined]
+    keys |= set(
+        db.exec(
+            select(MediaFile.key).where(
+                col(MediaFile.key).in_(named), MediaFile.kind == "attempt_recording"
+            )
+        ).all()
+    )
     keys |= {e.audio_key for e in rows["confusion_entry"] if e.audio_key}  # type: ignore[attr-defined]
     keys |= {p.recording_key for p in rows["intelligibility_probe"] if p.recording_key}  # type: ignore[attr-defined]
     return list(

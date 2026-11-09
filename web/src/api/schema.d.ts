@@ -1179,10 +1179,11 @@ export interface paths {
          * @description Store a recording of the child's try (media kind `attempt_recording`, the session's
          *     household and child), to be named by an attempt's `recording_key`. Auto-assist (SPEC 15)
          *     assesses only these, never a parent's model recording. The row names the child whether or
-         *     not an attempt ever names the key, so deleting the child removes it (SPEC 18). An ended
-         *     session still takes uploads: queued attempts reach a session after it closed (SPEC 10).
+         *     not an attempt ever names the key, so deleting the child removes it (SPEC 18).
          *     Refused with 422 `recording_disabled` when the child's tries are not to be recorded
-         *     (`Child.record_attempts`, SPEC 18).
+         *     (`Child.record_attempts`, SPEC 18), and with 409 `session_ended` once the session has
+         *     ended: a recording that no attempt can name yet is where orphans come from. Attempts
+         *     themselves still reach an ended session (SPEC 10); only new recordings are refused.
          */
         post: operations["uploadAttemptRecording"];
         delete?: never;
@@ -5930,6 +5931,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AttemptRecordingOut"];
                 };
+            };
+            /** @description The session has ended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not an audio recording */
             415: {

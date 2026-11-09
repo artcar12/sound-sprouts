@@ -1,9 +1,11 @@
 ---
 id: TASK-39
 title: Auto-assist and attempt recording validation follow-ups
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-09 02:26'
+updated_date: '2026-11-09 18:16'
 labels:
   - follow-up
 dependencies: []
@@ -24,14 +26,33 @@ Do not start item 2 before the owner has made the privacy call and TASK-19 (Azur
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 recording_key on an attempt is accepted only for kind attempt_recording of the same household and child (422 otherwise), with a test that a parent word_recording named by an attempt is refused and is not removed by delete_child
+- [x] #1 recording_key on an attempt is accepted only for kind attempt_recording of the same household and child (422 otherwise), with a test that a parent word_recording named by an attempt is refused and is not removed by delete_child
 - [ ] #2 Kid mode try capture has a written plan agreed by the owner (privacy call, opt-in only, offline queue, upload before attempt, retention) before any code; after the plan is approved it is built and tested for opted-in children only
-- [ ] #3 Uploads to an ended session are refused with a Problem code (tested)
-- [ ] #4 The TASK-22 retention job is shown by test to clear attempt_recording files and keys captured by kid mode
+- [x] #3 Uploads to an ended session are refused with a Problem code (tested)
+- [x] #4 The TASK-22 retention job is shown by test to clear attempt_recording files and keys captured by kid mode
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. AC #1: _validate_recording in app/api/sessions.py: recording_key must be MediaFile kind attempt_recording, same household, child_id == session's child; refused 422 invalid_attempt_recording (new code, both term sets) only when every other field is valid. delete_child and child_media (export) take only attempt_recording media named by attempts, so legacy attempt rows naming a parent model keep it.
+2. AC #3: upload route refuses an ended session with 409 session_ended (after the recording_disabled check); attempts to ended sessions unchanged.
+3. AC #4: pytest in tests/api/test_retention.py through the real upload route, attachment and fake assessor, then the job.
+4. AC #2: plan only, docs/plans/kid-mode-try-capture.md, linked from SPEC 15; no capture code.
+5. Tests first (tests/api/test_attempt_recordings.py), SPEC 15/18/20, 1.51, make types, make test, commit.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Originating task: TASK-20 review round 1 finding 4 note (pre-existing recording_key kinds), Notes for TASK-19/21/22, builder Outside the ticket (kid mode does not record tries). TASK-19 and TASK-27 stay the owner provider decisions.
+
+Built AC #1, #3, #4; AC #2 is plan only and stays unchecked: docs/plans/kid-mode-try-capture.md (linked from SPEC 15) awaits the owner's approval and the TASK-19 provider decision. Task stays In Progress for that.
+Decisions:
+- #1 new code invalid_attempt_recording (422), used only when every other field of the batch is valid (otherwise invalid_attempts), so a client can resend the tries without keys. Rule: kind attempt_recording, same household, MediaFile.child_id == the session's child (any of the child's sessions, not only this session). A row naming no child (pre-e2b6 unattached) is refused.
+- #1 delete_child and data_rights.child_media (child export) relied on the loose rule: an older attempt naming a parent word_recording would have deleted/exported it. Both now take only attempt_recording media named by attempts (test with a planted legacy attempt). The auto-assist gate keeps its own kind check; the word_recording case moved from the parametrized gate test to a planted-row test.
+- #3 409 session_ended on POST /sessions/{id}/recordings once ended_at is set (end call or next start). recording_disabled is checked first. Attempts to ended sessions are unchanged (test posts late attempts, one naming an upload made before the end). Note for capture: the attempt queue retries 409 generically, so the future uploader must treat session_ended as final (in the plan).
+- #4 test_retention_clears_attempt_recordings_from_upload_and_attachment: two uploads attached by a batch and assessed by FakeAssessor, plus one unattached upload; 30-day window; job removes 3 files and rows, clears keys, keeps attempts, parent results and suggestions.
+- SPEC 1.51: 15, 18 (delete), 20, changelog. make types regenerated schema.d.ts and serverCodes.ts.
+Validation: make test run 1: ruff clean, pytest 1417, tsc clean, vitest 566/567 (known children.test.tsx flake); run 2 all green, vitest 567/567.
 <!-- SECTION:NOTES:END -->

@@ -42,6 +42,8 @@ export const SERVER_CODES = [
   "llm_invalid_reply",
   "nothing_to_practice",
   "invalid_attempts",
+  "invalid_attempt_recording",
+  "session_ended",
   "attempt_conflict",
   "activity_not_built",
   "activity_unknown",

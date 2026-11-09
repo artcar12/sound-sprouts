@@ -147,6 +147,8 @@ export const clinical: TermSet = {
   "server.llm_invalid_reply": "The LLM's reply didn't match the schema after {retries} retries. Try again.",
   "server.nothing_to_practice": "Nothing to practise.",
   "server.invalid_attempts": "The attempt batch was rejected.",
+  "server.invalid_attempt_recording": "The attempt batch was rejected: a recording key is not an attempt recording of this child.",
+  "server.session_ended": "The session has ended and accepts no further attempt recordings.",
   "server.attempt_conflict": "The attempt batch conflicted twice. Try again.",
   "server.activity_not_built": "{activity} is not implemented yet.",
   "server.activity_unknown": "{activity} is not registered.",

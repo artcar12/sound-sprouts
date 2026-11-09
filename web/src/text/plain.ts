@@ -152,6 +152,8 @@ export const plain = {
   "server.llm_invalid_reply": "The goal reader's answer didn't make sense, even after {retries} more tries. Try again.",
   "server.nothing_to_practice": "Nothing to practise yet.",
   "server.invalid_attempts": "Some practice tries couldn't be saved.",
+  "server.invalid_attempt_recording": "Some practice tries named a recording that isn't this child's own try, so they couldn't be saved.",
+  "server.session_ended": "This practice session has ended, so it can't take new recordings.",
   "server.attempt_conflict": "Saving practice tries clashed with another save. Try again.",
   "server.activity_not_built": "{activity} isn't in the app yet.",
   "server.activity_unknown": "{activity} isn't in the app.",

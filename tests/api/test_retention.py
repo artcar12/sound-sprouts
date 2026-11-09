@@ -15,6 +15,7 @@ import pytest
 from fastapi import FastAPI
 from sqlmodel import Session, select
 
+from app.media import file_path
 from app.models import (
     Attempt,
     ConfusionEntry,
@@ -24,6 +25,7 @@ from app.models import (
     ProbeRating,
 )
 from app.retention import RETENTION_DAYS, read_retention, run_retention
+from app.speech.assess import FakeAssessor
 from tests.api.conftest import NOW, WEBM, World, attempt_body, build_world, login
 from tests.api.test_data_rights import media_files
 
@@ -259,3 +261,71 @@ def test_the_command_line_entry_never_creates_a_database(
     monkeypatch.setattr(retention, "get_settings", lambda: fake)
     assert retention.main([]) == 0
     assert not missing.exists()
+
+
+def test_retention_clears_attempt_recordings_from_upload_and_attachment(
+    app: FastAPI, db: Session, settings, clock
+) -> None:
+    """TASK-39 AC #4: the path kid mode's try capture will use (SPEC 15): tries recorded through
+    the upload route, attached by an attempt batch and assessed by the auto-assist gate, plus
+    one upload no attempt ever named. Past the window the job removes every file and row and
+    clears the attempts' keys; the attempts, the parent's scores and the stored suggestions
+    stay."""
+    world = build_world(app, db, "alpha")
+    stop_link(world)
+    app.state.assessor = FakeAssessor()
+    c = world.client
+    r = c.patch(f"/api/children/{world.child_id}", json={"auto_assist": True})
+    assert r.status_code == 200, r.text
+
+    def upload(data: bytes) -> str:
+        up = c.post(
+            f"/api/sessions/{world.session_id}/recordings",
+            files={"file": ("try.webm", data, "audio/webm")},
+        )
+        assert up.status_code == 201, up.text
+        return up.json()["recording_key"]
+
+    tries = {"correct": upload(WEBM + b"FAKE:close"), "not_yet": upload(WEBM + b"FAKE:not_yet")}
+    orphan = upload(WEBM)
+    client_ids = {result: str(uuid.uuid4()) for result in tries}
+    r = c.post(
+        f"/api/sessions/{world.session_id}/attempts",
+        json={
+            "attempts": [
+                attempt_body(client_ids[result], world.target_id, result=result, recording_key=key)
+                for result, key in tries.items()
+            ]
+        },
+    )
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    attempts = {
+        result: db.exec(select(Attempt).where(Attempt.client_id == uuid.UUID(cid))).one()
+        for result, cid in client_ids.items()
+    }
+    assert {r: a.recording_key for r, a in attempts.items()} == tries
+    assert attempts["correct"].auto_suggestion["result"] == "close"  # type: ignore[index]
+    assert attempts["not_yet"].auto_suggestion["result"] == "not_yet"  # type: ignore[index]
+    keys = [*tries.values(), orphan]
+    rows = {k: db.get(MediaFile, k) for k in keys}
+    assert all(row is not None and row.kind == "attempt_recording" for row in rows.values())
+    paths = [file_path(settings.media_dir, row) for row in rows.values() if row]
+    assert all(p.exists() for p in paths)
+
+    assert set_retention(world, "30_days").status_code == 200
+    counts = run(app, settings, NOW + timedelta(days=30, hours=1))
+    assert counts["attempt_recording"] == 3
+
+    db.expire_all()
+    for key in keys:
+        assert db.get(MediaFile, key) is None, key
+        assert c.get(f"/api/media/{key}").status_code == 404
+    assert not any(p.exists() for p in paths)
+    for result, cid in client_ids.items():
+        a = db.exec(select(Attempt).where(Attempt.client_id == uuid.UUID(cid))).one()
+        assert a.recording_key is None
+        assert a.result == result and a.scorer == "parent"
+        assert a.auto_suggestion is not None and a.auto_suggestion["score"] in (65, 20)
+    listed = c.get(f"/api/sessions/{world.session_id}/attempts").json()
+    assert {str(a["client_id"]) for a in listed} >= set(client_ids.values())
