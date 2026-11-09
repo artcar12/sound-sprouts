@@ -58,12 +58,14 @@ export const plain = {
   "term.schedulerConfig.resolved_threshold": "done at {value} right",
 
   // A sound's letters inside a sentence (soundInText): quoted in everyday words.
-  // The confusion log's name (SPEC 12, TASK-9).
+  "term.soundInText": "“{sound}”",
+
+  // The confusion log's name (SPEC 12, TASK-9) and its quick-add button (TASK-41).
   "term.confusionLog": "Mix-ups",
   "term.confusionAnalysis.title": "Patterns in the mix-ups",
   "term.confusionAnalysis.mostly": "mostly {to} for {from}",
   "term.confusionAnalysis.mostlyDropped": "mostly leaves out {from}",
-  "term.soundInText": "“{sound}”",
+  "parent.confusion.logOne": "Log a mix-up",
 
   // Screen wording that names a clinical idea, so it has a clinical form too (TASK-34.3).
   "parent.goalReview.pairs": "Word pairs",

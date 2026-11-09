@@ -69,6 +69,7 @@ export function serverVars(text: Pick<Text, "t" | "refName">, reference: Referen
   }
   if (params.level === "isolation" || params.level === "syllable") vars.how = t(`term.how.${params.level}`);
   if ("levels" in params) vars.levels = listAnd(t, strings(params.levels).map(levelName));
+  if ("words" in params && Array.isArray(params.words)) vars.words = listAnd(t, strings(params.words));
   if (isKind(params.kind)) vars.kind = t(`term.kindShort.${params.kind}`);
   if (typeof params.activity === "string") {
     const id = params.activity;

@@ -81,6 +81,20 @@ describe("serverText", () => {
     expect(words("plain", { ...one, params: { count: 3, approach: "cycles" } })).toMatch(/^3 targets don't fit cycles\./);
   });
 
+  it("lists the refused private probe words with a proper separator in both term sets", () => {
+    const coded: Coded = { code: "probe_items_private", params: { words: ["Pipkin", "Mary Ann"] } };
+    expect(serverText(makeText("plain"), reference, coded, "x")).toBe(
+      "The listener sees these words, so leave out names and other private words: Pipkin and Mary Ann.",
+    );
+    expect(serverText(makeText("clinical"), reference, coded, "x")).toBe(
+      "The rater sees the items, so names and other redacted terms are refused: Pipkin and Mary Ann.",
+    );
+    const three: Coded = { code: "probe_items_private", params: { words: ["Pipkin", "Mary Ann", "Tibbs"] } };
+    expect(serverText(makeText("plain"), reference, three, "x")).toMatch(/: Pipkin, Mary Ann and Tibbs\.$/);
+    const one: Coded = { code: "probe_items_private", params: { words: ["Pipkin"] } };
+    expect(serverText(makeText("plain"), reference, one, "x")).toMatch(/words: Pipkin\.$/);
+  });
+
   it("shows the English as sent for no code or a code this app doesn't know", () => {
     expect(words("plain", {}, "as sent")).toBe("as sent");
     expect(words("plain", { code: "from_a_newer_server", params: {} }, "as sent")).toBe("as sent");

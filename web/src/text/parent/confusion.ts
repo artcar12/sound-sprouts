@@ -3,7 +3,9 @@ import type { Entry } from "../index";
 /**
  * Wording of the confusion log (parent/ConfusionPage.tsx and its section on the child page,
  * SPEC 12, TASK-9). Keys: parent.confusion.*. The log's own name is a term key
- * (`term.confusionLog`): Mix-ups in everyday words, Confusion log in clinical terms.
+ * (`term.confusionLog`): Mix-ups in everyday words, Confusion log in clinical terms. The
+ * quick-add button `parent.confusion.logOne` is in the term sets too (Log a mix-up, Log an
+ * entry), so the clinical page doesn't mix the two vocabularies (TASK-41).
  */
 export const confusionText = {
   "parent.confusion.pageTitle": "{log}: {name}",
@@ -30,7 +32,6 @@ export const confusionText = {
   "parent.confusion.deleteQuestion": "Delete this entry and its recording?",
 
   "parent.confusion.sectionHint": "Words that came out wrong in everyday talk. They help pick what to practise.",
-  "parent.confusion.logOne": "Log a mix-up",
   "parent.confusion.seeAll": "See all",
 
   // The analysis panel (SPEC 12 steps 1 to 4, TASK-10); its title is a term key.

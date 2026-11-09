@@ -58,12 +58,14 @@ export const clinical: TermSet = {
   "term.schedulerConfig.resolved_threshold": "resolved threshold {value}",
 
   // Sound names are already marked (/s/), so nothing is added.
-  // The confusion log's name (SPEC 12, TASK-9).
+  "term.soundInText": "{sound}",
+
+  // The confusion log's name (SPEC 12, TASK-9) and its quick-add button (TASK-41).
   "term.confusionLog": "Confusion log",
   "term.confusionAnalysis.title": "Confusion log analysis",
   "term.confusionAnalysis.mostly": "mostly {from} → {to}",
   "term.confusionAnalysis.mostlyDropped": "mostly {from} deleted",
-  "term.soundInText": "{sound}",
+  "parent.confusion.logOne": "Log an entry",
 
   "parent.goalReview.pairs": "Minimal pairs",
   "parent.goalReview.pairsNeedPicture": "Minimal pairs not used yet: each needs a picture",

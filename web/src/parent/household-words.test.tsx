@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -6,6 +9,7 @@ import type { Phoneme, Reference } from "../api/types";
 import type { Handler, Reply, RouteKey } from "../test/api";
 import { reference } from "../test/fixtures";
 import { clinicalTerms, renderAt, signedInRoutes } from "../test/render";
+import { VOWEL_IDS } from "./HouseholdWords";
 
 /** Household words on the words page (SPEC 5.4, TASK-15). Words are invented. */
 
@@ -87,6 +91,19 @@ async function findSounds(region: HTMLElement, word: string) {
   fireEvent.change(within(region).getByLabelText("Word"), { target: { value: word } });
   fireEvent.click(within(region).getByRole("button", { name: "Find the sounds" }));
 }
+
+describe("VOWEL_IDS", () => {
+  it("is exactly the vowels of content/phonemes.yaml, in file order", () => {
+    // The reference data the backend loads (tests/engine/test_cmudict.py does the same there).
+    const yaml = readFileSync(join(__dirname, "../../../content/phonemes.yaml"), "utf8");
+    const vowels = yaml
+      .split(/^(?=- id: )/m)
+      .filter((block) => /^\s+kind: vowel$/m.test(block))
+      .map((block) => /^- id: (\S+)$/m.exec(block)?.[1]);
+    expect(vowels.length).toBeGreaterThan(10);
+    expect([...VOWEL_IDS]).toEqual(vowels);
+  });
+});
 
 describe("household words", () => {
   it("adds a word with its sounds from the dictionary and reloads the word lists", async () => {

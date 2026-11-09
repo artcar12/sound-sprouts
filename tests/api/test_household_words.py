@@ -393,9 +393,20 @@ def test_a_word_in_an_active_target_or_a_draft_cannot_be_deleted(
     # The spelling is free again.
     again = add(c, hid, "Kipper", ipa=syllables("k ih", "p axr"))
     assert again["id"] != kipper["id"]
-    # The archived target still lists the old id; reactivating it just drops the word.
+    # The archived target still lists the old id; reactivating it just drops the word: a
+    # planned session never names the deleted hw: id (SPEC 5.4 delete rule).
     tw = db.exec(select(Target).where(Target.id == target_id)).one()
     assert tw.status == "archived"
+    r = c.patch(f"/api/targets/{target_id}", json={"status": "active"})
+    assert r.status_code == 200, r.text
+    db.refresh(tw)
+    assert tw.status == "active"
+    planned = c.post(f"/api/children/{child['id']}/sessions")
+    assert planned.status_code == 201, planned.text
+    rounds = planned.json()["rounds"]
+    named = {i.get("word_id") for rnd in rounds for i in rnd["items"]}
+    assert rounds and named - {None}  # the target still plays, with its other words
+    assert kipper["word_id"] not in named
 
 
 # --- Isolation ---------------------------------------------------------------------------------

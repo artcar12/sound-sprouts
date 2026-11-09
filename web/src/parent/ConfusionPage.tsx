@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { api, mediaUrl } from "../api/client";
 import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
@@ -32,21 +32,23 @@ export function ConfusionPage({ childId }: { childId: number }) {
       </Link>
       <h1>{t("parent.confusion.pageTitle", { log: t("term.confusionLog"), name })}</h1>
       <p className="hint">{t("parent.confusion.intro")}</p>
-      <QuickAdd childId={childId} onSaved={(e) => entries.setData([e, ...(entries.data ?? [])])} />
+      {/* Saving and deleting reload the list from the server, so a delete that finishes during
+          a save never comes back from a copy of the list taken when the save began. */}
+      <QuickAdd childId={childId} onSaved={entries.reload} />
       <AnalysisPanel childId={childId} logged={entries.data?.length ?? 0} />
       <section aria-label={t("parent.confusion.recentAria")} className="panel">
         <h2>{t("parent.confusion.recentTitle")}</h2>
         <ErrorBanner message={entries.error} />
         {entries.loading && <Loading />}
         {entries.data && (
-          <EntryList entries={entries.data} onDeleted={(id) => entries.setData((entries.data ?? []).filter((e) => e.id !== id))} />
+          <EntryList entries={entries.data} onDeleted={entries.reload} />
         )}
       </section>
     </div>
   );
 }
 
-function QuickAdd({ childId, onSaved }: { childId: number; onSaved: (entry: ConfusionEntry) => void }) {
+function QuickAdd({ childId, onSaved }: { childId: number; onSaved: () => void }) {
   const { t } = useText();
   const [meant, setMeant] = useState("");
   const [heard, setHeard] = useState("");
@@ -70,7 +72,7 @@ function QuickAdd({ childId, onSaved }: { childId: number; onSaved: (entry: Conf
     setHeard("");
     setClip(null);
     setSaved(entry);
-    onSaved(entry);
+    onSaved();
     meantRef.current?.focus();
   });
 
@@ -127,11 +129,17 @@ function QuickAdd({ childId, onSaved }: { childId: number; onSaved: (entry: Conf
  * Hold to record (SPEC 12): recording runs while the button is held (pointer or Space/Enter)
  * and stops on release. The first press may raise the microphone prompt; a press released
  * before recording started is discarded with a hint to hold. The clip waits here until Save.
+ * Like the parent gate's hold (kid/gate.tsx), only the primary button of the pointer that
+ * started the hold counts: a second finger or another button neither starts nor ends it. When
+ * the browser refuses pointer capture, sliding off the button ends the hold instead.
  */
 function HoldToRecord({ clip, onClip, disabled }: { clip: Blob | null; onClip: (b: Blob | null) => void; disabled: boolean }) {
   const { t } = useText();
   const rec = useRecorder();
   const held = useRef(false);
+  // The pointer holding the button, and whether it is captured to it.
+  const pointer = useRef<number | null>(null);
+  const captured = useRef(false);
   const [tooShort, setTooShort] = useState(false);
   const clipUrl = useMemo(() => (clip && typeof URL.createObjectURL === "function" ? URL.createObjectURL(clip) : null), [clip]);
   useEffect(() => () => {
@@ -152,10 +160,34 @@ function HoldToRecord({ clip, onClip, disabled }: { clip: Blob | null; onClip: (
     }
   };
   const end = async () => {
+    pointer.current = null;
+    captured.current = false;
     if (!held.current) return;
     held.current = false;
     const blob = await rec.stop();
     if (blob) onClip(blob);
+  };
+  const ours = (e: PointerEvent) => pointer.current !== null && e.pointerId === pointer.current;
+  const down = (e: PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    if (e.button !== 0 || held.current) return; // primary button only; a second finger is ignored
+    pointer.current = e.pointerId;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      captured.current = true;
+    } catch {
+      captured.current = false; // no capture: sliding off the button ends the hold instead
+    }
+    void begin();
+  };
+  const release = (e: PointerEvent) => {
+    if (ours(e)) void end();
+  };
+  const leave = (e: PointerEvent) => {
+    if (ours(e) && !captured.current) void end();
+  };
+  const lost = (e: PointerEvent) => {
+    if (ours(e)) captured.current = false;
   };
   const isKey = (e: KeyboardEvent) => e.key === " " || e.key === "Enter";
   const recording = rec.state === "recording";
@@ -174,13 +206,11 @@ function HoldToRecord({ clip, onClip, disabled }: { clip: Blob | null; onClip: (
           type="button"
           className={`hold ${recording ? "danger holding" : "secondary"}`}
           disabled={disabled || rec.state === "stopping"}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            e.currentTarget.setPointerCapture?.(e.pointerId);
-            void begin();
-          }}
-          onPointerUp={() => void end()}
-          onPointerCancel={() => void end()}
+          onPointerDown={down}
+          onPointerUp={release}
+          onPointerCancel={release}
+          onPointerLeave={leave}
+          onLostPointerCapture={lost}
           onContextMenu={(e) => e.preventDefault()}
           onKeyDown={(e) => {
             if (!isKey(e)) return;

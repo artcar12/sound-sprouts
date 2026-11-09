@@ -17,6 +17,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
+from app.api import confusion as confusion_api
 from app.engine.cmudict import DictLookup
 from app.llm import LLMClient, ReplayCompletion
 from app.models import ConfusionAnalysis, Goal
@@ -124,7 +125,9 @@ def test_analysis_counts_ranks_stores_and_reports_unmapped(
     # Stored as CONFUSION_ANALYSIS; GET returns the newest.
     rows = db.exec(select(ConfusionAnalysis)).all()
     assert len(rows) == 1 and sorted(rows[0].entry_ids) == sorted(ids)
-    assert "suggestions" not in rows[0].result  # worked out on read
+    # Worked out on read: suggestions, and the counts (recounted from the labels, SPEC 6).
+    assert not {"suggestions", "processes", "substitutions"} & set(rows[0].result)
+    assert len(rows[0].result["labels"]) == 3
     got = client.get(f"/api/children/{cid}/confusion/analysis")
     assert got.status_code == 200 and got.json() == out
 
@@ -482,6 +485,81 @@ def test_stored_result_is_recounted_on_read(signed_in, replay: Replay, db: Sessi
         next(s for s in out["suggestions"] if s["process_id"] == "stopping")["pick"]["phoneme_id"]
         == "s"
     )
+
+
+def test_a_long_log_is_sent_in_chunks_and_merged(
+    signed_in, replay: Replay, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SPEC 12: at most ENTRIES_PER_CALL entries per call, each chunk numbered from 0, the labels
+    merged back onto the right entries."""
+    monkeypatch.setattr(confusion_api, "ENTRIES_PER_CALL", 2)
+    client, _ = signed_in()
+    cid = create_child(client)["id"]
+    # Oldest first; read newest first: sun, car, cake, cookie, cup.
+    ids = [
+        add(client, cid, m, h)
+        for m, h in [
+            ("cup", "tup"),
+            ("cookie", "tootie"),
+            ("cake", "tate"),
+            ("car", "tar"),
+            ("sun", "tun"),
+        ]
+    ]
+    completion = replay(
+        labels(([("s", "t")], ["stopping"]), ([("k", "t")], ["fronting"])),
+        # Index 2 is outside this chunk's input and is ignored, not given to the next chunk.
+        json.dumps(
+            {
+                "entries": [
+                    {
+                        "entry": 0,
+                        "substitutions": [{"from_phoneme": "k", "to_phoneme": "t"}],
+                        "process_ids": ["fronting"],
+                    },
+                    {"entry": 2, "substitutions": [], "process_ids": ["stopping"]},
+                ]
+            }
+        ),
+        labels(([("k", "t")], ["fronting"])),
+    )
+    r = client.post(f"/api/children/{cid}/confusion/analysis")
+    assert r.status_code == 201, r.text
+    out = r.json()
+    assert len(completion.calls) == 3
+    prompts = [c["messages"][-1]["content"] for c in completion.calls]
+    assert ["'sun'" in prompts[0], "'car'" in prompts[0], "'cup'" in prompts[0]] == [
+        True,
+        True,
+        False,
+    ]
+    assert "'cake'" in prompts[1] and "'cookie'" in prompts[1] and "'sun'" not in prompts[1]
+    assert "'cup'" in prompts[2] and "'cake'" not in prompts[2]
+    by_entry = {lab["entry_id"]: lab["process_ids"] for lab in out["labels"]}
+    assert by_entry == {
+        ids[4]: ["stopping"],
+        ids[3]: ["fronting"],
+        ids[2]: ["fronting"],
+        ids[1]: [],  # its chunk's reply left it out (the stray index 2 was ignored)
+        ids[0]: ["fronting"],
+    }
+    assert [(p["process_id"], p["entries"]) for p in out["processes"]] == [
+        ("fronting", 3),
+        ("stopping", 1),
+    ]
+
+
+def test_a_failing_chunk_stores_nothing(
+    signed_in, replay: Replay, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(confusion_api, "ENTRIES_PER_CALL", 2)
+    client, _, cid, _ = child_with_log(signed_in)  # three entries are sent: two chunks
+    down = litellm.APIConnectionError(message="down", llm_provider="x", model="replay/model")
+    completion = replay(labels(([("s", "t")], ["stopping"]), ([("k", "t")], ["fronting"])), down)
+    r = client.post(f"/api/children/{cid}/confusion/analysis")
+    assert r.status_code == 503 and r.json()["code"] == "analysis_llm_unavailable"
+    assert len(completion.calls) == 2
+    assert db.exec(select(ConfusionAnalysis)).all() == []
 
 
 def test_unreadable_cmudict_path_is_logged(

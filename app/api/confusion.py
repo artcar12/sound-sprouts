@@ -81,6 +81,8 @@ EntryText = Annotated[
 ]
 DEFAULT_LIMIT = 100
 MAX_LIMIT = 500
+# Entries sent to the LLM in one analysis call (SPEC 12): a long log goes in several calls.
+ENTRIES_PER_CALL = 100
 
 
 class ConfusionEntryOut(BaseModel):
@@ -218,17 +220,24 @@ class UnmappedWord(BaseModel):
     reason: Literal["not_in_dictionary", "private"]
 
 
-class AnalysisResult(BaseModel):
-    """`CONFUSION_ANALYSIS.result`: counts and ranking as of the run. Suggestions are not
-    stored; they follow the child's current approach on every read (like age-norm flags)."""
+class StoredResult(BaseModel):
+    """`CONFUSION_ANALYSIS.result` as stored (SPEC 6): what the run found. The counts and the
+    ranking are not stored; they are worked out from `labels` on every read (SPEC 12 step 3),
+    and suggestions follow the child's current approach (like age-norm flags). Rows stored
+    before SPEC 1.54 also hold `processes` and `substitutions`, which reads ignore."""
 
     labels: list[EntryLabelOut]
     unmapped_words: list[UnmappedWord]
-    processes: list[ProcessCount]  # ranked by entries explained
-    substitutions: list[SubstitutionCount]  # ranked by entries
     inconsistent_words: list[InconsistentWord]
     min_heard_forms: int  # the threshold the check ran with (content/analysis.yaml)
     mention_to_slp: Said | None
+
+
+class AnalysisResult(StoredResult):
+    """A result with its counts: ranked processes and substitutions from the labels."""
+
+    processes: list[ProcessCount]  # ranked by entries explained
+    substitutions: list[SubstitutionCount]  # ranked by entries
 
 
 class AnalysisSuggestion(Suggestion):
@@ -265,12 +274,12 @@ def counted(
 
 
 def stored_result(ref: Reference, row: ConfusionAnalysis) -> AnalysisResult:
-    """A stored result with the counts worked out again from its labels, so rows stored before
-    SPEC 1.31 (when a process got every substitution of its entries) read with attributed counts
-    and the current reference rules, without a re-run."""
-    result = AnalysisResult.model_validate(row.result)
-    result.processes, result.substitutions = counted(ref, result.labels)
-    return result
+    """A stored result with the counts worked out from its labels and the current reference
+    rules (SPEC 12 step 3). Counts an older row stored (before 1.54) are ignored, so rows from
+    before 1.31 (when a process got every substitution of its entries) read attributed too."""
+    stored = StoredResult.model_validate(row.result)
+    processes, substitutions = counted(ref, stored.labels)
+    return AnalysisResult(**stored.model_dump(), processes=processes, substitutions=substitutions)
 
 
 def latest_analysis(db: Session, child_id: int) -> ConfusionAnalysis | None:
@@ -358,12 +367,15 @@ def analyse(
             ConfusionInput(meant=e.meant, meant_ipa=[list(s) for s in ipa], heard=e.heard)
         )
     replies: dict[int, object] = {}
-    if inputs:
-        reply = label_confusions(llm, ref, inputs, age_months)  # type: ignore[arg-type]
+    # At most ENTRIES_PER_CALL entries per call, so a long log stays inside the model's limits
+    # (SPEC 12). Each chunk is numbered from 0; any call failing fails the run.
+    for start in range(0, len(inputs), ENTRIES_PER_CALL):
+        chunk = inputs[start : start + ENTRIES_PER_CALL]
+        reply = label_confusions(llm, ref, chunk, age_months)  # type: ignore[arg-type]
         for lab in reply.entries:
-            # An index outside the input, or one already seen, is ignored (first wins).
-            if 0 <= lab.entry < len(sent) and lab.entry not in replies:
-                replies[lab.entry] = lab
+            # An index outside the chunk, or one already seen, is ignored (first wins).
+            if 0 <= lab.entry < len(chunk) and start + lab.entry not in replies:
+                replies[start + lab.entry] = lab
     labels: list[EntryLabelOut] = []
     for i, e in enumerate(sent):
         assert e.id is not None
@@ -459,7 +471,7 @@ def run_analysis(
     row = ConfusionAnalysis(
         child_id=child.id,
         entry_ids=[e.id for e in entries if e.id is not None],
-        result=result.model_dump(mode="json"),
+        result=result.model_dump(mode="json", exclude={"processes", "substitutions"}),
         created_at=now,
     )
     db.add(row)

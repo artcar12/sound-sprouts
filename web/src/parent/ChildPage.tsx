@@ -20,6 +20,7 @@ import { ConfirmButton, ErrorBanner, Loading, RefLabel, useReviewSuffix } from "
 import { WalkthroughTip } from "../walkthrough";
 import { AutoAssistPanel } from "./AutoAssistPanel";
 import { SettingsList, TargetName } from "./describe";
+import { ANALYSIS_ANCHOR } from "./ConfusionAnalysis";
 import { EntryList } from "./ConfusionPage";
 import { percentText } from "./IntelligibilityPage";
 import { DEFAULT_WEEKS, slpSummaryHref } from "./ProgressPage";
@@ -648,9 +649,14 @@ function ConfusionSection({ childId }: { childId: number }) {
       {recent.loading && <Loading />}
       {recent.data && <EntryList entries={recent.data} />}
       {recent.data && recent.data.length > 0 && (
-        <Link to={logPath} className="tap-link">
-          {t("parent.confusion.seeAll")}
-        </Link>
+        <div className="row wrap">
+          <Link to={logPath} className="tap-link">
+            {t("parent.confusion.seeAll")}
+          </Link>
+          <Link to={`${logPath}#${ANALYSIS_ANCHOR}`} className="tap-link">
+            {t("term.confusionAnalysis.title")}
+          </Link>
+        </div>
       )}
     </section>
   );

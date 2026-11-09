@@ -26,6 +26,33 @@ function storesEntry(): (call: Call) => { status: number; body: ConfusionEntry }
   };
 }
 
+/** The log as the server keeps it: GET lists it newest first, POST adds, DELETE removes. */
+function serverLog(initial: ConfusionEntry[] = []) {
+  let log = [...initial];
+  const store = storesEntry();
+  return {
+    get entries() {
+      return log;
+    },
+    routes: {
+      "GET /api/children/{child_id}/confusion": () => ({ body: log }),
+      [POST]: async (call: Call) => {
+        const reply = store(call);
+        log = [reply.body, ...log];
+        return reply;
+      },
+      "DELETE /api/confusion/{entry_id}": ({ params }: Call) => {
+        log = log.filter((e) => String(e.id) !== params.entry_id);
+        return { status: 204 };
+      },
+    },
+  };
+}
+
+// The pointer that holds the record button, and a second one (another finger).
+const finger = { pointerId: 7, pointerType: "touch", button: 0, isPrimary: true };
+const otherFinger = { ...finger, pointerId: 8, isPrimary: false };
+
 class FakeRecorder {
   static isTypeSupported = () => true;
   state = "inactive";
@@ -82,18 +109,33 @@ describe("confusion log on the child page", () => {
     expect(within(section).queryByLabelText("Play “cookie”")).toBeNull();
     expect(within(section).queryByRole("button", { name: "Delete" })).toBeNull();
     expect(within(section).getByRole("link", { name: "Log a mix-up" }).getAttribute("href")).toBe(LOG);
+    expect(within(section).getByRole("link", { name: "Patterns in the mix-ups" }).getAttribute("href")).toBe(`${LOG}#patterns`);
     expect(api.callsTo("GET /api/children/{child_id}/confusion")[0]?.search.get("limit")).toBe("3");
   });
 
   it("is called the confusion log in clinical terms", async () => {
-    renderAt("/parent/children/3", { ...signedInRoutes(), ...clinicalTerms() });
-    expect(await screen.findByRole("region", { name: "Confusion log" })).toBeTruthy();
+    renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      ...clinicalTerms(),
+      "GET /api/children/{child_id}/confusion": { body: [entry()] },
+    });
+    const section = await screen.findByRole("region", { name: "Confusion log" });
+    expect(await within(section).findByRole("link", { name: "Confusion log analysis" })).toBeTruthy();
+    expect(within(section).getByRole("link", { name: "Log an entry" }).getAttribute("href")).toBe(LOG);
+  });
+
+  it("has no link to the analysis before anything is logged", async () => {
+    renderAt("/parent/children/3", { ...signedInRoutes(), "GET /api/children/{child_id}/confusion": { body: [] } });
+    const section = await screen.findByRole("region", { name: "Mix-ups" });
+    expect(await within(section).findByText("Nothing logged yet.")).toBeTruthy();
+    expect(within(section).queryByRole("link", { name: "Patterns in the mix-ups" })).toBeNull();
   });
 });
 
 describe("confusion log quick-add", () => {
   it("has the child preselected and saves without audio in one tap", async () => {
-    const { api } = renderAt(LOG, { ...signedInRoutes(), [POST]: storesEntry() });
+    const server = serverLog();
+    const { api } = renderAt(LOG, { ...signedInRoutes(), ...server.routes });
     expect(await screen.findByRole("heading", { name: "Mix-ups: Testy" })).toBeTruthy();
     expect(screen.getByText("Nothing logged yet.")).toBeTruthy();
     const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
@@ -116,7 +158,9 @@ describe("confusion log quick-add", () => {
 
     expect(await screen.findByRole("status")).toHaveProperty("textContent", "Saved: “cookie” sounded like “tootie”.");
     const recent = screen.getByRole("region", { name: "Recent entries" });
-    expect(within(recent).getByText("“cookie” sounded like “tootie”")).toBeTruthy();
+    expect(await within(recent).findByText("“cookie” sounded like “tootie”")).toBeTruthy();
+    // The list came back from the server after the save, not from the reply alone.
+    expect(api.callsTo("GET /api/children/{child_id}/confusion")).toHaveLength(2);
     expect((screen.getByLabelText(/what they meant/i) as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText(/what it sounded like/i) as HTMLInputElement).value).toBe("");
     expect(document.activeElement).toBe(screen.getByLabelText(/what they meant/i));
@@ -124,11 +168,11 @@ describe("confusion log quick-add", () => {
 
   it("records while the button is held and sends the clip with the entry", async () => {
     microphone();
-    const { api } = renderAt(LOG, { ...signedInRoutes(), [POST]: storesEntry() });
+    const { api } = renderAt(LOG, { ...signedInRoutes(), ...serverLog().routes });
     const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
-    fireEvent.pointerDown(hold);
+    fireEvent.pointerDown(hold, finger);
     const recording = await screen.findByRole("button", { name: "Recording… let go to stop" });
-    fireEvent.pointerUp(recording);
+    fireEvent.pointerUp(recording, finger);
     expect(await screen.findByLabelText("Your recording")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /hold to record/i })).toBeNull();
 
@@ -149,8 +193,8 @@ describe("confusion log quick-add", () => {
     microphone();
     const { api } = renderAt(LOG, { ...signedInRoutes(), [POST]: storesEntry() });
     const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
-    fireEvent.pointerDown(hold);
-    fireEvent.pointerUp(await screen.findByRole("button", { name: /let go to stop/ }));
+    fireEvent.pointerDown(hold, finger);
+    fireEvent.pointerUp(await screen.findByRole("button", { name: /let go to stop/ }), finger);
     fireEvent.click(await screen.findByRole("button", { name: "Remove recording" }));
     type(/what they meant/i, "cup");
     type(/what it sounded like/i, "tup");
@@ -164,21 +208,16 @@ describe("confusion log quick-add", () => {
     microphone(() => new Promise((resolve) => (allow = resolve)));
     renderAt(LOG, { ...signedInRoutes(), [POST]: storesEntry() });
     const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
-    fireEvent.pointerDown(hold);
-    fireEvent.pointerUp(hold);
+    fireEvent.pointerDown(hold, finger);
+    fireEvent.pointerUp(hold, finger);
     await act(async () => allow({ getTracks: () => [] }));
     expect(await screen.findByText("Hold the button down while your child says it.")).toBeTruthy();
     expect(screen.queryByLabelText("Your recording")).toBeNull();
   });
 
   it("lists entries newest first, plays audio and deletes after asking", async () => {
-    const { api } = renderAt(LOG, {
-      ...signedInRoutes(),
-      "GET /api/children/{child_id}/confusion": {
-        body: [entry({ id: 2, meant: "spoon", heard: "poon", audio_key: "a".repeat(24) }), entry()],
-      },
-      "DELETE /api/confusion/{entry_id}": { status: 204 },
-    });
+    const server = serverLog([entry({ id: 2, meant: "spoon", heard: "poon", audio_key: "a".repeat(24) }), entry()]);
+    const { api } = renderAt(LOG, { ...signedInRoutes(), ...server.routes });
     const recent = await screen.findByRole("region", { name: "Recent entries" });
     const items = await within(recent).findAllByRole("listitem");
     expect(items.map((li) => li.querySelector("strong")?.textContent)).toEqual(["“spoon” sounded like “poon”", "“cookie” sounded like “tootie”"]);
@@ -192,6 +231,81 @@ describe("confusion log quick-add", () => {
     expect(api.callsTo("DELETE /api/confusion/{entry_id}")[0]?.params.entry_id).toBe("2");
     await waitFor(() => expect(within(recent).queryByText(/spoon/)).toBeNull());
     expect(within(recent).getByText("“cookie” sounded like “tootie”")).toBeTruthy();
+  });
+
+  it("keeps a delete that finishes while a save is in flight (reloads from the server)", async () => {
+    const server = serverLog([entry({ id: 2, meant: "spoon", heard: "poon" })]);
+    let answer: () => void = () => undefined;
+    const { api } = renderAt(LOG, {
+      ...signedInRoutes(),
+      ...server.routes,
+      // The save is slow: it answers only when the test says so.
+      [POST]: (call: Call) =>
+        new Promise((resolve) => {
+          answer = () => resolve(server.routes[POST](call));
+        }),
+    });
+    const recent = await screen.findByRole("region", { name: "Recent entries" });
+    await within(recent).findByText("“spoon” sounded like “poon”");
+    type(/what they meant/i, "cookie");
+    type(/what it sounded like/i, "tootie");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.callsTo(POST)).toHaveLength(1));
+
+    fireEvent.click(within(recent).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(within(recent).getByRole("group")).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(within(recent).queryByText(/spoon/)).toBeNull());
+
+    await act(async () => answer());
+    expect(await within(recent).findByText("“cookie” sounded like “tootie”")).toBeTruthy();
+    expect(within(recent).queryByText(/spoon/)).toBeNull();
+    expect(server.entries.map((e) => e.meant)).toEqual(["cookie"]);
+  });
+
+  it("follows only the pointer that started the hold", async () => {
+    microphone();
+    renderAt(LOG, { ...signedInRoutes(), ...serverLog().routes });
+    const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
+    // A secondary button does not start a recording.
+    fireEvent.pointerDown(hold, { pointerId: 1, pointerType: "mouse", button: 2, isPrimary: true });
+    expect(screen.queryByRole("button", { name: /let go to stop/ })).toBeNull();
+
+    fireEvent.pointerDown(hold, finger);
+    const recording = await screen.findByRole("button", { name: "Recording… let go to stop" });
+    // A second finger lands and lifts: still recording.
+    fireEvent.pointerDown(recording, otherFinger);
+    fireEvent.pointerUp(recording, otherFinger);
+    fireEvent.pointerCancel(recording, otherFinger);
+    // A secondary button released on it does not stop it either.
+    fireEvent.pointerUp(recording, { ...finger, pointerId: 1, pointerType: "mouse", button: 2 });
+    await act(async () => undefined);
+    expect(screen.getByRole("button", { name: "Recording… let go to stop" })).toBe(recording);
+    expect(screen.queryByLabelText("Your recording")).toBeNull();
+
+    fireEvent.pointerUp(recording, finger);
+    expect(await screen.findByLabelText("Your recording")).toBeTruthy();
+  });
+
+  it("records when the browser refuses pointer capture, and ends when the finger slides off", async () => {
+    microphone();
+    const refuse = vi.fn(() => {
+      throw new DOMException("no active pointer", "NotFoundError");
+    });
+    Object.assign(HTMLElement.prototype, { setPointerCapture: refuse });
+    try {
+      renderAt(LOG, { ...signedInRoutes(), ...serverLog().routes });
+      const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
+      fireEvent.pointerDown(hold, finger);
+      expect(refuse).toHaveBeenCalledWith(7);
+      const recording = await screen.findByRole("button", { name: "Recording… let go to stop" });
+      // Without capture, leaving the button is the release.
+      fireEvent.pointerLeave(recording, otherFinger);
+      expect(screen.queryByLabelText("Your recording")).toBeNull();
+      fireEvent.pointerLeave(recording, finger);
+      expect(await screen.findByLabelText("Your recording")).toBeTruthy();
+    } finally {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).setPointerCapture;
+    }
   });
 
   it("shows the server's error and keeps what was typed", async () => {

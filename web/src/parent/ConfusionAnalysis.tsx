@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
@@ -9,6 +9,9 @@ import { navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
 import { useText } from "../text";
 import { ErrorBanner, Loading } from "../ui";
+
+/** The panel's anchor on the confusion log page; the child page links to it (TASK-41). */
+export const ANALYSIS_ANCHOR = "patterns";
 
 /** How many of the top suggestions start ticked. */
 const PRESELECTED = 3;
@@ -29,9 +32,14 @@ export function AnalysisPanel({ childId, logged }: { childId: number; logged: nu
     analysis.setData(await unwrap(api.POST("/api/children/{child_id}/confusion/analysis", path)));
   });
   const a = analysis.data;
+  // Opened from the child page's link: bring the panel into view once it is on screen.
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (window.location.hash === `#${ANALYSIS_ANCHOR}`) section.current?.scrollIntoView?.({ block: "start" });
+  }, []);
 
   return (
-    <section aria-label={t("term.confusionAnalysis.title")} className="panel stack">
+    <section ref={section} id={ANALYSIS_ANCHOR} aria-label={t("term.confusionAnalysis.title")} className="panel stack">
       <h2>{t("term.confusionAnalysis.title")}</h2>
       <p className="hint">{t("parent.confusion.analysis.intro")}</p>
       <ErrorBanner message={analysis.error ?? run.error} />
