@@ -386,8 +386,8 @@ async def upload_attempt_recording(
     Refused with 422 `recording_disabled` when the child's tries are not to be recorded
     (`Child.record_attempts`, SPEC 18), and with 409 `session_ended` once the session has
     ended (checked before and again after the file is read): a recording that no attempt can
-    name yet is where orphans come from. Attempts
-    themselves still reach an ended session (SPEC 10); only new recordings are refused."""
+    name yet is where orphans come from. Attempts themselves still reach an ended session
+    (SPEC 10); only new recordings are refused."""
     if not ctx.child.record_attempts:
         raise Problem(422, "recording_disabled", "recordings of this child's tries are turned off")
     if ctx.session.ended_at is not None:
