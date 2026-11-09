@@ -3,11 +3,11 @@ id: TASK-40
 title: >-
   Schedulers, suggestions and approach switching: concurrency, tests and small
   gaps
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-09 19:18'
+updated_date: '2026-11-09 19:19'
 labels:
   - follow-up
 dependencies: []
