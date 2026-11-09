@@ -308,6 +308,36 @@ describe("confusion log quick-add", () => {
     }
   });
 
+  it("keeps recording when a captured finger slides off, and ends on slide-off once capture is lost", async () => {
+    microphone();
+    // jsdom has no pointer capture: this stands in for a browser that has it (as kid/gate.test.tsx does).
+    const capture = vi.fn();
+    Object.assign(HTMLElement.prototype, { setPointerCapture: capture });
+    try {
+      renderAt(LOG, { ...signedInRoutes(), ...serverLog().routes });
+      const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
+      fireEvent.pointerDown(hold, finger);
+      expect(capture).toHaveBeenCalledWith(7);
+      const recording = await screen.findByRole("button", { name: "Recording… let go to stop" });
+      // Captured, the finger leaving the button is not a release.
+      fireEvent.pointerLeave(recording, finger);
+      await act(async () => undefined);
+      expect(screen.getByRole("button", { name: "Recording… let go to stop" })).toBe(recording);
+      expect(screen.queryByLabelText("Your recording")).toBeNull();
+      // Another pointer losing capture does not change that.
+      fireEvent.lostPointerCapture(recording, otherFinger);
+      fireEvent.pointerLeave(recording, finger);
+      await act(async () => undefined);
+      expect(screen.queryByLabelText("Your recording")).toBeNull();
+      // Once the browser takes the capture away, leaving ends the recording.
+      fireEvent.lostPointerCapture(recording, finger);
+      fireEvent.pointerLeave(recording, finger);
+      expect(await screen.findByLabelText("Your recording")).toBeTruthy();
+    } finally {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).setPointerCapture;
+    }
+  });
+
   it("shows the server's error and keeps what was typed", async () => {
     renderAt(LOG, {
       ...signedInRoutes(),
