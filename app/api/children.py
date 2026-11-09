@@ -264,7 +264,8 @@ def delete_child(
     # Recordings the child's attempts name (rows from before media_file.child_id may have
     # none), and every attempt recording that names the child, attached or not. Only kind
     # attempt_recording: before TASK-39 an attempt could name a parent's model recording or
-    # other household audio, which is not the child's and stays.
+    # other household audio, which is not the child's and stays; nor a sibling's try (a named
+    # row must name this child or no child).
     named = db.exec(
         select(Attempt.recording_key)
         .join(PracticeSession, PracticeSession.id == Attempt.session_id)  # type: ignore[arg-type]
@@ -277,6 +278,7 @@ def delete_child(
             media is not None
             and media.household_id == child.household_id
             and media.kind == "attempt_recording"
+            and media.child_id in (child.id, None)
         ):
             db.delete(media)
             remove_file_after_commit(db, settings.media_dir, media)

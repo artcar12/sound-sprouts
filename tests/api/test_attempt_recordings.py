@@ -5,12 +5,14 @@ child here is obviously fake."""
 import uuid
 from typing import Any
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
+import app.api.sessions as sessions_api
 from app.media import file_path
-from app.models import Attempt, MediaFile
+from app.models import Attempt, MediaFile, PracticeSession
 from tests.api.conftest import NOW, WEBM, World, approve_k_goal, attempt_body, create_child
 from tests.api.test_data_rights import export, media_files
 
@@ -105,6 +107,42 @@ def test_an_attempt_from_before_the_rule_naming_a_parent_recording_keeps_it(
     assert c.delete(f"/api/children/{world_a.child_id}").status_code == 204
     db.expire_all()
     assert db.get(MediaFile, world_a.recording_key) is not None and path.exists()
+
+
+def test_an_attempt_from_before_the_rule_naming_a_siblings_recording_keeps_it(
+    app: FastAPI, world_a: World, db: Session
+) -> None:
+    """The old rule let an attempt name any household audio, a sibling's try included. That
+    recording is the sibling's: the child's export leaves it out and deleting the child keeps
+    it (SPEC 15 legacy rows, SPEC 18)."""
+    c = world_a.client
+    sibling = create_child(c, name="Sibby Testface")
+    approve_k_goal(c, sibling["id"])
+    sibling_key = _key(c, _start(c, sibling["id"]))
+    legacy = Attempt(
+        client_id=uuid.uuid4(),
+        session_id=world_a.session_id,
+        target_id=world_a.target_id,
+        word_id="key",
+        activity_id="say_it",
+        result="correct",
+        scorer="parent",
+        recording_key=sibling_key,
+        created_at=NOW,
+    )
+    db.add(legacy)
+    db.commit()
+    data, _zf = export(c, f"/api/children/{world_a.child_id}/export")
+    assert sibling_key not in {m["key"] for m in data["tables"]["media_file"]}
+
+    row = db.get(MediaFile, sibling_key)
+    assert row is not None and row.child_id == sibling["id"]
+    path = file_path(app.state.settings.media_dir, row)
+    assert c.delete(f"/api/children/{world_a.child_id}").status_code == 204
+    db.expire_all()
+    assert db.get(MediaFile, sibling_key) is not None and path.exists()
+    data, _zf = export(c, f"/api/children/{sibling['id']}/export")
+    assert sibling_key in {m["key"] for m in data["tables"]["media_file"]}
 
 
 def test_other_household_audio_kinds_are_refused(world_a: World) -> None:
@@ -234,3 +272,32 @@ def test_recording_switched_off_answers_before_the_ended_check(world_a: World) -
     assert r.status_code == 200
     r = _upload(c, world_a.session_id)
     assert r.status_code == 422 and r.json()["code"] == "recording_disabled"
+
+
+def test_a_session_ended_while_the_upload_is_read_stores_nothing(
+    app: FastAPI, world_a: World, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The ended check runs again after the file is read: an end that commits while the upload
+    is in flight still answers 409, and the stored file and row roll back (SPEC 15)."""
+    real = sessions_api.store_upload
+
+    async def end_mid_way(db_: Session, *args: Any, **kwargs: Any) -> MediaFile:
+        row = await real(db_, *args, **kwargs)
+        with Session(app.state.engine) as other:  # the end call, on its own connection
+            session = other.get(PracticeSession, world_a.session_id)
+            assert session is not None and session.ended_at is None
+            session.ended_at = NOW
+            other.add(session)
+            other.commit()
+        return row
+
+    monkeypatch.setattr(sessions_api, "store_upload", end_mid_way)
+    rows = len(db.exec(select(MediaFile)).all())
+    files = media_files(app.state.settings.media_dir)
+
+    r = _upload(world_a.client, world_a.session_id)
+    assert r.status_code == 409, r.text
+    assert r.json()["code"] == "session_ended"
+    db.expire_all()
+    assert len(db.exec(select(MediaFile)).all()) == rows
+    assert media_files(app.state.settings.media_dir) == files

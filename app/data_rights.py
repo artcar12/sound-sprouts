@@ -20,7 +20,7 @@ from pathlib import Path
 from tempfile import SpooledTemporaryFile
 from typing import Any
 
-from sqlmodel import Session, SQLModel, col, select
+from sqlmodel import Session, SQLModel, col, or_, select
 
 from app.audit import forget_household, record
 from app.display_settings import read_display_settings
@@ -200,12 +200,15 @@ def child_media(db: Session, child: Child) -> list[MediaFile]:
     child's attempts, confusion audio and check recordings; only the child's household's."""
     rows = _child_rows(db, [child.id or 0])
     keys: set[str] = set(db.exec(select(MediaFile.key).where(MediaFile.child_id == child.id)).all())
-    # Only attempt recordings: an attempt from before TASK-39 may name a parent's model.
+    # Only attempt recordings of this child or no child: an attempt from before TASK-39 may
+    # name a parent's model or a sibling's try.
     named = {a.recording_key for a in rows["attempt"] if a.recording_key}  # type: ignore[attr-defined]
     keys |= set(
         db.exec(
             select(MediaFile.key).where(
-                col(MediaFile.key).in_(named), MediaFile.kind == "attempt_recording"
+                col(MediaFile.key).in_(named),
+                MediaFile.kind == "attempt_recording",
+                or_(col(MediaFile.child_id) == child.id, col(MediaFile.child_id).is_(None)),
             )
         ).all()
     )

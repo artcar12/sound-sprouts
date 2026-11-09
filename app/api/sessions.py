@@ -385,7 +385,8 @@ async def upload_attempt_recording(
     not an attempt ever names the key, so deleting the child removes it (SPEC 18).
     Refused with 422 `recording_disabled` when the child's tries are not to be recorded
     (`Child.record_attempts`, SPEC 18), and with 409 `session_ended` once the session has
-    ended: a recording that no attempt can name yet is where orphans come from. Attempts
+    ended (checked before and again after the file is read): a recording that no attempt can
+    name yet is where orphans come from. Attempts
     themselves still reach an ended session (SPEC 10); only new recordings are refused."""
     if not ctx.child.record_attempts:
         raise Problem(422, "recording_disabled", "recordings of this child's tries are turned off")
@@ -400,6 +401,12 @@ async def upload_attempt_recording(
         clock.now(),
         child_id=ctx.child.id,
     )
+    # Again after the read: an end or next start can commit while the file is read. The
+    # rollback takes the row and the file stored in this transaction (app.media).
+    db.refresh(ctx.session)
+    if ctx.session.ended_at is not None:
+        db.rollback()
+        raise Problem(409, "session_ended", "this session has ended; it takes no new recordings")
     db.commit()
     return AttemptRecordingOut(recording_key=media.key)
 

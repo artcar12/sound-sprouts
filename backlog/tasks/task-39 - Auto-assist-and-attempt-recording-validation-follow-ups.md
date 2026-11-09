@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-09 18:16'
+updated_date: '2026-11-09 18:35'
 labels:
   - follow-up
 dependencies: []
@@ -55,4 +55,10 @@ Decisions:
 - #4 test_retention_clears_attempt_recordings_from_upload_and_attachment: two uploads attached by a batch and assessed by FakeAssessor, plus one unattached upload; 30-day window; job removes 3 files and rows, clears keys, keeps attempts, parent results and suggestions.
 - SPEC 1.51: 15, 18 (delete), 20, changelog. make types regenerated schema.d.ts and serverCodes.ts.
 Validation: make test run 1: ruff clean, pytest 1417, tsc clean, vitest 566/567 (known children.test.tsx flake); run 2 all green, vitest 567/567.
+
+Fix round 1 (review PASS, two Lows):
+- Finding 1: delete_child and data_rights.child_media take a legacy-named attempt_recording only when MediaFile.child_id is this child or null, so a sibling's try named by a pre-TASK-39 attempt stays with the sibling and is left out of this child's export. Test test_an_attempt_from_before_the_rule_naming_a_siblings_recording_keeps_it.
+- Finding 2: the upload route refreshes the session after store_upload and checks ended_at again before the commit; if ended it rolls back (app.media removes the file written in the transaction) and answers 409 session_ended. Test test_a_session_ended_while_the_upload_is_read_stores_nothing monkeypatches store_upload to end the session on another connection after the read.
+- SPEC 15, 18, 20 and a fix-round note under 1.51. API unchanged, make types not needed.
+Validation: make test run 1 green: ruff clean, pytest 1419, tsc clean, vitest 567/567.
 <!-- SECTION:NOTES:END -->
