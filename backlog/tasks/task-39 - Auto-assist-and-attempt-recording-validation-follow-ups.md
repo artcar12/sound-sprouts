@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-09 18:35'
+updated_date: '2026-11-09 18:50'
 labels:
   - follow-up
 dependencies: []
@@ -61,4 +61,6 @@ Fix round 1 (review PASS, two Lows):
 - Finding 2: the upload route refreshes the session after store_upload and checks ended_at again before the commit; if ended it rolls back (app.media removes the file written in the transaction) and answers 409 session_ended. Test test_a_session_ended_while_the_upload_is_read_stores_nothing monkeypatches store_upload to end the session on another connection after the read.
 - SPEC 15, 18, 20 and a fix-round note under 1.51. API unchanged, make types not needed.
 Validation: make test run 1 green: ruff clean, pytest 1419, tsc clean, vitest 567/567.
+
+Fix round 2 (23e17f7): regenerated web/src/api/schema.d.ts after the round 1 docstring rewrap of upload_attempt_recording (CI make types-check would have failed), reflowed that docstring, made the SPEC 18 delete bullet's wording for older attempts' attempt_recording media plain (same meaning). make types-check passes; make test passed first run: ruff clean, pytest 1419, tsc, vitest 567.
 <!-- SECTION:NOTES:END -->
