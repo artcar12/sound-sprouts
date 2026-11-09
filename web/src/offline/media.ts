@@ -6,7 +6,8 @@
  * service worker, which also keeps them in its media cache.
  *
  * Copies live only in memory, are released when the next session starts and on sign-out, and
- * are capped at MAX_BYTES. Nothing here is written to storage.
+ * are capped at MAX_BYTES. Nothing here is written to storage. A release also ends the copying
+ * that was under way: a fetch that answers afterwards makes no copy (TASK-37).
  */
 
 export const MAX_BYTES = 60 * 1024 * 1024;
@@ -15,6 +16,8 @@ const CONCURRENCY = 4;
 
 const copies = new Map<string, { url: string; bytes: number }>();
 let total = 0;
+/** Bumped by every release; a copy started under an older one is dropped. */
+let generation = 0;
 
 export function localMediaUrl(key: string): string | undefined {
   return copies.get(key)?.url;
@@ -48,13 +51,14 @@ function canCopy(): boolean {
   return typeof URL.createObjectURL === "function" && typeof globalThis.fetch === "function";
 }
 
-async function copyOne(key: string): Promise<void> {
+async function copyOne(key: string, started: number): Promise<void> {
   if (copies.has(key)) return;
   const url = new URL(`/api/media/${encodeURIComponent(key)}`, globalThis.location?.href);
-  const response = await fetch(url, { credentials: "same-origin" });
-  if (!response.ok) return;
+  // no-cache: a copy the browser kept is used only after the server's household check (SPEC 18).
+  const response = await fetch(url, { credentials: "same-origin", cache: "no-cache" });
+  if (!response.ok || started !== generation) return;
   const blob = await response.blob();
-  if (total + blob.size > MAX_BYTES || copies.has(key)) return;
+  if (started !== generation || total + blob.size > MAX_BYTES || copies.has(key)) return;
   copies.set(key, { url: URL.createObjectURL(blob), bytes: blob.size });
   total += blob.size;
 }
@@ -67,9 +71,10 @@ async function copyOne(key: string): Promise<void> {
 export async function keepMediaOffline(keys: string[], waitMs = PREFETCH_WAIT_MS): Promise<void> {
   if (!keys.length || !canCopy()) return;
   const queue = [...keys];
+  const started = generation;
   const worker = async () => {
-    for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
-      await copyOne(key).catch(() => undefined);
+    for (let key = queue.shift(); key !== undefined && started === generation; key = queue.shift()) {
+      await copyOne(key, started).catch(() => undefined);
     }
   };
   const all = Promise.all(Array.from({ length: Math.min(CONCURRENCY, keys.length) }, worker));
@@ -80,6 +85,7 @@ export async function keepMediaOffline(keys: string[], waitMs = PREFETCH_WAIT_MS
 
 /** Release every copy (the next session starts, sign-out). */
 export function releaseMedia(): void {
+  generation += 1;
   copies.forEach(({ url }) => URL.revokeObjectURL?.(url));
   copies.clear();
   total = 0;

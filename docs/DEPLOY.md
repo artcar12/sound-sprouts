@@ -197,6 +197,15 @@ release and the app is restarted on it; the job fails. A migration that already 
 undone, so a migration must keep working with the previous release's code (add columns as
 nullable or with a default; drop things one release later). The last five releases are kept.
 
+The API has the same rule for the installed app (SPEC 19.1, TASK-37). The service worker
+answers page loads from the shell it cached, and a new version takes over only after Reload in
+parent mode or once every tab of the app is closed, so a kid-mode tab (and its queued tries)
+keeps running the previous release's frontend across a deploy. Before pushing a change to the
+attempt batch (`POST /api/sessions/{id}/attempts`), session start or session end, check that
+the previous release's payloads are still accepted for at least one deploy cycle: add fields as
+optional, keep old ones, and remove them one release later. A payload the server now answers
+422 comes back to that device as refused tries the parent has to discard.
+
 ### A migration failed
 
 SQLite DDL is not transactional through the driver the app uses, so a migration that fails part

@@ -1,9 +1,7 @@
+import { answerMedia } from "./mediaRoute";
 import {
   INDEX_URL,
   MEDIA_CACHE,
-  MEDIA_MAX_ENTRIES,
-  MEDIA_NETWORK_TIMEOUT_MS,
-  mayStore,
   type PrecacheEntry,
   precacheKey,
   routeFor,
@@ -82,40 +80,15 @@ async function fromShell(url: string, request: Request): Promise<Response> {
   return cached ?? fetch(request);
 }
 
-async function trimMedia(cache: Cache): Promise<void> {
-  const keys = await cache.keys();
-  const extra = keys.length - MEDIA_MAX_ENTRIES;
-  // keys() lists in insertion order: drop the oldest.
-  for (const old of keys.slice(0, Math.max(0, extra))) await cache.delete(old);
-}
-
-/** Network first with a time limit; the media cache answers offline or when slow. */
-async function media(request: Request): Promise<Response> {
-  const cache = await scope.caches.open(MEDIA_CACHE);
-  const network = fetch(request).then(async (response) => {
-    if (mayStore(response)) {
-      await cache.put(request, response.clone());
-      await trimMedia(cache);
-    }
-    return response;
-  });
-  const slow = new Promise<"slow">((resolve) => setTimeout(() => resolve("slow"), MEDIA_NETWORK_TIMEOUT_MS));
-  try {
-    const first = await Promise.race([network, slow]);
-    if (first !== "slow") return first;
-    const cached = await cache.match(request);
-    return cached ?? (await network);
-  } catch (error) {
-    const cached = await cache.match(request);
-    if (cached) return cached;
-    throw error;
-  }
+/** Household media (mediaRoute.ts): network first past the HTTP cache, `ss-media` offline. */
+function media(request: Request): Promise<Response> {
+  return answerMedia(request, { open: () => scope.caches.open(MEDIA_CACHE), fetch: (r, init) => fetch(r, init) });
 }
 
 scope.addEventListener("fetch", (event) => {
   const request = event.request;
   const route = routeFor(
-    { method: request.method, url: request.url, mode: request.mode, range: request.headers.has("range") },
+    { method: request.method, url: request.url, mode: request.mode },
     scope.location.origin,
     PRECACHED,
   );

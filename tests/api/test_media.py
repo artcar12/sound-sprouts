@@ -182,3 +182,38 @@ def test_session_rounds_carry_recordings_and_uploads(world_a: World) -> None:
     assert key_items
     assert key_items[0]["model_recording_key"] == world_a.recording_key
     assert key_items[0]["picture"] == {"kind": "upload", "value": world_a.picture_key}
+
+
+def test_media_is_revalidated_on_every_use(world_a: World, world_b: World, client) -> None:
+    """SPEC 18, 19.1 (TASK-37): `private, no-cache` plus an ETag, so a browser may keep a copy
+    but must ask the server, past the household check, before each use; a match is a 304."""
+    url = f"/api/media/{world_a.recording_key}"
+    first = world_a.client.get(url)
+    assert first.status_code == 200
+    assert first.headers["cache-control"] == "private, no-cache"
+    etag = first.headers["etag"]
+    assert etag
+
+    same = world_a.client.get(url, headers={"If-None-Match": etag})
+    assert same.status_code == 304
+    assert same.content == b""
+    assert same.headers["etag"] == etag
+    assert same.headers["cache-control"] == "private, no-cache"
+    # A weak validator and a list naming it match too; another tag gets the file.
+    assert world_a.client.get(url, headers={"If-None-Match": f'"x", W/{etag}'}).status_code == 304
+    assert world_a.client.get(url, headers={"If-None-Match": "*"}).status_code == 304
+    other = world_a.client.get(url, headers={"If-None-Match": '"not-it"'})
+    assert other.status_code == 200
+    assert other.content == WEBM
+
+    # The tag is no key: another household and a signed-out browser are refused as before.
+    assert world_b.client.get(url, headers={"If-None-Match": etag}).status_code == 404
+    assert client.get(url, headers={"If-None-Match": etag}).status_code == 401
+
+
+def test_media_range_still_served(world_a: World) -> None:
+    # Safari loads audio with Range; the household check and the new headers hold there too.
+    r = world_a.client.get(f"/api/media/{world_a.recording_key}", headers={"Range": "bytes=0-3"})
+    assert r.status_code == 206
+    assert r.content == WEBM[:4]
+    assert r.headers["cache-control"] == "private, no-cache"

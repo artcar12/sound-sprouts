@@ -73,4 +73,34 @@ describe("offline media copies (SPEC 19.1)", () => {
       vi.useRealTimers();
     }
   });
+
+  it("asks the server past the HTTP cache (cache no-cache), so every copy passes the household check (TASK-37)", async () => {
+    mockApi({ "GET /api/media/{key}": { body: { bytes: "x" } } });
+    await keepMediaOffline(["rec0000000000000001"]);
+    const init = vi.mocked(fetch).mock.calls[0]?.[1];
+    expect(init).toMatchObject({ cache: "no-cache", credentials: "same-origin" });
+  });
+
+  it("makes no object URL for a copy still in flight when the copies are released (TASK-37)", async () => {
+    const replies: Array<() => void> = [];
+    mockApi({
+      "GET /api/media/{key}": () => new Promise((resolve) => replies.push(() => resolve({ body: { bytes: "x" } }))),
+    });
+    const keys = ["rec0000000000000001", "rec0000000000000002", "rec0000000000000003", "rec0000000000000004", "rec0000000000000005"];
+    const copying = keepMediaOffline(keys, 60_000);
+    await vi.waitFor(() => expect(replies.length).toBe(4));
+    releaseMedia(); // sign-out, or the next session starting, while four fetches are out
+    replies.splice(0).forEach((reply) => reply());
+    await copying;
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    expect(copiedBytes()).toBe(0);
+    keys.forEach((key) => expect(mediaUrl(key)).toBe(`/api/media/${key}`));
+    // The fifth file was never asked for: the released round stops fetching.
+    expect(replies.length).toBe(0);
+
+    // The next session's copies work as before.
+    mockApi({ "GET /api/media/{key}": { body: { bytes: "x" } } });
+    await keepMediaOffline(["pic0000000000000009"]);
+    expect(mediaUrl("pic0000000000000009")).toMatch(/^blob:/);
+  });
 });

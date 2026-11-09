@@ -5,10 +5,11 @@
  * Only same-origin GETs are ever answered by the worker:
  * - "precache": a file of the built app, from the shell cache.
  * - "app-shell": a navigation to an SPA route, answered with the cached index.html.
- * - "media": a household picture or recording, network first, cached for offline use.
+ * - "media": a household picture or recording, network first, cached for offline use; a range
+ *   request (Safari loads audio this way) too, answered from the stored file offline (TASK-37).
  * - "network": everything else is left alone (the worker does not call respondWith):
  *   other methods and origins, /rate and /rate/* (rater links), every other /api path (JSON,
- *   the SLP summary PDF, auth, /api/rate), and media range requests.
+ *   the SLP summary PDF, auth, /api/rate).
  */
 
 export type Route = "precache" | "app-shell" | "media" | "network";
@@ -18,8 +19,6 @@ export type RequestInfo = {
   url: string;
   /** Request.mode: "navigate" for a page load. */
   mode: string;
-  /** A Range header was sent (Safari loads audio and video this way). */
-  range: boolean;
 };
 
 export type PrecacheEntry = { url: string; revision: string };
@@ -68,7 +67,7 @@ export function routeFor(request: RequestInfo, origin: string, precached: Readon
   const path = url.pathname;
   if (isRaterPath(path)) return "network";
   if (isApiPath(path)) {
-    return MEDIA_PATH.test(path) && !url.search && !request.range ? "media" : "network";
+    return MEDIA_PATH.test(path) && !url.search ? "media" : "network";
   }
   if (request.mode === "navigate") return looksLikeFile(path) ? "network" : "app-shell";
   if (!url.search && precached.has(path)) return "precache";

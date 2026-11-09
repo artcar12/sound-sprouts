@@ -18,7 +18,7 @@ const PRECACHED = new Set(["/index.html", "/assets/index-abc.js", "/manifest.web
 const KEY = "AbC123_-xyz";
 
 function req(path: string, over: Partial<RequestInfo> = {}): RequestInfo {
-  return { method: "GET", url: path.startsWith("http") ? path : ORIGIN + path, mode: "cors", range: false, ...over };
+  return { method: "GET", url: path.startsWith("http") ? path : ORIGIN + path, mode: "cors", ...over };
 }
 const route = (path: string, over: Partial<RequestInfo> = {}) => routeFor(req(path, over), ORIGIN, PRECACHED);
 
@@ -70,8 +70,10 @@ describe("service worker routing (SPEC 19.1)", () => {
     }
   });
 
-  it("leaves media range requests to the network (Safari's audio loading)", () => {
-    expect(route(`/api/media/${KEY}`, { range: true })).toBe("network");
+  it("routes media by path alone, so range requests (Safari's audio) reach the media route too (TASK-37)", () => {
+    // RequestInfo carries no headers: a Range request is routed like any other media GET, and
+    // mediaRoute.ts answers it (mediaRoute.test.ts).
+    expect(route(`/api/media/${KEY}`, { mode: "no-cors" })).toBe("media");
   });
 
   it("never touches a mutating request or another origin", () => {
@@ -97,7 +99,7 @@ describe("service worker routing (SPEC 19.1)", () => {
       type,
       headers: new Headers(headers),
     });
-    expect(mayStore(res(200, { "cache-control": "private, max-age=86400" }))).toBe(true);
+    expect(mayStore(res(200, { "cache-control": "private, no-cache" }))).toBe(true);
     expect(mayStore(res(200))).toBe(true);
     expect(mayStore(res(200, { "cache-control": "no-store" }))).toBe(false);
     expect(mayStore(res(200, { "cache-control": "private, no-store" }))).toBe(false);

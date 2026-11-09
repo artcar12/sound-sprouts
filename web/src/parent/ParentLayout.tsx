@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 
+import { useSyncState } from "../kid/outbox";
 import { SyncStatus } from "../kid/SyncStatus";
 import { UpdateBanner } from "../pwa/UpdateBanner";
 import { Link, useLocation } from "../router";
 import { useHousehold, useSession } from "../session";
 import { useText } from "../text";
+import { ConfirmButton } from "../ui";
 
 export function ParentLayout({ children }: { children: ReactNode }) {
-  const { logout } = useSession();
   const { me, household, setHouseholdId } = useHousehold();
   const { pathname } = useLocation();
   const { t } = useText();
@@ -43,9 +44,7 @@ export function ParentLayout({ children }: { children: ReactNode }) {
               ))}
             </select>
           )}
-          <button type="button" className="secondary small" onClick={() => void logout()}>
-            {t("parent.nav.signOut")}
-          </button>
+          <SignOutButton />
         </div>
       </header>
       <main className="page">
@@ -54,5 +53,37 @@ export function ParentLayout({ children }: { children: ReactNode }) {
         {children}
       </main>
     </div>
+  );
+}
+
+/**
+ * Sign out, after a warning when practice tries are still on this device (SPEC 19.1, TASK-37):
+ * they stay and are sent after the next sign-in, so this only makes sure the parent knows.
+ */
+function SignOutButton() {
+  const { logout } = useSession();
+  const { t } = useText();
+  const s = useSyncState();
+  if (s.queued === 0 && s.ending === 0 && s.refused === 0) {
+    return (
+      <button type="button" className="secondary small" onClick={() => void logout()}>
+        {t("parent.nav.signOut")}
+      </button>
+    );
+  }
+  return (
+    <ConfirmButton
+      label={t("parent.nav.signOut")}
+      question={
+        <>
+          {s.queued > 0 ? t("sync.signOut.waiting", { count: s.queued }) : s.ending > 0 ? t("sync.signOut.finishing") : null}
+          {s.queued > 0 || s.ending > 0 ? " " : null}
+          {s.refused > 0 ? <>{t("sync.signOut.refused", { count: s.refused })} </> : null}
+          {t("sync.signOut.otherHousehold")}
+        </>
+      }
+      confirmLabel={t("sync.signOut.confirm")}
+      onConfirm={() => void logout()}
+    />
   );
 }

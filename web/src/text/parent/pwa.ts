@@ -47,6 +47,19 @@ export const pwaText = {
     other: "Discard {count} practice tries? They won't be saved.",
   },
 
+  // Sign-out with tries still on the device (TASK-37). The tries stay; this only says so.
+  "sync.signOut.waiting": {
+    one: "{count} practice try isn't sent yet. It stays on this device and is sent after the next sign-in.",
+    other: "{count} practice tries aren't sent yet. They stay on this device and are sent after the next sign-in.",
+  },
+  "sync.signOut.finishing": "A practice session isn't sent yet. It stays on this device and is sent after the next sign-in.",
+  "sync.signOut.refused": {
+    one: "{count} practice try the server refused stays on this device until you send it again or discard it.",
+    other: "{count} practice tries the server refused stay on this device until you send them again or discard them.",
+  },
+  "sync.signOut.otherHousehold": "If someone signs in to another household here, they can't be sent there.",
+  "sync.signOut.confirm": "Sign out anyway",
+
   "login.syncWaiting": {
     one: "{count} practice try is waiting on this device. It's sent after you sign in.",
     other: "{count} practice tries are waiting on this device. They're sent after you sign in.",
