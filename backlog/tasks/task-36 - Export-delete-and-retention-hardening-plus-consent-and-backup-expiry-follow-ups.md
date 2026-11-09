@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:25'
-updated_date: '2026-11-09 13:03'
+updated_date: '2026-11-09 13:32'
 labels:
   - follow-up
 dependencies: []
@@ -68,4 +68,12 @@ Decisions:
 - #7: audit_event table with no foreign keys so the delete_household event outlives the household; household delete removes the household's other events. Saving the same retention window is not logged; the retention job is not logged as events. Owner-only GET /api/households/{id}/audit-events (403 owner_only); owner_only wording made generic ('can do this'). Included in the household export as tables.audit_event.
 
 Validation: make test green: ruff clean, pytest 1365, tsc clean, vitest 532 (no flakes this run).
+
+Fix round 1 (review FAIL: one Medium, three Lows), SPEC 1.48.
+- Medium (reused ids): household, user and child ids are never reused. Models set sqlite_autoincrement; migration a8c2e4f6b1d3 rebuilds the three tables with AUTOINCREMENT (batch recreate under the foreign_keys=OFF env) and raises each sqlite_sequence past the highest id audit_event names (household_id, user_id, child target_id). Chosen over a snapshot on the event because it also fixes child_name and by mislabelling at the source and keeps the log content-free. Tests: new household after deleting the highest one has an empty audit list and export; a later child is not named on a deleted child's event; a later login is not named on a deleted user's event; migration test (DDL, sequences, rows kept, downgrade); the step-keeps-history parametrize list has the new revision.
+- Low 2: AttemptQueue.run returns when the queue was closed while a post was out, so a household delete's in-flight reply writes no keys back (outbox vitest, 404 and 401 replies).
+- Low 3: delete-flow vitest for a network error and a 500 on GET /api/children and a network error on the session lookup: the delete goes through, nothing is cleared.
+- Low 4: prune boundary test (folder dated today minus MEDIA_DELETED_DAYS stays, the day before goes); bad-window test covers default, sync and prune modes.
+- Review note: after_commit hook ignores SAVEPOINT releases (session.in_nested_transaction() guard), with a test.
+Validation: make test run 1: ruff clean, pytest 1378, tsc clean, vitest 535/536 (known children.test.tsx flake); run 2: same except the known confusion-analysis.test.tsx flake; make web-test rerun 536/536.
 <!-- SECTION:NOTES:END -->

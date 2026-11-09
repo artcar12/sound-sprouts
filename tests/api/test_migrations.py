@@ -440,6 +440,7 @@ def _history_counts(engine) -> dict[str, int]:
         ("ef2f69dfdd87", "b31d5e7a9c40"),  # household.display_settings (rebuilds household)
         ("c4e8a1f2b7d6", "d7a3f9e1c2b5"),  # child.auto_assist
         ("d7a3f9e1c2b5", "e2b6c8d4f1a3"),  # media_file.child_id
+        ("f5a1c7e3d9b2", "a8c2e4f6b1d3"),  # never reused ids (rebuilds household, user, child)
     ],
 )
 def test_step_keeps_the_childs_sessions_and_recordings(
@@ -480,3 +481,67 @@ def test_a_dangling_foreign_key_fails_the_migration(tmp_path: Path) -> None:
     plain.dispose()
     with pytest.raises(RuntimeError, match="foreign_key_check"):
         command.upgrade(cfg, "e2b6c8d4f1a3")
+
+
+NEVER_REUSED = ("household", "user", "child")
+
+
+def _create_sql(engine) -> dict[str, str]:
+    from sqlalchemy import text
+
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT name, sql FROM sqlite_master WHERE type = 'table'")).all()
+    return {name: sql for name, sql in rows if name in NEVER_REUSED}
+
+
+def test_household_user_and_child_ids_are_never_reused_after_the_migration(
+    tmp_path: Path,
+) -> None:
+    """TASK-36 fix round 1: the audit log keeps these ids after their rows go, so the tables
+    use AUTOINCREMENT, both when built from the models and after the migration. The migration
+    keeps every row and id and raises the sequence past ids the audit log already names; the
+    downgrade rebuilds the tables without it and keeps the rows."""
+    from sqlalchemy import create_engine, text
+
+    fresh = create_engine(f"sqlite:///{tmp_path / 'models.db'}")
+    SQLModel.metadata.create_all(fresh)
+    assert all("AUTOINCREMENT" in sql for sql in _create_sql(fresh).values())
+    fresh.dispose()
+
+    url = f"sqlite:///{tmp_path / 'ids.db'}"
+    cfg = _config(url)
+    command.upgrade(cfg, "f5a1c7e3d9b2")
+    engine = make_engine(url)
+    _seed_child_history(engine)  # household 1, child 3
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO household (id, name, settings) VALUES (2, 'Fake2', '{}')"))
+        conn.execute(
+            text("INSERT INTO user (id, email, password_hash) VALUES (4, 'a@x.test', 'h')")
+        )
+        # Events about a deleted household 6, user 9 and child 8 (ids above every live row).
+        conn.execute(
+            text(
+                "INSERT INTO audit_event (household_id, user_id, action, target_id, created_at)"
+                f" VALUES (1, 9, 'delete_child', 8, '{SEED_TIME}'),"
+                f" (6, 9, 'delete_household', 6, '{SEED_TIME}')"
+            )
+        )
+    assert not any("AUTOINCREMENT" in sql for sql in _create_sql(engine).values())
+    seeded = _history_counts(engine)
+    command.upgrade(cfg, "a8c2e4f6b1d3")
+    assert all("AUTOINCREMENT" in sql for sql in _create_sql(engine).values())
+    assert _history_counts(engine) == seeded
+    with engine.begin() as conn:
+        seq = dict(conn.execute(text("SELECT name, seq FROM sqlite_sequence")).all())
+        assert {t: seq[t] for t in NEVER_REUSED} == {"household": 6, "user": 9, "child": 8}
+        conn.execute(text("INSERT INTO household (name, settings) VALUES ('New', '{}')"))
+        new_id = conn.execute(text("SELECT max(id) FROM household")).scalar()
+    assert new_id == 7
+    command.downgrade(cfg, "f5a1c7e3d9b2")
+    assert not any("AUTOINCREMENT" in sql for sql in _create_sql(engine).values())
+    assert _history_counts(engine) == seeded
+    with engine.connect() as conn:
+        ids = conn.execute(text("SELECT id FROM household ORDER BY id")).scalars().all()
+        assert ids == [1, 2, 7]
+        assert conn.execute(text("SELECT id FROM user")).scalars().all() == [4]
+    engine.dispose()

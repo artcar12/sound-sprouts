@@ -422,6 +422,9 @@ export class AttemptQueue {
     while (this.items.length && !this.paused && !this.closed) {
       const batch = this.items.slice(0, 100);
       const res = await post(this.sessionId, batch, this.timeoutMs);
+      // Closed while the post was out (the household was deleted and its keys removed, or a
+      // logout): the reply must not write this session's keys back (SPEC 18).
+      if (this.closed) return;
       if (res.kind === "retry") return this.retryLater();
       if (res.kind === "auth") return this.pause();
       this.failures = 0;
@@ -434,6 +437,7 @@ export class AttemptQueue {
         // 422: find the bad ones by sending each attempt alone.
         for (const one of batch) {
           const single = await post(this.sessionId, [one], this.timeoutMs);
+          if (this.closed) return;
           if (single.kind === "retry") return this.retryLater();
           if (single.kind === "auth") return this.pause();
           if (single.kind === "ok") {

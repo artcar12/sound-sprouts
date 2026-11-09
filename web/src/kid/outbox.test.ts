@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttemptIn } from "../api/types";
 import { mockApi } from "../test/api";
 import { sessionSummary } from "../test/fixtures";
-import { discardRefused, finishSession, queueFor, recoverStoredAttempts, resetOutboxForTests, resumeOutbox, retryRefused, syncState } from "./outbox";
+import { discardRefused, finishSession, forgetSessions, queueFor, recoverStoredAttempts, resetOutboxForTests, resumeOutbox, retryRefused, syncState } from "./outbox";
 
 /** The end call and refused tries in the outbox (SPEC 10, 19.1). */
 
@@ -94,5 +94,31 @@ describe("outbox (SPEC 19.1)", () => {
     discardRefused();
     expect(syncState().refused).toBe(0);
     expect(Object.keys(localStorage).filter((k) => k.startsWith("ss:attempts-refused:"))).toEqual([]);
+  });
+
+  it("forgetting a session while a post is out leaves none of its keys when the reply comes (SPEC 18)", async () => {
+    for (const reply of [{ status: 404, body: { code: "not_found" } }, { status: 401, body: { code: "not_signed_in" } }]) {
+      let answer: () => void = () => {};
+      const answered = new Promise<void>((resolve) => (answer = resolve));
+      let sent = 0;
+      mockApi({
+        "POST /api/sessions/{session_id}/attempts": async () => {
+          sent += 1;
+          await answered; // the household delete succeeds while this post is out
+          return reply;
+        },
+      });
+      const q = queueFor(41);
+      q.add(attempt());
+      void q.flush();
+      await vi.waitFor(() => expect(sent).toBe(1));
+      forgetSessions([41]);
+      expect(Object.keys(localStorage).filter((k) => k.endsWith(":41"))).toEqual([]);
+      answer();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(Object.keys(localStorage).filter((k) => k.endsWith(":41"))).toEqual([]);
+      expect(syncState().refused).toBe(0);
+      resetOutboxForTests();
+    }
   });
 });

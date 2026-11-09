@@ -140,6 +140,10 @@ def remove_dir_after_commit(db: Session, folder: Path) -> None:
 
 @event.listens_for(OrmSession, "after_commit")
 def _remove_committed(session: OrmSession) -> None:
+    # SQLAlchemy also fires `after_commit` when a SAVEPOINT (`begin_nested`) is released, while
+    # the outer transaction can still roll back; only the outer commit removes or keeps files.
+    if session.in_nested_transaction():
+        return
     session.info.pop(_WRITTEN, None)
     _remove(session.info.pop(_PENDING, []))
 

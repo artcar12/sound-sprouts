@@ -121,6 +121,44 @@ describe("privacy page household section", () => {
     for (const key of [...keys(42), ...keys(43)]) expect(localStorage.getItem(key), key).not.toBeNull();
   });
 
+  it.each([
+    ["the children lookup fails on the network", "children-network"],
+    ["the children lookup answers 500", "children-500"],
+    ["the session lookup fails on the network", "session-network"],
+  ] as const)("still deletes when %s, and clears nothing it couldn't place (TASK-36)", async (_case, mode) => {
+    const keys = ["ss:attempts:41", "ss:attempts-refused:41", "ss:attempts-owner:41", "ss:session-end:41"];
+    localStorage.setItem("ss:attempts:41", JSON.stringify([{ client_id: "11111111-1111-4111-8111-111111111111", word_id: "key" }]));
+    localStorage.setItem("ss:attempts-refused:41", JSON.stringify([{ attempt: {}, status: 422, code: null }]));
+    localStorage.setItem("ss:attempts-owner:41", JSON.stringify({ tab: "another-tab", at: Date.now() }));
+    localStorage.setItem("ss:session-end:41", "1");
+    // The lookups break only once the delete starts, so the page itself loads normally.
+    let deleting = false;
+    const { api } = renderAt("/parent/privacy", {
+      ...signedInRoutes(),
+      "GET /api/children": () => {
+        if (deleting && mode === "children-network") throw new TypeError("Failed to fetch");
+        if (deleting && mode === "children-500") return { status: 500, body: { detail: "boom" } };
+        return { body: [child()] };
+      },
+      "GET /api/sessions/{session_id}": () => {
+        if (mode === "session-network") throw new TypeError("Failed to fetch");
+        return { body: { id: 41, child_id: 3, started_at: "2026-11-05T09:00:00Z", ended_at: null, plan: {}, rounds: [] } };
+      },
+      [DELETE_HH]: { status: 204 },
+      "POST /api/auth/logout": { status: 401, body: { detail: "not signed in", code: "not_signed_in", params: {} } },
+    });
+    const section = await screen.findByRole("region", { name: "Delete your household" });
+    fireEvent.click(within(section).getByRole("button", { name: "Delete our household" }));
+    fireEvent.change(screen.getByLabelText("Your password, to confirm"), { target: { value: "fake password" } });
+    deleting = true;
+    fireEvent.click(screen.getByRole("button", { name: "Delete everything" }));
+    expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+    expect(api.callsTo(DELETE_HH)).toHaveLength(1);
+    // The lookup that failed was really asked.
+    expect(api.callsTo("GET /api/sessions/{session_id}")).toHaveLength(mode === "session-network" ? 1 : 0);
+    for (const key of keys) expect(localStorage.getItem(key), key).not.toBeNull();
+  });
+
   it("leaves the device's tries alone when the delete is refused", async () => {
     localStorage.setItem("ss:attempts-refused:41", JSON.stringify([{ attempt: {}, status: 422, code: null }]));
     renderAt("/parent/privacy", {

@@ -288,14 +288,20 @@ def test_retention_runs_daily_as_the_service_user_before_the_media_backup() -> N
 FAKE_RCLONE = """#!/usr/bin/env bash
 echo "$*" >>"$RCLONE_LOG"
 case "$1 $2" in
-  "lsf --dirs-only") printf '%s\\n' 2000-01-01/ "$RECENT/" not-a-date/ ;;
+  "lsf --dirs-only") for f in $FOLDERS; do printf '%s/\\n' "$f"; done ;;
   "lsf -R") printf 'a1\\nb2\\n' ;;
 esac
 """
 
 
-def run_media_backup(tmp_path: Path, *args: str, days: str = "90") -> tuple[str, list[str]]:
+def run_media_backup(
+    tmp_path: Path, *args: str, days: str = "90", folders: list[str] | None = None
+) -> tuple[str, list[str]]:
+    """Run media-backup.sh against a fake rclone. Its media-deleted/ listing holds `folders`,
+    by default one ancient date folder, today's and a folder not named by a date."""
     from datetime import UTC, datetime
+
+    today = datetime.now(UTC).date().isoformat()
 
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
@@ -307,7 +313,7 @@ def run_media_backup(tmp_path: Path, *args: str, days: str = "90") -> tuple[str,
     env = {
         "PATH": f"{bin_dir}:/usr/bin:/bin",
         "RCLONE_LOG": str(log),
-        "RECENT": datetime.now(UTC).date().isoformat(),
+        "FOLDERS": " ".join(folders or ["2000-01-01", today, "not-a-date"]),
         "MEDIA_DIR": str(tmp_path / "media"),
         "MEDIA_DELETED_DAYS": days,
         "BACKUP_BUCKET": "fake-bucket",
@@ -346,9 +352,26 @@ def test_media_backup_prune_dry_run_deletes_nothing(tmp_path: Path) -> None:
     assert "would remove 2 files in 1 folders" in out
 
 
+def test_media_backup_prune_keeps_the_folder_dated_exactly_the_window_ago(tmp_path: Path) -> None:
+    """The boundary (TASK-36 fix round 1): with a 90-day window, the folder dated today minus
+    90 days stays and the one a day older goes."""
+    from datetime import UTC, datetime, timedelta
+
+    today = datetime.now(UTC).date()
+    edge, older = today - timedelta(days=90), today - timedelta(days=91)
+    out, calls = run_media_backup(
+        tmp_path, folders=[older.isoformat(), edge.isoformat(), (edge + timedelta(1)).isoformat()]
+    )
+    assert out.startswith("0\n"), out
+    purges = [c for c in calls if c.startswith("purge")]
+    assert purges == [f"purge backup:fake-bucket/media-deleted/{older.isoformat()}"]
+
+
+@pytest.mark.parametrize("mode", [(), ("sync",), ("prune",)])
 @pytest.mark.parametrize("days", ["0", "ninety", "-5"])
-def test_media_backup_refuses_a_bad_window(tmp_path: Path, days: str) -> None:
-    out, calls = run_media_backup(tmp_path, "prune", days=days)
+def test_media_backup_refuses_a_bad_window(tmp_path: Path, days: str, mode: tuple) -> None:
+    """A bad MEDIA_DELETED_DAYS stops every mode before rclone runs, the nightly sync included."""
+    out, calls = run_media_backup(tmp_path, *mode, days=days)
     assert out.startswith("2\n"), out
     assert calls == []
 

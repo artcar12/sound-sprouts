@@ -44,7 +44,15 @@ from app.reference.models import Level, Position, TargetKind
 # --- Households, users, auth ------------------------------------------------------------------
 
 
+# Household, user and child ids are never reused (SQLite AUTOINCREMENT, SPEC 6): the audit log
+# keeps these ids after their rows are deleted, and a reused id would hand a deleted household's
+# events to a new household, or name a deleted child or user after whoever got the id next.
+NEVER_REUSED_IDS: dict[str, Any] = {"sqlite_autoincrement": True}
+
+
 class Household(SQLModel, table=True):
+    __table_args__ = NEVER_REUSED_IDS
+
     id: int | None = Field(default=None, primary_key=True)
     name: str
     settings: dict[str, Any] = json_field()
@@ -58,6 +66,7 @@ class Household(SQLModel, table=True):
 
 class User(SQLModel, table=True):
     __tablename__ = "user"
+    __table_args__ = NEVER_REUSED_IDS
 
     id: int | None = Field(default=None, primary_key=True)
     email: str = Field(unique=True, index=True)  # stored lower-cased
@@ -105,6 +114,8 @@ class AuthSession(SQLModel, table=True):
 
 
 class Child(SQLModel, table=True):
+    __table_args__ = NEVER_REUSED_IDS
+
     id: int | None = Field(default=None, primary_key=True)
     household_id: int = Field(foreign_key="household.id", index=True, ondelete="CASCADE")
     name: str

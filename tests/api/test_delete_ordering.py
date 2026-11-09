@@ -157,3 +157,30 @@ def test_a_failed_retention_commit_leaves_rows_and_files(
     counts = run_retention(app.state.engine, settings.media_dir, later)
     assert counts.total > 0
     assert len(media_files(settings.media_dir)) == len(files) - counts.total
+
+
+def test_releasing_a_savepoint_neither_removes_nor_keeps_files(app: FastAPI, tmp_path) -> None:
+    """`after_commit` also fires when a SAVEPOINT is released; only the outer commit may act
+    (TASK-36 fix round 1). Nothing in the app uses `begin_nested` today; this pins the guard."""
+    from app.media import _PENDING, _WRITTEN, remove_dir_after_commit
+
+    gone, written = tmp_path / "gone", tmp_path / "written.bin"
+    for rolled_back in (True, False):
+        gone.mkdir()
+        written.write_bytes(b"x")
+        with Session(app.state.engine) as db:
+            db.begin()
+            db.info.setdefault(_WRITTEN, []).append(written)
+            with db.begin_nested():
+                remove_dir_after_commit(db, gone)
+            # The savepoint is released: nothing removed, nothing forgotten.
+            assert gone.exists() and written.exists()
+            assert db.info[_PENDING] == [gone] and db.info[_WRITTEN] == [written]
+            if rolled_back:
+                db.rollback()
+                assert gone.exists() and not written.exists()
+                gone.rmdir()
+            else:
+                db.commit()
+                assert not gone.exists() and written.exists()
+                written.unlink()

@@ -159,3 +159,69 @@ def test_the_switch_survives_an_age_band_reset(app: FastAPI, db: Session) -> Non
     r = c.post(f"/api/children/{world.child_id}/age-defaults", json={"action": "apply"})
     assert r.status_code == 200
     assert r.json()["record_attempts"] is False
+
+
+# --- Ids the audit log names are never reused (TASK-36 fix round 1) ----------
+
+
+def _export_events(client, household_id: int) -> list[dict]:
+    import io
+    import json
+    import zipfile
+
+    r = client.get(f"/api/households/{household_id}/export")
+    assert r.status_code == 200
+    data = json.loads(zipfile.ZipFile(io.BytesIO(r.content)).read("data.json"))
+    return data["tables"]["audit_event"]
+
+
+def test_a_new_household_never_inherits_a_deleted_households_events(db: Session, signed_in) -> None:
+    """Delete the household with the highest id, then create one: the new household gets a
+    new id, so its audit list is empty and its export holds only its own export event."""
+    signed_in("older")
+    c, hid = signed_in("newest")
+    r = c.request("DELETE", f"/api/households/{hid}", json={"password": PASSWORD})
+    assert r.status_code == 204
+    assert events(db, hid) == [("delete_household", hid, None)]
+    c2, hid2 = signed_in("stranger")
+    assert hid2 > hid
+    assert audit(c2, hid2).json() == []
+    assert [(e["action"], e["target_id"]) for e in _export_events(c2, hid2)] == [
+        ("export_household", hid2)
+    ]
+
+
+def test_a_new_child_is_never_named_on_a_deleted_childs_events(world_a: World) -> None:
+    c, hid = world_a.client, world_a.household_id
+    gone = create_child(c, name="Fakey Gone")
+    assert c.delete(f"/api/children/{gone['id']}").status_code == 204
+    new = create_child(c, name="Fakey New")
+    assert new["id"] > gone["id"]
+    (event,) = audit(c, hid).json()
+    assert event["action"] == "delete_child"
+    assert event["child_id"] == gone["id"] and event["child_name"] is None
+
+
+def test_a_new_user_is_never_named_on_a_deleted_users_events(
+    app: FastAPI, db: Session, world_a: World, signed_in
+) -> None:
+    from app.audit import record
+
+    other, other_hid = signed_in("leaving")
+    leaving_id = other.get("/api/auth/me").json()["id"]
+    # An event in world_a's household by the user who is about to be deleted.
+    record(
+        db,
+        household_id=world_a.household_id,
+        user_id=leaving_id,
+        action="export_household",
+        target_id=world_a.household_id,
+        now=app.state.clock.now(),
+    )
+    db.commit()
+    r = other.request("DELETE", f"/api/households/{other_hid}", json={"password": PASSWORD})
+    assert r.status_code == 204  # the user had no other household, so the login goes too
+    newcomer, _ = signed_in("newcomer")
+    assert newcomer.get("/api/auth/me").json()["id"] > leaving_id
+    (event,) = audit(world_a.client, world_a.household_id).json()
+    assert event["by"] is None
