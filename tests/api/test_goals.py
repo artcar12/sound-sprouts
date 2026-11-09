@@ -227,3 +227,30 @@ def test_target_needs_a_word(signed_in) -> None:
         ]
     }
     assert c.put(f"/api/goals/{goal['id']}/targets", json=contrast_only).status_code == 422
+
+
+def test_notes_and_unmapped_stored_as_plain_strings_read_back_uncoded(
+    signed_in, db: Session
+) -> None:
+    """A goal stored before TASK-34.4 has notes and unmapped items as English strings: they
+    read back through the API with no code, shown as written (StoredProposal validators)."""
+    c, _ = signed_in()
+    child = create_child(c)
+    goal = _draft(c, child["id"], S_PICK)
+    stored = db.get(Goal, goal["id"])
+    assert stored is not None
+    stored.proposal = {
+        **stored.proposal,
+        "notes": ["Merged two goals for /k/."],
+        "unmapped": ["Will answer wh- questions"],
+    }
+    db.add(stored)
+    db.commit()
+
+    r = c.get(f"/api/goals/{goal['id']}")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["notes"] == [{"text": "Merged two goals for /k/.", "code": None, "params": {}}]
+    assert [(u["text"], u["code"], u["params"]) for u in body["unmapped"]] == [
+        ("Will answer wh- questions", None, {})
+    ]

@@ -99,6 +99,7 @@ const parent = {
   "parent.settings.terms": "Names for sounds and patterns",
   "parent.settings.termsHint":
     "Everyday words say what you would hear. Clinical terms are the names your SLP uses.",
+  "parent.settings.termsExample": "For example: {activity}, {level}.",
   "parent.settings.termsPlain": "Everyday words",
   "parent.settings.termsClinical": "Clinical terms",
   "parent.settings.style": "Look",
@@ -144,6 +145,9 @@ const parent = {
   "parent.soundModel.warning":
     "To practise {sounds} {how}, first record yourself saying it. The computer voice can't say a sound by itself. Or choose the Words level instead.",
   "parent.soundModel.record": "Record {sounds} {how}",
+  "parent.soundModel.levelNoSound": "{level} (choose words instead)",
+  "parent.soundModel.noSound":
+    "This has no single sound to say by itself, so it can't be practised a sound at a time. Choose the Words level instead.",
 
   "parent.recorder.unsupported": "This browser can't record audio.",
   "parent.recorder.refused": "Microphone access was refused. Allow it in the browser settings to record.",
@@ -186,7 +190,7 @@ const kid = {
   "kid.scoringTips.title": "For grown-ups",
   "kid.scoringTips.intro": "After each try, tap one button at the bottom:",
   "kid.scoringTips.score.correct": "{label}: your child said it right.",
-  "kid.scoringTips.score.close": "{label}: nearly right. It counts as part of a right answer.",
+  "kid.scoringTips.score.close": "{label}: nearly right, but not quite.",
   "kid.scoringTips.score.not_yet": "{label}: not right this time.",
   "kid.scoringTips.heard":
     "After {close} or {notYet}, “What did you hear?” may come up. It's optional: tap what you heard, tap {skip}, or let it close by itself.",
@@ -227,6 +231,7 @@ const kid = {
   "activity.heardSwap": "Says {to} for {from}",
   "activity.heardDrop": "Leaves out {from}",
   "activity.heardDropBlend": "Drops {from} from a blend",
+  "activity.heardAt": "{heard} {where}",
   "activity.youSaid": "You said “{word}”!",
   "activity.letsSay": "Let's say “{word}” {picture}",
   "activity.sayThisOne": "{word} (say this one)",

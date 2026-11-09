@@ -224,8 +224,11 @@ def test_isolation_and_syllable_only_with_a_recorded_model(
     assert "isolation" not in say_it.available_levels(ctx)
     assert "syllable" not in say_it.available_levels(ctx)
     assert say_it.why_not(ctx)
-    with pytest.raises(ActivityError):
+    with pytest.raises(ActivityError) as raised:
         say_it.build(ctx)
+    # The error is the parent-facing reason, not engine wording (TASK-42).
+    assert raised.value.said is not None and raised.value.said.code == "needs_recording"
+    assert "say_it" not in str(raised.value) and "can't run" not in str(raised.value)
 
     model = RecordedModel(recording_key="zz-rec-1", level="isolation", phoneme_id="k", label="k")
     other = RecordedModel(recording_key="zz-rec-2", level="isolation", phoneme_id="s", label="s")
@@ -350,3 +353,21 @@ def test_rounds_validate_as_the_tagged_union(bank: WordBank, child: ChildProfile
     listening = get_activity("listening").build(ctx_for(bank, child, k_target("key")))
     for rnd in (say, pairs, listening):
         assert type(adapter.validate_python(rnd.model_dump())) is type(rnd)
+
+
+def test_say_it_build_errors_carry_the_parent_reason(
+    ref: Reference, child: ChildProfile, word: Callable[..., Word]
+) -> None:
+    """TASK-42: build raises with why_not's coded reason even when nobody asked why_not first."""
+    say_it = get_activity("say_it")
+    nopic = word("hw:kazoo", [["k", "ax"], ["z", "uw"]], picture_key="upload:zz-none")
+    with pytest.raises(ActivityError) as raised:
+        say_it.build(ctx_for(WordBank(ref, [nopic]), child, k_target("hw:kazoo")))
+    assert raised.value.said is not None and raised.value.said.code == "no_picturable_words"
+
+    harmony = TargetSpec(id="t-h", kind="pattern", process_id="consonant_harmony", level="syllable")
+    with pytest.raises(ActivityError) as raised:
+        say_it.build(ctx_for(WordBank(ref), child, harmony))
+    said = raised.value.said
+    assert said is not None and said.code == "sound_level_no_sound"
+    assert said.params["sounds"] == [] and "word level" in said.text

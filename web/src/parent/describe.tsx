@@ -1,11 +1,9 @@
 import type { ChildSettings, Reference, ReviewStatus } from "../api/types";
-import { formatAge, type TargetLike, targetSubject, targetTitle } from "../reference";
+import { formatAge, type TargetLike, targetTitle } from "../reference";
 import { type TFn, useText } from "../text";
 import { ReviewBadge } from "../ui";
 
 /** How targets, settings and norms read in parent mode. */
-
-export { targetSubject, targetTitle };
 
 /** Review status of the process or phoneme a target is built on (SPEC 2, Clinical review). */
 export function targetReview(reference: Reference, t: TargetLike): ReviewStatus {

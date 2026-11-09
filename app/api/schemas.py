@@ -35,12 +35,15 @@ class TargetWordOut(BaseModel):
 class RecordingNeed(BaseModel):
     """A level the child's approach runs that this target can't until the parent records a
     model of one of `sounds` at that level (SPEC 9.2, TASK-30). The UI links to the recording
-    place with the first sound and the level preselected."""
+    place with the first sound and the level preselected. A target with no sound to record (a
+    pattern with no `from` sounds) has `sounds` empty and code `sound_level_no_sound`: no
+    recording helps, the parent is told to use the word level and gets no link (TASK-42)."""
 
     level: Level
-    sounds: list[ReviewRef]  # a model of any one of these is enough
+    sounds: list[ReviewRef]  # a model of any one of these is enough; empty: none can help
     message: str  # what to record and where (English, for logs and old clients)
-    code: str  # `needs_recording`: the dictionary renders it with `params` (SPEC 3.1)
+    # `needs_recording` or `sound_level_no_sound`: the dictionary renders it with `params`
+    code: str
     params: dict[str, Any]
 
 

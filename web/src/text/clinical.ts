@@ -133,6 +133,8 @@ export const clinical: TermSet = {
   "server.level_not_in_approach": "{approach} doesn't practise the {level} level (it runs {levels}).",
   "server.needs_recording":
     "The {level} level for {what} needs your own recording of {sounds} said {how}: the computer voice can't say a sound by itself. Record one in Words & pictures, under Sounds on their own, or choose the word level.",
+  "server.sound_level_no_sound":
+    "The {level} level practises one sound said {how}, and {what} has no single sound to say: choose the word level.",
   "server.invalid_target": "Invalid target: {message}",
   "server.unknown_process": "Unknown process {process}.",
   "server.unknown_phoneme": "Unknown phoneme {phoneme}.",

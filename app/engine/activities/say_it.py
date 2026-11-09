@@ -58,29 +58,37 @@ def _either(items: list[str]) -> str:
 
 def missing_model_reason(ref: Reference, target: TargetSpec, level: Level) -> Said:
     """What the parent reads when a sound level has no recorded model: what to record, where,
-    and the other way out (code `needs_recording`; the English names sounds as /ipa/)."""
+    and the other way out (code `needs_recording`; the English names sounds as /ipa/). A
+    target with no sound to record gets `sound_level_no_sound`: use the word level."""
     ids = model_sounds(ref, target)
-    sounds = _either([_ipa(ref, p) for p in ids]) or "the sound"
     if target.process_id and target.process_id in ref.processes:
         what = ref.processes[target.process_id].name
     elif target.phoneme_id:
         what = _ipa(ref, target.phoneme_id)
     else:
         what = "this target"
+    target_p = target_param(
+        target.kind, target.process_id, target.phoneme_id, target.position, target.in_cluster
+    )
+    if not ids:
+        # A pattern with no `from` sounds (weak syllable deletion, consonant harmony): there is
+        # no sound to say on its own, so no recording can make this level run (TASK-42).
+        return say(
+            "sound_level_no_sound",
+            f"{level.capitalize()} level practises one sound said "
+            f"{_HOW_SAID.get(level, 'on its own')}, and {what} has no single sound to say: "
+            "choose the word level.",
+            target=target_p,
+            level=level,
+            sounds=[],
+        )
+    sounds = _either([_ipa(ref, p) for p in ids])
     text = (
         f"{level.capitalize()} level for {what} needs your own recording of {sounds} said "
         f"{_HOW_SAID.get(level, 'on its own')}: the computer voice can't say a sound by itself. "
         f"Record one in {RECORDING_PLACE}, or choose the word level."
     )
-    return say(
-        "needs_recording",
-        text,
-        target=target_param(
-            target.kind, target.process_id, target.phoneme_id, target.position, target.in_cluster
-        ),
-        level=level,
-        sounds=ids,
-    )
+    return say("needs_recording", text, target=target_p, level=level, sounds=ids)
 
 
 class SayItItem(BaseModel):
@@ -142,11 +150,10 @@ class SayItBuilder(RoundBuilder):
         return None
 
     def build(self, ctx: RoundContext) -> SayItRound:
-        if not self.can_build(ctx):
-            raise ActivityError(
-                f"say_it can't run at level {ctx.level!r} for target {ctx.target.id!r}: "
-                "isolation and syllable need a recorded model of the sound"
-            )
+        # The planner asks why_not first; if a caller doesn't, the error still carries the
+        # parent-facing reason, never engine wording (TASK-42).
+        if reason := self.why_not(ctx):
+            raise ActivityError(reason)
         if ctx.level in SOUND_LEVELS:
             models = sound_models(ctx.ref, ctx.target, ctx.recorded_models, ctx.level)
             ordered = order_items(
@@ -168,8 +175,6 @@ class SayItBuilder(RoundBuilder):
             return SayItRound(target_id=ctx.target.id, level=ctx.level, items=items)
 
         words = [w for w in ctx.words if ctx.bank.is_picturable(w)]
-        if not words:
-            raise ActivityError(f"target {ctx.target.id!r} has no picturable words")
         ordered = order_items(
             words,
             word_ids=lambda w: [w.id],

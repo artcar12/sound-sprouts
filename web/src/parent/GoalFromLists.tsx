@@ -9,7 +9,7 @@ import { useHousehold } from "../session";
 import { useText } from "../text";
 import { ErrorBanner, Loading, RefLabel, useReviewSuffix } from "../ui";
 import { NormLine, TargetName } from "./describe";
-import { isSoundLevel, levelOptionLabel, pickNeed, RecordingWarning } from "./soundModels";
+import { canRecord, isSoundLevel, levelOptionLabel, pickNeed, RecordingWarning } from "./soundModels";
 
 const KINDS: TargetKind[] = ["sound", "sound_position", "pattern"];
 
@@ -188,7 +188,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
           <select value={effectiveLevel} onChange={(e) => setLevel(e.target.value as Level)}>
             {levels.map((l) => (
               <option key={l} value={l}>
-                {chosen ? levelOptionLabel(t, l, pickNeed(reference, subject, l, recordings.data) !== null) : t(`term.level.${l}`)}
+                {chosen ? levelOptionLabel(t, l, pickNeed(reference, subject, l, recordings.data)) : t(`term.level.${l}`)}
               </option>
             ))}
           </select>
@@ -217,7 +217,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
             <li key={i} className="row between">
               <span>
                 <TargetName reference={reference} target={p} /> · {t(`term.levelShort.${p.level}`)}
-                {pickNeed(reference, p, p.level, recordings.data) && <span className="hint">{t("parent.goalFromLists.needsRecordingFirst")}</span>}
+                <PickNeedHint need={pickNeed(reference, p, p.level, recordings.data)} />
               </span>
               <button type="button" className="link" onClick={() => setPicks((all) => all.filter((_, j) => j !== i))}>
                 {t("parent.goalFromLists.remove")}
@@ -238,4 +238,11 @@ export function GoalFromLists({ childId }: { childId: number }) {
       <p className="hint">{t("parent.goalFromLists.footer")}</p>
     </div>
   );
+}
+
+/** After a pick in the list: record the sound first, or (no sound to record) use words. */
+function PickNeedHint({ need }: { need: { sounds: string[] } | null }) {
+  const { t } = useText();
+  if (!need) return null;
+  return <span className="hint">{canRecord(need) ? t("parent.goalFromLists.needsRecordingFirst") : t("parent.goalFromLists.useWordsLevel")}</span>;
 }

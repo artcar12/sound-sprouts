@@ -26,6 +26,7 @@ export const SERVER_CODES = [
   "reactivate_kind",
   "level_not_in_approach",
   "needs_recording",
+  "sound_level_no_sound",
   "invalid_target",
   "unknown_process",
   "unknown_phoneme",

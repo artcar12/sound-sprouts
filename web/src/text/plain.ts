@@ -138,6 +138,8 @@ export const plain = {
   "server.level_not_in_approach": "{approach} doesn't practise {level}. It practises {levels}.",
   "server.needs_recording":
     "{what} ({level}): record {sounds} {how} yourself first. The computer voice can't say a sound by itself. Record it in Words & pictures, under Sounds on their own, or practise words instead.",
+  "server.sound_level_no_sound":
+    "{what} ({level}): there's no single sound to say {how} here, so nothing to record. Practise words instead.",
   "server.invalid_target": "That target isn't complete: {message}",
   "server.unknown_process": "The app doesn't know that sound pattern ({process}).",
   "server.unknown_phoneme": "The app doesn't know that sound ({phoneme}).",

@@ -26,7 +26,12 @@ NOT_YET_IMPLEMENTED: frozenset[str] = frozenset()
 
 
 class ActivityError(Exception):
-    """An activity can't build a round from this context."""
+    """An activity can't build a round from this context. Built from a `Said`, the error
+    carries the parent-facing reason (`said`) and its English is the message."""
+
+    def __init__(self, reason: Said | str) -> None:
+        self.said: Said | None = reason if isinstance(reason, Said) else None
+        super().__init__(reason.text if isinstance(reason, Said) else reason)
 
 
 class ActivityRegistryError(Exception):

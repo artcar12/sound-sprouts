@@ -250,3 +250,34 @@ def test_runnable_levels_follow_recordings(app: FastAPI) -> None:
     model = RecordedModel(recording_key="zz", level="syllable", phoneme_id="s", label="see")
     assert "syllable" in runnable_levels(ref, approach, target, [model])
     assert runnable_levels(ref, ref.approaches["minimal_pairs"], target, [model]) == {"word"}
+
+
+@pytest.mark.parametrize("process_id", ["weak_syllable_deletion", "consonant_harmony"])
+def test_pattern_with_no_sound_to_record_is_told_to_use_the_word_level(
+    signed_in, process_id: str
+) -> None:
+    """TASK-42: a pattern with no `from` sounds can't be practised a sound at a time, and no
+    recording would help: the need names no sound and says to choose the word level."""
+    c, household_id = signed_in()
+    child = create_child(c, approach_id="cycles")
+    # A recording of any sound changes nothing for such a pattern.
+    _record(c, household_id, "model:isolation:s:sss")
+    goal = _draft(
+        c, child["id"], {"kind": "pattern", "process_id": process_id, "level": "isolation"}
+    )
+    needs = {n["level"]: n for n in goal["targets"][0]["recording_needs"]}
+    assert set(needs) == {"isolation", "syllable"}
+    for level, need in needs.items():
+        assert need["code"] == "sound_level_no_sound"
+        assert need["sounds"] == [] and need["params"]["sounds"] == []
+        assert need["params"]["level"] == level
+        assert need["params"]["target"]["process_id"] == process_id
+        message = need["message"]
+        assert "word level" in message and "record" not in message.lower()
+        assert "Words & pictures" not in message
+        _plain(message)
+
+    r = c.post(f"/api/goals/{goal['id']}/approve")
+    assert r.status_code == 422
+    assert r.json()["code"] == "sound_level_no_sound"
+    _plain(r.json()["detail"])

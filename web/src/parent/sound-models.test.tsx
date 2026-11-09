@@ -104,6 +104,7 @@ describe("goal review: levels that need a recording", () => {
     expect(warning.textContent).toMatch(/^To practise “s” on its own, first record yourself saying it\./);
     expect(warning.textContent).not.toContain("/s/");
     expect(recordLink(warning)).toBe("/parent/words?level=isolation&sound=s#sound-models");
+    expect(within(warning).getByRole("link").textContent).toBe("Record “s” on its own");
     const level = within(card).getByLabelText("Level") as HTMLSelectElement;
     expect((level.querySelector('option[value="syllable"]') as HTMLOptionElement).textContent).toMatch(/record the sound first/);
     expect((level.querySelector('option[value="word"]') as HTMLOptionElement).textContent).toBe("Words");
@@ -113,6 +114,9 @@ describe("goal review: levels that need a recording", () => {
     const clinical = within(await screen.findByRole("article")).getByRole("note");
     expect(clinical.textContent).toContain(S_ISO_CLINICAL);
     expect(recordLink(clinical)).toBe("/parent/words?level=isolation&sound=s#sound-models");
+    // The sound is named in the active terms in the sentence and the link alike (TASK-42).
+    expect(within(clinical).getByRole("link").textContent).toBe("Record /s/ on its own");
+    expect(clinical.textContent).not.toContain("“s”");
   });
 
   it("shows the server's plain refusal when approving too early", async () => {
@@ -124,6 +128,100 @@ describe("goal review: levels that need a recording", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Words & pictures");
+  });
+});
+
+/** TASK-42: a pattern with no sound to record (consonant harmony, weak syllable deletion). */
+const HARMONY = { id: "consonant_harmony", name: "Consonant harmony", plain_name: "Copying one sound onto another (gog for dog)", review_status: "unreviewed" as const };
+const NO_SOUND_NEED: RecordingNeed = {
+  level: "isolation",
+  sounds: [],
+  message: "Isolation level practises one sound said on its own, and Consonant harmony has no single sound to say: choose the word level.",
+  code: "sound_level_no_sound",
+  params: {
+    target: { kind: "pattern", process_id: "consonant_harmony", phoneme_id: null, position: null, in_cluster: null },
+    level: "isolation",
+    sounds: [],
+  },
+};
+const NO_SOUND_SYL: RecordingNeed = { ...NO_SOUND_NEED, level: "syllable", params: { ...NO_SOUND_NEED.params, level: "syllable" } };
+
+describe("a pattern with no sound to record", () => {
+  async function harmonyReference() {
+    const { reference } = await import("../test/fixtures");
+    return {
+      ...reference,
+      process_sounds: { ...reference.process_sounds, consonant_harmony: [] },
+      processes: { ...reference.processes, consonant_harmony: { ...reference.processes.fronting!, ...HARMONY, substitutions: [] } },
+      approaches: {
+        ...reference.approaches,
+        cycles: { ...reference.approaches.traditional!, id: "cycles", name: "Cycles", target_kinds: ["pattern" as const] },
+      },
+    };
+  }
+  const harmonyTarget = (needs: RecordingNeed[]) => ({
+    ...goal().targets[0]!,
+    kind: "pattern" as const,
+    process_id: "consonant_harmony",
+    process: HARMONY,
+    phoneme_id: null,
+    phoneme: null,
+    position: null,
+    level: "isolation" as const,
+    flags: [],
+    pairs_needing_picture: [],
+    recording_needs: needs,
+  });
+
+  it("says to use the word level, with no record link, in both term sets on goal review", async () => {
+    const routes = { ...signedInRoutes(), "GET /api/reference": { body: await harmonyReference() }, "GET /api/goals/{goal_id}": { body: goal({ targets: [harmonyTarget([NO_SOUND_NEED, NO_SOUND_SYL])] }) } };
+    renderAt("/parent/goals/11", routes);
+    const card = await screen.findByRole("article");
+    const warning = within(card).getByRole("note");
+    expect(warning.textContent).toBe("This has no single sound to say by itself, so it can't be practised a sound at a time. Choose the Words level instead.");
+    expect(within(warning).queryByRole("link")).toBeNull();
+    const level = within(card).getByLabelText("Level") as HTMLSelectElement;
+    expect((level.querySelector('option[value="syllable"]') as HTMLOptionElement).textContent).toBe("The sound with a vowel (see, sa) (choose words instead)");
+    expect(card.textContent).not.toMatch(/record the sound first/);
+    cleanup();
+
+    renderAt("/parent/goals/11", { ...routes, ...clinicalTerms() });
+    const clinical = within(await screen.findByRole("article")).getByRole("note");
+    expect(clinical.textContent).toBe("The isolation level practises one sound said on its own, and Consonant harmony has no single sound to say: choose the word level.");
+    expect(within(clinical).queryByRole("link")).toBeNull();
+  });
+
+  it("says to use words when picking it from the lists, with no record link", async () => {
+    renderAt("/parent/children/3/goals/new", {
+      ...signedInRoutes(),
+      "GET /api/children/{child_id}": { body: child({ approach: { id: "cycles", name: "Cycles", plain_name: "Taking turns through sound patterns", review_status: "unreviewed" } }) },
+      "GET /api/reference": { body: await harmonyReference() },
+    });
+    fireEvent.change(await screen.findByLabelText("Sound pattern"), { target: { value: "consonant_harmony" } });
+    const level = screen.getByLabelText("Starting level") as HTMLSelectElement;
+    expect((level.querySelector('option[value="isolation"]') as HTMLOptionElement).textContent).toMatch(/\(choose words instead\)$/);
+    expect((level.querySelector('option[value="word"]') as HTMLOptionElement).textContent).toBe("Words");
+    fireEvent.change(level, { target: { value: "isolation" } });
+    const warning = screen.getByRole("note");
+    expect(warning.textContent).toMatch(/^This has no single sound to say by itself/);
+    expect(within(warning).queryByRole("link")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add to the goal" }));
+    const list = screen.getByRole("region", { name: /targets in this goal/i });
+    expect(list.textContent).toMatch(/choose words instead/);
+    expect(list.textContent).not.toMatch(/record the sound first/);
+  });
+
+  it("marks an active target at such a level on the child page without a record link", async () => {
+    renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      "GET /api/reference": { body: await harmonyReference() },
+      "GET /api/children/{child_id}/targets": { body: [target({ kind: "pattern", process: HARMONY, phoneme: null, position: null, level: "isolation", recording_needs: [NO_SOUND_NEED, NO_SOUND_SYL] })] },
+    });
+    const section = await screen.findByRole("region", { name: "Targets" });
+    const note = await within(section).findByRole("note");
+    expect(section.textContent).toMatch(/Skipped in practice at this level\./);
+    expect(section.textContent).not.toMatch(/until you record/);
+    expect(within(note).queryByRole("link")).toBeNull();
   });
 });
 

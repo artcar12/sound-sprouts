@@ -144,6 +144,37 @@ describe("server errors on screen", () => {
   });
 });
 
+describe("client-written errors on screen", () => {
+  /** A screen whose call never reached the server (fetch rejects with a TypeError). */
+  function OfflineScreen() {
+    const action = useAction(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    useEffect(() => {
+      void action.run();
+    }, []);
+    return <p role="alert">{action.error}</p>;
+  }
+
+  it("follow a whole bundle swap on a mounted screen, since nothing binds error.* at module load (TASK-42)", async () => {
+    let swap: (b: Bundle) => void = () => undefined;
+    function Swapper() {
+      const [bundle, setBundle] = useState<Bundle>({ common, plain, clinical });
+      swap = setBundle;
+      return (
+        <TextProvider terms="plain" bundle={bundle}>
+          <OfflineScreen />
+        </TextProvider>
+      );
+    }
+    render(<Swapper />);
+    const alert = await screen.findByRole("alert");
+    await screen.findByText(common["error.unreachable"]);
+    act(() => swap({ common: { ...common, "error.unreachable": "SWAPPED unreachable" }, plain, clinical }));
+    expect(alert.textContent).toBe("SWAPPED unreachable");
+  });
+});
+
 describe("nested TextProvider", () => {
   function Show() {
     const { terms, t } = useText();

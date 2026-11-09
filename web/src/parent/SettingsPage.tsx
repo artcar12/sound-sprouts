@@ -54,6 +54,10 @@ export function SettingsPage() {
         <fieldset className="stack">
           <legend>{t("parent.settings.terms")}</legend>
           <p className="hint">{t("parent.settings.termsHint")}</p>
+          {/* Term-bearing, so the choice shows on this screen as soon as it is made (TASK-42). */}
+          <p className="hint" data-testid="terms-example">
+            {t("parent.settings.termsExample", { activity: t("term.activity.minimal_pairs"), level: t("term.levelShort.syllable") })}
+          </p>
           {(["plain", "clinical"] as const).map((terms) => (
             <label key={terms} className="check">
               <input

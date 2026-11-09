@@ -33,7 +33,9 @@ const SRC = join(__dirname, "..");
 // Every enum a template-literal key is built over. Where the enum comes from the API types,
 // `satisfies Record<...>` makes tsc fail when it gains a value, so a new level, kind, position,
 // goal status or look can't slip past this test (the template key would also fail tsc). Activity
-// names and scheduler ids/keys come from the lists in reference.ts that the app itself uses.
+// names and scheduler ids/keys come from the lists in reference.ts that the app itself uses, as
+// do SOUND_LEVELS, CLIENT_ERRORS and SERVER_CODES; reference.ts's LEVELS, TARGET_KINDS and
+// POSITIONS are plain arrays, so a test below compares them with the sets here.
 const LEVEL_SET = { isolation: true, syllable: true, word: true, phrase: true, sentence: true } satisfies Record<
   Level,
   true
@@ -237,6 +239,12 @@ describe("t(), tRich() and tList()", () => {
 
   it("returns lists whole", () => {
     expect(tList("kid.feedback.praise")).toContain("Great job!");
+  });
+});
+
+describe("scoring tips (SPEC 10)", () => {
+  it("say nothing about how a Close counts, which close_weight decides and may set to 0 (TASK-42)", () => {
+    expect(common["kid.scoringTips.score.close"]).not.toMatch(/count|right answer|part of/i);
   });
 });
 

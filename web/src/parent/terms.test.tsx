@@ -123,7 +123,7 @@ describe("terms setting: names on screen", () => {
     expect(errorChoices(makeText("plain"), ref, s).map((c) => c.label)).toEqual([
       "Says “t” for “s”",
       "Drops “s” from a blend",
-      "Leaves out “s”",
+      "Leaves out “s” at the start", // limited to the start: the position stays (TASK-42)
       "Heard vowel (example)", // a vowel isn't named as a letter: the general line instead
       "Heard final_drop (example)", // a class (fricative), not the sound itself
       "Right sound, but not clear (like a lisp)",
@@ -159,6 +159,9 @@ describe("terms setting: names on screen", () => {
         vowel_first: proc("vowel_first", [{ from: "l", to: "ow" }, { from: "l", to: "d" }]),
         three: proc("three", [{ from: "l", to: "w" }, { from: "l", to: "y" }, { from: "l", to: "d" }, { from: "l", to: "w", positions: ["final"] }]),
         mixed: proc("mixed", [{ from: "l", to: "w" }, { from: "l", to: null }]),
+        voicing: proc("voicing", [{ from: "l", to: "d", positions: ["initial"] }, { from: "l", to: "y", positions: ["initial"] }]),
+        ends: proc("ends", [{ from: "l", to: "d", positions: ["final", "initial"] }]),
+        apart: proc("apart", [{ from: "l", to: "d", positions: ["initial"] }, { from: "l", to: "w", positions: ["final"] }]),
       },
     };
     const l = target({ phoneme: { id: "l", name: "/l/", plain_name: "l", review_status: "reviewed" } });
@@ -168,6 +171,13 @@ describe("terms setting: names on screen", () => {
       "Says “w”, “y” or “d” for “l”",
       "Heard mixed (example)",
     ]);
+    // A line whose substitutions all act only at the same positions keeps them (TASK-42);
+    // substitutions limited to different places, or any acting anywhere ("three"), don't.
+    const names = processNames(makeText("plain"), ref, l);
+    expect(names.voicing).toBe("Says “d” or “y” for “l” at the start");
+    expect(names.ends).toBe("Says “d” for “l” at the start or at the end");
+    expect(names.apart).toBe("Says “d” or “w” for “l”");
+    expect(processNames(makeText("clinical"), ref, l).voicing).toBe("Clinical voicing");
     expect(processNames(makeText("clinical"), ref, l).gliding).toBe("Clinical gliding");
   });
 
@@ -213,10 +223,17 @@ describe("terms setting: the Settings toggle", () => {
     expect(everyday.checked).toBe(true);
     expect(clinical.checked).toBe(false);
 
+    // A term-bearing line on this already mounted screen (TASK-42).
+    const example = screen.getByTestId("terms-example");
+    expect(example.textContent).toBe("For example: Word pairs, sound with a vowel.");
+
     fireEvent.click(clinical);
     await waitFor(() => expect(api.callsTo(PATCH)).toHaveLength(1));
     expect(api.callsTo(PATCH)[0]?.body).toEqual({ terms: "clinical" });
     await waitFor(() => expect(clinical.checked).toBe(true));
+    // The mounted screen rewords at once, before any navigation, and is the same element.
+    expect(screen.getByTestId("terms-example")).toBe(example);
+    expect(example.textContent).toBe("For example: Minimal pairs, syllable.");
 
     // Client-side navigation: clinical names straight away, settings not fetched again.
     act(() => navigate("/parent/goals/11"));

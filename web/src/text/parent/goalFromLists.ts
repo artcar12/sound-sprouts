@@ -20,6 +20,7 @@ export const goalFromListsText = {
   "parent.goalFromLists.inGoal": "In this goal",
   "parent.goalFromLists.nothingAdded": "Nothing added yet.",
   "parent.goalFromLists.needsRecordingFirst": " · record the sound first",
+  "parent.goalFromLists.useWordsLevel": " · choose words instead",
   "parent.goalFromLists.remove": "Remove",
   "parent.goalFromLists.makeDraft": "Make a draft",
   "parent.goalFromLists.cancel": "Cancel",

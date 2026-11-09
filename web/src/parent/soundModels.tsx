@@ -38,23 +38,32 @@ export function hasSoundModel(recordings: Recording[] | undefined, level: Level,
   return (recordings ?? []).some((r) => sounds.some((s) => r.word_id.startsWith(`model:${level}:${s}:`)));
 }
 
-/** The same need the server reports, worked out for a pick that isn't saved yet. */
+/**
+ * The same need the server reports, worked out for a pick that isn't saved yet. `sounds` is
+ * empty for a pattern with no sound to record (weak syllable deletion, consonant harmony): no
+ * recording helps, the parent is told to use the word level (TASK-42).
+ */
 export function pickNeed(reference: Reference, pick: Pick<GoalPick, "phoneme_id" | "process_id">, level: Level, recordings: Recording[] | undefined): { level: Level; sounds: string[] } | null {
   if (!isSoundLevel(level)) return null;
   const sounds = pickSounds(reference, pick);
   return hasSoundModel(recordings, level, sounds) ? null : { level, sounds };
 }
 
-export function levelOptionLabel(t: TFn, level: Level, needsRecording: boolean): string {
+/** Whether a need can be met by recording: false when the target has no sound to record. */
+export const canRecord = (need: { sounds: readonly unknown[] }): boolean => need.sounds.length > 0;
+
+export function levelOptionLabel(t: TFn, level: Level, need: { sounds: readonly unknown[] } | null | undefined): string {
   const name = t(`term.level.${level}`);
-  return needsRecording ? t("parent.soundModel.levelNeedsRecording", { level: name }) : name;
+  if (!need) return name;
+  return canRecord(need) ? t("parent.soundModel.levelNeedsRecording", { level: name }) : t("parent.soundModel.levelNoSound", { level: name });
 }
 
 /**
  * A warning with what to record and a link to record it. A server-reported need (`coded`, code
  * `needs_recording`) reads in clinical terms from the dictionary's `server.needs_recording`,
  * which names the target and level (TASK-34.4); everyday words always use the owner-reviewed
- * dictionary sentence with plain sound names (TASK-34.3).
+ * dictionary sentence with plain sound names (TASK-34.3). A need with no sounds (code
+ * `sound_level_no_sound`) says to use the word level and has no record link (TASK-42).
  */
 export function RecordingWarning({
   reference,
@@ -70,6 +79,13 @@ export function RecordingWarning({
   const sounds = either(t, need.sounds.map((s) => phonemeInText(t, reference, s, refName))) || t("parent.soundModel.theSound");
   const how = need.level === "isolation" ? t("term.how.isolation") : t("term.how.syllable");
   const serverText = terms === "clinical" && coded ? server(coded, coded.message) : undefined;
+  if (!canRecord(need)) {
+    return (
+      <div className="banner warn" role="note">
+        <p>{serverText ?? t("parent.soundModel.noSound")}</p>
+      </div>
+    );
+  }
   return (
     <div className="banner warn" role="note">
       <p>{serverText ?? t("parent.soundModel.warning", { sounds, how })}</p>

@@ -4,13 +4,13 @@ import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import { useServerText } from "../api/serverText";
 import type { Goal, GoalTarget, Level, ProposalTarget, Word } from "../api/types";
-import { supportedLevels } from "../reference";
+import { supportedLevels, targetSubject, targetTitle } from "../reference";
 import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, FlagView, Loading, PictureView, RefLabel, ReviewBadge } from "../ui";
 import { WalkthroughTip } from "../walkthrough";
-import { NormLine, targetReview, targetSubject, targetTitle } from "./describe";
+import { NormLine, targetReview } from "./describe";
 import { levelOptionLabel, NeedWarning } from "./soundModels";
 import { useWords } from "./words";
 
@@ -319,7 +319,7 @@ function TargetCard({
           <select value={target.level} onChange={(e) => onChange({ ...target, level: e.target.value as Level })}>
             {levels.map((l) => (
               <option key={l} value={l}>
-                {levelOptionLabel(t, l, needs.has(l))}
+                {levelOptionLabel(t, l, needs.get(l))}
               </option>
             ))}
           </select>

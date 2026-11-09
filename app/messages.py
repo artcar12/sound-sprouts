@@ -55,6 +55,7 @@ CODES: dict[str, str] = {
     "reactivate_kind": "approach, kind",
     "level_not_in_approach": "approach, level, levels (the ones it runs)",
     "needs_recording": "target, level, sounds",
+    "sound_level_no_sound": "target, level, sounds (always empty)",
     # Goals
     "invalid_target": "message (a validation message, English)",
     "unknown_process": "process_id",

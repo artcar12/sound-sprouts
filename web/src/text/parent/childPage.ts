@@ -78,6 +78,7 @@ export const childPageText = {
   "parent.childPage.mastered": " learned",
   "parent.childPage.wordCount": "{count} words",
   "parent.childPage.leftOut": "Skipped in practice until you record the sound.",
+  "parent.childPage.leftOutNoSound": "Skipped in practice at this level.",
   "parent.childPage.needsMore": {
     one: "Needs {count} more try before the app can suggest a level change.",
     other: "Needs {count} more tries before the app can suggest a level change.",

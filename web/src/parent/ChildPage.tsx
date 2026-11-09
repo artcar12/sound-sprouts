@@ -571,7 +571,7 @@ function TargetsSection({
                 .filter((n) => n.level === tg.level)
                 .map((n) => (
                   <div key={n.level}>
-                    <p className="hint">{t("parent.childPage.leftOut")}</p>
+                    <p className="hint">{n.sounds.length > 0 ? t("parent.childPage.leftOut") : t("parent.childPage.leftOutNoSound")}</p>
                     <NeedWarning reference={reference} need={n} />
                   </div>
                 ))}
