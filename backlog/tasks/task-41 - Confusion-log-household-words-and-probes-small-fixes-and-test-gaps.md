@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-09 20:35'
+updated_date: '2026-11-09 20:56'
 labels:
   - follow-up
 dependencies: []
@@ -73,6 +73,8 @@ Decisions:
 Validation: make test run 1 green (578 vitest; pytest summary not captured), run 2 pytest 1435 passed and vitest failed only the known children.test.tsx flake, run 3 fully green (ruff, 1435 pytest, tsc, 578 vitest). New confusion vitests fail against the old ConfusionPage (checked). make types left schema.d.ts and serverCodes.ts unchanged.
 
 Committed as acce6fe.
+
+Fix round 1 (d4290d6): confusion.test.tsx gains a stubbed-setPointerCapture test covering the captured branch (pointerleave while captured keeps recording; lostpointercapture then pointerleave ends it); it fails with leave ignoring capture and with lost capture not clearing the flag. SPEC 20 lists the TASK-41 tests and the 1.54 changelog line says New tests listed in 20. make test passed first run: ruff clean, pytest 1435, tsc, vitest 579.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
