@@ -71,6 +71,36 @@ describe("data-style on the root element", () => {
     await act(async () => release({ body: { ...DEFAULT_DISPLAY, style: "playful" } }));
     await waitFor(() => expect(rootStyle()).toBe("playful"));
   });
+
+  it("drops the previous household's style when a switched-to household's settings fail to load (TASK-43)", async () => {
+    let otherCalls = 0;
+    const { api } = renderAt("/parent", {
+      ...signedInRoutes(),
+      "GET /api/auth/me": { body: { ...me, households: [...me.households, { id: 8, name: "Other Household", role: "member" }] } },
+      [SETTINGS]: ({ params }) => {
+        if (params.household_id !== "8") return { body: { ...DEFAULT_DISPLAY, style: "calm" } };
+        otherCalls += 1;
+        return otherCalls === 1 ? { status: 500, body: { detail: "Database is locked" } } : { body: { ...DEFAULT_DISPLAY, style: "playful" } };
+      },
+    });
+    await screen.findByRole("navigation", { name: "Parent" });
+    await waitFor(() => expect(rootStyle()).toBe("calm"));
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Household" }), { target: { value: "8" } });
+    // The error screen belongs to the new household, whose look is unknown: soft, not the old calm.
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Database is locked/);
+    await waitFor(() => expect(rootStyle()).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(rootStyle()).toBe("playful"));
+    expect(api.callsTo(SETTINGS).map((c) => c.params.household_id)).toEqual(["7", "8", "8"]);
+  });
+
+  it("keeps the household's style when only the reference fails to load", async () => {
+    renderAt("/parent", { ...signedInRoutes(), ...displaySettings({ style: "calm" }), "GET /api/reference": { status: 500, body: { detail: "Database is locked" } } });
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Database is locked/);
+    await waitFor(() => expect(rootStyle()).toBe("calm"));
+  });
 });
 
 describe("Look picker in Settings", () => {

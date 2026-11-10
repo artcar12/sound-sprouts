@@ -166,12 +166,15 @@ export function HouseholdProvider({ me, children }: { me: Me; children: ReactNod
   // The household's look (SPEC 3.2): <html data-style> switches the :root[data-style] token block in
   // styles.css. Set at load and on every change (a PATCH result replaces display). While a switched-to
   // household's settings load, style is undefined and the previous look stays, so the loading line
-  // does not flash in soft (TASK-43). Removed only when the provider goes away, so sign-out and the
-  // login screen show the soft default.
+  // does not flash in soft (TASK-43). If those settings fail to load, the error screen belongs to a
+  // household whose look is unknown, so the attribute is removed and it shows soft, as a first-load
+  // failure does; a reference failure with the settings known keeps the look (TASK-43 fix round 1).
+  // Also removed when the provider goes away, so sign-out and the login screen show the soft default.
   const style = display?.householdId === householdId ? display.settings.style : undefined;
   useEffect(() => {
     if (style !== undefined) document.documentElement.dataset.style = style;
-  }, [style]);
+    else if (error) delete document.documentElement.dataset.style;
+  }, [style, error]);
   useEffect(
     () => () => {
       delete document.documentElement.dataset.style;

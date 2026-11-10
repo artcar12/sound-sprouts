@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-10 01:27'
+updated_date: '2026-11-10 02:13'
 labels:
   - follow-up
 dependencies: []
@@ -66,6 +66,8 @@ Decisions (builder, on the owner's behalf):
 - AC3: verified --kid-ink/--kid-muted/--kid-line equal :root --ink/--muted/--line (#2b2622, #6b6158, #e8dfd2); stated in SPEC 3.2.
 
 Validation: make test green (ruff all checks passed, pytest 1439 passed, vitest 39 files / 586 tests passed). New tests failed before the change (5 failures) and pass after. 390 px layout checked in the built-in browser (Claude desktop preview pane) on a static page with the real styles.css, not Playwright.
+
+Fix round 1 (reviewer Low, session.tsx failed load after a switch). Decision: clear the attribute rather than keep the previous look. When the switched-to household's display settings fail to load, style is unknown and error is set, so HouseholdProvider removes data-style and the error screen (error.loadDisplay, Try again) shows soft, as before TASK-43 and as a failed first load does; the old household's look would dress a screen that belongs to the new one. A failed reference load with the settings known keeps the household's look (the clear only runs while style is unknown). Retry keeps soft through the loading line, then the new style applies. Tests in web/src/parent/style.test.tsx: failed load after a switch drops calm to no attribute, then Try again sets playful; reference failure keeps calm. SPEC 3.2 and 20 say so, changelog 1.57; the SPEC header line was still 1.55 and now reads 1.57.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
