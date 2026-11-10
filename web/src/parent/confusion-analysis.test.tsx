@@ -69,7 +69,9 @@ describe("confusion log analysis", () => {
     const { api } = renderAt(LOG, { ...signedInRoutes(), [RUN]: { status: 201, body: analysis() } });
     const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
     expect(await within(panel).findByText("Not looked yet.")).toBeTruthy();
-    fireEvent.click(within(panel).getByRole("button", { name: "Look for patterns" }));
+    const runButton = within(panel).getByRole("button", { name: "Look for patterns" });
+    fireEvent.click(runButton);
+    await waitFor(() => expect((runButton as HTMLButtonElement).disabled).toBe(true));
     const ranking = await within(panel).findByRole("list", { name: "Patterns, most mix-ups first" });
     const items = within(ranking).getAllByRole("listitem");
     expect(items[0]?.textContent).toContain("Saying t for k and d for g");
@@ -117,7 +119,9 @@ describe("confusion log analysis", () => {
       [RUN]: { status: 503, body: { detail: "x", code: "analysis_llm_unavailable", params: { cause: "Timeout" } } },
     });
     const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
-    fireEvent.click(await within(panel).findByRole("button", { name: "Look for patterns" }));
+    const runButton = await within(panel).findByRole("button", { name: "Look for patterns" });
+    fireEvent.click(runButton);
+    await waitFor(() => expect((runButton as HTMLButtonElement).disabled).toBe(true));
     expect(await within(panel).findByText(/The pattern finder can't be reached right now \(Timeout\)/)).toBeTruthy();
   });
 
@@ -158,6 +162,7 @@ describe("goal from the confusion log", () => {
     const boxes = (await screen.findAllByRole("checkbox")) as HTMLInputElement[];
     expect(boxes.map((b) => b.checked)).toEqual([true, true]); // the top suggestions start ticked
     fireEvent.click(boxes[1] as HTMLInputElement);
+    await waitFor(() => expect((screen.getAllByRole("checkbox")[1] as HTMLInputElement).checked).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Make a goal from these" }));
     await waitFor(() => expect(api.callsTo(MAKE)).toHaveLength(1));
     expect(api.callsTo(MAKE)[0]?.body).toEqual({ process_ids: ["fronting"] });
@@ -203,7 +208,9 @@ describe("goal from the confusion log", () => {
     });
     const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
     await within(panel).findByText("Not looked yet.");
-    fireEvent.click(within(panel).getByRole("button", { name: "Look for patterns" }));
+    const runButton = within(panel).getByRole("button", { name: "Look for patterns" });
+    fireEvent.click(runButton);
+    await waitFor(() => expect((runButton as HTMLButtonElement).disabled).toBe(true));
     await within(panel).findByRole("note", { name: "Something to tell your SLP" });
     act(() => navigate("/parent/children/3"));
     const list = await screen.findByRole("region", { name: "Suggestions" });

@@ -1,9 +1,11 @@
 ---
 id: TASK-44
 title: Fix intermittent web test flakes
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@arthur-carroll'
 created_date: '2026-11-09 02:26'
+updated_date: '2026-11-10 14:30'
 labels:
   - follow-up
 dependencies: []
@@ -25,6 +27,12 @@ Style test race in web/src/parent/style.test.tsx was already fixed in TASK-35.2.
 - [ ] #1 children.test.tsx passes 20 consecutive full make test runs (or 20 runs under CPU load) with no failures
 - [ ] #2 confusion-analysis.test.tsx waits for the boxes to be stable and passes 20 consecutive runs
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Read children.test.tsx and confusion-analysis.test.tsx and their components. 2. Reproduce flakes under CPU load. 3. Fix async assertion races in both test files; only touch components if a test exposes a real component race. 4. Run 20 consecutive vitest passes under load. 5. Run full make test twice. 6. Commit with TASK-44 prefix.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

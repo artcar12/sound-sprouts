@@ -40,11 +40,12 @@ describe("child form", () => {
         body: child({ ...(body as Partial<Child>), settings_source: "custom" } as Partial<Child>),
       }),
     });
-    const source = await screen.findByTestId("settings-source");
-    expect(source.textContent).toMatch(/the usual settings for children/i);
+    await waitFor(() => expect(screen.getByTestId("settings-source").textContent).toMatch(/the usual settings for children/i));
 
-    fireEvent.change(screen.getByLabelText("Most tries per session"), { target: { value: "30" } });
-    expect(source.textContent).toMatch(/become your own settings when you save/i);
+    const triesHi = screen.getByLabelText("Most tries per session") as HTMLInputElement;
+    fireEvent.change(triesHi, { target: { value: "30" } });
+    await waitFor(() => expect(triesHi.value).toBe("30"));
+    await waitFor(() => expect(screen.getByTestId("settings-source").textContent).toMatch(/become your own settings when you save/i));
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(1));
@@ -57,9 +58,10 @@ describe("child form", () => {
       ...signedInRoutes(),
       "PATCH /api/children/{child_id}": ({ body }) => ({ body: child({ ...(body as Partial<Child>), settings_source: "custom" } as Partial<Child>) }),
     });
-    const field = await screen.findByLabelText("Words to listen to (each listening part)");
-    expect((field as HTMLInputElement).value).toBe("8");
+    const field = (await screen.findByLabelText("Words to listen to (each listening part)")) as HTMLInputElement;
+    await waitFor(() => expect(field.value).toBe("8"));
     fireEvent.change(field, { target: { value: "5" } });
+    await waitFor(() => expect(field.value).toBe("5"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(1));
     const sent = api.callsTo("PATCH /api/children/{child_id}")[0]?.body as { settings: { listening_items: number } };
@@ -73,9 +75,9 @@ describe("child form", () => {
     });
     const longest = (await screen.findByLabelText("Longest session (minutes)")) as HTMLInputElement;
     fireEvent.change(longest, { target: { value: "" } });
-    expect(longest.value).toBe("");
+    await waitFor(() => expect(longest.value).toBe(""));
     fireEvent.change(longest, { target: { value: "8" } });
-    expect(longest.value).toBe("8");
+    await waitFor(() => expect(longest.value).toBe("8"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(1));
     const sent = api.callsTo("PATCH /api/children/{child_id}")[0]?.body as { settings: { session_minutes: number[] } };
@@ -87,6 +89,8 @@ describe("child form", () => {
     const shortest = (await screen.findByLabelText("Shortest session (minutes)")) as HTMLInputElement;
     fireEvent.change(shortest, { target: { value: "14" } });
     fireEvent.change(screen.getByLabelText("Sticker every (tries)"), { target: { value: "" } });
+    await waitFor(() => expect(shortest.value).toBe("14"));
+    await waitFor(() => expect((screen.getByLabelText("Sticker every (tries)") as HTMLInputElement).value).toBe(""));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/fix the practice settings/i);
     const longest = screen.getByLabelText("Longest session (minutes)");
@@ -97,7 +101,7 @@ describe("child form", () => {
 
     fireEvent.change(shortest, { target: { value: "4" } });
     fireEvent.change(screen.getByLabelText("Sticker every (tries)"), { target: { value: "5" } });
-    expect(screen.getByLabelText("Longest session (minutes)").getAttribute("aria-invalid")).toBeNull();
+    await waitFor(() => expect(screen.getByLabelText("Longest session (minutes)").getAttribute("aria-invalid")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(1));
   });
