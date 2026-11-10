@@ -1,141 +1,130 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { HOLD_MS, HoldButton } from "./gate";
-
-// jsdom has no pointer capture. `capture()` stands in for a browser that has it (every current
-// phone browser does); without it HoldButton falls back to cancelling on pointerleave.
-function capture() {
-  const captured = new Set<number>();
-  const set = vi.fn(function (this: Element, id: number) {
-    captured.add(id);
-  });
-  Object.assign(HTMLElement.prototype, {
-    setPointerCapture: set,
-    releasePointerCapture: (id: number) => captured.delete(id),
-    hasPointerCapture: (id: number) => captured.has(id),
-  });
-  return set;
-}
+import { TAP_GAP_MS, TAPS, TapButton } from "./gate";
 
 function setup() {
-  const onHeld = vi.fn();
-  render(<HoldButton label="Grown-ups" onHeld={onHeld} />);
-  return { onHeld, button: screen.getByRole("button", { name: "Grown-ups" }) };
+  const onTapped = vi.fn();
+  render(<TapButton label="Grown-ups" onTapped={onTapped} />);
+  return { onTapped, button: screen.getByRole("button", { name: "Grown-ups" }) };
 }
 
 const finger = { pointerId: 7, pointerType: "touch", button: 0, isPrimary: true };
+const mouse = { pointerId: 1, pointerType: "mouse", button: 0, isPrimary: true };
+const pen = { pointerId: 3, pointerType: "pen", button: 0, isPrimary: true };
 
 async function wait(ms: number) {
   await act(() => vi.advanceTimersByTimeAsync(ms));
 }
 
-describe("HoldButton (TASK-33)", () => {
+/** One tap as a browser sends it: pointerdown, pointerup, then the click. */
+function tap(button: HTMLElement, pointer: object = finger) {
+  fireEvent.pointerDown(button, pointer);
+  fireEvent.pointerUp(button, pointer);
+  fireEvent.click(button, { detail: 1 });
+}
+
+describe("TapButton (TASK-45)", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
   afterEach(() => {
     vi.useRealTimers();
-    for (const k of ["setPointerCapture", "releasePointerCapture", "hasPointerCapture"]) {
-      delete (HTMLElement.prototype as unknown as Record<string, unknown>)[k];
-    }
   });
 
-  it("fires after a full 2-second hold, once", async () => {
-    capture();
-    const { onHeld, button } = setup();
-    fireEvent.pointerDown(button, finger);
-    expect(button.className).toContain("holding");
-    await wait(HOLD_MS - 1);
-    expect(onHeld).not.toHaveBeenCalled();
-    await wait(1);
-    expect(onHeld).toHaveBeenCalledTimes(1);
-    expect(button.className).not.toContain("holding");
-    fireEvent.pointerUp(button, finger);
-    await wait(HOLD_MS);
-    expect(onHeld).toHaveBeenCalledTimes(1);
+  it("asks for three taps", () => {
+    expect(TAPS).toBe(3);
+    expect(TAP_GAP_MS).toBe(700);
   });
 
-  it("does nothing when the finger lifts before 2 seconds", async () => {
-    capture();
-    const { onHeld, button } = setup();
-    fireEvent.pointerDown(button, finger);
-    await wait(1500);
-    fireEvent.pointerUp(button, finger);
-    expect(button.className).not.toContain("holding");
-    await wait(HOLD_MS);
-    expect(onHeld).not.toHaveBeenCalled();
+  it("fires on the third quick tap, once", async () => {
+    const { onTapped, button } = setup();
+    tap(button);
+    await wait(TAP_GAP_MS - 100);
+    tap(button);
+    await wait(TAP_GAP_MS - 100);
+    expect(onTapped).not.toHaveBeenCalled();
+    tap(button);
+    expect(onTapped).toHaveBeenCalledTimes(1);
+    // The count starts again: a fourth and fifth tap do nothing.
+    tap(button);
+    tap(button);
+    await wait(TAP_GAP_MS * 2);
+    expect(onTapped).toHaveBeenCalledTimes(1);
   });
 
-  it("captures the pointer so a drifting finger keeps the hold", async () => {
-    const set = capture();
-    const { onHeld, button } = setup();
-    fireEvent.pointerDown(button, finger);
-    expect(set).toHaveBeenCalledWith(7);
-    await wait(500);
-    fireEvent.pointerMove(button, { ...finger, clientX: 40, clientY: 30 });
-    fireEvent.pointerLeave(button, finger); // a browser without implicit touch capture
-    fireEvent.pointerOut(button, finger);
-    await wait(HOLD_MS - 500);
-    expect(onHeld).toHaveBeenCalledTimes(1);
+  it("does nothing on one or two taps, beyond a faint acknowledgement", async () => {
+    const { onTapped, button } = setup();
+    expect(button.dataset.taps).toBe("0");
+    tap(button);
+    expect(button.dataset.taps).toBe("1");
+    tap(button);
+    expect(button.dataset.taps).toBe("2");
+    await wait(TAP_GAP_MS * 3);
+    expect(onTapped).not.toHaveBeenCalled();
+    expect(button.dataset.taps).toBe("0");
   });
 
-  it("stops on pointercancel during a captured hold: the pointer will never send pointerup", async () => {
-    capture();
-    const { onHeld, button } = setup();
-    fireEvent.pointerDown(button, finger);
-    await wait(1000);
-    fireEvent.pointerCancel(button, finger);
-    expect(button.className).not.toContain("holding");
-    await wait(HOLD_MS);
-    expect(onHeld).not.toHaveBeenCalled();
+  it("starts the count again when the gap between taps is too long", async () => {
+    const { onTapped, button } = setup();
+    tap(button);
+    tap(button);
+    await wait(TAP_GAP_MS);
+    tap(button);
+    expect(onTapped).not.toHaveBeenCalled();
+    tap(button);
+    await wait(TAP_GAP_MS - 1);
+    tap(button);
+    expect(onTapped).toHaveBeenCalledTimes(1);
   });
 
-  it("stops when the finger slides off and pointer capture is not available", async () => {
-    const { onHeld, button } = setup();
-    fireEvent.pointerDown(button, finger);
-    await wait(500);
-    fireEvent.pointerLeave(button, finger);
-    await wait(HOLD_MS);
-    expect(onHeld).not.toHaveBeenCalled();
+  it.each([
+    ["touch", finger],
+    ["mouse", mouse],
+    ["pen", pen],
+  ])("works the same with a %s pointer", (_, pointer) => {
+    const { onTapped, button } = setup();
+    tap(button, pointer);
+    tap(button, pointer);
+    tap(button, pointer);
+    expect(onTapped).toHaveBeenCalledTimes(1);
   });
 
-  it("stops on pointerleave once capture is lost without a pointerup", async () => {
-    capture();
-    const { onHeld, button } = setup();
+  it("counts a tap once when only the pointerdown or only the click arrives", () => {
+    const { onTapped, button } = setup();
+    fireEvent.pointerDown(button, finger); // the browser never sent the click
     fireEvent.pointerDown(button, finger);
-    await wait(500);
-    fireEvent.lostPointerCapture(button, finger);
-    fireEvent.pointerLeave(button, finger);
-    await wait(HOLD_MS);
-    expect(onHeld).not.toHaveBeenCalled();
+    expect(onTapped).not.toHaveBeenCalled();
+    fireEvent.click(button, { detail: 1 }); // the click of the second tap: already counted
+    expect(onTapped).not.toHaveBeenCalled();
+    fireEvent.pointerDown(button, finger);
+    expect(onTapped).toHaveBeenCalledTimes(1);
   });
 
-  it("ignores a second finger and the right mouse button", async () => {
-    capture();
-    const { onHeld, button } = setup();
-    fireEvent.pointerDown(button, { pointerId: 1, pointerType: "mouse", button: 2, isPrimary: true });
-    await wait(HOLD_MS);
-    expect(onHeld).not.toHaveBeenCalled();
+  it("counts clicks with no pointer events (keyboard, or a browser without pointer events)", () => {
+    const { onTapped, button } = setup();
+    fireEvent.click(button, { detail: 0 });
+    fireEvent.click(button, { detail: 0 });
+    expect(onTapped).not.toHaveBeenCalled();
+    fireEvent.click(button, { detail: 0 });
+    expect(onTapped).toHaveBeenCalledTimes(1);
+  });
 
-    fireEvent.pointerDown(button, finger);
-    await wait(500);
+  it("ignores the right mouse button and a second finger", () => {
+    const { onTapped, button } = setup();
+    for (let i = 0; i < 3; i++) fireEvent.pointerDown(button, { ...mouse, button: 2 });
+    expect(onTapped).not.toHaveBeenCalled();
+    expect(button.dataset.taps).toBe("0");
+    tap(button);
     fireEvent.pointerDown(button, { ...finger, pointerId: 8, isPrimary: false });
-    fireEvent.pointerUp(button, { ...finger, pointerId: 8, isPrimary: false });
-    fireEvent.pointerCancel(button, { ...finger, pointerId: 8, isPrimary: false });
-    await wait(HOLD_MS - 500);
-    expect(onHeld).toHaveBeenCalledTimes(1);
+    tap(button);
+    expect(onTapped).not.toHaveBeenCalled();
+    tap(button);
+    expect(onTapped).toHaveBeenCalledTimes(1);
   });
 
-  it("still works from the keyboard", async () => {
-    const { onHeld, button } = setup();
-    fireEvent.keyDown(button, { key: " " });
-    await wait(1000);
-    fireEvent.keyUp(button, { key: " " });
-    await wait(HOLD_MS);
-    expect(onHeld).not.toHaveBeenCalled();
-    fireEvent.keyDown(button, { key: "Enter" });
-    await wait(HOLD_MS);
-    expect(onHeld).toHaveBeenCalledTimes(1);
+  it("tells assistive tech to tap three times", () => {
+    const { button } = setup();
+    expect(button.getAttribute("aria-description")).toBe("Tap three times quickly");
   });
 });

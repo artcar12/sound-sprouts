@@ -376,8 +376,8 @@ describe("styles.css token blocks", () => {
  *
  * Kid mode mixes two kinds of element. Child-facing ones (the start, empty and end screens, the
  * activity stage, pictures, feedback, reward) must read only tokens declared on .kid, which no style
- * changes. Parent-facing ones read the shared tokens on purpose: the grown-ups' hold button (.hold,
- * .hold-fill, .hold-label), the parent zone (.parent-zone, .parent-line), the score bar (.scorebar,
+ * changes. Parent-facing ones read the shared tokens on purpose: the grown-ups' tap button (.taps,
+ * .taps-fill, .taps-label), the parent zone (.parent-zone, .parent-line), the score bar (.scorebar,
  * .score, .score-*), the second tap (.second-tap*), .parent-details, the scoring tips (.scoring-tips*),
  * the gate (.gate*), the session's suggestions in the parent menu (.menu-suggestions), and the
  * shared parent classes kid mode borrows (.banner, .loading, .stack,
@@ -441,7 +441,7 @@ const CHILD_FACING: El[] = [
 ];
 const PARENT_FACING_CLASSES = new Set(
   (
-    "hold holding corner hold-fill hold-label parent-zone parent-line scorebar score score-icon score-correct " +
+    "taps corner taps-fill taps-label parent-zone parent-line scorebar score score-icon score-correct " +
     "score-close score-not_yet second-tap second-tap-title second-tap-tip second-tap-options second-tap-timer skip " +
     "parent-details scoring-tips scoring-tips-actions gate gate-backdrop gate-hint menu-suggestions banner error warn " +
     "loading stack " +
@@ -596,13 +596,17 @@ function declOf(selector: string, prop: string, media: string | null = null): st
 }
 
 describe("layout rules jsdom cannot see (TASK-43)", () => {
-  it("the hold button takes every touch: touch-action none, so a drifting finger never pans and cancels the hold (TASK-33)", () => {
+  it("the hold-to-record button takes every touch: touch-action none, so a drifting finger never pans and cancels the hold (TASK-33)", () => {
     expect(declOf(".hold", "touch-action")).toBe("none");
   });
 
+  it("the gate's tap buttons take every touch: touch-action none, so no tap is swallowed by a pan or a double-tap zoom (TASK-45)", () => {
+    expect(declOf(".taps", "touch-action")).toBe("none");
+  });
+
   it("the Grown-ups corner sits above the sticker overlay and below the gate (SPEC 10)", () => {
-    const corner = Number(declOf(".hold.corner", "z-index"));
-    expect(declOf(".hold", "position")).toBe("relative");
+    const corner = Number(declOf(".taps.corner", "z-index"));
+    expect(declOf(".taps", "position")).toBe("relative");
     expect(corner).toBeGreaterThan(Number(declOf(".reward", "z-index")));
     expect(corner).toBeLessThan(Number(declOf(".gate-backdrop", "z-index")));
   });

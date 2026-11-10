@@ -19,7 +19,7 @@ import type { AttemptQueue } from "./attemptQueue";
 import { finishSession, queueFor } from "./outbox";
 import { SyncStatus } from "./SyncStatus";
 import { errorChoices, processNames } from "./errorTypes";
-import { GateDialog, HoldButton, useHistoryGuard } from "./gate";
+import { GateDialog, TapButton, useHistoryGuard } from "./gate";
 import { stickerFor, type Theme, themeFor } from "./themes";
 
 /**
@@ -172,7 +172,7 @@ export function KidMode({ childId }: { childId: number }) {
   const [stickers, setStickers] = useState<string[]>([]);
   const [reward, setReward] = useState<string | null>(null);
   const [timeUp, setTimeUp] = useState(false);
-  const [gate, setGate] = useState<null | { held: boolean }>(null);
+  const [gate, setGate] = useState<null | { tapped: boolean }>(null);
   const [menu, setMenu] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [tally, setTally] = useState<Tally>(NO_TALLY);
@@ -194,7 +194,7 @@ export function KidMode({ childId }: { childId: number }) {
 
   const { leaveTo } = useHistoryGuard(() => {
     setMenu(false);
-    setGate({ held: false });
+    setGate({ tapped: false });
   });
 
   // Queues belong to the outbox, not this screen: unmounting never stops a delivery.
@@ -418,7 +418,7 @@ export function KidMode({ childId }: { childId: number }) {
           </div>
         )}
         {timeUp && screen.kind === "play" && <p className="last-one">{t("kid.lastOne")}</p>}
-        <HoldButton label={t("kid.grownUps")} className="corner" onHeld={() => setGate({ held: true })} />
+        <TapButton label={t("kid.grownUps")} className="corner" onTapped={() => setGate({ tapped: true })} />
       </header>
 
       {screen.kind === "start" && (
@@ -481,7 +481,7 @@ export function KidMode({ childId }: { childId: number }) {
 
       {gate && (
         <GateDialog
-          held={gate.held}
+          tapped={gate.tapped}
           onCancel={() => setGate(null)}
           onPass={() => {
             setGate(null);

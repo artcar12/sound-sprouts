@@ -1,102 +1,85 @@
-import { type FormEvent, type KeyboardEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { navigate } from "../router";
 import { useText } from "../text";
 
 /**
- * The parent gate (SPEC 10): a 2-second press-and-hold, then a simple adult question. Kid mode
- * shows no navigation; leaving, ending early and the browser back button all go through here.
+ * The parent gate (SPEC 10): three quick taps, then a simple adult question. Kid mode shows no
+ * navigation; leaving, ending early and the browser back button all go through here.
  */
 
-export const HOLD_MS = 2000;
+/** Taps that open the gate. Two is too easy for a four-year-old to hit by accident (TASK-45). */
+export const TAPS = 3;
+/** The longest gap between one tap and the next; a longer pause starts the count again. */
+export const TAP_GAP_MS = 700;
+/** A click this soon after a pointerdown belongs to that tap, which is already counted. */
+const SAME_TAP_MS = 1000;
 
 /**
- * A button that fires only after being held down for `ms`. Letting go early does nothing.
+ * A button that fires on the third tap when each tap follows the last within `TAP_GAP_MS`.
+ * One or two taps only tint the button faintly (`data-taps`), then fade back after the gap.
  *
- * On a phone the press must survive the finger drifting a little (TASK-33): `.hold` sets
- * `touch-action: none`, so the browser never claims the touch as a pan and sends pointercancel,
- * and the pointer is captured, so sliding off the button doesn't end the hold either. Only the
- * pointer that started the hold can end it.
+ * Replaces the 2-second hold (TASK-33, TASK-45), which never worked reliably on the owner's phone.
+ * A tap counts on pointerdown, whatever the pointer (finger, mouse, pen; primary button and
+ * primary pointer only), so nothing depends on the touch lasting or on a pointerup or click
+ * arriving. A click counts only when no pointerdown came just before it: the keyboard (Enter or
+ * Space) and any browser that sends no pointer events. `.taps` sets `touch-action: none`, so the
+ * browser never claims a tap as a pan or a double-tap zoom.
  */
-export function HoldButton({
+export function TapButton({
   label,
-  onHeld,
-  ms = HOLD_MS,
+  onTapped,
   className = "",
 }: {
   label: string;
-  onHeld: () => void;
-  ms?: number;
+  onTapped: () => void;
   className?: string;
 }) {
   const { t } = useText();
+  const [count, setCount] = useState(0);
+  const taps = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [holding, setHolding] = useState(false);
-  // The pointer holding the button, and whether it is captured to it.
-  const pointer = useRef<number | null>(null);
-  const captured = useRef(false);
-  const start = () => {
-    if (timer.current) return;
-    setHolding(true);
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      setHolding(false);
-      onHeld();
-    }, ms);
-  };
-  const stop = () => {
+  const lastDown = useRef(-Infinity);
+  const reset = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    pointer.current = null;
-    captured.current = false;
-    setHolding(false);
+    taps.current = 0;
+    setCount(0);
   };
-  useEffect(() => stop, []);
+  useEffect(() => reset, []);
 
-  const ours = (e: PointerEvent) => pointer.current !== null && e.pointerId === pointer.current;
-  const down = (e: PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0 || timer.current) return; // primary button only; a second finger is ignored
-    pointer.current = e.pointerId;
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-      captured.current = true;
-    } catch {
-      captured.current = false; // no capture: sliding off the button ends the hold instead
+  const tap = () => {
+    if (timer.current) clearTimeout(timer.current);
+    taps.current += 1;
+    if (taps.current >= TAPS) {
+      reset();
+      onTapped();
+      return;
     }
-    start();
+    setCount(taps.current);
+    timer.current = setTimeout(reset, TAP_GAP_MS);
   };
-  const end = (e: PointerEvent) => {
-    if (ours(e)) stop();
+  const down = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 || !e.isPrimary) return; // a right click or a second finger is not a tap
+    lastDown.current = Date.now();
+    tap();
   };
-  const leave = (e: PointerEvent) => {
-    if (ours(e) && !captured.current) stop();
-  };
-  const lost = (e: PointerEvent) => {
-    if (ours(e)) captured.current = false;
-  };
-  const key = (e: KeyboardEvent, down: boolean) => {
-    if (e.key !== " " && e.key !== "Enter") return;
-    e.preventDefault();
-    if (down && !e.repeat) start();
-    if (!down) stop();
+  const click = () => {
+    if (Date.now() - lastDown.current < SAME_TAP_MS) return;
+    tap();
   };
   return (
     <button
       type="button"
-      className={`hold ${holding ? "holding" : ""} ${className}`}
-      style={{ ["--hold-ms" as string]: `${ms}ms` }}
+      className={`taps ${className}`}
+      data-taps={count}
       onPointerDown={down}
-      onPointerUp={end}
-      onPointerCancel={end}
-      onPointerLeave={leave}
-      onLostPointerCapture={lost}
-      onKeyDown={(e) => key(e, true)}
-      onKeyUp={(e) => key(e, false)}
+      onClick={click}
       onContextMenu={(e) => e.preventDefault()}
-      aria-description={t("kid.gate.holdFor", { seconds: ms / 1000 })}
+      aria-description={t("kid.gate.tapThrice")}
     >
-      <span className="hold-fill" aria-hidden="true" />
-      <span className="hold-label">{label}</span>
+      <span className="taps-fill" aria-hidden="true" />
+      <span className="taps-label">{label}</span>
     </button>
   );
 }
@@ -107,20 +90,20 @@ function newQuestion(): { a: number; b: number } {
 }
 
 /**
- * The gate itself. `held` skips the hold step when the hold already happened on the kid-mode
- * corner button; the back button opens it at the hold step.
+ * The gate itself. `tapped` skips the tap step when the taps already happened on the kid-mode
+ * corner button; the back button opens it at the tap step.
  */
 export function GateDialog({
-  held = false,
+  tapped = false,
   onPass,
   onCancel,
 }: {
-  held?: boolean;
+  tapped?: boolean;
   onPass: () => void;
   onCancel: () => void;
 }) {
   const { t } = useText();
-  const [stage, setStage] = useState<"hold" | "question">(held ? "question" : "hold");
+  const [stage, setStage] = useState<"taps" | "question">(tapped ? "question" : "taps");
   const [q, setQ] = useState(newQuestion);
   const [answer, setAnswer] = useState("");
   const [wrong, setWrong] = useState(false);
@@ -144,10 +127,10 @@ export function GateDialog({
     <div className="gate-backdrop">
       <div role="dialog" aria-modal="true" aria-label={t("kid.gate.title")} className="gate">
         <h2>{t("kid.gate.title")}</h2>
-        {stage === "hold" ? (
+        {stage === "taps" ? (
           <>
-            <p>{t("kid.gate.holdHint")}</p>
-            <HoldButton label={t("kid.gate.holdHere")} onHeld={() => setStage("question")} className="primary" />
+            <p>{t("kid.gate.tapHint")}</p>
+            <TapButton label={t("kid.gate.tapHere")} onTapped={() => setStage("question")} className="primary" />
           </>
         ) : (
           <form onSubmit={submit} className="stack">

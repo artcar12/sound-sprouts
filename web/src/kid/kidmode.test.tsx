@@ -60,11 +60,15 @@ async function score(label: "Correct" | "Close" | "Not yet") {
   await act(() => vi.advanceTimersByTimeAsync(1500)); // feedback, then the next item
 }
 
-async function passGate(held = true) {
-  if (held) {
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Grown-ups" }));
-    await act(() => vi.advanceTimersByTimeAsync(2000));
-  }
+const finger = { pointerId: 7, pointerType: "touch", button: 0, isPrimary: true };
+
+/** Three quick taps on a gate button (SPEC 10). */
+function tapThrice(button: HTMLElement) {
+  for (let i = 0; i < 3; i++) fireEvent.pointerDown(button, finger);
+}
+
+async function passGate(tapped = true) {
+  if (tapped) tapThrice(screen.getByRole("button", { name: "Grown-ups" }));
   const dialog = screen.getByRole("dialog", { name: "For grown-ups" });
   const label = within(dialog).getByText(/What is \d+ \+ \d+\?/);
   const [, a, b] = /(\d+) \+ (\d+)/.exec(label.textContent ?? "") ?? [];
@@ -396,7 +400,7 @@ describe("listening in a session (SPEC 9.3)", () => {
 });
 
 describe("parent gate (SPEC 10)", () => {
-  it("needs a full 2-second hold, then the adult question; then a parent can end the session", async () => {
+  it("needs three quick taps, then the adult question; then a parent can end the session", async () => {
     mockSpeech();
     const { routes } = kidRoutes([words(4)]);
     const { api } = renderAt("/kid/3", routes);
@@ -404,14 +408,13 @@ describe("parent gate (SPEC 10)", () => {
     await score("Correct");
 
     const corner = screen.getByRole("button", { name: "Grown-ups" });
-    fireEvent.pointerDown(corner);
-    await act(() => vi.advanceTimersByTimeAsync(1500));
-    fireEvent.pointerUp(corner);
-    await act(() => vi.advanceTimersByTimeAsync(1000));
+    fireEvent.pointerDown(corner, finger);
+    fireEvent.pointerDown(corner, finger);
+    await act(() => vi.advanceTimersByTimeAsync(1000)); // too long a pause: the count starts again
+    fireEvent.pointerDown(corner, finger);
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    fireEvent.pointerDown(corner);
-    await act(() => vi.advanceTimersByTimeAsync(2000));
+    tapThrice(corner);
     const dialog = screen.getByRole("dialog", { name: "For grown-ups" });
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "1" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
@@ -430,8 +433,7 @@ describe("parent gate (SPEC 10)", () => {
     const { routes } = kidRoutes([words(4)]);
     renderAt("/kid/3", routes);
     await startSession();
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Grown-ups" }));
-    await act(() => vi.advanceTimersByTimeAsync(2000));
+    tapThrice(screen.getByRole("button", { name: "Grown-ups" }));
     const dialog = screen.getByRole("dialog", { name: "For grown-ups" });
     const input = within(dialog).getByRole("textbox") as HTMLInputElement;
     fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
@@ -467,7 +469,7 @@ describe("parent gate (SPEC 10)", () => {
     expect(screen.queryByRole("button", { name: /let's play/i })).toBeNull();
   });
 
-  it("keeps the back button inside kid mode and opens the gate at the hold step", async () => {
+  it("keeps the back button inside kid mode and opens the gate at the tap step", async () => {
     mockSpeech();
     const { routes } = kidRoutes([words(4)]);
     window.history.replaceState(null, "", "/parent/children/3");
@@ -483,8 +485,7 @@ describe("parent gate (SPEC 10)", () => {
     expect(screen.getByRole("group", { name: /score/i })).toBeTruthy();
     const dialog = screen.getByRole("dialog", { name: "For grown-ups" });
     expect(within(dialog).queryByRole("textbox")).toBeNull();
-    fireEvent.pointerDown(within(dialog).getByRole("button", { name: "Hold here" }));
-    await act(() => vi.advanceTimersByTimeAsync(2000));
+    tapThrice(within(dialog).getByRole("button", { name: "Tap here" }));
     expect(within(dialog).getByRole("textbox")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Back to practice" }));
     expect(screen.queryByRole("dialog")).toBeNull();
