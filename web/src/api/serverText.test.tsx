@@ -186,7 +186,11 @@ describe("nested TextProvider", () => {
   }
 
   it("inherits the terms and bundle a provider leaves out from the one above", () => {
-    const bundle: Bundle = { common, plain, clinical: { ...clinical, "term.levelShort.isolation": "OUTER BUNDLE" } };
+    const bundle: Bundle = {
+      common,
+      plain: { ...plain, "term.levelShort.isolation": "OUTER PLAIN" },
+      clinical: { ...clinical, "term.levelShort.isolation": "OUTER BUNDLE" },
+    };
     render(
       <TextProvider terms="clinical" bundle={bundle}>
         <TextProvider>
@@ -204,7 +208,8 @@ describe("nested TextProvider", () => {
         </TextProvider>
       </TextProvider>,
     );
-    expect(screen.getByText(`plain: ${plain["term.levelShort.isolation"]}`)).toBeTruthy();
+    // The inner provider swaps only the terms; the plain line still comes from the outer bundle.
+    expect(screen.getByText("plain: OUTER PLAIN")).toBeTruthy();
   });
 });
 

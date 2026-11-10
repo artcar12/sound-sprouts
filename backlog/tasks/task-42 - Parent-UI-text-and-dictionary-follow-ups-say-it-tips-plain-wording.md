@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-09 23:55'
+updated_date: '2026-11-10 00:35'
 labels:
   - follow-up
 dependencies: []
@@ -84,6 +84,8 @@ Decisions and findings:
 - #10: tests/api/test_goals.py plants string notes and unmapped on Goal.proposal, reads GET /api/goals/{id}: code null, params {}.
 - #11: describe.tsx re-export removed, GoalReview imports targetSubject/targetTitle from ../reference; kid/errorTypes ErrorText renamed LabelText.
 Validation: make test green, ruff ok, pytest 1439 passed, tsc ok, vitest 584 passed (39 files). make types regenerated schema.d.ts and serverCodes.ts.
+
+Fix round 1 (reviewer Low): the nested TextProvider test in web/src/api/serverText.test.tsx now gives the outer bundle a changed plain key (term.levelShort.isolation = OUTER PLAIN) as well as the clinical one, and the second render (outer terms=clinical bundle=..., inner terms=plain) asserts 'plain: OUTER PLAIN', so it pins that an inner provider passing only terms still inherits the outer bundle. Mutation check: with web/src/text/index.tsx changed to 'bundle ?? (terms ? defaultBundle : outer.bundle)' the test fails (cannot find 'plain: OUTER PLAIN'); with the source restored it passes. Test-only change, no SPEC or API change.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
