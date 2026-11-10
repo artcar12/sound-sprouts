@@ -1,7 +1,7 @@
 ---
 id: TASK-45
 title: Grown-ups gate opens on a triple tap instead of a hold
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-10 02:26'
@@ -49,4 +49,12 @@ Decisions: (1) the gate dialog step the browser back button opens was the same H
 Text (all in text/common.ts; kid-mode wording is not in the term sets, so plain.ts and clinical.ts had nothing to change): kid.gate.holdHint -> kid.gate.tapHint "Tap the button three times quickly.", kid.gate.holdHere -> kid.gate.tapHere "Tap here", kid.gate.holdFor -> kid.gate.tapThrice "Tap three times quickly" (aria-description), kid.empty.body now says Tap “Grown-ups” three times.
 
 Tests: gate.test.tsx rewritten (10 tests); kidmode.test.tsx and offline.test.tsx gate helpers tap three times, the first gate test checks two taps then a 1 s pause then a tap does not open; styles.test.ts adds touch-action none on .taps. SPEC 10, 20, version 1.58 and changelog. make test: ruff clean, 1439 pytest passed, tsc clean, 592 vitest passed (39 files). No app/ change, so no make types. Not verified on a real phone: the owner will test on device.
+
+Appended notes to TASK-33 (hold replaced, status unchanged) and TASK-43 (.hold.corner moved to .taps.corner, tests moved with it).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The kid-mode parent gate opens on three quick taps (each within 700 ms of the last, reset after a longer pause) instead of the 2-second hold that never worked on the phone. TapButton counts pointerdown from any pointer (and keyboard clicks), tints faintly on one or two taps, and keeps touch-action none and the corner z-index above the sticker overlay. HoldButton and its pointer-capture/hold-fill code are removed; gate text says tap three times; SPEC 10, 20, 1.58. Verified with make test (1439 pytest, 592 vitest, ruff, tsc green) in 3082450. On-device check is the owner's.
+<!-- SECTION:FINAL_SUMMARY:END -->

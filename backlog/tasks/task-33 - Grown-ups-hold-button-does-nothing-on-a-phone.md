@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-06 18:55'
-updated_date: '2026-11-06 21:04'
+updated_date: '2026-11-10 02:37'
 labels:
   - frontend
   - bug
@@ -48,6 +48,8 @@ Decisions: pointercancel still ends the hold. With touch-action: none the browse
 Tests: web/src/kid/gate.test.tsx (8 tests): completed hold, pointerup before 2 s, drift with pointermove/pointerleave during a captured hold, pointercancel during a captured hold, pointerleave without capture, pointerleave after lostpointercapture, second finger and right button ignored, keyboard. Existing kid-mode gate tests unchanged and passing. make test: ruff clean, 804 pytest passed, tsc clean, 80 vitest passed (72 + 8). make types: schema.d.ts regenerated with no diff.
 
 AC1 not checked: needs the owner's Android Chrome and iOS Safari check on the deployed site after the next deploy (hold Grown-ups on the start screen, mid-game and on the done screen, with the thumb rolling a little). iOS behaviour was reasoned from touch-action: none support (iOS 13+) and the same pointercancel-on-pan rule, not observed.
+
+2026-11-09: the owner reported the hold still does nothing on the phone and asked to stop spending time on it. TASK-45 (3082450) replaced the gate hold with three quick taps, so AC1 (on-device hold check) no longer applies as written; the on-device check now belongs to TASK-45. Status left as is.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

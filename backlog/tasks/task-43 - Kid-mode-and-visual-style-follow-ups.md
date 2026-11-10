@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-10 02:13'
+updated_date: '2026-11-10 02:37'
 labels:
   - follow-up
 dependencies: []
@@ -68,6 +68,8 @@ Decisions (builder, on the owner's behalf):
 Validation: make test green (ruff all checks passed, pytest 1439 passed, vitest 39 files / 586 tests passed). New tests failed before the change (5 failures) and pass after. 390 px layout checked in the built-in browser (Claude desktop preview pane) on a static page with the real styles.css, not Playwright.
 
 Fix round 1 (reviewer Low, session.tsx failed load after a switch). Decision: clear the attribute rather than keep the previous look. When the switched-to household's display settings fail to load, style is unknown and error is set, so HouseholdProvider removes data-style and the error screen (error.loadDisplay, Try again) shows soft, as before TASK-43 and as a failed first load does; the old household's look would dress a screen that belongs to the new one. A failed reference load with the settings known keeps the household's look (the clear only runs while style is unknown). Retry keeps soft through the loading line, then the new style applies. Tests in web/src/parent/style.test.tsx: failed load after a switch drops calm to no attribute, then Try again sets playful; reference failure keeps calm. SPEC 3.2 and 20 say so, changelog 1.57; the SPEC header line was still 1.55 and now reads 1.57.
+
+2026-11-09, TASK-45 (3082450): the gate buttons moved from .hold to a new .taps class. The AC1 test on .hold touch-action none stays (the confusion page hold-to-record still uses .hold) and a matching .taps test was added; the AC2 corner z-index test now reads .taps.corner and .taps (z-index 25 between .reward and .gate-backdrop, unchanged).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
