@@ -890,6 +890,9 @@ a.tap-link {
 .taps[data-taps="2"] .taps-fill {
   width: 67%;
 }
+.taps[data-taps="3"] .taps-fill {
+  width: 100%;
+}
 .taps-label {
   position: relative;
 }

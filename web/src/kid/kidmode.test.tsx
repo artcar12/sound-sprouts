@@ -62,11 +62,12 @@ async function score(label: "Correct" | "Close" | "Not yet") {
 
 const finger = { pointerId: 7, pointerType: "touch", button: 0, isPrimary: true };
 
-/** Three quick taps on a gate button (SPEC 10). */
+/** Three quick taps on a gate button, each with its following browser click (SPEC 10). */
 function tapThrice(button: HTMLElement) {
   for (let i = 0; i < 3; i++) {
     fireEvent.pointerDown(button, finger);
     fireEvent.pointerUp(button, finger);
+    fireEvent.click(button, { detail: 1 });
   }
 }
 

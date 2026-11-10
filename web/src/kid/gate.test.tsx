@@ -90,7 +90,7 @@ describe("TapButton (TASK-45)", () => {
     expect(onTapped).toHaveBeenCalledTimes(1);
   });
 
-  it("waits for the third pointer's release and counts its click only once", () => {
+  it("waits for the third pointer's release and uses its following click only once", () => {
     const { onTapped, button } = setup();
     tap(button);
     tap(button);
@@ -101,9 +101,39 @@ describe("TapButton (TASK-45)", () => {
     fireEvent.pointerUp(button, { ...finger, pointerId: 8 });
     expect(onTapped).not.toHaveBeenCalled();
     fireEvent.pointerUp(button, finger);
+    expect(onTapped).not.toHaveBeenCalled();
+    fireEvent.click(button, { detail: 1 });
     expect(onTapped).toHaveBeenCalledTimes(1);
     fireEvent.click(button, { detail: 1 });
     expect(button.dataset.taps).toBe("0");
+  });
+
+  it("keeps the tap button in place through pointerup and opens on the following click", async () => {
+    const { onTapped, button } = setup();
+    tap(button);
+    tap(button);
+    fireEvent.pointerDown(button, finger);
+    expect(button.dataset.taps).toBe("3");
+    fireEvent.pointerUp(button, finger);
+    expect(onTapped).not.toHaveBeenCalled();
+    expect(button.isConnected).toBe(true);
+    fireEvent.click(button, { detail: 1 });
+    expect(onTapped).toHaveBeenCalledTimes(1);
+    await wait(500);
+    expect(onTapped).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens after the click fallback when the third pointerup produces no click", async () => {
+    const { onTapped, button } = setup();
+    tap(button);
+    tap(button);
+    fireEvent.pointerDown(button, finger);
+    fireEvent.pointerUp(button, finger);
+    expect(onTapped).not.toHaveBeenCalled();
+    await wait(399);
+    expect(onTapped).not.toHaveBeenCalled();
+    await wait(1);
+    expect(onTapped).toHaveBeenCalledTimes(1);
   });
 
   it("does not open when the third pointer is cancelled before release", () => {
@@ -156,7 +186,7 @@ describe("TapButton (TASK-45)", () => {
     expect(fireEvent.pointerDown(button, mouse)).toBe(true);
   });
 
-  it("keeps the question hidden through the third down so a stray backdrop click cannot submit or close", () => {
+  it("keeps the question hidden through the third pointerup so its click cannot submit the new question", () => {
     const onPass = vi.fn();
     const onCancel = vi.fn();
     render(<GateDialog onPass={onPass} onCancel={onCancel} />);
@@ -164,18 +194,17 @@ describe("TapButton (TASK-45)", () => {
     tap(button);
     tap(button);
     fireEvent.pointerDown(button, finger);
-    const backdrop = screen.getByRole("dialog").parentElement!;
-    fireEvent.mouseDown(backdrop);
-    fireEvent.mouseUp(backdrop);
-    fireEvent.click(backdrop);
+    expect(button.dataset.taps).toBe("3");
+    fireEvent.pointerUp(button, finger);
+    // Continue is not mounted yet, so the compatibility click cannot hit the new question.
     expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(button, { detail: 1 });
+    expect(screen.queryByText(/another one/)).toBeNull();
     expect(onPass).not.toHaveBeenCalled();
     expect(onCancel).not.toHaveBeenCalled();
-    fireEvent.pointerUp(button, finger);
     expect(screen.getByRole("textbox")).toBe(document.activeElement);
     expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
-    expect(screen.queryByText(/another one/)).toBeNull();
     expect(onPass).not.toHaveBeenCalled();
     expect(onCancel).not.toHaveBeenCalled();
   });

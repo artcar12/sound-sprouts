@@ -604,6 +604,10 @@ describe("layout rules jsdom cannot see (TASK-43)", () => {
     expect(declOf(".taps", "touch-action")).toBe("none");
   });
 
+  it("keeps the acknowledgement filled during the third press (TASK-45)", () => {
+    expect(declOf('.taps[data-taps="3"] .taps-fill', "width")).toBe("100%");
+  });
+
   it("the Grown-ups corner sits above the sticker overlay and below the gate (SPEC 10)", () => {
     const corner = Number(declOf(".taps.corner", "z-index"));
     expect(declOf(".taps", "position")).toBe("relative");

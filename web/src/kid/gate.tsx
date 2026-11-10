@@ -14,6 +14,8 @@ export const TAPS = 3;
 export const TAP_GAP_MS = 700;
 /** A click this soon after a pointerdown belongs to that tap, which is already counted. */
 const SAME_TAP_MS = 1000;
+/** Give the browser's pointerup click time to arrive before opening as a no-click fallback. */
+const CLICK_FALLBACK_MS = 400;
 
 /**
  * A button that fires on the third tap when each tap follows the last within `TAP_GAP_MS`.
@@ -21,11 +23,11 @@ const SAME_TAP_MS = 1000;
  *
  * Replaces the 2-second hold (TASK-33, TASK-45), which never worked reliably on the owner's phone.
  * Pointerdowns count (finger, mouse, pen; primary button and primary pointer only), but the
- * third tap completes on the same pointer's release over the button. Keep the old DOM in place
- * while the finger is down so its compatibility click cannot hit the newly opened question.
- * A click counts only when no pointerdown came just before it: the keyboard (Enter or Space)
- * and any browser that sends no pointer events. `.taps` sets `touch-action: none`, so the browser
- * never claims a tap as a pan or a double-tap zoom.
+ * third tap completes on the click following the same pointer's release over the button. Keep
+ * the old DOM in place until that click has been delivered, so it cannot hit the new question;
+ * open after a short fallback if a browser sends no click. A click counts only when no
+ * pointerdown came just before it: the keyboard (Enter or Space) and browsers without pointer
+ * events. `.taps` sets `touch-action: none`, so the browser never claims a tap as a pan or zoom.
  */
 export function TapButton({
   label,
@@ -42,11 +44,13 @@ export function TapButton({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastDown = useRef(-Infinity);
   const pointer = useRef<number | null>(null);
+  const armed = useRef(false);
   const reset = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     taps.current = 0;
     pointer.current = null;
+    armed.current = false;
     setCount(0);
   };
   useEffect(() => reset, []);
@@ -63,7 +67,7 @@ export function TapButton({
     timer.current = setTimeout(reset, TAP_GAP_MS);
   };
   const down = (e: PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0 || !e.isPrimary || pointer.current !== null) return;
+    if (armed.current || e.button !== 0 || !e.isPrimary || pointer.current !== null) return;
     // Suppress touch's compatibility mousedown/up so they cannot blur the question input.
     // Click is handled separately below; mouse focus and keyboard activation stay native.
     if (e.pointerType === "touch") e.preventDefault();
@@ -81,14 +85,26 @@ export function TapButton({
       return;
     }
     if (taps.current === TAPS) {
-      reset();
-      onTapped();
+      // Preventing touch pointerdown does not cancel click. Keep this button (and therefore the
+      // hit target) mounted through that click, with a no-click fallback for browsers that omit it.
+      armed.current = true;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => {
+        if (!armed.current) return;
+        reset();
+        onTapped();
+      }, CLICK_FALLBACK_MS);
     }
   };
   const cancel = (e: PointerEvent<HTMLButtonElement>) => {
     if (pointer.current === e.pointerId) reset();
   };
   const click = () => {
+    if (armed.current) {
+      reset();
+      onTapped();
+      return;
+    }
     if (Date.now() - lastDown.current < SAME_TAP_MS) return;
     tap(true);
   };
