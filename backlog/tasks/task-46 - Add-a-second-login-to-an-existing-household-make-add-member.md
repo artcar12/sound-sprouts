@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@arthurcarroll'
 created_date: '2026-11-10 15:47'
-updated_date: '2026-11-10 17:11'
+updated_date: '2026-11-10 17:40'
 labels:
   - follow-up
 dependencies: []
@@ -39,6 +39,8 @@ Two grown-ups in one home cannot both sign in: make seed always creates a new ho
 
 <!-- SECTION:NOTES:BEGIN -->
 Implemented app.seed.add_member with refusals and same-transaction add_member audit event. Added scripts/add_member.py and Makefile add-member target. Tests: tests/api/test_add_member.py (8), tests/test_add_member_script.py (5), extended tests/api/test_isolation.py and tests/api/test_data_rights.py. Updated SPEC.md to 1.61. make test green: 1456 pytest + 600 vitest passed.
+
+Audit actor decision (fix round 1): for a shell-run add, the operator acts on the household owner's behalf. The first owner membership by user id is the actor; if the household has no owner, the added login is recorded as the actor. The target is always the added login. This is now documented in SPEC 18, the changelog 1.61 line, and the Privacy page labels.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

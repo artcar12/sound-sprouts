@@ -313,6 +313,19 @@ describe("downloads and deletes log on the Privacy page (TASK-36)", () => {
     expect(screen.queryByRole("region", { name: "Downloads and deletes" })).toBeNull();
     expect(api.callsTo(AUDIT)).toHaveLength(0);
   });
+
+  it("labels an add_member audit event (TASK-46)", async () => {
+    renderAt("/parent/privacy", {
+      ...signedInRoutes(),
+      [AUDIT]: {
+        body: [
+          { id: 5, action: "add_member", created_at: "2026-11-09T10:00:00Z", by: "owner@example.test", child_id: null, child_name: null, recording_retention: null },
+        ],
+      },
+    });
+    const section = await screen.findByRole("region", { name: "Downloads and deletes" });
+    expect(await within(section).findByText(/Added a grown-up, by owner@example.test/)).toBeTruthy();
+  });
 });
 
 describe("recording tries switch in the child form (TASK-36)", () => {

@@ -1546,7 +1546,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "export_child" | "export_household" | "delete_child" | "delete_household" | "retention_change";
+            action: "export_child" | "export_household" | "delete_child" | "delete_household" | "retention_change" | "add_member";
             /** By */
             by: string | null;
             /** Child Id */

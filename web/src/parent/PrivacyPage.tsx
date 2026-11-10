@@ -153,6 +153,10 @@ function AuditLog({ householdId }: { householdId: number }) {
         return t("parent.dataRights.auditAction.delete_household");
       case "retention_change":
         return t("parent.dataRights.auditAction.retention_change", { window: windowLabel(e.recording_retention) });
+      case "add_member":
+        return t("parent.dataRights.auditAction.add_member");
+      default:
+        return e.action;
     }
   };
   return (

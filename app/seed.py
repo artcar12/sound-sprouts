@@ -47,7 +47,8 @@ def add_member(
 ) -> User:
     """Add a login to an existing household. Creates the login when the email is new,
     attaches an existing login unchanged when it is not, and records an audit event when
-    audit_user_id is given (SPEC 18, TASK-46).
+    `now` is given (SPEC 18, TASK-46). The actor is `audit_user_id` when provided, else
+    the added user's own id.
 
     Refusals (ValueError, no database change):
       - unknown household id
@@ -81,13 +82,13 @@ def add_member(
         db.flush()
     assert user.id is not None
     db.add(Membership(user_id=user.id, household_id=household_id, role=role))
-    if audit_user_id is not None:
-        if now is None:
-            raise ValueError("now is required when audit_user_id is given")
+    if audit_user_id is not None and now is None:
+        raise ValueError("now is required when audit_user_id is given")
+    if now is not None:
         record(
             db,
             household_id=household_id,
-            user_id=audit_user_id,
+            user_id=audit_user_id if audit_user_id is not None else user.id,
             action="add_member",
             target_id=user.id,
             now=now,
