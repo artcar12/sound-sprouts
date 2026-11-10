@@ -280,10 +280,10 @@ describe("downloads and deletes log on the Privacy page (TASK-36)", () => {
       ...signedInRoutes(),
       [AUDIT]: {
         body: [
-          { id: 4, action: "delete_child", created_at: "2026-11-08T10:00:00Z", by: null, child_id: 9, child_name: null, recording_retention: null },
-          { id: 3, action: "retention_change", created_at: "2026-11-07T10:00:00Z", by: "parent@example.test", child_id: null, child_name: null, recording_retention: "30_days" },
-          { id: 2, action: "export_child", created_at: "2026-11-06T10:00:00Z", by: "parent@example.test", child_id: 3, child_name: "Testy", recording_retention: null },
-          { id: 1, action: "export_household", created_at: "2026-11-05T10:00:00Z", by: "parent@example.test", child_id: null, child_name: null, recording_retention: null },
+          { id: 4, action: "delete_child", created_at: "2026-11-08T10:00:00Z", by: null, child_id: 9, child_name: null, target_email: null, recording_retention: null },
+          { id: 3, action: "retention_change", created_at: "2026-11-07T10:00:00Z", by: "parent@example.test", child_id: null, child_name: null, target_email: null, recording_retention: "30_days" },
+          { id: 2, action: "export_child", created_at: "2026-11-06T10:00:00Z", by: "parent@example.test", child_id: 3, child_name: "Testy", target_email: null, recording_retention: null },
+          { id: 1, action: "export_household", created_at: "2026-11-05T10:00:00Z", by: "parent@example.test", child_id: null, child_name: null, target_email: null, recording_retention: null },
         ],
       },
     });
@@ -314,17 +314,30 @@ describe("downloads and deletes log on the Privacy page (TASK-36)", () => {
     expect(api.callsTo(AUDIT)).toHaveLength(0);
   });
 
-  it("labels an add_member audit event (TASK-46)", async () => {
+  it("labels an add_member audit event without the login email when it is unavailable (TASK-46)", async () => {
     renderAt("/parent/privacy", {
       ...signedInRoutes(),
       [AUDIT]: {
         body: [
-          { id: 5, action: "add_member", created_at: "2026-11-09T10:00:00Z", by: "owner@example.test", child_id: null, child_name: null, recording_retention: null },
+          { id: 5, action: "add_member", created_at: "2026-11-09T10:00:00Z", by: "owner@example.test", child_id: null, child_name: null, target_email: null, recording_retention: null },
         ],
       },
     });
     const section = await screen.findByRole("region", { name: "Downloads and deletes" });
     expect(await within(section).findByText(/Added a grown-up, by owner@example.test/)).toBeTruthy();
+  });
+
+  it("labels an add_member audit event with the added login's email when available (TASK-46)", async () => {
+    renderAt("/parent/privacy", {
+      ...signedInRoutes(),
+      [AUDIT]: {
+        body: [
+          { id: 5, action: "add_member", created_at: "2026-11-09T10:00:00Z", by: "owner@example.test", child_id: null, child_name: null, target_email: "added@example.test", recording_retention: null },
+        ],
+      },
+    });
+    const section = await screen.findByRole("region", { name: "Downloads and deletes" });
+    expect(await within(section).findByText(/Added a grown-up \(added@example.test\), by owner@example.test/)).toBeTruthy();
   });
 });
 

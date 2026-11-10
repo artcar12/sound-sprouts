@@ -1562,6 +1562,8 @@ export interface components {
             id: number;
             /** Recording Retention */
             recording_retention: ("keep" | "30_days" | "90_days" | "1_year") | null;
+            /** Target Email */
+            target_email?: string | null;
         };
         /** AutoAssistAgreement */
         AutoAssistAgreement: {

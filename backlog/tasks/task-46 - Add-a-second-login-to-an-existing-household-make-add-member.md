@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@arthurcarroll'
 created_date: '2026-11-10 15:47'
-updated_date: '2026-11-10 17:40'
+updated_date: '2026-11-10 18:38'
 labels:
   - follow-up
 dependencies: []
@@ -41,6 +41,8 @@ Two grown-ups in one home cannot both sign in: make seed always creates a new ho
 Implemented app.seed.add_member with refusals and same-transaction add_member audit event. Added scripts/add_member.py and Makefile add-member target. Tests: tests/api/test_add_member.py (8), tests/test_add_member_script.py (5), extended tests/api/test_isolation.py and tests/api/test_data_rights.py. Updated SPEC.md to 1.61. make test green: 1456 pytest + 600 vitest passed.
 
 Audit actor decision (fix round 1): for a shell-run add, the operator acts on the household owner's behalf. The first owner membership by user id is the actor; if the household has no owner, the added login is recorded as the actor. The target is always the added login. This is now documented in SPEC 18, the changelog 1.61 line, and the Privacy page labels.
+
+Fix round 2 (review Low): the owner audit list now shows the added login's email for add_member events while that login exists. Added target_email to AuditEventOut, resolved in list_audit_events by a single user-email lookup. Privacy page wording uses add_member_named when the email is present and falls back to Added a grown-up when it is null. Added pytest and vitest coverage for the named and gone-login cases. SPEC 18 audit bullet and changelog 1.61 amended in place.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

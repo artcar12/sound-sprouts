@@ -6,7 +6,8 @@ from fastapi import FastAPI
 from sqlmodel import Session, select
 
 from app.models import AuditEvent, MediaFile
-from tests.api.conftest import PASSWORD, WEBM, World, build_world, create_child, make_client
+from app.seed import add_member
+from tests.api.conftest import NOW, PASSWORD, WEBM, World, build_world, create_child, make_client
 from tests.api.test_data_rights import media_files
 
 
@@ -225,3 +226,32 @@ def test_a_new_user_is_never_named_on_a_deleted_users_events(
     assert newcomer.get("/api/auth/me").json()["id"] > leaving_id
     (event,) = audit(world_a.client, world_a.household_id).json()
     assert event["by"] is None
+
+
+def test_audit_list_names_the_added_login_and_null_when_gone(
+    app: FastAPI, db: Session, world_a: World
+) -> None:
+    """add_member events resolve the target login's email while it exists; child actions and
+    gone logins read null."""
+    owner_id = world_a.client.get("/api/auth/me").json()["id"]
+    added = add_member(
+        db,
+        world_a.household_id,
+        "added@example.test",
+        "a fine horse battery staple",
+        "member",
+        now=NOW,
+        audit_user_id=owner_id,
+    )
+    assert world_a.client.get(f"/api/children/{world_a.child_id}/export").status_code == 200
+
+    body = audit(world_a.client, world_a.household_id).json()
+    by_action = {e["action"]: e for e in body}
+    assert by_action["add_member"]["target_email"] == "added@example.test"
+    assert by_action["export_child"]["target_email"] is None
+
+    db.delete(added)
+    db.commit()
+    body = audit(world_a.client, world_a.household_id).json()
+    add_event = next(e for e in body if e["action"] == "add_member")
+    assert add_event["target_email"] is None

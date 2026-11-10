@@ -193,6 +193,8 @@ class AuditEventOut(BaseModel):
     # A child action's child id (null for household actions); its name while the child exists.
     child_id: int | None
     child_name: str | None
+    # The added login's email for add_member while that login still exists.
+    target_email: str | None = None
     # A retention change's new window.
     recording_retention: Retention | None
 
@@ -210,7 +212,9 @@ def list_audit_events(household: HouseholdDep, db: DbDep, user: UserDep) -> list
         raise Problem(403, "owner_only", "only the household's owner can see this")
     assert household.id is not None
     events = household_events(db, household.id)
-    user_ids = {e.user_id for e in events}
+    user_ids = {e.user_id for e in events} | {
+        e.target_id for e in events if e.action == "add_member"
+    }
     emails = dict(db.exec(select(User.id, User.email).where(col(User.id).in_(user_ids))).all())
     child_ids = {e.target_id for e in events if e.action in CHILD_ACTIONS}
     names = dict(
@@ -232,6 +236,7 @@ def list_audit_events(household: HouseholdDep, db: DbDep, user: UserDep) -> list
                 by=emails.get(e.user_id),
                 child_id=child_id,
                 child_name=names.get(child_id) if child_id is not None else None,
+                target_email=emails.get(e.target_id) if e.action == "add_member" else None,
                 recording_retention=e.detail if e.action == "retention_change" else None,  # type: ignore[arg-type]
             )
         )

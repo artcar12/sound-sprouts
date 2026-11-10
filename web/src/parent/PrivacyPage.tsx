@@ -154,7 +154,9 @@ function AuditLog({ householdId }: { householdId: number }) {
       case "retention_change":
         return t("parent.dataRights.auditAction.retention_change", { window: windowLabel(e.recording_retention) });
       case "add_member":
-        return t("parent.dataRights.auditAction.add_member");
+        return e.target_email
+          ? t("parent.dataRights.auditAction.add_member_named", { email: e.target_email })
+          : t("parent.dataRights.auditAction.add_member");
       default:
         return e.action;
     }

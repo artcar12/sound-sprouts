@@ -44,6 +44,7 @@ export const dataRightsText = {
   "parent.dataRights.auditAction.delete_household": "Deleted the household",
   "parent.dataRights.auditAction.retention_change": "Recordings kept: {window}",
   "parent.dataRights.auditAction.add_member": "Added a grown-up",
+  "parent.dataRights.auditAction.add_member_named": "Added a grown-up ({email})",
   "parent.dataRights.auditRemovedChild": "a removed child",
 
   // Settings, retention
