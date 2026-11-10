@@ -64,7 +64,10 @@ const finger = { pointerId: 7, pointerType: "touch", button: 0, isPrimary: true 
 
 /** Three quick taps on a gate button (SPEC 10). */
 function tapThrice(button: HTMLElement) {
-  for (let i = 0; i < 3; i++) fireEvent.pointerDown(button, finger);
+  for (let i = 0; i < 3; i++) {
+    fireEvent.pointerDown(button, finger);
+    fireEvent.pointerUp(button, finger);
+  }
 }
 
 async function passGate(tapped = true) {
@@ -409,9 +412,12 @@ describe("parent gate (SPEC 10)", () => {
 
     const corner = screen.getByRole("button", { name: "Grown-ups" });
     fireEvent.pointerDown(corner, finger);
+    fireEvent.pointerUp(corner, finger);
     fireEvent.pointerDown(corner, finger);
+    fireEvent.pointerUp(corner, finger);
     await act(() => vi.advanceTimersByTimeAsync(1000)); // too long a pause: the count starts again
     fireEvent.pointerDown(corner, finger);
+    fireEvent.pointerUp(corner, finger);
     expect(screen.queryByRole("dialog")).toBeNull();
 
     tapThrice(corner);

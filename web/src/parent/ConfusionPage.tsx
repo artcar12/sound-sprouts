@@ -129,9 +129,9 @@ function QuickAdd({ childId, onSaved }: { childId: number; onSaved: () => void }
  * Hold to record (SPEC 12): recording runs while the button is held (pointer or Space/Enter)
  * and stops on release. The first press may raise the microphone prompt; a press released
  * before recording started is discarded with a hint to hold. The clip waits here until Save.
- * Like the parent gate's hold (kid/gate.tsx), only the primary button of the pointer that
- * started the hold counts: a second finger or another button neither starts nor ends it. When
- * the browser refuses pointer capture, sliding off the button ends the hold instead.
+ * Only the primary button of the pointer that started the hold counts: a second finger or
+ * another button neither starts nor ends it. When the browser refuses pointer capture,
+ * sliding off the button ends the hold instead.
  */
 function HoldToRecord({ clip, onClip, disabled }: { clip: Blob | null; onClip: (b: Blob | null) => void; disabled: boolean }) {
   const { t } = useText();

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TAP_GAP_MS, TAPS, TapButton } from "./gate";
+import { GateDialog, TAP_GAP_MS, TAPS, TapButton } from "./gate";
 
 function setup() {
   const onTapped = vi.fn();
@@ -90,15 +90,94 @@ describe("TapButton (TASK-45)", () => {
     expect(onTapped).toHaveBeenCalledTimes(1);
   });
 
-  it("counts a tap once when only the pointerdown or only the click arrives", () => {
+  it("waits for the third pointer's release and counts its click only once", () => {
     const { onTapped, button } = setup();
-    fireEvent.pointerDown(button, finger); // the browser never sent the click
+    tap(button);
+    tap(button);
     fireEvent.pointerDown(button, finger);
     expect(onTapped).not.toHaveBeenCalled();
-    fireEvent.click(button, { detail: 1 }); // the click of the second tap: already counted
+    fireEvent.click(button, { detail: 1 });
     expect(onTapped).not.toHaveBeenCalled();
-    fireEvent.pointerDown(button, finger);
+    fireEvent.pointerUp(button, { ...finger, pointerId: 8 });
+    expect(onTapped).not.toHaveBeenCalled();
+    fireEvent.pointerUp(button, finger);
     expect(onTapped).toHaveBeenCalledTimes(1);
+    fireEvent.click(button, { detail: 1 });
+    expect(button.dataset.taps).toBe("0");
+  });
+
+  it("does not open when the third pointer is cancelled before release", () => {
+    const { onTapped, button } = setup();
+    tap(button);
+    tap(button);
+    fireEvent.pointerDown(button, finger);
+    fireEvent.pointerCancel(button, finger);
+    fireEvent.pointerUp(button, finger);
+    fireEvent.click(button, { detail: 1 });
+    expect(onTapped).not.toHaveBeenCalled();
+    expect(button.dataset.taps).toBe("0");
+    tap(button);
+    expect(onTapped).not.toHaveBeenCalled();
+  });
+
+  it("requires release over the button even with implicit touch capture", () => {
+    const { onTapped, button } = setup();
+    vi.spyOn(button, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 50));
+    tap(button);
+    tap(button);
+    fireEvent.pointerDown(button, finger);
+    // Touch capture can deliver pointerup to this button after the finger slides outside.
+    fireEvent.pointerUp(button, { ...finger, clientX: 150, clientY: 25 });
+    expect(onTapped).not.toHaveBeenCalled();
+    expect(button.dataset.taps).toBe("0");
+  });
+
+  it("keeps the 1000 ms click rule after a pointerdown", async () => {
+    const { onTapped, button } = setup();
+    tap(button);
+    await wait(400);
+    fireEvent.click(button, { detail: 0 });
+    expect(button.dataset.taps).toBe("1");
+    await wait(599);
+    fireEvent.click(button, { detail: 0 });
+    expect(button.dataset.taps).toBe("0");
+    await wait(1);
+    fireEvent.click(button, { detail: 0 });
+    expect(button.dataset.taps).toBe("1");
+    fireEvent.click(button, { detail: 0 });
+    fireEvent.click(button, { detail: 0 });
+    expect(onTapped).toHaveBeenCalledTimes(1);
+  });
+
+  it("prevents touch compatibility mouse events from blurring the newly focused question", () => {
+    const { button } = setup();
+    expect(fireEvent.pointerDown(button, finger)).toBe(false);
+    fireEvent.pointerUp(button, finger);
+    expect(fireEvent.pointerDown(button, mouse)).toBe(true);
+  });
+
+  it("keeps the question hidden through the third down so a stray backdrop click cannot submit or close", () => {
+    const onPass = vi.fn();
+    const onCancel = vi.fn();
+    render(<GateDialog onPass={onPass} onCancel={onCancel} />);
+    const button = screen.getByRole("button", { name: "Tap here" });
+    tap(button);
+    tap(button);
+    fireEvent.pointerDown(button, finger);
+    const backdrop = screen.getByRole("dialog").parentElement!;
+    fireEvent.mouseDown(backdrop);
+    fireEvent.mouseUp(backdrop);
+    fireEvent.click(backdrop);
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(onPass).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+    fireEvent.pointerUp(button, finger);
+    expect(screen.getByRole("textbox")).toBe(document.activeElement);
+    expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
+    expect(screen.queryByText(/another one/)).toBeNull();
+    expect(onPass).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
   });
 
   it("counts clicks with no pointer events (keyboard, or a browser without pointer events)", () => {

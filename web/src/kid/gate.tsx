@@ -20,11 +20,12 @@ const SAME_TAP_MS = 1000;
  * One or two taps only tint the button faintly (`data-taps`), then fade back after the gap.
  *
  * Replaces the 2-second hold (TASK-33, TASK-45), which never worked reliably on the owner's phone.
- * A tap counts on pointerdown, whatever the pointer (finger, mouse, pen; primary button and
- * primary pointer only), so nothing depends on the touch lasting or on a pointerup or click
- * arriving. A click counts only when no pointerdown came just before it: the keyboard (Enter or
- * Space) and any browser that sends no pointer events. `.taps` sets `touch-action: none`, so the
- * browser never claims a tap as a pan or a double-tap zoom.
+ * Pointerdowns count (finger, mouse, pen; primary button and primary pointer only), but the
+ * third tap completes on the same pointer's release over the button. Keep the old DOM in place
+ * while the finger is down so its compatibility click cannot hit the newly opened question.
+ * A click counts only when no pointerdown came just before it: the keyboard (Enter or Space)
+ * and any browser that sends no pointer events. `.taps` sets `touch-action: none`, so the browser
+ * never claims a tap as a pan or a double-tap zoom.
  */
 export function TapButton({
   label,
@@ -40,18 +41,20 @@ export function TapButton({
   const taps = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastDown = useRef(-Infinity);
+  const pointer = useRef<number | null>(null);
   const reset = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     taps.current = 0;
+    pointer.current = null;
     setCount(0);
   };
   useEffect(() => reset, []);
 
-  const tap = () => {
+  const tap = (complete: boolean) => {
     if (timer.current) clearTimeout(timer.current);
     taps.current += 1;
-    if (taps.current >= TAPS) {
+    if (taps.current >= TAPS && complete) {
       reset();
       onTapped();
       return;
@@ -60,13 +63,34 @@ export function TapButton({
     timer.current = setTimeout(reset, TAP_GAP_MS);
   };
   const down = (e: PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0 || !e.isPrimary) return; // a right click or a second finger is not a tap
+    if (e.button !== 0 || !e.isPrimary || pointer.current !== null) return;
+    // Suppress touch's compatibility mousedown/up so they cannot blur the question input.
+    // Click is handled separately below; mouse focus and keyboard activation stay native.
+    if (e.pointerType === "touch") e.preventDefault();
+    pointer.current = e.pointerId;
     lastDown.current = Date.now();
-    tap();
+    tap(false);
+  };
+  const up = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 || pointer.current !== e.pointerId) return;
+    pointer.current = null;
+    // Touch's implicit capture can deliver pointerup here even after a slide outside.
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+      reset();
+      return;
+    }
+    if (taps.current === TAPS) {
+      reset();
+      onTapped();
+    }
+  };
+  const cancel = (e: PointerEvent<HTMLButtonElement>) => {
+    if (pointer.current === e.pointerId) reset();
   };
   const click = () => {
     if (Date.now() - lastDown.current < SAME_TAP_MS) return;
-    tap();
+    tap(true);
   };
   return (
     <button
@@ -74,6 +98,9 @@ export function TapButton({
       className={`taps ${className}`}
       data-taps={count}
       onPointerDown={down}
+      onPointerUp={up}
+      onPointerCancel={cancel}
+      onPointerLeave={cancel}
       onClick={click}
       onContextMenu={(e) => e.preventDefault()}
       aria-description={t("kid.gate.tapThrice")}

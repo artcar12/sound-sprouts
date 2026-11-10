@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-10 02:26'
-updated_date: '2026-11-10 02:37'
+updated_date: '2026-11-10 13:39'
 labels:
   - follow-up
 dependencies: []
@@ -51,6 +51,10 @@ Text (all in text/common.ts; kid-mode wording is not in the term sets, so plain.
 Tests: gate.test.tsx rewritten (10 tests); kidmode.test.tsx and offline.test.tsx gate helpers tap three times, the first gate test checks two taps then a 1 s pause then a tap does not open; styles.test.ts adds touch-action none on .taps. SPEC 10, 20, version 1.58 and changelog. make test: ruff clean, 1439 pytest passed, tsc clean, 592 vitest passed (39 files). No app/ change, so no make types. Not verified on a real phone: the owner will test on device.
 
 Appended notes to TASK-33 (hold replaced, status unchanged) and TASK-43 (.hold.corner moved to .taps.corner, tests moved with it).
+
+Fix round 1 plan: add regression tests before implementation for matching third-pointer release, cancellation, release outside, and compatibility clicks while the question is still hidden. Keep pointerdown-based counting and the 700 ms window, but open on the third tap completing on pointerup over the button. Preserve keyboard clicks and the 1000 ms click suppression rule; update SPEC 10/20 and changelog 1.59, fix the stale ConfusionPage comment, run make test, and commit together. Status and acceptance criteria stay unchanged.
+
+Fix round 1 implemented: pointerdowns still count within 700 ms, but the third tap opens only on pointerup from the same pointer over the button. Track the active pointer; cancellation, pointerleave or release outside resets without opening (bounds also handle implicit touch capture). Accepted touch pointerdowns prevent default compatibility mousedown/up so the newly focused question input is not blurred; mouse pointerdowns keep their native default. Keyboard clicks and the 1000 ms click rule remain. Removed the stale parent-gate hold comparison in ConfusionPage; its holding class is untouched. SPEC 10 describes completion on release and the compatibility mouse guard, section 20 lists regressions, header/changelog are 1.59 (2026-11-10). Tests were written first: initially 4 release/cancellation/dialog regressions failed, then the touch-default guard test failed before its implementation. Final focused run: 52 passed across gate, kidmode and offline; gate has 16 tests. They assert no question or Continue after the third down, a backdrop compatibility click neither submitting nor closing, matching release opening with focus and no wrong-answer hint, pointercancel/outside release not opening, click deduplication and the 1000 ms boundary, and touch default prevention without cancelling mouse pointerdowns; existing keyboard and touch/mouse/pen coverage stays. Foreground make test passed: ruff check/format, 1439 pytest, tsc, 597 vitest across 39 files, no assertion failures or flake rerun. First make attempt stopped before tests because the default uv cache was sandbox-blocked; retry used UV_CACHE_DIR and pytest basetemp under /private/tmp. No app change, so make types was not required. Not verified on a physical device. Status remains Done and acceptance criteria are unchanged. Commit is blocked: git add could not create .git/index.lock (Operation not permitted); the session makes .git read-only and disallows approval escalation. No new commit, HEAD remains ba3a1e1 (previous implementation 3082450). Changes are left unstaged; pre-existing untracked AGENTS.md is preserved. Intended commit: TASK-45: fix round 1, complete the third gate tap on release and correct the stale hold comment.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

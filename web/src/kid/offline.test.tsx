@@ -71,7 +71,10 @@ async function score(label: "Correct" | "Close" | "Not yet") {
 async function parentMenu() {
   const corner = screen.getByRole("button", { name: "Grown-ups" });
   const finger = { pointerId: 7, pointerType: "touch", button: 0, isPrimary: true };
-  for (let i = 0; i < 3; i++) fireEvent.pointerDown(corner, finger); // three quick taps (SPEC 10)
+  for (let i = 0; i < 3; i++) { // three quick taps, completed on release (SPEC 10)
+    fireEvent.pointerDown(corner, finger);
+    fireEvent.pointerUp(corner, finger);
+  }
   const dialog = screen.getByRole("dialog", { name: "For grown-ups" });
   const [, a, b] = /(\d+) \+ (\d+)/.exec(within(dialog).getByText(/What is \d+ \+ \d+\?/).textContent ?? "") ?? [];
   fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: String(Number(a) + Number(b)) } });
