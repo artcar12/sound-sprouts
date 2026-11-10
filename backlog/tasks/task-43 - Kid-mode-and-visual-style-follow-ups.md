@@ -1,7 +1,7 @@
 ---
 id: TASK-43
 title: Kid mode and visual style follow-ups
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
