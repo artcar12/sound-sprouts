@@ -17,7 +17,7 @@ SCHEMA_TS := web/src/api/schema.d.ts
 CODES_TS := web/src/api/serverCodes.ts
 
 .PHONY: help install dev test lint format pytest web-typecheck web-test types types-check \
-	build llm-eval export-reference migrate migration seed
+	build llm-eval export-reference migrate migration seed add-member
 
 help:
 	@echo "make install           uv sync + npm ci"
@@ -25,6 +25,7 @@ help:
 	@echo "make migrate           alembic upgrade head on DATABASE_URL"
 	@echo "make migration MSG=..  autogenerate a migration from the models"
 	@echo "make seed              create a household + login (SEED_EMAIL/SEED_HOUSEHOLD/SEED_PASSWORD or prompts)"
+	@echo "make add-member        add a login to an existing household (HOUSEHOLD/EMAIL/ROLE, SEED_PASSWORD or prompts)"
 	@echo "make test              ruff + pytest + tsc + vitest"
 	@echo "make types             regenerate $(SCHEMA_TS) from /openapi.json and $(CODES_TS)"
 	@echo "make types-check       fail if $(SCHEMA_TS) is out of date (CI)"
@@ -100,6 +101,12 @@ migration:
 # the environment); the password comes from SEED_PASSWORD or an interactive prompt.
 seed: migrate
 	uv run python scripts/seed.py $(if $(HOUSEHOLD),--household "$(HOUSEHOLD)") $(if $(EMAIL),--email "$(EMAIL)")
+
+# Add a second login to an existing household (TASK-46). HOUSEHOLD is the household id,
+# EMAIL the new member's email, ROLE either member (default) or owner. The password comes
+# from SEED_PASSWORD or an interactive prompt.
+add-member: migrate
+	uv run python scripts/add_member.py $(if $(HOUSEHOLD),--household "$(HOUSEHOLD)") $(if $(EMAIL),--email "$(EMAIL)") $(if $(ROLE),--role "$(ROLE)")
 
 export-reference:
 	@uv run python scripts/export_reference.py

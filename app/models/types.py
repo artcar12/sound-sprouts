@@ -44,9 +44,15 @@ AttemptScorer = Literal["parent", "auto"]
 # manual: parent override (SPEC 11); approach_change: SPEC 7; scheduler: an approved suggestion
 # (SPEC 11). A Cycles rotation changes no level and logs none.
 LevelChangeReason = Literal["manual", "approach_change", "scheduler"]
-# What the audit log records (SPEC 18, TASK-36): exports, deletes and retention changes.
+# What the audit log records (SPEC 18, TASK-36): exports, deletes, retention changes
+# and household membership changes (TASK-46).
 AuditAction = Literal[
-    "export_child", "export_household", "delete_child", "delete_household", "retention_change"
+    "export_child",
+    "export_household",
+    "delete_child",
+    "delete_household",
+    "retention_change",
+    "add_member",
 ]
 MediaKind = Literal["word_recording", "picture", "attempt_recording", "confusion_audio", "probe"]
 ProbeKind = Literal["naming", "free_speech"]

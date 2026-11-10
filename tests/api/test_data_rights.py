@@ -24,7 +24,9 @@ from app.models import (
     ConfusionAnalysis,
     MediaFile,
     PracticeSession,
+    User,
 )
+from app.seed import add_member
 from tests.api.conftest import (
     MP4,
     NOW,
@@ -429,3 +431,64 @@ def test_session_rows_survive_nothing_after_household_delete(
         f"/api/sessions/{sid}/attempts", json={"attempts": [attempt_body(str(uuid.uuid4()), 1)]}
     )
     assert r.status_code == 401
+
+
+def test_household_export_lists_added_member(app: FastAPI, db: Session) -> None:
+    """A member added with add_member shows up in the household export's members list
+    (TASK-46)."""
+    world = build_world(app, db, "alpha")
+    add_member(
+        db,
+        world.household_id,
+        "added@example.test",
+        "a fine horse battery staple",
+        "member",
+    )
+    data, _ = export(world.client, f"/api/households/{world.household_id}/export")
+    members = data["household"]["members"]
+    assert {"email": "alpha@example.test", "role": "owner"} in members
+    assert {"email": "added@example.test", "role": "member"} in members
+
+
+def test_delete_household_removes_added_member_with_no_other_household(
+    app: FastAPI, db: Session, world_a: World
+) -> None:
+    """A member added to a household is deleted when the household is deleted and they belong
+    nowhere else (TASK-46)."""
+    user = add_member(
+        db,
+        world_a.household_id,
+        "added@example.test",
+        "a fine horse battery staple",
+        "member",
+    )
+    user_id = user.id
+    fill_household(world_a, db)
+    assert delete_household(world_a.client, world_a.household_id).status_code == 204
+    db.expire_all()
+    assert db.get(User, user_id) is None
+
+
+def test_delete_household_keeps_added_member_in_another_household(
+    app: FastAPI, db: Session, world_a: World, world_b: World
+) -> None:
+    """A member who also belongs to another household keeps their login when one household is
+    deleted (TASK-46)."""
+    user = add_member(
+        db,
+        world_a.household_id,
+        "added@example.test",
+        "a fine horse battery staple",
+        "member",
+    )
+    from app.models import Membership
+
+    db.add(Membership(user_id=user.id, household_id=world_b.household_id, role="member"))  # type: ignore[arg-type]
+    db.commit()
+    user_id = user.id
+    assert delete_household(world_a.client, world_a.household_id).status_code == 204
+    db.expire_all()
+    assert db.get(User, user_id) is not None
+    kept = db.get(User, user_id)
+    assert kept is not None
+    assert kept.email == "added@example.test"
