@@ -196,7 +196,6 @@ const TEXT_PAIRS: [string, string][] = [
   ["--accent-ink", "--accent"],
   ["--on-danger", "--error-ink"],
   ["--ok-ink", "--ok-bg"],
-  ["--ok-ink", "--accent-soft"],
   ["--warn-ink", "--warn-bg"],
   ["--error-ink", "--error-bg"],
   ["--error-ink", "--panel"],
@@ -585,5 +584,42 @@ describe("kid mode keeps its own look", () => {
           if (!child.has(c) && !PARENT_FACING_CLASSES.has(c) && !c.endsWith("-")) unknown.push(`${file}: ${c}`);
       }
     expect(unknown).toEqual([]);
+  });
+});
+
+/** The last value a top-level rule with exactly this selector gives a property, or undefined. */
+function declOf(selector: string, prop: string, media: string | null = null): string | undefined {
+  return RULES.filter((r) => r.selector === selector && r.media === media)
+    .flatMap((r) => r.decls)
+    .filter((d) => d.prop === prop)
+    .at(-1)?.value;
+}
+
+describe("layout rules jsdom cannot see (TASK-43)", () => {
+  it("the hold button takes every touch: touch-action none, so a drifting finger never pans and cancels the hold (TASK-33)", () => {
+    expect(declOf(".hold", "touch-action")).toBe("none");
+  });
+
+  it("the Grown-ups corner sits above the sticker overlay and below the gate (SPEC 10)", () => {
+    const corner = Number(declOf(".hold.corner", "z-index"));
+    expect(declOf(".hold", "position")).toBe("relative");
+    expect(corner).toBeGreaterThan(Number(declOf(".reward", "z-index")));
+    expect(corner).toBeLessThan(Number(declOf(".gate-backdrop", "z-index")));
+  });
+
+  it("a fieldset's legend sits inside the panel, not on its top edge (SPEC 3.2)", () => {
+    expect(declOf("legend", "float")).toBe("left");
+    expect(declOf("legend", "width")).toBe("100%");
+    expect(declOf("legend + *", "clear")).toBe("both");
+  });
+
+  it("the parent nav wraps instead of scrolling, so no link is clipped on a phone (SPEC 3.2)", () => {
+    expect(declOf(".topbar nav", "flex-wrap")).toBe("wrap");
+    expect(declOf(".topbar nav", "overflow-x")).toBeUndefined();
+  });
+
+  it("the Approved status pill uses the ok state colors in every style", () => {
+    expect(declOf(".status.approved", "background")).toBe("var(--ok-bg)");
+    expect(declOf(".status.approved", "color")).toBe("var(--ok-ink)");
   });
 });

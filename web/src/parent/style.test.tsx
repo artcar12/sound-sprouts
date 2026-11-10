@@ -2,7 +2,9 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest";
 
 import { navigate } from "../router";
-import { displaySettings, renderAt, signedInRoutes, storedSettings } from "../test/render";
+import type { Reply } from "../test/api";
+import { me } from "../test/fixtures";
+import { DEFAULT_DISPLAY, displaySettings, renderAt, signedInRoutes, storedSettings } from "../test/render";
 
 /**
  * TASK-35.2: the household's look (SPEC 3.2, SPEC 6 style key). HouseholdProvider puts the
@@ -46,6 +48,28 @@ describe("data-style on the root element", () => {
     await waitFor(() => expect(rootStyle()).toBe("plain"));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(rootStyle()).toBeNull());
+  });
+
+  it("keeps the previous household's style while a switched-to household's settings load (TASK-43)", async () => {
+    let release: (reply: Reply) => void = () => {};
+    const pending = new Promise<Reply>((resolve) => {
+      release = resolve;
+    });
+    const { api } = renderAt("/parent", {
+      ...signedInRoutes(),
+      "GET /api/auth/me": { body: { ...me, households: [...me.households, { id: 8, name: "Other Household", role: "member" }] } },
+      [SETTINGS]: ({ params }) => (params.household_id === "8" ? pending : { body: { ...DEFAULT_DISPLAY, style: "calm" } }),
+    });
+    await screen.findByRole("navigation", { name: "Parent" });
+    await waitFor(() => expect(rootStyle()).toBe("calm"));
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Household" }), { target: { value: "8" } });
+    await waitFor(() => expect(api.callsTo(SETTINGS).map((c) => c.params.household_id)).toEqual(["7", "8"]));
+    // Loading: the old look stays on <html>, so the loading line does not flash in soft.
+    expect(rootStyle()).toBe("calm");
+
+    await act(async () => release({ body: { ...DEFAULT_DISPLAY, style: "playful" } }));
+    await waitFor(() => expect(rootStyle()).toBe("playful"));
   });
 });
 
