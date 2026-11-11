@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:43'
-updated_date: '2026-11-11 16:53'
+updated_date: '2026-11-11 18:47'
 labels:
   - frontend
   - kid-mode
@@ -36,3 +36,11 @@ Source: UX review synthesis 2026-11-11 (.agent-runs/REVIEW-ux-synthesis.md, item
 3. kidmode.test.tsx: update the Finish button lookups to the new label; add a test that the done screen shows the grown-up line and the relabelled button, and that the button returns to the start screen.
 4. make test (Node 24), commit.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Implemented (8336e5f): kid.done.finish is now "Back to the start" (it returns to the kid start screen with Let's play). New key kid.done.grownUps: "Grown-ups: tap “Grown-ups” in the corner three times to see how it went.", rendered as <p className="hint end-hint"> under the button. Only the done-screen markup changed in KidMode.tsx. styles.css adds .end-hint (0.9rem, 32ch, centered; color from the shared .hint muted). styles.test.ts classifies end-hint and hint as parent-facing (the line is for the grown-up, like gate-hint) and the comment lists it. kidmode.test.tsx: the session-flow test asserts the grown-up line, no Finish button, and Back to the start returning to Let's play; the other Finish lookups use the new label.
+
+Tests: ruff clean, 1460 pytest passed, tsc clean, vitest 602 passed in 39 files (run serially with --testTimeout=30000 --no-file-parallelism; parallel runs under the machine's load hit worker-start and 5 s chart timeouts in progress-page and the known children.test flake, none related). The worktree's web/node_modules is a symlink to main's (same lockfile), untracked. Not checked on a phone. No SPEC section describes the done screen text, so SPEC is unchanged.
+<!-- SECTION:NOTES:END -->
