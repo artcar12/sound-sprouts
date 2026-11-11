@@ -17,7 +17,7 @@ from sqlmodel import Session
 
 from app.api import api_router, rate_router
 from app.api.deps import warn_unreadable_cmudict
-from app.config import Settings, get_settings
+from app.config import APP_VERSION, Settings, get_settings
 from app.db import Clock, make_engine
 from app.engine.activities import check_activity_ids
 from app.llm import LLMClient
@@ -102,7 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="Sound Sprouts",
-        version="0.1.0",
+        version=APP_VERSION,
         docs_url="/api/docs",
         redoc_url=None,
         lifespan=lifespan,

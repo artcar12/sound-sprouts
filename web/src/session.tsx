@@ -27,6 +27,12 @@ type SessionValue = {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   retry: () => void;
+  /**
+   * Save whether the signed-in user has seen the app intro (TASK-50): true after finishing or
+   * skipping it, false to show it again. The flag lives only on the server, per user; the
+   * answer replaces `me`. Rejects with an ApiError.
+   */
+  setIntroSeen: (seen: boolean) => Promise<void>;
 };
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -90,13 +96,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setAuth({ status: "anon", expired: false });
   }, []);
 
+  const setIntroSeen = useCallback(async (seen: boolean) => {
+    const me = await unwrap(api.PATCH("/api/auth/me", { body: { intro_seen: seen } }));
+    setAuth((a) => (a.status === "signed_in" ? { status: "signed_in", me } : a));
+  }, []);
+
   const retry = useCallback(() => {
     setAuth({ status: "loading" });
     setTick((n) => n + 1);
   }, []);
 
   return (
-    <SessionContext.Provider value={{ auth, login, logout, retry }}>
+    <SessionContext.Provider value={{ auth, login, logout, retry, setIntroSeen }}>
       {children}
     </SessionContext.Provider>
   );

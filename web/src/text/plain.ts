@@ -66,6 +66,10 @@ export const plain = {
   "term.confusionAnalysis.mostly": "mostly {to} for {from}",
   "term.confusionAnalysis.mostlyDropped": "mostly leaves out {from}",
   "parent.confusion.logOne": "Log a mix-up",
+  // The patterns panel when no entry could be looked at, and the earlier result under a failed rerun (TASK-48).
+  "parent.confusion.analysis.noneLookedAt":
+    "None of the mix-ups could be looked at: the app doesn't know how their words sound yet, or they look like a name or other private detail. The list below says which.",
+  "parent.confusion.analysis.earlier": "Looking again didn't work. Below is the earlier result, from {when}.",
 
   // Screen wording that names a clinical idea, so it has a clinical form too (TASK-34.3).
   "parent.goalReview.pairs": "Word pairs",
