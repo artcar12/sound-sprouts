@@ -65,7 +65,12 @@ export const clinical: TermSet = {
   "term.confusionAnalysis.title": "Confusion log analysis",
   "term.confusionAnalysis.mostly": "mostly {from} → {to}",
   "term.confusionAnalysis.mostlyDropped": "mostly {from} deleted",
+  "parent.confusion.analysis.needEntries": "Log a first entry above to run the analysis.",
   "parent.confusion.logOne": "Log an entry",
+  // The patterns panel when no entry could be looked at, and the earlier result under a failed rerun (TASK-48).
+  "parent.confusion.analysis.noneLookedAt":
+    "No entries could be analyzed: their meant words are not in the dictionary, or they were held back as private. The list below gives the reason for each.",
+  "parent.confusion.analysis.earlier": "The new analysis failed. Below is the previous result, from {when}.",
 
   "parent.goalReview.pairs": "Minimal pairs",
   "parent.goalReview.pairsNeedPicture": "Minimal pairs not used yet: each needs a picture",
@@ -190,7 +195,8 @@ export const clinical: TermSet = {
   "parent.householdWords.sounds": "Transcription",
   "parent.householdWords.syllable": "Syllable {n}",
   "parent.householdWords.newSyllable": "Syllable break",
-  "parent.householdWords.needsVowel": "Each syllable needs exactly one vowel.",
+  "parent.householdWords.syllableNoVowel": "Syllable {n} has no vowel. Each syllable needs exactly one.",
+  "parent.householdWords.syllableManyVowels": "Syllable {n} has {count} vowels. Each syllable needs exactly one.",
   "parent.householdWords.vowels": "Vowels",
   "parent.householdWords.consonants": "Consonants",
   "term.vowel.iy": "/i/ (see)",

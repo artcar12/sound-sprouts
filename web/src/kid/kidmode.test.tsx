@@ -13,6 +13,14 @@ import { FEEDBACK_BANNED } from "./feedback";
 import { LEASE_MS, TAB_ID } from "./attemptQueue";
 import { resetOutboxForTests } from "./outbox";
 
+// Stickers land on a random try in each block of reward_every (TASK-47); these tests pin the
+// draw to the block's last try, the fixed every-Nth schedule, so sticker positions are known.
+// stickerSchedule.test.ts covers the random schedule itself.
+vi.mock("./stickerSchedule", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./stickerSchedule")>();
+  return { ...real, stickerSchedule: (every: number) => real.stickerSchedule(every, () => 0.999) };
+});
+
 type Batch = { attempts: AttemptIn[] };
 
 const PATCH = "PATCH /api/households/{household_id}/display-settings" as const;
@@ -194,7 +202,10 @@ describe("kid mode session flow (SPEC 10)", () => {
 
     const text = screen.getByRole("region", { name: "All done" }).textContent ?? "";
     expect(FEEDBACK_BANNED.some((w) => new RegExp(`\\b${w}\\b`, "i").test(text))).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    // TASK-60: the done screen tells the grown-up how to reach the parent area, and the button says where it goes.
+    expect(text).toContain("Grown-ups: tap “Grown-ups” in the corner three times to see how it went.");
+    expect(screen.queryByRole("button", { name: "Finish" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to the start" }));
     expect(await screen.findByRole("button", { name: /let's play/i })).toBeTruthy();
   });
 
@@ -513,7 +524,7 @@ describe("activity registry in kid mode", () => {
 });
 
 describe("attempt delivery across sessions and page loads (SPEC 10)", () => {
-  it("offline at the end, Finish, play again, back online: both sessions are delivered and ended", async () => {
+  it("offline at the end, Back to the start, play again, back online: both sessions are delivered and ended", async () => {
     mockSpeech();
     let down = true;
     let nextId = 99;
@@ -528,7 +539,7 @@ describe("attempt delivery across sessions and page loads (SPEC 10)", () => {
     await startSession();
     await score("Correct");
     expect(screen.getByRole("region", { name: "All done" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to the start" }));
     await startSession();
     await score("Not yet");
     expect(screen.getByRole("region", { name: "All done" })).toBeTruthy();
@@ -549,7 +560,7 @@ describe("attempt delivery across sessions and page loads (SPEC 10)", () => {
     const before = api.calls.length;
     await act(() => vi.advanceTimersByTimeAsync(120_000));
     expect(api.calls.length).toBe(before);
-    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to the start" }));
     expect(await screen.findByRole("button", { name: /let's play/i })).toBeTruthy();
   });
 
@@ -720,7 +731,7 @@ describe("scoring tips for grown-ups (SPEC 10, TASK-32.2)", () => {
     expect(logged.map((a) => a.result)).toEqual(["not_yet", "close", "correct"]);
 
     // The next session: no card, and its first panel closes by itself.
-    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to the start" }));
     expect(await screen.findByRole("button", { name: /let's play/i })).toBeTruthy();
     expect(screen.queryByRole("region", { name: CARD })).toBeNull();
     await startSession();

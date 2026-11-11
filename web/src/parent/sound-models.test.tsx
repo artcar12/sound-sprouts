@@ -278,7 +278,9 @@ describe("words & pictures: sounds on their own", () => {
     fireEvent.change(within(section).getByLabelText(/what you say/i), { target: { value: " see " } });
 
     fireEvent.click(within(section).getByRole("button", { name: "Record it yourself" }));
-    fireEvent.click(await within(section).findByRole("button", { name: "Stop and save" }));
+    fireEvent.click(await within(section).findByRole("button", { name: "Stop recording" }));
+    expect(within(section).getByText("Records your voice.")).toBeTruthy();
+    fireEvent.click(await within(section).findByRole("button", { name: "Save the recording" }));
     await waitFor(() => expect(api.callsTo("POST /api/households/{household_id}/recordings")).toHaveLength(1));
     expect(api.callsTo("POST /api/households/{household_id}/recordings")[0]?.body as string).toMatch(/model:syllable:s:see/);
   });
