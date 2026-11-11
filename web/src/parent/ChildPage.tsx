@@ -12,6 +12,7 @@ import {
   isSchedulerId,
   matchBand,
   schedulerConfigValue,
+  schedulerRate,
 } from "../reference";
 import { type SetupStep, setupPath, setupStepOf } from "../practiceReady";
 import { Link, navigate } from "../router";
@@ -478,6 +479,17 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
     onChanged(updated);
   });
 
+  /** The approach's rule in one sentence, with a trailing space; "" when its headline setting is missing. */
+  function schedulerRule(id: string, config: Record<string, unknown>): string {
+    if (id === "accuracy" && typeof config.threshold === "number") {
+      return `${t("term.schedulerRule.accuracy", { rate: schedulerRate(config.threshold, terms) })} `;
+    }
+    if (id === "time_based" && typeof config.rotate_every_sessions === "number") {
+      return `${t("term.schedulerRule.time_based", { count: config.rotate_every_sessions })} `;
+    }
+    return "";
+  }
+
   const moves = new Map((preview?.level_moves ?? []).map((m) => [m.target_id, m]));
   const needsConfirm = (preview?.unsupported.length ?? 0) > 0;
 
@@ -493,19 +505,26 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
           <p className="hint">
             {t("parent.childPage.approachDetails", {
               activities: current.session_template.map((a) => (isActivityName(a) ? t(`term.activity.${a}`) : a)).join(", "),
-              scheduler: isSchedulerId(current.scheduler.id) ? t(`term.scheduler.${current.scheduler.id}`) : current.scheduler.id,
-              config:
-                Object.keys(current.scheduler.config ?? {}).length > 0
-                  ? ` (${Object.entries(current.scheduler.config ?? {})
-                      .map(([k, v]) =>
-                        isSchedulerConfigKey(k)
-                          ? t(`term.schedulerConfig.${k}`, { value: schedulerConfigValue(k, v, terms) })
-                          : `${k} ${String(v)}`,
-                      )
-                      .join(", ")})`
-                  : "",
+              rule: schedulerRule(current.scheduler.id, current.scheduler.config ?? {}),
             })}
           </p>
+          {Object.keys(current.scheduler.config ?? {}).length > 0 && (
+            <details className="hint">
+              <summary>{t("parent.childPage.approachExact")}</summary>
+              <p>
+                {t("parent.childPage.approachExactList", {
+                  scheduler: isSchedulerId(current.scheduler.id) ? t(`term.scheduler.${current.scheduler.id}`) : current.scheduler.id,
+                  config: Object.entries(current.scheduler.config ?? {})
+                    .map(([k, v]) =>
+                      isSchedulerConfigKey(k)
+                        ? t(`term.schedulerConfig.${k}`, { value: schedulerConfigValue(k, v, terms) })
+                        : `${k} ${String(v)}`,
+                    )
+                    .join(", "),
+                })}
+              </p>
+            </details>
+          )}
         </>
       )}
       {others.length > 0 && (
