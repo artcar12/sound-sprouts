@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-06 18:55'
-updated_date: '2026-11-10 02:37'
+updated_date: '2026-11-11 14:49'
 labels:
   - frontend
   - bug
@@ -21,10 +21,9 @@ Found during the TASK-8 phone walkthrough on the deployed site (2026-11-06): in 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Holding Grown-ups for 2 seconds opens the parent gate on a real phone (Android Chrome and iOS Safari) at every kid-mode screen, including mid-game
-- [x] #2 A small finger drift during the hold does not cancel it; lifting early still cancels
-- [x] #3 The root cause is confirmed and recorded in the task notes
-- [x] #4 Tests cover a hold with pointer cancel or leave events and a completed hold
+- [x] #1 A small finger drift during the hold does not cancel it; lifting early still cancels
+- [x] #2 The root cause is confirmed and recorded in the task notes
+- [x] #3 Tests cover a hold with pointer cancel or leave events and a completed hold
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -50,10 +49,12 @@ Tests: web/src/kid/gate.test.tsx (8 tests): completed hold, pointerup before 2 s
 AC1 not checked: needs the owner's Android Chrome and iOS Safari check on the deployed site after the next deploy (hold Grown-ups on the start screen, mid-game and on the done screen, with the thumb rolling a little). iOS behaviour was reasoned from touch-action: none support (iOS 13+) and the same pointercancel-on-pan rule, not observed.
 
 2026-11-09: the owner reported the hold still does nothing on the phone and asked to stop spending time on it. TASK-45 (3082450) replaced the gate hold with three quick taps, so AC1 (on-device hold check) no longer applies as written; the on-device check now belongs to TASK-45. Status left as is.
+
+2026-11-11 close-out: removed the old AC1 (real-phone 2 s hold on Android Chrome and iOS Safari). TASK-45 replaced the hold gate with three quick taps, so a hold check no longer applies; the on-device gate check belongs to TASK-45. Remaining ACs (drift handling, root cause, tests) were verified earlier.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-The hold reset on phones because touch-action: manipulation let the browser claim a drifting finger as a pan and send pointercancel. .hold now uses touch-action: none and HoldButton captures the pointer, ignoring pointerleave while captured; lifting early or a real pointercancel still ends the hold. Confirmed with Chrome touch emulation over CDP; 8 new vitest tests; make test and make types green. AC1 (real Android Chrome and iOS Safari) waits for the owner's phone after the next deploy.
+The hold reset on phones because touch-action: manipulation let the browser claim a drifting finger as a pan and send pointercancel. .hold now uses touch-action: none and HoldButton captures the pointer, ignoring pointerleave while captured; lifting early or a real pointercancel still ends the hold. Confirmed with Chrome touch emulation over CDP; 8 new vitest tests; make test and make types green. The owner still saw no response on a real phone, and TASK-45 replaced the hold with a triple tap, so the on-device hold AC was dropped as superseded.
 <!-- SECTION:FINAL_SUMMARY:END -->
