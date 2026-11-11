@@ -62,8 +62,8 @@ export const confusionText = {
   "parent.confusion.analysis.examples": "For example: {pairs}.",
   "parent.confusion.analysis.examplePair": "“{meant}” sounded like “{heard}”",
   "parent.confusion.analysis.preticked": {
-    one: "The top pattern a goal can practise starts ticked.",
-    other: "The top {count} patterns a goal can practise start ticked.",
+    one: "The top pattern a goal can practice starts ticked.",
+    other: "The top {count} patterns a goal can practice start ticked.",
   },
   "parent.confusion.analysis.overlap": "One mix-up can fit more than one pattern, so it may count under each.",
   "parent.confusion.analysis.private": "“{meant}”: left out because it looks like a name or other private detail.",

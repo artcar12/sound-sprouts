@@ -194,13 +194,13 @@ describe("evidence and preselection (TASK-64)", () => {
     renderAt(LOG, { ...signedInRoutes(), [GET]: { body: analysis() } });
     expect(
       await screen.findByText(
-        "The top 2 patterns a goal can practise start ticked. One mix-up can fit more than one pattern, so it may count under each.",
+        "The top 2 patterns a goal can practice start ticked. One mix-up can fit more than one pattern, so it may count under each.",
       ),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Make a draft goal (you check it first)" })).toBeTruthy();
   });
 
-  it("leaves out the ticked sentence when nothing can be practised", async () => {
+  it("leaves out the ticked sentence when nothing can be practiced", async () => {
     const [first] = analysis().suggestions;
     renderAt(LOG, {
       ...signedInRoutes(),
