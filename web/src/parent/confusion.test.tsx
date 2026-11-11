@@ -49,10 +49,6 @@ function serverLog(initial: ConfusionEntry[] = []) {
   };
 }
 
-// The pointer that holds the record button, and a second one (another finger).
-const finger = { pointerId: 7, pointerType: "touch", button: 0, isPrimary: true };
-const otherFinger = { ...finger, pointerId: 8, isPrimary: false };
-
 class FakeRecorder {
   static isTypeSupported = () => true;
   state = "inactive";
@@ -167,15 +163,14 @@ describe("confusion log quick-add", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Log another" }));
   });
 
-  it("records while the button is held and sends the clip with the entry", async () => {
+  it("records with a tap to start and stop and sends the clip with the entry", async () => {
     microphone();
     const { api } = renderAt(LOG, { ...signedInRoutes(), ...serverLog().routes });
-    const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
-    fireEvent.pointerDown(hold, finger);
-    const recording = await screen.findByRole("button", { name: "Recording… let go to stop" });
-    fireEvent.pointerUp(recording, finger);
-    expect(await screen.findByLabelText("Your recording")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /hold to record/i })).toBeNull();
+    expect(await screen.findByText("Records Testy's voice.")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Record it (optional)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop recording" }));
+    expect(await screen.findByLabelText("Play the recording")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Record it (optional)" })).toBeNull();
 
     type(/what they meant/i, "cookie");
     type(/what it sounded like/i, "tootie");
@@ -187,15 +182,14 @@ describe("confusion log quick-add", () => {
     const recent = await screen.findByRole("region", { name: "Recent entries" });
     expect((await within(recent).findByLabelText("Play “cookie”")).getAttribute("src")).toBe(`/api/media/${"k".repeat(24)}`);
     // The clip is gone after saving: the next entry starts without one.
-    expect(screen.getByRole("button", { name: "Hold to record (optional)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Record it (optional)" })).toBeTruthy();
   });
 
   it("can drop a clip before saving", async () => {
     microphone();
     const { api } = renderAt(LOG, { ...signedInRoutes(), [POST]: storesEntry() });
-    const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
-    fireEvent.pointerDown(hold, finger);
-    fireEvent.pointerUp(await screen.findByRole("button", { name: /let go to stop/ }), finger);
+    fireEvent.click(await screen.findByRole("button", { name: "Record it (optional)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop recording" }));
     fireEvent.click(await screen.findByRole("button", { name: "Remove recording" }));
     type(/what they meant/i, "cup");
     type(/what it sounded like/i, "tup");
@@ -204,16 +198,27 @@ describe("confusion log quick-add", () => {
     expect(String(api.callsTo(POST)[0]?.body)).not.toMatch(/name="file"/);
   });
 
-  it("keeps nothing when released before the microphone started", async () => {
-    let allow: (s: unknown) => void = () => undefined;
-    microphone(() => new Promise((resolve) => (allow = resolve)));
-    renderAt(LOG, { ...signedInRoutes(), [POST]: storesEntry() });
-    const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
-    fireEvent.pointerDown(hold, finger);
-    fireEvent.pointerUp(hold, finger);
-    await act(async () => allow({ getTracks: () => [] }));
-    expect(await screen.findByText("Hold the button down while your child says it.")).toBeTruthy();
-    expect(screen.queryByLabelText("Your recording")).toBeNull();
+  it("keeps the clip when the save fails, so Save can be tried again", async () => {
+    microphone();
+    let fail = true;
+    const store = storesEntry();
+    const { api } = renderAt(LOG, {
+      ...signedInRoutes(),
+      [POST]: (call: Call) => (fail ? { status: 503, body: { detail: "down" } } : store(call)),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Record it (optional)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop recording" }));
+    await screen.findByLabelText("Play the recording");
+    type(/what they meant/i, "cookie");
+    type(/what it sounded like/i, "tootie");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByLabelText("Play the recording")).toBeTruthy();
+
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.callsTo(POST)).toHaveLength(2));
+    expect(String(api.callsTo(POST)[1]?.body)).toMatch(/name="file"/);
   });
 
   it("lists entries newest first, plays audio and deletes after asking", async () => {
@@ -261,82 +266,6 @@ describe("confusion log quick-add", () => {
     expect(await within(recent).findByText("“cookie” sounded like “tootie”")).toBeTruthy();
     expect(within(recent).queryByText(/spoon/)).toBeNull();
     expect(server.entries.map((e) => e.meant)).toEqual(["cookie"]);
-  });
-
-  it("follows only the pointer that started the hold", async () => {
-    microphone();
-    renderAt(LOG, { ...signedInRoutes(), ...serverLog().routes });
-    const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
-    // A secondary button does not start a recording.
-    fireEvent.pointerDown(hold, { pointerId: 1, pointerType: "mouse", button: 2, isPrimary: true });
-    expect(screen.queryByRole("button", { name: /let go to stop/ })).toBeNull();
-
-    fireEvent.pointerDown(hold, finger);
-    const recording = await screen.findByRole("button", { name: "Recording… let go to stop" });
-    // A second finger lands and lifts: still recording.
-    fireEvent.pointerDown(recording, otherFinger);
-    fireEvent.pointerUp(recording, otherFinger);
-    fireEvent.pointerCancel(recording, otherFinger);
-    // A secondary button released on it does not stop it either.
-    fireEvent.pointerUp(recording, { ...finger, pointerId: 1, pointerType: "mouse", button: 2 });
-    await act(async () => undefined);
-    expect(screen.getByRole("button", { name: "Recording… let go to stop" })).toBe(recording);
-    expect(screen.queryByLabelText("Your recording")).toBeNull();
-
-    fireEvent.pointerUp(recording, finger);
-    expect(await screen.findByLabelText("Your recording")).toBeTruthy();
-  });
-
-  it("records when the browser refuses pointer capture, and ends when the finger slides off", async () => {
-    microphone();
-    const refuse = vi.fn(() => {
-      throw new DOMException("no active pointer", "NotFoundError");
-    });
-    Object.assign(HTMLElement.prototype, { setPointerCapture: refuse });
-    try {
-      renderAt(LOG, { ...signedInRoutes(), ...serverLog().routes });
-      const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
-      fireEvent.pointerDown(hold, finger);
-      expect(refuse).toHaveBeenCalledWith(7);
-      const recording = await screen.findByRole("button", { name: "Recording… let go to stop" });
-      // Without capture, leaving the button is the release.
-      fireEvent.pointerLeave(recording, otherFinger);
-      expect(screen.queryByLabelText("Your recording")).toBeNull();
-      fireEvent.pointerLeave(recording, finger);
-      expect(await screen.findByLabelText("Your recording")).toBeTruthy();
-    } finally {
-      delete (HTMLElement.prototype as unknown as Record<string, unknown>).setPointerCapture;
-    }
-  });
-
-  it("keeps recording when a captured finger slides off, and ends on slide-off once capture is lost", async () => {
-    microphone();
-    // jsdom has no pointer capture: this stands in for a browser that has it (as kid/gate.test.tsx does).
-    const capture = vi.fn();
-    Object.assign(HTMLElement.prototype, { setPointerCapture: capture });
-    try {
-      renderAt(LOG, { ...signedInRoutes(), ...serverLog().routes });
-      const hold = await screen.findByRole("button", { name: "Hold to record (optional)" });
-      fireEvent.pointerDown(hold, finger);
-      expect(capture).toHaveBeenCalledWith(7);
-      const recording = await screen.findByRole("button", { name: "Recording… let go to stop" });
-      // Captured, the finger leaving the button is not a release.
-      fireEvent.pointerLeave(recording, finger);
-      await act(async () => undefined);
-      expect(screen.getByRole("button", { name: "Recording… let go to stop" })).toBe(recording);
-      expect(screen.queryByLabelText("Your recording")).toBeNull();
-      // Another pointer losing capture does not change that.
-      fireEvent.lostPointerCapture(recording, otherFinger);
-      fireEvent.pointerLeave(recording, finger);
-      await act(async () => undefined);
-      expect(screen.queryByLabelText("Your recording")).toBeNull();
-      // Once the browser takes the capture away, leaving ends the recording.
-      fireEvent.lostPointerCapture(recording, finger);
-      fireEvent.pointerLeave(recording, finger);
-      expect(await screen.findByLabelText("Your recording")).toBeTruthy();
-    } finally {
-      delete (HTMLElement.prototype as unknown as Record<string, unknown>).setPointerCapture;
-    }
   });
 
   it("shows the server's error and keeps what was typed", async () => {

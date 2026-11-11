@@ -16,7 +16,7 @@ export const householdWordsText = {
   "parent.householdWords.save": "Add the word",
   "parent.householdWords.saving": "Saving…",
   "parent.householdWords.none": "No words of your own yet.",
-  "parent.householdWords.noPicture": "No picture yet: add one under Words without a picture.",
+  "parent.householdWords.noPictureYet": "No picture yet, so it can't appear in pictured practice.",
   "parent.householdWords.editSounds": "Change the sounds",
   "parent.householdWords.saveSounds": "Save the sounds",
   "parent.householdWords.delete": "Delete",
@@ -25,4 +25,9 @@ export const householdWordsText = {
   "parent.householdWords.chooseSound": "Choose a sound",
   "parent.householdWords.removeSound": "Take out {sound}",
   "parent.householdWords.emptySyllable": "(empty)",
+  "parent.householdWords.picture": "Picture",
+  "parent.householdWords.pictureHint": "Without a picture the word can't appear in pictured practice yet. You can add one later too.",
+  "parent.householdWords.photo": "Or a photo (optional, used instead of the emoji)",
+  "parent.householdWords.added": "{word} is added.",
+  "parent.householdWords.addedNoPicture": "{word} is added. It has no picture yet, so it can't appear in pictured practice: add one in its row below.",
 } satisfies Record<string, Entry>;

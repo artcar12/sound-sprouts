@@ -61,4 +61,6 @@ export const confusionText = {
   "parent.confusion.analysis.skippedTitle": "Not looked at",
   "parent.confusion.analysis.notInDictionary": "“{meant}”: the app doesn't know how this word sounds yet.",
   "parent.confusion.analysis.private": "“{meant}”: left out because it looks like a name or other private detail.",
+  // Offered under a run that can't analyse (no LLM, or it can't be reached), TASK-56.
+  "parent.confusion.analysis.pickFromLists": "Pick goals from the lists instead",
 } satisfies Record<string, Entry>;

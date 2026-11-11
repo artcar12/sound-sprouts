@@ -273,6 +273,26 @@ def test_attempts_outside_the_range_are_left_out(parent, clock: FakeClock) -> No
     assert point["attempts"] == 1
 
 
+def test_first_practice_is_the_first_try_ever_on_the_local_calendar(
+    parent, clock: FakeClock
+) -> None:
+    """TASK-61: the screen picks its opening range from this, so it ignores the range asked."""
+    client, child_id, target_id = parent
+    assert progress(client, child_id)["first_practice"] is None
+    start_session(client, clock, child_id, day(3, 9))  # opened, nothing logged
+    clock.current = NOW
+    assert progress(client, child_id)["first_practice"] is None
+    late = datetime(2026, 8, 1, 2, 0, tzinfo=UTC)  # evening of 31 July in New York
+    s = start_session(client, clock, child_id, late)
+    log(client, s, [exposure(target_id, late)])
+    s2 = start_session(client, clock, child_id, day(4, 9))
+    log(client, s2, [scored(target_id, day(4, 9))])
+    clock.current = NOW
+    assert progress(client, child_id, start="2026-11-02")["first_practice"] == "2026-08-01"
+    ny = progress(client, child_id, start="2026-11-02", tz="America/New_York")
+    assert ny["first_practice"] == "2026-07-31"
+
+
 def test_an_attempt_in_the_repeated_dst_hour_counts_on_its_local_day(
     parent, clock: FakeClock
 ) -> None:

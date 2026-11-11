@@ -12,6 +12,12 @@ const LOG = "/parent/children/3/confusion";
 const RUN = "POST /api/children/{child_id}/confusion/analysis" as const;
 const GET = "GET /api/children/{child_id}/confusion/analysis" as const;
 const MAKE = "POST /api/children/{child_id}/goals/from-confusion" as const;
+const ENTRIES = "GET /api/children/{child_id}/confusion" as const;
+
+/** One logged mix-up: the run button needs at least one (TASK-56). */
+const LOGGED = {
+  [ENTRIES]: { body: [{ id: 1, child_id: 3, meant: "cookie", heard: "tootie", audio_key: null, created_at: "2026-11-06T08:00:00Z" }] },
+};
 
 const MENTION =
   "Some words come out differently each time. Mention this to your SLP: very inconsistent errors can point to a motor-planning difference that needs a different approach.";
@@ -66,7 +72,7 @@ afterEach(cleanup);
 
 describe("confusion log analysis", () => {
   it("runs the analysis and shows the ranking, unmapped words and unexplained entries", async () => {
-    const { api } = renderAt(LOG, { ...signedInRoutes(), [RUN]: { status: 201, body: analysis() } });
+    const { api } = renderAt(LOG, { ...signedInRoutes(), ...LOGGED, [RUN]: { status: 201, body: analysis() } });
     const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
     expect(await within(panel).findByText("Not looked yet.")).toBeTruthy();
     const runButton = within(panel).getByRole("button", { name: "Look for patterns" });
@@ -116,6 +122,7 @@ describe("confusion log analysis", () => {
   it("words a failed run from the server code", async () => {
     renderAt(LOG, {
       ...signedInRoutes(),
+      ...LOGGED,
       [RUN]: { status: 503, body: { detail: "x", code: "analysis_llm_unavailable", params: { cause: "Timeout" } } },
     });
     const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
@@ -123,6 +130,104 @@ describe("confusion log analysis", () => {
     fireEvent.click(runButton);
     await waitFor(() => expect((runButton as HTMLButtonElement).disabled).toBe(true));
     expect(await within(panel).findByText(/The pattern finder can't be reached right now \(Timeout\)/)).toBeTruthy();
+  });
+
+  it("disables the run with nothing logged and says why, in both term sets (TASK-56)", async () => {
+    const { api } = renderAt(LOG, signedInRoutes());
+    const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+    const reason = await within(panel).findByText("Log a first mix-up above, then look for patterns.");
+    const runButton = within(panel).getByRole("button", { name: "Look for patterns" }) as HTMLButtonElement;
+    expect(runButton.disabled).toBe(true);
+    expect(runButton.getAttribute("aria-describedby")).toBe(reason.id);
+    fireEvent.click(runButton);
+    expect(api.callsTo(RUN)).toHaveLength(0);
+    cleanup();
+
+    renderAt(LOG, { ...signedInRoutes(), ...clinicalTerms() });
+    const clinical = await screen.findByRole("region", { name: "Confusion log analysis" });
+    expect(await within(clinical).findByText("Log a first entry above to run the analysis.")).toBeTruthy();
+    expect((within(clinical).getByRole("button", { name: "Look for patterns" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("enables the run once a mix-up is logged and links to the lists when analysis isn't set up (TASK-56)", async () => {
+    renderAt(LOG, {
+      ...signedInRoutes(),
+      ...LOGGED,
+      [RUN]: { status: 503, body: { detail: "x", code: "analysis_llm_not_configured", params: {} } },
+    });
+    const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+    const runButton = (await within(panel).findByRole("button", { name: "Look for patterns" })) as HTMLButtonElement;
+    await waitFor(() => expect(runButton.disabled).toBe(false));
+    expect(within(panel).queryByText(/Log a first mix-up/)).toBeNull();
+    expect(within(panel).queryByRole("link", { name: "Pick goals from the lists instead" })).toBeNull();
+    fireEvent.click(runButton);
+    expect(await within(panel).findByText(/Looking for patterns isn't set up here/)).toBeTruthy();
+    const link = within(panel).getByRole("link", { name: "Pick goals from the lists instead" });
+    expect(link.getAttribute("href")).toBe("/parent/children/3/goals/new");
+    fireEvent.click(link);
+    expect(await screen.findByRole("heading", { level: 1, name: /^Pick goals for / })).toBeTruthy();
+  });
+
+  it("offers no lists link for a reply that a retry may fix (TASK-56)", async () => {
+    renderAt(LOG, {
+      ...signedInRoutes(),
+      ...LOGGED,
+      [RUN]: { status: 502, body: { detail: "x", code: "analysis_llm_invalid_reply", params: { retries: 2 } } },
+    });
+    const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+    const runButton = (await within(panel).findByRole("button", { name: "Look for patterns" })) as HTMLButtonElement;
+    await waitFor(() => expect(runButton.disabled).toBe(false));
+    fireEvent.click(runButton);
+    expect(await within(panel).findByText(/didn't make sense/)).toBeTruthy();
+    expect(within(panel).queryByRole("link", { name: "Pick goals from the lists instead" })).toBeNull();
+  });
+
+  const allSkipped = () =>
+    analysis({
+      entry_ids: [4],
+      labels: [],
+      unmapped_words: [{ entry_id: 4, meant: "Zorblat", reason: "not_in_dictionary" }],
+      processes: [],
+      suggestions: [],
+    });
+
+  it("says plainly when every entry was skipped and opens the not-looked-at list (TASK-48)", async () => {
+    renderAt(LOG, { ...signedInRoutes(), [GET]: { body: allSkipped() } });
+    const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+    expect(await within(panel).findByText(/None of the mix-ups could be looked at/)).toBeTruthy();
+    expect(within(panel).queryByText("No pattern explained the mix-ups looked at.")).toBeNull();
+    const list = within(panel).getByText("Not looked at").closest("details");
+    expect(list?.open).toBe(true);
+    expect(within(panel).getByText("“Zorblat”: the app doesn't know how this word sounds yet.")).toBeTruthy();
+  });
+
+  it("words the all-skipped case in clinical terms (TASK-48)", async () => {
+    renderAt(LOG, { ...signedInRoutes(), ...clinicalTerms(), [GET]: { body: allSkipped() } });
+    const panel = await screen.findByRole("region", { name: "Confusion log analysis" });
+    expect(await within(panel).findByText(/No entries could be analyzed/)).toBeTruthy();
+  });
+
+  it("keeps the not-looked-at list closed when some entries were looked at", async () => {
+    renderAt(LOG, { ...signedInRoutes(), [GET]: { body: analysis({ suggestions: [] }) } });
+    const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+    expect(await within(panel).findByText("No pattern explained the mix-ups looked at.")).toBeTruthy();
+    expect(within(panel).getByText("Not looked at").closest("details")?.open).toBe(false);
+  });
+
+  it("labels the result still shown after a failed Look again as the earlier one (TASK-48)", async () => {
+    renderAt(LOG, {
+      ...signedInRoutes(),
+      ...LOGGED,
+      [GET]: { body: analysis() },
+      [RUN]: { status: 503, body: { detail: "x", code: "analysis_llm_not_configured", params: {} } },
+    });
+    const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+    expect(await within(panel).findByText(/^Last looked /)).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Look again" }));
+    expect(await within(panel).findByText(/Looking for patterns isn't set up here/)).toBeTruthy();
+    expect(within(panel).getByText(/^Looking again didn't work\. Below is the earlier result, from /)).toBeTruthy();
+    expect(within(panel).queryByText(/^Last looked /)).toBeNull();
+    expect(within(panel).getByRole("list", { name: "Patterns, most mix-ups first" })).toBeTruthy();
   });
 
   it("explains a pattern the approach can't practise and leaves it unticked", async () => {
@@ -200,6 +305,7 @@ describe("goal from the confusion log", () => {
     });
     const { api } = renderAt(LOG, {
       ...signedInRoutes(),
+      ...LOGGED,
       [RUN]: () => {
         ran = true;
         return { status: 201, body: analysis({ mention_to_slp: { code: "mention_to_slp", params: { words: 1 }, text: MENTION } }) };

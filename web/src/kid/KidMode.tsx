@@ -8,6 +8,7 @@ import { ApiError, errorText, unwrap, useAction, useErrorText, useLoad } from ".
 import { type Coded, type ServerTextFn, useServerText } from "../api/serverText";
 import type { ActivityId, Child, Round, RoundOf, Suggestion, Target } from "../api/types";
 import { SuggestionList } from "../parent/suggestions";
+import { setupPath, setupStepOf } from "../practiceReady";
 import { isActivityName } from "../reference";
 import { useReference } from "../session";
 import { type TFn, useText } from "../text";
@@ -20,13 +21,14 @@ import { finishSession, queueFor } from "./outbox";
 import { SyncStatus } from "./SyncStatus";
 import { errorChoices, processNames } from "./errorTypes";
 import { GateDialog, TapButton, useHistoryGuard } from "./gate";
+import { type StickerSchedule, stickerSchedule } from "./stickerSchedule";
 import { stickerFor, type Theme, themeFor } from "./themes";
 
 /**
  * Kid mode (SPEC 10): start screen -> rounds in plan order -> end-of-session reward -> start
  * screen. The start tap primes audio and starts the session. Every scored attempt goes into
- * the session's AttemptQueue; a small reward shows every `reward_every` attempts. Listening
- * exposures (result null, SPEC 9.3) go into the same queue but count toward neither the attempt
+ * the session's AttemptQueue; a small reward shows on average every `reward_every` attempts
+ * (a random schedule, stickerSchedule.ts). Listening exposures (result null, SPEC 9.3) go into the same queue but count toward neither the attempt
  * goal, the progress bar nor the stickers. The session ends at the plan's attempt goal, when
  * every round is done, at the time limit (the item in progress is finished first), or when a
  * parent ends it through the gate; the queue is drained before POST /sessions/{id}/end. When the
@@ -172,12 +174,15 @@ export function KidMode({ childId }: { childId: number }) {
   const [stickers, setStickers] = useState<string[]>([]);
   const [reward, setReward] = useState<string | null>(null);
   const [timeUp, setTimeUp] = useState(false);
-  const [gate, setGate] = useState<null | { tapped: boolean }>(null);
+  // `to`: the gate leads straight to where a grown-up fixes an empty plan (TASK-63), not the menu.
+  const [gate, setGate] = useState<null | { tapped: boolean; to?: string }>(null);
   const [menu, setMenu] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [tally, setTally] = useState<Tally>(NO_TALLY);
   const [leaving, setLeaving] = useState(false);
   const queue = useRef<AttemptQueue | null>(null);
+  /** This session's sticker schedule and the reward_every it was made for (TASK-47). */
+  const schedule = useRef<{ every: number; due: StickerSchedule } | null>(null);
   const ending = useRef(false);
   // Set when the attempt goal or the time limit is reached; the session ends when the activity
   // finishes showing that item (feedback, or the minimal-pairs mismatch picture).
@@ -309,6 +314,7 @@ export function KidMode({ childId }: { childId: number }) {
     setRoundIndex(0);
     setCount(0);
     setStickers([]);
+    schedule.current = null;
     setSummary(null);
     setTally(NO_TALLY);
     setTimeUp(false);
@@ -341,7 +347,9 @@ export function KidMode({ childId }: { childId: number }) {
       endDue.current = true; // after this item's feedback or mismatch picture
       return;
     }
-    if (every > 0 && n % every === 0) {
+    // A variable schedule: random gaps that average reward_every (stickerSchedule.ts).
+    if (schedule.current?.every !== every) schedule.current = { every, due: stickerSchedule(every) };
+    if (schedule.current.due(n)) {
       const sticker = stickerFor(theme, stickers.length);
       setStickers([...stickers, sticker]);
       setReward(sticker);
@@ -408,6 +416,9 @@ export function KidMode({ childId }: { childId: number }) {
   const style = { ["--theme-bg" as string]: theme.colors[0], ["--theme-accent" as string]: theme.colors[1] };
 
   const reasons = screen.kind === "empty" ? emptyReasons(t, server, screen.skipped) : [];
+  const setup = screen.kind === "empty" ? setupStepOf(screen.skipped) : null;
+  // Goals are fixed from the child page, whose next-step panel knows about drafts (TASK-32).
+  const fixPath = !setup || setup.step === "makeGoal" ? `/parent/children/${childId}` : setupPath(childId, setup);
 
   return (
     <main className={`kid theme-${theme.id}`} style={style}>
@@ -448,6 +459,9 @@ export function KidMode({ childId }: { childId: number }) {
         <section className="kid-center empty-screen">
           <p className="kid-text">{t("kid.empty.title")}</p>
           <p>{t("kid.empty.body")}</p>
+          <button type="button" className="secondary" onClick={() => setGate({ tapped: false, to: fixPath })}>
+            {t("kid.empty.fix")}
+          </button>
           {reasons.length > 0 && (
             <details className="parent-details">
               <summary>{t("kid.empty.why")}</summary>
@@ -469,6 +483,7 @@ export function KidMode({ childId }: { childId: number }) {
             ))}
           </p>
           <button type="button" className="big-start" onClick={backToStart}>{t("kid.done.finish")}</button>
+          <p className="hint end-hint">{t("kid.done.grownUps")}</p>
         </section>
       )}
 
@@ -485,7 +500,8 @@ export function KidMode({ childId }: { childId: number }) {
           onCancel={() => setGate(null)}
           onPass={() => {
             setGate(null);
-            setMenu(true);
+            if (gate.to) leaveTo(gate.to);
+            else setMenu(true);
           }}
         />
       )}
