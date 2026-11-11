@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 17:36'
-updated_date: '2026-11-11 17:40'
+updated_date: '2026-11-11 17:50'
 labels:
   - llm
   - bug
@@ -38,3 +38,9 @@ Production cannot reach the LLM. LiteLLM 1.106.2 has no opencode_go provider, so
 <!-- SECTION:PLAN:BEGIN -->
 1. config: add app version for User-Agent. 2. client.py: generate uuid4 session id per task run (reused on retries), pass extra_headers {x-opencode-session, User-Agent: sound-sprouts/<version>} via the injectable completion fn. 3. Unit tests asserting headers via fake completion. 4. Update .env.example, deploy/env.example, SPEC env block, docs/DEPLOY.md. 5. ruff + tests/llm, full pytest.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Implemented in 2720a47: extra_headers (uuid4 x-opencode-session per structured() run, reused by instructor retries; User-Agent sound-sprouts/APP_VERSION) in app/llm/client.py; APP_VERSION in app/config.py (main.py uses it). Test test_opencode_headers_sent_and_stable_across_retries. Docs/env examples updated. ruff clean, tests/llm 109 passed. SPEC version/changelog not bumped to avoid conflicts with parallel branches.
+<!-- SECTION:NOTES:END -->
