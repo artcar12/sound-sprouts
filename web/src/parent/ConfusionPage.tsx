@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 
 import { api, mediaUrl } from "../api/client";
 import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
@@ -7,13 +7,15 @@ import { Link } from "../router";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading } from "../ui";
 import { AnalysisPanel } from "./ConfusionAnalysis";
-import { recordingFilename, recordingSupported, useRecorder } from "./recorder";
+import { RecordClip } from "./RecordClip";
+import { recordingFilename } from "./recorder";
 
 /**
  * The confusion log quick-add (SPEC 12, TASK-9): phone-first, for a misunderstanding that just
  * happened. The child comes from the path, the time from the server; the parent types what was
- * meant and what it sounded like, may hold a button to record the child saying it, and saves
- * with one tap (one multipart request). Recent entries are listed below, newest first.
+ * meant and what it sounded like, may record the child saying it (the shared recorder,
+ * TASK-66), and saves with one tap (one multipart request). Recent entries are listed below,
+ * newest first.
  */
 export function ConfusionPage({ childId }: { childId: number }) {
   const { t } = useText();
@@ -34,7 +36,7 @@ export function ConfusionPage({ childId }: { childId: number }) {
       <p className="hint">{t("parent.confusion.intro")}</p>
       {/* Saving and deleting reload the list from the server, so a delete that finishes during
           a save never comes back from a copy of the list taken when the save began. */}
-      <QuickAdd childId={childId} onSaved={entries.reload} />
+      <QuickAdd childId={childId} name={name} onSaved={entries.reload} />
       <AnalysisPanel childId={childId} logged={entries.data?.length} />
       <section aria-label={t("parent.confusion.recentAria")} className="panel">
         <h2>{t("parent.confusion.recentTitle")}</h2>
@@ -48,7 +50,7 @@ export function ConfusionPage({ childId }: { childId: number }) {
   );
 }
 
-function QuickAdd({ childId, onSaved }: { childId: number; onSaved: () => void }) {
+function QuickAdd({ childId, name, onSaved }: { childId: number; name: string; onSaved: () => void }) {
   const { t } = useText();
   const [meant, setMeant] = useState("");
   const [heard, setHeard] = useState("");
@@ -111,7 +113,7 @@ function QuickAdd({ childId, onSaved }: { childId: number; onSaved: () => void }
           enterKeyHint="done"
         />
       </label>
-      <HoldToRecord clip={clip} onClip={setClip} disabled={save.busy} />
+      <RecordClip voice={{ child: name }} startLabel={t("parent.recorder.startOptional")} clip={clip} onClip={setClip} disabled={save.busy} unsupported="hide" />
       <button type="submit" className="primary" disabled={!ready || save.busy}>
         {save.busy ? t("common.ellipsis", { what: t("parent.confusion.saving") }) : t("parent.confusion.save")}
       </button>
@@ -122,113 +124,6 @@ function QuickAdd({ childId, onSaved }: { childId: number; onSaved: () => void }
         </p>
       )}
     </form>
-  );
-}
-
-/**
- * Hold to record (SPEC 12): recording runs while the button is held (pointer or Space/Enter)
- * and stops on release. The first press may raise the microphone prompt; a press released
- * before recording started is discarded with a hint to hold. The clip waits here until Save.
- * Only the primary button of the pointer that started the hold counts: a second finger or
- * another button neither starts nor ends it. When the browser refuses pointer capture,
- * sliding off the button ends the hold instead.
- */
-function HoldToRecord({ clip, onClip, disabled }: { clip: Blob | null; onClip: (b: Blob | null) => void; disabled: boolean }) {
-  const { t } = useText();
-  const rec = useRecorder();
-  const held = useRef(false);
-  // The pointer holding the button, and whether it is captured to it.
-  const pointer = useRef<number | null>(null);
-  const captured = useRef(false);
-  const [tooShort, setTooShort] = useState(false);
-  const clipUrl = useMemo(() => (clip && typeof URL.createObjectURL === "function" ? URL.createObjectURL(clip) : null), [clip]);
-  useEffect(() => () => {
-    if (clipUrl) URL.revokeObjectURL(clipUrl);
-  }, [clipUrl]);
-
-  if (!recordingSupported()) return null;
-
-  const begin = async () => {
-    if (held.current || disabled) return;
-    held.current = true;
-    setTooShort(false);
-    const started = await rec.start();
-    if (started && !held.current) {
-      // Let go while the microphone was starting (the permission prompt): nothing to keep.
-      await rec.stop();
-      setTooShort(true);
-    }
-  };
-  const end = async () => {
-    pointer.current = null;
-    captured.current = false;
-    if (!held.current) return;
-    held.current = false;
-    const blob = await rec.stop();
-    if (blob) onClip(blob);
-  };
-  const ours = (e: PointerEvent) => pointer.current !== null && e.pointerId === pointer.current;
-  const down = (e: PointerEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    if (e.button !== 0 || held.current) return; // primary button only; a second finger is ignored
-    pointer.current = e.pointerId;
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-      captured.current = true;
-    } catch {
-      captured.current = false; // no capture: sliding off the button ends the hold instead
-    }
-    void begin();
-  };
-  const release = (e: PointerEvent) => {
-    if (ours(e)) void end();
-  };
-  const leave = (e: PointerEvent) => {
-    if (ours(e) && !captured.current) void end();
-  };
-  const lost = (e: PointerEvent) => {
-    if (ours(e)) captured.current = false;
-  };
-  const isKey = (e: KeyboardEvent) => e.key === " " || e.key === "Enter";
-  const recording = rec.state === "recording";
-
-  return (
-    <div className="stack tight">
-      {clip ? (
-        <div className="row wrap">
-          {clipUrl && <audio controls src={clipUrl} aria-label={t("parent.confusion.clipAria")} />}
-          <button type="button" className="link" onClick={() => onClip(null)} disabled={disabled}>
-            {t("parent.confusion.removeClip")}
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          className={`hold ${recording ? "danger holding" : "secondary"}`}
-          disabled={disabled || rec.state === "stopping"}
-          onPointerDown={down}
-          onPointerUp={release}
-          onPointerCancel={release}
-          onPointerLeave={leave}
-          onLostPointerCapture={lost}
-          onContextMenu={(e) => e.preventDefault()}
-          onKeyDown={(e) => {
-            if (!isKey(e)) return;
-            e.preventDefault();
-            if (!e.repeat) void begin();
-          }}
-          onKeyUp={(e) => {
-            if (!isKey(e)) return;
-            e.preventDefault();
-            void end();
-          }}
-        >
-          <span className="hold-label">{recording ? t("parent.confusion.holding") : t("parent.confusion.hold")}</span>
-        </button>
-      )}
-      {tooShort && <p className="hint">{t("parent.confusion.holdHint")}</p>}
-      <ErrorBanner message={rec.error} />
-    </div>
   );
 }
 

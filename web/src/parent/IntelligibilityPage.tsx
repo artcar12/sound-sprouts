@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useState } from "react";
 
 import { api, mediaUrl } from "../api/client";
 import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
@@ -6,7 +6,8 @@ import type { Probe, ProbeKind, Rating } from "../api/types";
 import { Link, navigate, useLocation } from "../router";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading, PictureView } from "../ui";
-import { recordingFilename, recordingSupported, useRecorder } from "./recorder";
+import { RecordClip } from "./RecordClip";
+import { recordingFilename } from "./recorder";
 
 const KINDS: ProbeKind[] = ["naming", "free_speech"];
 const MAX_TYPED_WORDS = 100;
@@ -60,7 +61,7 @@ export function IntelligibilityPage({ childId }: { childId: number }) {
         {probes.loading && <Loading />}
         {probes.data && list.length === 0 && <p>{t("parent.intelligibility.none")}</p>}
         {list.map((p) => (
-          <ProbeCard key={p.id} probe={p} onChange={put} onDeleted={() => probes.setData(list.filter((x) => x.id !== p.id))} />
+          <ProbeCard key={p.id} probe={p} name={name} onChange={put} onDeleted={() => probes.setData(list.filter((x) => x.id !== p.id))} />
         ))}
       </section>
     </div>
@@ -101,7 +102,7 @@ function NewProbe({ childId, onCreated }: { childId: number; onCreated: (p: Prob
   );
 }
 
-function ProbeCard({ probe, onChange, onDeleted }: { probe: Probe; onChange: (p: Probe) => void; onDeleted: () => void }) {
+function ProbeCard({ probe, name, onChange, onDeleted }: { probe: Probe; name: string; onChange: (p: Probe) => void; onDeleted: () => void }) {
   const { t } = useText();
   const params = { params: { path: { probe_id: probe.id } } };
   const fixed = probe.ratings.length > 0;
@@ -145,7 +146,7 @@ function ProbeCard({ probe, onChange, onDeleted }: { probe: Probe; onChange: (p:
       ) : linkLive ? (
         <p className="hint">{t("parent.intelligibility.linkLive")}</p>
       ) : (
-        <RecordProbe probe={probe} onChange={onChange} />
+        <RecordProbe probe={probe} name={name} onChange={onChange} />
       )}
 
       {probe.kind === "free_speech" && (locked ? <TypedWords probe={probe} /> : <WordsForm probe={probe} onChange={onChange} />)}
@@ -167,72 +168,20 @@ function ProbeCard({ probe, onChange, onDeleted }: { probe: Probe; onChange: (p:
 }
 
 /**
- * Tap to start, tap to stop (a check runs a minute or more, too long to hold a button). The
- * clip waits here for Save, which uploads it as the probe's recording (replacing any earlier
- * one while nobody has answered).
+ * The check's recording through the shared recorder (TASK-66): Save uploads it as the probe's
+ * recording (replacing any earlier one while nobody has answered).
  */
-function RecordProbe({ probe, onChange }: { probe: Probe; onChange: (p: Probe) => void }) {
-  const { t } = useText();
-  const rec = useRecorder();
-  const [clip, setClip] = useState<Blob | null>(null);
-  const clipUrl = useMemo(() => (clip && typeof URL.createObjectURL === "function" ? URL.createObjectURL(clip) : null), [clip]);
-  useEffect(() => () => {
-    if (clipUrl) URL.revokeObjectURL(clipUrl);
-  }, [clipUrl]);
-  const save = useAction(async () => {
-    if (!clip) return;
+function RecordProbe({ probe, name, onChange }: { probe: Probe; name: string; onChange: (p: Probe) => void }) {
+  const save = async (clip: Blob) => {
     const updated = await unwrap(
       api.PUT("/api/probes/{probe_id}/recording", {
         params: { path: { probe_id: probe.id } },
         ...multipart<{ file: string }>({ file: clip }, recordingFilename(clip)),
       }),
     );
-    setClip(null);
     onChange(updated);
-  });
-
-  if (!recordingSupported()) return <ErrorBanner message={t("parent.recorder.unsupported")} />;
-  const recording = rec.state === "recording";
-  const toggle = async () => {
-    if (recording) {
-      const blob = await rec.stop();
-      if (blob) setClip(blob);
-    } else {
-      setClip(null);
-      await rec.start();
-    }
   };
-
-  return (
-    <div className="stack tight">
-      <button
-        type="button"
-        className={recording ? "danger" : "secondary"}
-        disabled={rec.state === "stopping" || save.busy}
-        onClick={() => void toggle()}
-      >
-        {recording
-          ? t("parent.intelligibility.stop")
-          : probe.recording_key || clip
-            ? t("parent.intelligibility.recordAgain")
-            : t("parent.intelligibility.record")}
-      </button>
-      {recording && (
-        <p role="status" className="hint">
-          {t("parent.intelligibility.recordingNow")}
-        </p>
-      )}
-      {clip && (
-        <div className="row wrap">
-          {clipUrl && <audio controls src={clipUrl} aria-label={t("parent.intelligibility.playAria")} />}
-          <button type="button" className="primary" disabled={save.busy} onClick={() => void save.run()}>
-            {save.busy ? t("common.ellipsis", { what: t("parent.intelligibility.savingRecording") }) : t("parent.intelligibility.saveRecording")}
-          </button>
-        </div>
-      )}
-      <ErrorBanner message={rec.error ?? save.error} />
-    </div>
-  );
+  return <RecordClip voice={{ child: name }} hasSaved={!!probe.recording_key} save={save} />;
 }
 
 function TypedWords({ probe }: { probe: Probe }) {
