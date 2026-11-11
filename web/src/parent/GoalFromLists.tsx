@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { GoalPick, Level, Position, TargetKind } from "../api/types";
 import { useFieldHints } from "../fieldHints";
-import { formatAge, POSITIONS, soundChoice, supportedLevels } from "../reference";
+import { formatAge, POSITIONS, soundChoice, supportedLevels, targetTitle } from "../reference";
 import { navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
 import { useText } from "../text";
@@ -13,6 +13,17 @@ import { NormLine, TargetName } from "./describe";
 import { canRecord, isSoundLevel, levelOptionLabel, pickNeed, RecordingWarning } from "./soundModels";
 
 const KINDS: TargetKind[] = ["sound", "sound_position", "pattern"];
+
+/** Two picks are the same target whatever their level: one target can't start at two levels. */
+function samePick(a: GoalPick, b: GoalPick): boolean {
+  return (
+    a.kind === b.kind &&
+    (a.process_id ?? null) === (b.process_id ?? null) &&
+    (a.phoneme_id ?? null) === (b.phoneme_id ?? null) &&
+    (a.position ?? null) === (b.position ?? null) &&
+    (a.in_cluster ?? null) === (b.in_cluster ?? null)
+  );
+}
 
 /** Goal source 1 (SPEC 8): pick processes, sounds or sound + position; no LLM. */
 export function GoalFromLists({ childId }: { childId: number }) {
@@ -60,24 +71,22 @@ export function GoalFromLists({ childId }: { childId: number }) {
     );
   }, [old.data]);
 
-  const create = useAction(async () => {
+  const create = useAction(async (draftPicks: GoalPick[]) => {
     const goal = await unwrap(
       api.POST("/api/children/{child_id}/goals/from-lists", {
         params: { path: { child_id: childId } },
-        body: replaces ? { picks, replaces_goal_id: replaces } : { picks },
+        body: replaces ? { picks: draftPicks, replaces_goal_id: replaces } : { picks: draftPicks },
       }),
     );
     navigate(`/parent/goals/${goal.id}`);
   });
 
-  // Make a draft needs something in the goal (TASK-49); the message sits under the sound or
-  // pattern list. Worked out here, before the loading returns, from the same state as `chosen`.
+  // Make a draft needs something to put in the goal (TASK-49); the message sits under the sound
+  // or pattern list. Worked out here, before the loading returns, from the same state as `chosen`.
   const chosenNow = (kind || KINDS.find((k) => allowed.includes(k))) === "pattern" ? processId : phonemeId;
-  const hints = useFieldHints({
-    choose:
-      picks.length === 0 &&
-      (chosenNow ? t("parent.fieldHint.goalFromLists.add") : t("parent.fieldHint.goalFromLists.choose")),
-  });
+  // Make a draft takes the current selection too (TASK-55), so only an empty goal with nothing
+  // chosen holds it back.
+  const hints = useFieldHints({ choose: picks.length === 0 && !chosenNow && t("parent.fieldHint.goalFromLists.choose") });
 
   if (child.loading) return <Loading />;
   if (!child.data) return <ErrorBanner message={child.error} />;
@@ -101,6 +110,11 @@ export function GoalFromLists({ childId }: { childId: number }) {
       level: effectiveLevel,
     };
   })();
+
+  const duplicate = current !== null && picks.some((p) => samePick(p, current));
+  const pending = duplicate ? null : current;
+  // Make a draft takes the current selection too, so the parent never needs a separate Add tap (TASK-55).
+  const draftPicks = pending ? [...picks, pending] : picks;
 
   const subject = effectiveKind === "pattern" ? { process_id: processId } : { phoneme_id: phonemeId };
   const chosen = effectiveKind === "pattern" ? processId : phonemeId;
@@ -208,15 +222,19 @@ export function GoalFromLists({ childId }: { childId: number }) {
         {!chosen && effectiveLevel && isSoundLevel(effectiveLevel) && (
           <p className="hint">{t("parent.goalFromLists.needsRecordingHint")}</p>
         )}
+        {duplicate && <p className="hint">{t("parent.goalFromLists.alreadyInGoal")}</p>}
         <button
           type="button"
           className="secondary"
-          disabled={!current}
+          disabled={!pending}
           onClick={() => {
-            if (current) setPicks((p) => [...p, current]);
+            if (!pending) return;
+            setPicks((p) => [...p, pending]);
+            setPhonemeId("");
+            setProcessId("");
           }}
         >
-          {t("parent.goalFromLists.add")}
+          {t("parent.goalFromLists.addAnother")}
         </button>
       </fieldset>
 
@@ -239,8 +257,11 @@ export function GoalFromLists({ childId }: { childId: number }) {
       </section>
       <ErrorBanner message={create.error} />
       <div className="row">
-        <button type="button" className="primary" {...hints.button(create.busy)} onClick={hints.guard(() => void create.run())}>
-          {t("parent.goalFromLists.makeDraft")}
+        <button type="button" className="primary" {...hints.button(create.busy || (!hints.blocked && draftPicks.length === 0))}
+          onClick={hints.guard(() => void create.run(draftPicks))}>
+          {pending
+            ? t("parent.goalFromLists.addAndMakeDraft", { target: targetTitle(t, refName, reference, pending) })
+            : t("parent.goalFromLists.makeDraft")}
         </button>
         <button type="button" className="secondary" onClick={() => navigate(`/parent/children/${childId}`)}>
           {t("parent.goalFromLists.cancel")}

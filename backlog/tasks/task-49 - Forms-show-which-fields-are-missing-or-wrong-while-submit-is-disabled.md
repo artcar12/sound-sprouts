@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:14'
-updated_date: '2026-11-11 19:31'
+updated_date: '2026-11-11 19:49'
 labels:
   - frontend
   - ux
@@ -53,6 +53,8 @@ Parent forms disable their submit button until the input is valid, but don't say
 2026-11-11 review: US spelling fix (practise to practice). Merged main: GoalReview Approve now combines TASK-54 (save then approve; disabled only while saving or approving) with the no-targets field hint; SPEC 3.3 no longer lists unsaved edits as a plain-disabled case; changelog entry renumbered 1.67. Validation after merge: tsc clean; vitest field-hints, goals, confusion, confusion-analysis, household-words, children, data-rights, words, intelligibility, sound-models, terms, text, styles: 13 files, 367 tests passed, no errors. Before merge: make test ruff and pytest 1460 passed; full vitest 40 files, 607 tests passed.
 
 2026-11-11 second merge of main (TASK-56/57/59/61/62/63/66/69): QuickAdd keeps TASK-66's RecordClip with the TASK-49 hints; household-word picker keeps TASK-69's live per-beat vowel messages, and the TASK-49 sounds hint now only adds the empty case on a save attempt (blocker text for a bad beat reuses TASK-69's syllableNoVowel/ManyVowels, needsVowel is gone in main); picker aria-describedby names the bad beats when there are any. SPEC changelog entry renumbered 1.75. tsc clean; touched vitest 13 files, 370 tests passed, no errors.
+
+2026-11-11 merge of batch2 (TASK-51/52/53/55/64/67): goal from lists now holds Make a draft back only when the goal is empty and nothing is chosen (TASK-55 takes the current selection), message 'Choose what to practice first.'; the 'Press Add' key is gone. QuickAdd keeps TASK-53's next-step focus with the hints; ConfusionAnalysis keeps TASK-64's preticked line; GoalFromText keeps TASK-67's leave guard. goals.test 'keeps the draft button off' now checks aria-disabled. SPEC entry renumbered 1.80. tsc clean; 13 touched vitest files passed (498 of 499 first run, the one TASK-55 .disabled assertion fixed and rerun: goals and field-hints 21 passed), no errors.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

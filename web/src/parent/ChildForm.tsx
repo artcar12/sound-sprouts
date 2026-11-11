@@ -4,8 +4,10 @@ import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { Child, ChildPatch, ChildSettings } from "../api/types";
 import { ExampleHint } from "../fieldHints";
+import { KID_COLOR_IDS, kidColorProps, kidColorsOf } from "../kid/colors";
+import { themeFor } from "../kid/themes";
 import { ageInMonths, bandFor, bandLabel, currentBand, matchBand, sameSettings } from "../reference";
-import { navigate } from "../router";
+import { navigate, useLeaveGuard } from "../router";
 import { useHousehold } from "../session";
 import { type TFn, useText } from "../text";
 import { ErrorBanner, Loading, ReviewBadge, splitList, useReviewSuffix } from "../ui";
@@ -72,6 +74,7 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
   const [autoAssist, setAutoAssist] = useState(initial?.auto_assist ?? false);
   const [recordAttempts, setRecordAttempts] = useState(initial?.record_attempts ?? true);
   const interestsExample = `${useId()}-interests-example`;
+  const [kidColors, setKidColors] = useState(kidColorsOf(initial?.kid_colors));
 
   useEffect(() => {
     if (child) {
@@ -85,6 +88,15 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
   // What would be saved: the selects plus the number fields once they parse.
   const effective = settings && parsed?.values ? withNumbers(settings, parsed.values) : settings;
   const settingsDirty = !!child && !!effective && (!parsed?.values || !sameSettings(effective, child.settings));
+  const sameList = (text: string, saved: string[] | undefined) => splitList(text).join("\n") === (saved ?? []).join("\n");
+  useLeaveGuard(
+    name.trim() !== (child?.name ?? "") ||
+      dob !== (child?.dob ?? "") ||
+      !sameList(nicknames, child?.nicknames) ||
+      !sameList(interests, child?.interests) ||
+      settingsDirty ||
+      (child ? autoAssist !== child.auto_assist || recordAttempts !== child.record_attempts : approachId !== (approachIds[0] ?? "")),
+  );
 
   const save = useAction(async () => {
     if (!child) {
@@ -100,7 +112,7 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
           },
         }),
       );
-      navigate(`/parent/children/${created.id}`);
+      navigate(`/parent/children/${created.id}`, { force: true });
       return;
     }
     const patch: ChildPatch = {};
@@ -115,9 +127,11 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
     if (autoAssist !== child.auto_assist) patch.auto_assist = autoAssist;
     // Data minimisation (SPEC 18): not a practice setting either.
     if (recordAttempts !== child.record_attempts) patch.record_attempts = recordAttempts;
+    // Kid mode's colors (TASK-51): the parent's pick, not a practice setting.
+    if (kidColors !== kidColorsOf(child.kid_colors)) patch.kid_colors = kidColors;
     const updated = await unwrap(api.PATCH("/api/children/{child_id}", { params: { path: { child_id: child.id } }, body: patch }));
     setChild(updated);
-    navigate(`/parent/children/${updated.id}`);
+    navigate(`/parent/children/${updated.id}`, { force: true });
   });
 
   const reset = useAction(async () => {
@@ -206,6 +220,24 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
           onReset={() => void reset.run()}
           resetting={reset.busy}
         />
+      )}
+      {child && (
+        <fieldset className="stack">
+          <legend>{t("parent.childForm.kidColors")}</legend>
+          <p className="hint">{t("parent.childForm.kidColorsIntro", { name: child.name })}</p>
+          {KID_COLOR_IDS.map((id) => (
+            <label key={id} className="check">
+              <input type="radio" name="kid-colors" value={id} checked={kidColors === id} onChange={() => setKidColors(id)} />
+              {/* The theme swatch shows the interests typed above, so it updates as they change. */}
+              <span className="kid-swatch" aria-hidden="true" data-testid={`kid-swatch-${id}`} {...kidColorProps(id, themeFor(splitList(interests)))} />
+              <span>
+                {t(`parent.childForm.kidColorsName.${id}`)}
+                <br />
+                <span className="hint">{t(`parent.childForm.kidColorsHint.${id}`, { name: child.name })}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
       )}
       {child && (
         <fieldset className="stack">

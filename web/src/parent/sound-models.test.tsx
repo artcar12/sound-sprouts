@@ -53,7 +53,7 @@ describe("pick from lists: levels that need a recording", () => {
     );
     expect(recordLink(warning)).toBe("/parent/words?level=isolation&sound=s#sound-models");
 
-    fireEvent.click(screen.getByRole("button", { name: "Add to the goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add, then pick another" }));
     expect(screen.getByRole("region", { name: /targets in this goal/i }).textContent).toMatch(/record the sound first/);
     fireEvent.click(screen.getByRole("button", { name: "Make a draft" }));
     await waitFor(() => expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")).toHaveLength(1));
@@ -103,7 +103,7 @@ describe("goal review: levels that need a recording", () => {
     // Everyday words: the dictionary sentence with plain names, not the server's /ipa/ text (TASK-34.3).
     expect(warning.textContent).toMatch(/^To practise “s” on its own, first record yourself saying it\./);
     expect(warning.textContent).not.toContain("/s/");
-    expect(recordLink(warning)).toBe("/parent/words?level=isolation&sound=s#sound-models");
+    expect(recordLink(warning)).toBe("/parent/words?level=isolation&sound=s&goal=11#sound-models");
     expect(within(warning).getByRole("link").textContent).toBe("Record “s” on its own");
     const level = within(card).getByLabelText("Level") as HTMLSelectElement;
     expect((level.querySelector('option[value="syllable"]') as HTMLOptionElement).textContent).toMatch(/record the sound first/);
@@ -113,7 +113,7 @@ describe("goal review: levels that need a recording", () => {
     renderAt("/parent/goals/11", { ...signedInRoutes(), ...clinicalTerms(), "GET /api/goals/{goal_id}": { body: goal({ targets: [s] }) } });
     const clinical = within(await screen.findByRole("article")).getByRole("note");
     expect(clinical.textContent).toContain(S_ISO_CLINICAL);
-    expect(recordLink(clinical)).toBe("/parent/words?level=isolation&sound=s#sound-models");
+    expect(recordLink(clinical)).toBe("/parent/words?level=isolation&sound=s&goal=11#sound-models");
     // The sound is named in the active terms in the sentence and the link alike (TASK-42).
     expect(within(clinical).getByRole("link").textContent).toBe("Record /s/ on its own");
     expect(clinical.textContent).not.toContain("“s”");
@@ -126,7 +126,7 @@ describe("goal review: levels that need a recording", () => {
       "GET /api/goals/{goal_id}": { body: goal({ targets: [s] }) },
       "POST /api/goals/{goal_id}/approve": { status: 422, body: { detail: S_ISO_NEED.message } },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve and add to practice" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Words & pictures");
   });
 });
@@ -205,7 +205,7 @@ describe("a pattern with no sound to record", () => {
     const warning = screen.getByRole("note");
     expect(warning.textContent).toMatch(/^This has no single sound to say by itself/);
     expect(within(warning).queryByRole("link")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add to the goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add, then pick another" }));
     const list = screen.getByRole("region", { name: /targets in this goal/i });
     expect(list.textContent).toMatch(/choose words instead/);
     expect(list.textContent).not.toMatch(/record the sound first/);

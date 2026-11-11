@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { KID_COLOR_IDS } from "./kid/colors";
+import { ALL_THEMES } from "./kid/themes";
 import { STYLE_IDS } from "./session";
 
 /**
@@ -12,7 +14,8 @@ import { STYLE_IDS } from "./session";
  * - --tap is 44px on :root and no other block sets it.
  * - Error, warning and info backgrounds are apart in hue, and the accent is apart from error and warning.
  * - No color literal (hex, rgb/rgba/hsl/hwb, or a named color) outside a custom property declared in
- *   a token block: :root, :root[data-style] and the .kid block (kid mode's child-facing colors).
+ *   a token block: :root, :root[data-style], the .kid block (kid mode's child-facing colors) and
+ *   the [data-kid-colors] blocks (kid mode's pastel schemes, checked in their own suite).
  * - A :root[data-style] block holds token overrides only, and every var() a rule reads is a token
  *   some token block declares, so overriding tokens restyles the whole parent UI.
  * - Kid mode keeps its own look: no style token reaches a child-facing element (see the kid mode
@@ -62,7 +65,10 @@ function parse(css: string): Rule[] {
 }
 
 const STYLE_SELECTOR = /^:root\[data-style="([a-z-]+)"\]$/;
-const isTokenBlock = (r: Rule) => r.media === null && (r.selector === ":root" || r.selector === ".kid" || STYLE_SELECTOR.test(r.selector));
+// Kid mode's pastel color schemes (TASK-51): token overrides of the .kid block.
+const KID_COLORS_SELECTOR = /^\[data-kid-colors="([a-z-]+)"\]$/;
+const isTokenBlock = (r: Rule) =>
+  r.media === null && (r.selector === ":root" || r.selector === ".kid" || STYLE_SELECTOR.test(r.selector) || KID_COLORS_SELECTOR.test(r.selector));
 
 // CSS named colors (CSS Color 4), minus transparent and currentcolor, which carry no palette.
 const NAMED = new Set(
@@ -626,5 +632,101 @@ describe("layout rules jsdom cannot see (TASK-43)", () => {
   it("the Approved status pill uses the ok state colors in every style", () => {
     expect(declOf(".status.approved", "background")).toBe("var(--ok-bg)");
     expect(declOf(".status.approved", "color")).toBe("var(--ok-ink)");
+  });
+});
+
+/**
+ * Kid mode's color schemes (SPEC 10, TASK-51). Each pastel scheme is a [data-kid-colors] block that
+ * overrides only --theme-bg and --theme-accent on top of .kid; `theme` uses the interest colors from
+ * kid/themes.ts instead (every theme and the stars fallback are checked too). The pairs are what
+ * kid mode draws with them: kid ink and muted text on the background (greeting, done screen), white
+ * on the accent (Start button), and the accent as a non-text mark on the background and on the
+ * white cards (progress bar, picture and play-button rings).
+ */
+const KID_TEXT_PAIRS: [string, string][] = [
+  ["--kid-ink", "--theme-bg"],
+  ["--kid-muted", "--theme-bg"],
+  ["--kid-on-accent", "--theme-accent"],
+  ["--kid-ink", "--kid-card"],
+];
+const KID_NON_TEXT_PAIRS: [string, string][] = [
+  ["--theme-accent", "--theme-bg"],
+  ["--theme-accent", "--kid-card"],
+];
+const SCHEME_TOKENS = ["--theme-bg", "--theme-accent"];
+
+function kidSchemes(rules: Rule[]): Record<string, Record<string, string>> {
+  const base = tokensOf(rules.filter((r) => r.selector === ".kid" && r.media === null));
+  const out: Record<string, Record<string, string>> = {};
+  for (const r of rules) {
+    const m = KID_COLORS_SELECTOR.exec(r.selector);
+    if (m && r.media === null) out[m[1] as string] = { ...base, ...tokensOf([r]) };
+  }
+  return out;
+}
+const KID_BASE = tokensOf(KID);
+const SCHEMES: Record<string, Record<string, string>> = {
+  ...kidSchemes(RULES),
+  // The .kid defaults (stars), and every interest theme as kid mode sets it inline.
+  "theme (default)": KID_BASE,
+  ...Object.fromEntries(
+    ALL_THEMES.map((th) => [`theme ${th.id}`, { ...KID_BASE, "--theme-bg": th.colors[0], "--theme-accent": th.colors[1] }]),
+  ),
+};
+
+describe("kid mode color schemes (TASK-51)", () => {
+  it("has a block for each pastel scheme the parent can pick, and no other", () => {
+    const blocks = RULES.flatMap((r) => {
+      const m = KID_COLORS_SELECTOR.exec(r.selector);
+      return m ? [{ id: m[1] as string, media: r.media }] : [];
+    });
+    expect(blocks.map((b) => b.id).sort()).toEqual(KID_COLOR_IDS.filter((id) => id !== "theme").sort());
+    expect(blocks.every((b) => b.media === null)).toBe(true);
+    expect(KID_COLOR_IDS.length - 1).toBeGreaterThanOrEqual(5);
+    // Look-alike selectors would be silently ignored.
+    expect(RULES.filter((r) => r.selector.includes("data-kid-colors") && !KID_COLORS_SELECTOR.test(r.selector)).map((r) => r.selector)).toEqual([]);
+  });
+
+  it("changes only the background and accent, after .kid so a scheme wins", () => {
+    const kidIndex = RULES.findIndex((r) => r.selector === ".kid" && r.media === null);
+    RULES.forEach((r, i) => {
+      if (!KID_COLORS_SELECTOR.test(r.selector)) return;
+      expect(i).toBeGreaterThan(kidIndex);
+      expect(r.decls.map((d) => d.prop).sort()).toEqual([...SCHEME_TOKENS].sort());
+    });
+    // The .kid block declares both, so a scheme overrides kid tokens and nothing a style sets.
+    for (const tok of SCHEME_TOKENS) expect(KID_BASE[tok]).toBeDefined();
+  });
+
+  it("covers every interest theme and the stars fallback", () => {
+    expect(ALL_THEMES.map((th) => th.id)).toContain("stars");
+    expect(ALL_THEMES.length).toBeGreaterThanOrEqual(11);
+    expect(KID_BASE["--theme-bg"]).toBe(ALL_THEMES.find((th) => th.id === "stars")?.colors[0]);
+    expect(KID_BASE["--theme-accent"]).toBe(ALL_THEMES.find((th) => th.id === "stars")?.colors[1]);
+  });
+
+  describe.each(Object.entries(SCHEMES))("scheme %s", (_id, tokens) => {
+    it.each(KID_TEXT_PAIRS)("text %s on %s is at least 4.5:1", (fg, bg) => {
+      expect(contrast(color(tokens, fg), color(tokens, bg))).toBeGreaterThanOrEqual(4.5);
+    });
+    it.each(KID_NON_TEXT_PAIRS)("non-text %s on %s is at least 3:1", (fg, bg) => {
+      expect(contrast(color(tokens, fg), color(tokens, bg))).toBeGreaterThanOrEqual(3);
+    });
+  });
+
+  it("leaves the scoring buttons alone: right, close and not yet read no scheme token", () => {
+    for (const cls of ["score-correct", "score-close", "score-not_yet"]) {
+      const reads = winning(RULES, el("button", "score", cls)).flatMap((w) => [...w.value.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]));
+      expect(reads.filter((v) => SCHEME_TOKENS.includes(v as string)), cls).toEqual([]);
+    }
+  });
+
+  describe.each(Object.entries(STYLES))("scoring buttons in style %s", (_id, tokens) => {
+    it("keep right, close and not yet apart in hue", () => {
+      const [ok, warn, info] = ["--ok-bg", "--warn-bg", "--info-bg"].map((t) => hue(color(tokens, t))) as [number, number, number];
+      expect(hueGap(ok, warn)).toBeGreaterThanOrEqual(40);
+      expect(hueGap(ok, info)).toBeGreaterThanOrEqual(40);
+      expect(hueGap(warn, info)).toBeGreaterThanOrEqual(40);
+    });
   });
 });

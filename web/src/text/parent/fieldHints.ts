@@ -15,8 +15,7 @@ export const fieldHintText = {
   "parent.fieldHint.goalFromText.paste": "Paste the goals text first.",
   "parent.fieldHint.goalFromText.edited": "The text to send is empty. Type or paste the goals here.",
 
-  "parent.fieldHint.goalFromLists.choose": "Choose what to practice, then add it to the goal.",
-  "parent.fieldHint.goalFromLists.add": "Press “Add to the goal” to put this in the goal.",
+  "parent.fieldHint.goalFromLists.choose": "Choose what to practice first.",
 
   "parent.fieldHint.goalReview.noTargets": "The goal needs at least one target before you can approve it.",
 

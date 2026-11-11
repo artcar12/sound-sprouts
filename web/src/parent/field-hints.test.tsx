@@ -62,7 +62,7 @@ describe("mix-up quick-add", () => {
 });
 
 describe("goal from lists", () => {
-  it("says what Make a draft needs and clears once a target is in the goal", async () => {
+  it("says what Make a draft needs and clears once something is chosen", async () => {
     const { api } = renderAt("/parent/children/3/goals/new", {
       ...signedInRoutes(),
       "POST /api/children/{child_id}/goals/from-lists": { status: 201, body: goal({ source: "lists" }) },
@@ -75,11 +75,11 @@ describe("goal from lists", () => {
 
     fireEvent.click(make);
     expect(sound.getAttribute("aria-invalid")).toBe("true");
-    expect(messageFor(sound)).toBe("Choose what to practice, then add it to the goal.");
+    expect(messageFor(sound)).toBe("Choose what to practice first.");
     expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")).toHaveLength(0);
 
+    // Choosing is enough: Make a draft takes the current selection (TASK-55).
     fireEvent.change(sound, { target: { value: "k" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add to the goal" }));
     expect(sound.getAttribute("aria-invalid")).toBeNull();
     expect(messageFor(sound)).toBeNull();
     expect(blocked(make)).toBe(false);

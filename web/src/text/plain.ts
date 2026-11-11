@@ -78,6 +78,11 @@ export const plain = {
   "parent.confusion.analysis.noneLookedAt":
     "None of the mix-ups could be looked at: the app doesn't know how their words sound yet, or they look like a name or other private detail. The list below says which.",
   "parent.confusion.analysis.earlier": "Looking again didn't work. Below is the earlier result, from {when}.",
+  // After saving a mix-up, and the hint under the quick-add's intro (TASK-53).
+  "parent.confusion.savedCount": { one: "That's 1 mix-up logged so far.", other: "That's {count} mix-ups logged so far." },
+  "parent.confusion.savedCountMany": "That's {count} or more mix-ups logged so far.",
+  "parent.confusion.notYet": "This doesn't change practice yet. That happens when you look for patterns and make a goal from them.",
+  "parent.confusion.fewHint": "Log a few over several days before looking for patterns: one or two don't show much.",
 
   // Screen wording that names a clinical idea, so it has a clinical form too (TASK-34.3).
   "parent.goalReview.pairs": "Word pairs",
@@ -198,7 +203,7 @@ export const plain = {
 
   // Household words (SPEC 5.4, TASK-15): the panel on the words page.
   "parent.householdWords.heading": "Your own words",
-  "parent.householdWords.intro": "Add words your child knows, like a pet's name or a favourite toy. The app finds the sounds and you check them. Your words are used in practice like the app's own, and nobody else sees them.",
+  "parent.householdWords.intro": "Add words your child knows, like a pet's name or a favorite toy. The app finds the sounds and you check them. Your words are used in practice like the app's own. Other families never see them. A word the dictionary doesn't know is sent to the AI to suggest its sounds, but never your child's name or a name on your list.",
   "parent.householdWords.route.dictionary": "These sounds are from the dictionary.",
   "parent.householdWords.route.assistant": "These sounds were suggested by the assistant: check them before you save.",
   "parent.householdWords.route.manual": "The dictionary doesn't have this word. Enter the sounds below, one beat at a time.",

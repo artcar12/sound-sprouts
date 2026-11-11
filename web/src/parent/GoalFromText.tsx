@@ -5,7 +5,7 @@ import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { RedactionPreview } from "../api/types";
 import { useFieldHints } from "../fieldHints";
 import { formatAge } from "../reference";
-import { Link, navigate, useLocation } from "../router";
+import { Link, navigate, useLeaveGuard, useLocation } from "../router";
 import { useText } from "../text";
 import { ErrorBanner, Loading } from "../ui";
 
@@ -32,6 +32,8 @@ export function GoalFromText({ childId }: { childId: number }) {
   const [llmOff, setLlmOff] = useState<string | null>(null);
   const pasteHints = useFieldHints({ paste: !original.trim() && t("parent.fieldHint.goalFromText.paste") });
   const sendHints = useFieldHints({ edited: !edited.trim() && t("parent.fieldHint.goalFromText.edited") });
+  // Unsaved: text pasted or changed from what the page started with, or the checked text edited.
+  useLeaveGuard(original.trim() !== (old.data?.input_text ?? "").trim() || (!!preview && edited !== preview.text));
 
   useEffect(() => {
     // Regenerating from pasted text starts from the redacted text the old draft was made from.
@@ -52,7 +54,7 @@ export function GoalFromText({ childId }: { childId: number }) {
         body: replaces ? { text: edited, replaces_goal_id: replaces } : { text: edited },
       }),
     );
-    navigate(`/parent/goals/${goal.id}`);
+    navigate(`/parent/goals/${goal.id}`, { force: true });
   });
 
   if (child.loading || old.loading) return <Loading />;

@@ -17,6 +17,9 @@ export const ANALYSIS_ANCHOR = "patterns";
 /** How many of the top suggestions start ticked. */
 const PRESELECTED = 3;
 
+/** How many meant/heard pairs each pattern shows as its evidence (TASK-64). */
+const EXAMPLES = 3;
+
 /** Run failures with no analysis to come for now: the panel offers the lists instead (TASK-56). */
 const NO_ANALYSIS = new Set(["analysis_llm_not_configured", "analysis_llm_unavailable"]);
 
@@ -30,7 +33,15 @@ const NO_ANALYSIS = new Set(["analysis_llm_not_configured", "analysis_llm_unavai
  * "logged since" stays current; it is undefined while the log loads. With nothing logged the run
  * button is disabled with the reason, and a run that can't analyse links to the lists (TASK-56).
  */
-export function AnalysisPanel({ childId, logged }: { childId: number; logged: number | undefined }) {
+export function AnalysisPanel({
+  childId,
+  logged,
+  ready = true,
+}: {
+  childId: number;
+  logged: number | undefined;
+  ready?: boolean;
+}) {
   const { t } = useText();
   const [offerLists, setOfferLists] = useState(false);
   const path = { params: { path: { child_id: childId } } };
@@ -47,14 +58,18 @@ export function AnalysisPanel({ childId, logged }: { childId: number; logged: nu
   const empty = logged === 0;
   const emptyId = `${ANALYSIS_ANCHOR}-empty`;
   const a = analysis.data;
-  // Opened from the child page's link: bring the panel into view once it is on screen.
+  // Opened from the child page's link: bring the panel into view once, when what sits above it
+  // has loaded (`ready`), so it doesn't move down after the scroll (TASK-53).
   const section = useRef<HTMLElement>(null);
+  const scrolled = useRef(false);
   useEffect(() => {
+    if (!ready || scrolled.current) return;
+    scrolled.current = true;
     if (window.location.hash === `#${ANALYSIS_ANCHOR}`) section.current?.scrollIntoView?.({ block: "start" });
-  }, []);
+  }, [ready]);
 
   return (
-    <section ref={section} id={ANALYSIS_ANCHOR} aria-label={t("term.confusionAnalysis.title")} className="panel stack">
+    <section ref={section} id={ANALYSIS_ANCHOR} tabIndex={-1} aria-label={t("term.confusionAnalysis.title")} className="panel stack">
       <h2>{t("term.confusionAnalysis.title")}</h2>
       <p className="hint">{t("parent.confusion.analysis.intro")}</p>
       <ErrorBanner message={analysis.error ?? run.error} />
@@ -127,6 +142,18 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
     return p ? refName(p) : id;
   };
   const quoted = (words: string[]) => words.map((word) => t("parent.confusion.analysis.quoted", { word })).join(t("common.listSep"));
+  const preticked = preselect(analysis.suggestions).size;
+  // The entries a pattern explains, as meant/heard pairs: the counted entry_ids first, else the
+  // labels naming it (TASK-64).
+  const examples = (id: string, entryIds: number[] | undefined) => {
+    const named = entryIds?.length
+      ? entryIds.map((e) => analysis.labels.find((l) => l.entry_id === e)).filter((l) => l !== undefined)
+      : analysis.labels.filter((l) => l.process_ids.includes(id));
+    return named
+      .slice(0, EXAMPLES)
+      .map((l) => t("parent.confusion.analysis.examplePair", { meant: l.meant, heard: l.heard }))
+      .join(t("common.listSep"));
+  };
   const unexplained = analysis.labels.filter((l) => l.process_ids.length === 0).map((l) => l.meant);
   // Every entry was skipped (private or not in the dictionary), so nothing was looked at (TASK-48).
   const allSkipped = analysis.labels.length === 0 && analysis.unmapped_words.length > 0;
@@ -154,10 +181,15 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
       ) : (
         <>
           <p className="hint">{t("parent.confusion.analysis.pickHint")}</p>
+          <p className="hint">
+            {preticked > 0 && t("parent.confusion.analysis.preticked", { count: preticked })}{" "}
+            {t("parent.confusion.analysis.overlap")}
+          </p>
           <ol aria-label={t("parent.confusion.analysis.rankingAria")} {...hints.group("pick", "list")}>
             {analysis.suggestions.map((s) => {
               const counts = analysis.processes.find((p) => p.process_id === s.process_id);
               const top = counts?.substitutions[0];
+              const pairs = examples(s.process_id, counts?.entry_ids);
               return (
                 <li key={s.process_id} className="stack tight">
                   <label className="row">
@@ -174,6 +206,7 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
                       </span>
                     </span>
                   </label>
+                  {pairs && <p className="hint">{t("parent.confusion.analysis.examples", { pairs })}</p>}
                   {s.reason && <p className="hint">{server(s.reason, s.reason.text)}</p>}
                 </li>
               );

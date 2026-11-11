@@ -23,6 +23,8 @@ export const confusionText = {
   "parent.confusion.save": "Save",
   "parent.confusion.saving": "Saving",
   "parent.confusion.saved": "Saved: “{meant}” sounded like “{heard}”.",
+  "parent.confusion.logAnother": "Log another",
+  "parent.confusion.goToPatterns": "Go to patterns",
   "parent.confusion.recentAria": "Recent entries",
   "parent.confusion.recentTitle": "Recent",
   "parent.confusion.none": "Nothing logged yet.",
@@ -49,7 +51,7 @@ export const confusionText = {
   "parent.confusion.analysis.noneFound": "No pattern explained the mix-ups looked at.",
   "parent.confusion.analysis.rankingAria": "Patterns, most mix-ups first",
   "parent.confusion.analysis.pickHint": "Tick what to work on, then make a goal. You can check it before practice.",
-  "parent.confusion.analysis.makeGoal": "Make a goal from these",
+  "parent.confusion.analysis.makeGoal": "Make a draft goal (you check it first)",
   "parent.confusion.analysis.making": "Making the goal",
   "parent.confusion.analysis.replaces": "The new goal replaces the draft you chose to make again.",
   "parent.confusion.analysis.quoted": "“{word}”",
@@ -58,6 +60,14 @@ export const confusionText = {
   "parent.confusion.analysis.unexplained": "No pattern found for: {words}.",
   "parent.confusion.analysis.skippedTitle": "Not looked at",
   "parent.confusion.analysis.notInDictionary": "“{meant}”: the app doesn't know how this word sounds yet.",
+  // Evidence per pattern and the preselection note (TASK-64).
+  "parent.confusion.analysis.examples": "For example: {pairs}.",
+  "parent.confusion.analysis.examplePair": "“{meant}” sounded like “{heard}”",
+  "parent.confusion.analysis.preticked": {
+    one: "The top pattern a goal can practice starts ticked.",
+    other: "The top {count} patterns a goal can practice start ticked.",
+  },
+  "parent.confusion.analysis.overlap": "One mix-up can fit more than one pattern, so it may count under each.",
   "parent.confusion.analysis.private": "“{meant}”: left out because it looks like a name or other private detail.",
   // Offered under a run that can't analyse (no LLM, or it can't be reached), TASK-56.
   "parent.confusion.analysis.pickFromLists": "Pick goals from the lists instead",
