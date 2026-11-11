@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.72, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.73, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -1220,3 +1220,5 @@ The app installs to a phone's or iPad's home screen and keeps a session going wi
 - 1.71 (2026-11-11): TASK-63. `GET /api/children/{id}/practice-check` dry-runs the session plan without storing anything; the child page's primary action names the setup step that blocks practice (make a goal, check the draft, add a recording, add pictures) and links to it instead of Start practice, and kid mode's empty screen gains a "Grown-ups: fix this" button that leads through the parent gate straight to that place (10).
 
 - 1.72 (2026-11-11): TASK-57. Everyday wording drops clinical leftovers: the scoring helper leads with percent agreement and puts kappa behind a detail (15); the approach summary gives the scheduler's rule in plain words (about 8 in 10 right lately) with the exact settings behind a detail, in both term sets; SLP, IEP/IFSP and motor planning are spelled out or explained in the plain set and on the paste-goals screen (3.1).
+
+- 1.73 (2026-11-11): TASK-59. Each display setting that saves at once (review labels, tips, terms, look) shows a short Saved. status next to the control that changed, or that control's own error if the save failed, replacing the one error banner under the Display section (6). The recording retention control says from the start that a new choice takes effect only when Save is pressed, and shows a Not saved yet notice while the pick differs from the stored window; the Save and confirm flow is unchanged (18). Tests in `settings.test.tsx` and `data-rights.test.tsx` (20).

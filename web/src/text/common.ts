@@ -116,6 +116,7 @@ const parent = {
   "parent.settings.walkthrough": "Show getting-started tips",
   "parent.settings.walkthroughHint":
     "Short tips that say why each step is needed, from making a goal to scoring practice. Turning them on again also brings back the tips you have already seen.",
+  "parent.settings.saved": "Saved.",
   "parent.settings.intro": "Getting started",
   "parent.settings.introHint": "A short tour of the app, the one shown when you first signed in. It also turns the getting-started tips back on.",
   "parent.settings.introShow": "Show the intro again",

@@ -622,6 +622,19 @@ a.tap-link {
 .source.custom {
   color: var(--info-ink);
 }
+/* A setting's "Saved." line (TASK-59). Empty, it stays in the page as a live region but takes
+   no space, so a stack's gap doesn't open up under every control. */
+.save-status {
+  color: var(--ok-ink);
+  font-weight: 600;
+}
+.save-status:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .loading {
   color: var(--muted);
 }
