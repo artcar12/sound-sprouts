@@ -24,8 +24,13 @@ import { ErrorBanner, Loading } from "../ui";
 /** The range choices: weeks back, and how the periods are grouped. */
 export const RANGE_WEEKS = [4, 12, 26, 52] as const;
 type Weeks = (typeof RANGE_WEEKS)[number];
-/** The range the page opens on, and the one the child page's PDF link covers. */
+/**
+ * The range the page opens on once a child has some history, and the one the child page's PDF
+ * link covers. A child whose first try is inside the last SHORT_WEEKS opens on that instead
+ * (TASK-61), so a new family sees days, not one dot.
+ */
 export const DEFAULT_WEEKS: Weeks = 12;
+export const SHORT_WEEKS: Weeks = 4;
 export const GROUPS = ["day", "week"] as const;
 export const CHANGE_REASONS = ["manual", "scheduler", "approach_change"] as const;
 const LEVEL_ORDER: Level[] = ["isolation", "syllable", "word", "phrase", "sentence"];
@@ -71,14 +76,39 @@ function fromDateTime(iso: string): string {
   return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
+/** A date on this device's calendar as an ISO day (2026-11-09). */
+function localIso(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 /** The start and end dates for "the last N weeks" on this device's calendar. */
-function rangeFor(weeks: Weeks): { start: string; end: string; group: "day" | "week" } {
-  const today = new Date();
-  const iso = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function rangeFor(weeks: number, today = new Date()): { start: string; end: string; group: "day" | "week" } {
   const start = new Date(today);
   start.setDate(today.getDate() - ((today.getDay() + 6) % 7) - (weeks - 1) * 7); // Monday, weeks back
-  return { start: iso(start), end: iso(today), group: weeks <= 4 ? "day" : "week" };
+  return { start: localIso(start), end: localIso(today), group: weeks <= 4 ? "day" : "week" };
+}
+
+/**
+ * The range to open on (TASK-61): SHORT_WEEKS by day when the child has no try yet or the first
+ * one falls inside that range (an ISO day from the server, on this device's calendar), else
+ * DEFAULT_WEEKS.
+ */
+export function openingWeeks(firstPractice: string | null | undefined, today = new Date()): Weeks {
+  if (!firstPractice) return SHORT_WEEKS;
+  return firstPractice >= rangeFor(SHORT_WEEKS, today).start ? SHORT_WEEKS : DEFAULT_WEEKS;
+}
+
+/** This week's sessions and scored tries: the volume periods from this Monday on (day or week). */
+export function thisWeek(volume: readonly VolumePeriod[], today = new Date()): { sessions: number; tries: number } {
+  const monday = rangeFor(1, today).start;
+  let sessions = 0;
+  let tries = 0;
+  for (const v of volume) {
+    if (v.period < monday) continue;
+    sessions += v.sessions;
+    tries += v.scored_attempts;
+  }
+  return { sessions, tries };
 }
 
 /** The SLP summary PDF for the same range (SPEC 14, TASK-18): a plain GET the browser downloads. */
@@ -105,22 +135,29 @@ function deviceTimeZone(): string {
  */
 export function ProgressPage({ childId }: { childId: number }) {
   const { t } = useText();
-  const [weeks, setWeeks] = useState<Weeks>(DEFAULT_WEEKS);
+  // null until the parent picks a range; the page then opens on openingWeeks (TASK-61).
+  const [picked, setPicked] = useState<Weeks | null>(null);
   const path = { params: { path: { child_id: childId } } };
   const child = useLoad(() => unwrap(api.GET("/api/children/{child_id}", path)), [childId]);
-  const progress = useLoad(() => {
-    const range = rangeFor(weeks);
-    return unwrap(
-      api.GET("/api/children/{child_id}/progress", {
-        params: { path: { child_id: childId }, query: { ...range, tz: deviceTimeZone() } },
-      }),
-    );
-  }, [childId, weeks]);
+  const progress = useLoad(async () => {
+    const fetchWeeks = (w: Weeks) =>
+      unwrap(
+        api.GET("/api/children/{child_id}/progress", {
+          params: { path: { child_id: childId }, query: { ...rangeFor(w), tz: deviceTimeZone() } },
+        }),
+      );
+    if (picked !== null) return { weeks: picked, data: await fetchWeeks(picked) };
+    // Ask for the usual range; a short history asks again, before anything is drawn.
+    const usual = await fetchWeeks(DEFAULT_WEEKS);
+    const opening = openingWeeks(usual.first_practice);
+    return opening === DEFAULT_WEEKS ? { weeks: opening, data: usual } : { weeks: opening, data: await fetchWeeks(opening) };
+  }, [childId, picked]);
 
   if (child.loading) return <Loading />;
   if (!child.data) return <ErrorBanner message={child.error ?? t("parent.childPage.notFound")} />;
   const name = child.data.name;
-  const data = progress.data;
+  const data = progress.data?.data;
+  const weeks = picked ?? progress.data?.weeks ?? DEFAULT_WEEKS;
 
   return (
     <div className="stack">
@@ -131,7 +168,7 @@ export function ProgressPage({ childId }: { childId: number }) {
       <p className="hint">{t("parent.progress.hint")}</p>
       <label className="range-pick">
         {t("parent.progress.rangeLabel")}
-        <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value) as Weeks)}>
+        <select value={weeks} onChange={(e) => setPicked(Number(e.target.value) as Weeks)}>
           {RANGE_WEEKS.map((w) => (
             <option key={w} value={w}>
               {t(`parent.progress.range.${w}`)}
@@ -149,6 +186,7 @@ export function ProgressPage({ childId }: { childId: number }) {
       {progress.loading && <Loading />}
       {data && (
         <>
+          <Summary data={data} />
           <AccuracySection data={data} />
           <ErrorsSection data={data} />
           <VolumeSection data={data} />
@@ -157,6 +195,25 @@ export function ProgressPage({ childId }: { childId: number }) {
       )}
     </div>
   );
+}
+
+/** One plain line before the charts (TASK-61): this week's practice and what is being practised. */
+function Summary({ data }: { data: ChildProgress }) {
+  const { t, refName } = useText();
+  const { reference } = useHousehold();
+  const { sessions, tries } = thisWeek(data.volume);
+  const practising = data.targets.filter((target) => target.status === "active");
+  const week = t("parent.progress.summaryWeek", {
+    sessions: t("parent.progress.summarySessions", { count: sessions }),
+    tries: t("parent.progress.summaryTries", { count: tries }),
+  });
+  const what =
+    practising.length === 0
+      ? t("parent.progress.summaryNothing")
+      : t("parent.progress.summaryPractising", {
+          targets: practising.map((target) => targetTitle(t, refName, reference, target)).join(t("common.listSep")),
+        });
+  return <p>{`${week} ${what}`}</p>;
 }
 
 /** Chart width follows the panel; without ResizeObserver (tests, old browsers) it is fixed. */

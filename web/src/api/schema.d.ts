@@ -1761,6 +1761,8 @@ export interface components {
              */
             end: string;
             errors: components["schemas"]["ErrorTrend"];
+            /** First Practice */
+            first_practice: string | null;
             /**
              * Group
              * @enum {string}
