@@ -286,11 +286,71 @@ describe("goal from lists", () => {
     expect(within(screen.getByTestId("norm")).getByText("Unreviewed")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Where in the word"), { target: { value: "final" } });
     fireEvent.change(screen.getByLabelText(/^Blends/), { target: { value: "false" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add to the goal" }));
-    fireEvent.click(screen.getByRole("button", { name: "Make a draft" }));
+    // One tap: the primary button takes the current selection, no Add needed (TASK-55).
+    fireEvent.click(screen.getByRole("button", { name: /^Add .*k.*, then make a draft$/ }));
     await waitFor(() => expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")).toHaveLength(1));
     expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")[0]?.body).toEqual({
       picks: [{ kind: "sound_position", phoneme_id: "k", position: "final", in_cluster: false, level: "word" }],
+    });
+  });
+
+  const listsRoutes = () => ({
+    ...signedInRoutes(),
+    "POST /api/children/{child_id}/goals/from-lists": { status: 201, body: goal({ source: "lists" }) },
+    "GET /api/goals/{goal_id}": { body: goal({ source: "lists" }) },
+  });
+  const inGoal = () => screen.getByRole("region", { name: "Targets in this goal" });
+
+  it("keeps the draft button off until something is chosen", async () => {
+    renderAt("/parent/children/3/goals/new", listsRoutes());
+    await screen.findByLabelText("What to practise");
+    expect((screen.getByRole("button", { name: "Make a draft" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Add, then pick another" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("adds several targets, then sends them with the one still chosen", async () => {
+    const { api } = renderAt("/parent/children/3/goals/new", listsRoutes());
+    const sound = (await screen.findByLabelText("Sound")) as HTMLSelectElement;
+    fireEvent.change(sound, { target: { value: "k" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add, then pick another" }));
+    // The choice clears for the next one; the list holds the first.
+    expect(sound.value).toBe("");
+    expect(within(inGoal()).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Make a draft" })).toBeTruthy();
+    fireEvent.change(sound, { target: { value: "s" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add, then pick another" }));
+    // Same sound, other kind: a different target.
+    fireEvent.change(screen.getByLabelText("What to practise"), { target: { value: "sound_position" } });
+    fireEvent.change(screen.getByLabelText("Sound"), { target: { value: "k" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Add .*, then make a draft$/ }));
+    await waitFor(() => expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")).toHaveLength(1));
+    expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")[0]?.body).toEqual({
+      picks: [
+        { kind: "sound", phoneme_id: "k", level: "word" },
+        { kind: "sound", phoneme_id: "s", level: "word" },
+        { kind: "sound_position", phoneme_id: "k", position: "initial", level: "word" },
+      ],
+    });
+  });
+
+  it("won't add the same target twice, at any level", async () => {
+    const { api } = renderAt("/parent/children/3/goals/new", listsRoutes());
+    const sound = (await screen.findByLabelText("Sound")) as HTMLSelectElement;
+    fireEvent.change(sound, { target: { value: "k" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add, then pick another" }));
+    fireEvent.change(sound, { target: { value: "k" } });
+    const levelSelect = screen.getByLabelText("Starting level") as HTMLSelectElement;
+    const otherLevel = Array.from(levelSelect.options).find((o) => o.value !== "word")!;
+    fireEvent.change(levelSelect, { target: { value: otherLevel.value } });
+    expect(levelSelect.value).not.toBe("word");
+    expect(screen.getByText(/already in the goal/i)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Add, then pick another" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(inGoal()).getAllByRole("listitem")).toHaveLength(1);
+    // The draft button doesn't offer it again either.
+    fireEvent.click(screen.getByRole("button", { name: "Make a draft" }));
+    await waitFor(() => expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")).toHaveLength(1));
+    expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")[0]?.body).toEqual({
+      picks: [{ kind: "sound", phoneme_id: "k", level: "word" }],
     });
   });
 });
