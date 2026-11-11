@@ -233,6 +233,23 @@ describe("recording retention in Settings", () => {
     expect(await screen.findByText("Saved. 4 recordings were deleted.")).toBeTruthy();
   });
 
+  it("says up front that a change waits for Save, and flags an unsaved pick (TASK-59)", async () => {
+    renderAt("/parent/settings", {
+      ...signedInRoutes(),
+      [RETENTION]: { body: { recording_retention: "30_days", removed: 0 } },
+      [PATCH_RETENTION]: ({ body }) => ({ body: { ...(body as object), removed: 0 } }),
+    });
+    const stored = await screen.findByRole("radio", { name: "30 days" });
+    const group = stored.closest("fieldset") as HTMLElement;
+    expect(screen.getByText(/takes effect only when you press Save/i).id).toBe(group.getAttribute("aria-describedby"));
+    expect(screen.queryByTestId("retention-unsaved")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "1 year" }));
+    expect(screen.getByTestId("retention-unsaved").textContent).toMatch(/Not saved yet: “1 year”/);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(screen.queryByTestId("retention-unsaved")).toBeNull();
+  });
+
   it("saves a longer window without asking", async () => {
     const { api } = renderAt("/parent/settings", {
       ...signedInRoutes(),

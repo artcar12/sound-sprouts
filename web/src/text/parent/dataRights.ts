@@ -56,6 +56,8 @@ export const dataRightsText = {
   "parent.dataRights.retention90": "90 days",
   "parent.dataRights.retention365": "1 year",
   "parent.dataRights.retentionSave": "Save",
+  "parent.dataRights.retentionNeedsSave": "A new choice here takes effect only when you press Save.",
+  "parent.dataRights.retentionUnsaved": "Not saved yet: “{window}”. Press Save to use it.",
   "parent.dataRights.retentionShorter":
     "Recordings older than {window} are deleted now, and each day from now on. This can't be undone.",
   "parent.dataRights.retentionShorterConfirm": "Delete older recordings",

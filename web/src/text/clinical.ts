@@ -56,6 +56,11 @@ export const clinical: TermSet = {
   "term.schedulerConfig.rotate_every_sessions": "rotate every sessions {value}",
   "term.schedulerConfig.probe_attempts": "probe attempts {value}",
   "term.schedulerConfig.resolved_threshold": "resolved threshold {value}",
+  "term.schedulerRule.accuracy": "Level advances at {rate} accuracy.",
+  "term.schedulerRule.time_based": {
+    one: "Targets rotate every session.",
+    other: "Targets rotate every {count} sessions.",
+  },
 
   // Sound names are already marked (/s/), so nothing is added.
   "term.soundInText": "{sound}",
@@ -66,6 +71,7 @@ export const clinical: TermSet = {
   "term.confusionAnalysis.mostly": "mostly {from} → {to}",
   "term.confusionAnalysis.mostlyDropped": "mostly {from} deleted",
   "parent.fieldHint.confusionAnalysis.pick": "Select at least one process to build a goal from.",
+  "parent.confusion.analysis.needEntries": "Log a first entry above to run the analysis.",
   "parent.confusion.logOne": "Log an entry",
   // The patterns panel when no entry could be looked at, and the earlier result under a failed rerun (TASK-48).
   "parent.confusion.analysis.noneLookedAt":
@@ -195,8 +201,9 @@ export const clinical: TermSet = {
   "parent.householdWords.sounds": "Transcription",
   "parent.householdWords.syllable": "Syllable {n}",
   "parent.householdWords.newSyllable": "Syllable break",
-  "parent.householdWords.needsVowel": "Each syllable needs exactly one vowel.",
   "parent.fieldHint.householdWords.sounds": "Enter the transcription, one syllable at a time.",
+  "parent.householdWords.syllableNoVowel": "Syllable {n} has no vowel. Each syllable needs exactly one.",
+  "parent.householdWords.syllableManyVowels": "Syllable {n} has {count} vowels. Each syllable needs exactly one.",
   "parent.householdWords.vowels": "Vowels",
   "parent.householdWords.consonants": "Consonants",
   "term.vowel.iy": "/i/ (see)",
@@ -266,6 +273,7 @@ export const clinical: TermSet = {
   "term.autoAssist.agreement": "Percent agreement {percent}% (n = {n}).",
   "term.autoAssist.kappa": "Cohen's kappa {kappa} ({band}).",
   "term.autoAssist.kappaNone": "Cohen's kappa undefined (one category throughout).",
+  "term.autoAssist.kappaMore": "Cohen's kappa",
   "term.autoAssist.band.none": "poor",
   "term.autoAssist.band.slight": "slight",
   "term.autoAssist.band.fair": "fair",

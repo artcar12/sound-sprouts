@@ -1,9 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ChildProgress, TargetSeries } from "../api/types";
 import { clinicalTerms, renderAt, signedInRoutes } from "../test/render";
-import { accuracyPercent, foldErrorTypes, TOP_ERROR_TYPES } from "./ProgressPage";
+import { accuracyPercent, foldErrorTypes, openingWeeks, thisWeek, TOP_ERROR_TYPES } from "./ProgressPage";
 
 /** TASK-17: the progress screen draws the server's series (SPEC 14). Fake data only. */
 
@@ -18,6 +18,7 @@ function empty(overrides: Partial<ChildProgress> = {}): ChildProgress {
     end: "2026-11-05",
     group: "week",
     tz: "UTC",
+    first_practice: "2025-01-02", // a long history unless a test says otherwise (TASK-61)
     periods: WEEKS,
     close_weight: 0.5,
     targets: [],
@@ -96,6 +97,10 @@ async function open(body: ChildProgress, extra = {}) {
 }
 
 describe("progress screen", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("shows an empty state for every chart when there is no data", async () => {
     await open(empty());
     expect(screen.getByRole("region", { name: "How often it was right" }).textContent).toContain(
@@ -314,6 +319,93 @@ describe("progress screen", () => {
     expect(days).toBeLessThan(84);
     expect(href.searchParams.get("tz")).toBeTruthy();
     expect(screen.getByText(/Covers the last 12 weeks/)).toBeTruthy();
+  });
+
+  // --- TASK-61: the opening range and the summary line --------------------------------------
+
+  const progressCalls = (api: { calls: { path: string; search: URLSearchParams }[] }) =>
+    api.calls.filter((c) => c.path === "/api/children/3/progress");
+  /** Today as an ISO day on this device's calendar. */
+  const todayIso = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
+  it("keeps 12 weeks by week for a long history, in one request", async () => {
+    const { api } = await open(full());
+    expect((screen.getByRole("combobox", { name: /Show/ }) as HTMLSelectElement).value).toBe("12");
+    expect(progressCalls(api).map((c) => c.search.get("group"))).toEqual(["week"]);
+  });
+
+  it.each([
+    ["a first try today", todayIso()],
+    ["no try yet", null],
+  ])("opens on 4 weeks by day for %s", async (_label, first) => {
+    const { api } = await open(empty({ first_practice: first }));
+    await waitFor(() => expect((screen.getByRole("combobox", { name: /Show/ }) as HTMLSelectElement).value).toBe("4"));
+    const calls = progressCalls(api);
+    expect(calls.map((c) => c.search.get("group"))).toEqual(["week", "day"]);
+    const last = calls.at(-1);
+    const days = (Date.parse(last?.search.get("end") ?? "") - Date.parse(last?.search.get("start") ?? "")) / 86_400_000;
+    expect(days).toBeGreaterThanOrEqual(21);
+    expect(days).toBeLessThan(28);
+    // The PDF link follows the range on screen.
+    const href = new URL(
+      screen.getByRole("link", { name: "Download a summary for the speech therapist (PDF)" }).getAttribute("href") ?? "",
+      "https://app.test",
+    );
+    expect(href.searchParams.get("start")).toBe(last?.search.get("start"));
+  });
+
+  it("lets a range the parent picks win over the opening one", async () => {
+    const { api } = await open(empty({ first_practice: todayIso() }));
+    await waitFor(() => expect(progressCalls(api)).toHaveLength(2));
+    fireEvent.change(screen.getByRole("combobox", { name: /Show/ }), { target: { value: "12" } });
+    await waitFor(() => expect(progressCalls(api)).toHaveLength(3));
+    expect(progressCalls(api).at(-1)?.search.get("group")).toBe("week");
+    expect((screen.getByRole("combobox", { name: /Show/ }) as HTMLSelectElement).value).toBe("12");
+  });
+
+  it("picks the opening range from the first try's day", () => {
+    const thursday = new Date(2026, 10, 5, 12); // the 4-week range starts Monday 2026-10-12
+    expect(openingWeeks(null, thursday)).toBe(4);
+    expect(openingWeeks(undefined, thursday)).toBe(4);
+    expect(openingWeeks("2026-11-05", thursday)).toBe(4);
+    expect(openingWeeks("2026-10-12", thursday)).toBe(4);
+    expect(openingWeeks("2026-10-11", thursday)).toBe(12);
+    expect(openingWeeks("2025-01-02", thursday)).toBe(12);
+  });
+
+  it("counts this week from Monday, by day or by week", () => {
+    const thursday = new Date(2026, 10, 5, 12);
+    const v = (period: string, sessions: number, scored_attempts: number) => ({ period, sessions, scored_attempts, exposures: 4 });
+    expect(thisWeek([v("2026-10-26", 2, 10), v("2026-11-02", 3, 9)], thursday)).toEqual({ sessions: 3, tries: 9 });
+    expect(thisWeek([v("2026-11-01", 5, 5), v("2026-11-02", 1, 2), v("2026-11-05", 1, 3)], thursday)).toEqual({
+      sessions: 2,
+      tries: 5,
+    });
+    expect(thisWeek([v("2026-10-26", 2, 10)], thursday)).toEqual({ sessions: 0, tries: 0 });
+  });
+
+  it("says this week's practice and what is being practiced before the charts", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 5, 12)); // Thursday; this week starts 2026-11-02
+    const learned = kTarget({ target_id: 22, phoneme_id: "g", status: "mastered" });
+    await open({ ...full(), targets: [kTarget(), learned] });
+    const title = within(screen.getByRole("region", { name: "How often it was right" })).getAllByRole("article")[0]?.getAttribute("aria-label");
+    const line = screen.getByText(/^This week:/);
+    expect(line.textContent).toBe(`This week: 3 sessions and 9 scored tries. Practicing ${title}.`);
+    // Before the first chart.
+    const first = screen.getByRole("region", { name: "How often it was right" });
+    expect(line.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("words the summary for one of each and for nothing to practice", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 5, 12));
+    const one = WEEKS.map((period, i) => ({ period, sessions: i === 2 ? 1 : 0, scored_attempts: i === 2 ? 1 : 0, exposures: 0 }));
+    await open(empty({ volume: one }));
+    expect(screen.getByText(/^This week:/).textContent).toBe("This week: 1 session and 1 scored try. No sounds to practice yet.");
   });
 
   it("is linked from the child page", async () => {

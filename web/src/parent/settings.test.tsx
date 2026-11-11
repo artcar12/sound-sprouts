@@ -86,6 +86,43 @@ describe("settings screen", () => {
   });
 });
 
+describe("settings say each change was saved (TASK-59)", () => {
+  it("shows Saved next to the control that changed, and moves with the next change", async () => {
+    renderAt("/parent/settings", {
+      ...signedInRoutes(),
+      [PATCH]: ({ body }) => ({ body: { ...DEFAULT_DISPLAY, ...(body as object) } }),
+    });
+    const toggle = await screen.findByRole("checkbox", { name: /show slp review labels/i });
+    // Nothing said before a change.
+    expect(screen.queryByText("Saved.")).toBeNull();
+    fireEvent.click(toggle);
+    const saved = await screen.findByText("Saved.");
+    expect(saved.getAttribute("role")).toBe("status");
+    // It sits right after the badges control, not the look picker.
+    expect(toggle.closest("label")?.nextElementSibling).toBe(saved);
+
+    const look = screen.getByRole("group", { name: "Look" });
+    fireEvent.click(within(look).getByRole("radio", { name: /calm/i }));
+    await waitFor(() => expect(within(look).getByText("Saved.")).toBeTruthy());
+    expect(screen.getAllByText("Saved.")).toHaveLength(1);
+  });
+
+  it("shows the error next to the control that failed, with no Saved", async () => {
+    renderAt("/parent/settings", {
+      ...signedInRoutes(),
+      [PATCH]: { status: 500, body: { detail: "Database is locked" } },
+    });
+    const terms = await screen.findByRole("group", { name: "Names for sounds and patterns" });
+    fireEvent.click(within(terms).getByRole("radio", { name: "Clinical terms" }));
+    const alert = await within(terms).findByRole("alert");
+    expect(alert.textContent).toMatch(/Database is locked/);
+    expect(screen.queryByText("Saved.")).toBeNull();
+    expect((within(terms).getByRole("radio", { name: "Everyday words" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(within(alert).getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
 describe("loading the display settings", () => {
   it("offers a retry when they can't be loaded", async () => {
     let fail = true;

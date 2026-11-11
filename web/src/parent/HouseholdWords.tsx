@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { api } from "../api/client";
-import { check, unwrap, useAction, useLoad } from "../api/hooks";
+import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
 import type { components } from "../api/schema";
 import type { Phoneme } from "../api/types";
 import { type FieldHints, useFieldHints } from "../fieldHints";
 import { phonemeNamed, soundChoice } from "../reference";
 import { useHousehold } from "../session";
-import { useText } from "../text";
+import { type TFn, useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading, PictureView, splitList } from "../ui";
 
 type HouseholdWord = components["schemas"]["HouseholdWordOut"];
@@ -53,6 +53,8 @@ export function syllablesOk(ipa: Syllables, phonemes: Record<string, Phoneme>): 
   return ipa.length > 0 && ipa.every((s) => s.filter((id) => phonemes[id]?.kind === "vowel").length === 1);
 }
 
+const vowelCount = (s: string[], phonemes: Record<string, Phoneme>) => s.filter((id) => phonemes[id]?.kind === "vowel").length;
+
 /**
  * Picks a word's sounds from the phoneme list, syllable by syllable (SPEC 5.4): a sound goes into
  * the last syllable, "next syllable" starts a new one, and each sound can be taken out again.
@@ -75,6 +77,12 @@ export function PhonemePicker({
   const consonants = phonemes.filter((p) => p.kind === "consonant");
   const syllables = value.length ? value : [[]];
   const last = syllables[syllables.length - 1] ?? [];
+  const idBase = useId();
+  // A beat with sounds but not exactly one vowel is marked and named under the picker (TASK-69);
+  // an empty beat is just the next one being started. A word with no sounds at all is the form's
+  // field hint (TASK-49), shown on a save attempt.
+  const perBeat = syllables.map((s) => (s.length > 0 ? vowelCount(s, reference.phonemes) : 1));
+  const badBeats = perBeat.flatMap((c, si) => (c === 1 ? [] : [si]));
 
   const add = (id: string) => onChange([...syllables.slice(0, -1), [...last, id]]);
   const remove = (si: number, pi: number) => {
@@ -83,12 +91,20 @@ export function PhonemePicker({
   };
 
   return (
-    <fieldset {...(hints?.group("sounds", "stack tight phoneme-picker") ?? { className: "stack tight phoneme-picker" })}>
+    <fieldset
+      {...(hints?.group("sounds", "stack tight phoneme-picker") ?? { className: "stack tight phoneme-picker" })}
+      {...(badBeats.length > 0 ? { "aria-describedby": badBeats.map((si) => `${idBase}-bad-${si}`).join(" ") } : {})}
+    >
       <legend>{t("parent.householdWords.sounds")}</legend>
       <ol className="chips syllables">
         {syllables.map((s, si) => (
-          <li key={si} className="syllable">
-            <span role="group" aria-label={t("parent.householdWords.syllable", { n: si + 1 })} className="chips">
+          <li key={si} className={perBeat[si] === 1 ? "syllable" : "syllable invalid"}>
+            <span
+              role="group"
+              aria-label={t("parent.householdWords.syllable", { n: si + 1 })}
+              aria-describedby={perBeat[si] === 1 ? undefined : `${idBase}-bad-${si}`}
+              className="chips"
+            >
               {s.length === 0 && <span className="hint">{t("parent.householdWords.emptySyllable")}</span>}
               {s.map((id, pi) => {
                 const p = reference.phonemes[id];
@@ -139,19 +155,36 @@ export function PhonemePicker({
           {t("parent.householdWords.newSyllable")}
         </button>
       </div>
-      {hints?.error("sounds") ??
-        (!syllablesOk(syllables, reference.phonemes) && syllables.some((s) => s.length > 0) && (
-          <p className="hint" role="status">
-            {t("parent.householdWords.needsVowel")}
+      {perBeat.map((count, si) =>
+        count === 1 ? null : (
+          <p key={si} id={`${idBase}-bad-${si}`} className="field-error" role="status">
+            {count === 0
+              ? t("parent.householdWords.syllableNoVowel", { n: si + 1 })
+              : t("parent.householdWords.syllableManyVowels", { n: si + 1, count })}
           </p>
-        ))}
+        ),
+      )}
+      {/* The empty case has no beat message of its own: the form's field hint says it (TASK-49). */}
+      {perBeat.every((c) => c === 1) && hints?.error("sounds")}
     </fieldset>
   );
 }
 
 const cleanIpa = (ipa: Syllables) => ipa.filter((s) => s.length > 0);
 
-/** Saving sounds needs every syllable to have one vowel (TASK-49): say so under the picker. */
+/** The first beat that breaks the one-vowel rule, as the picker names it (TASK-69). */
+function badBeatText(t: TFn, ipa: Syllables, phonemes: Record<string, Phoneme>): string {
+  const si = ipa.findIndex((s) => vowelCount(s, phonemes) !== 1);
+  const count = vowelCount(ipa[si] ?? [], phonemes);
+  return count === 0
+    ? t("parent.householdWords.syllableNoVowel", { n: si + 1 })
+    : t("parent.householdWords.syllableManyVowels", { n: si + 1, count });
+}
+
+/**
+ * Saving sounds needs every syllable to have one vowel (TASK-49). Bad beats are named under the
+ * picker as they happen (TASK-69); this hint adds the empty case on a save attempt.
+ */
 function useSoundsHints(ipa: Syllables): FieldHints<"sounds"> {
   const { t } = useText();
   const { reference } = useHousehold();
@@ -159,7 +192,7 @@ function useSoundsHints(ipa: Syllables): FieldHints<"sounds"> {
   return useFieldHints({
     sounds:
       !syllablesOk(clean, reference.phonemes) &&
-      (clean.length === 0 ? t("parent.fieldHint.householdWords.sounds") : t("parent.householdWords.needsVowel")),
+      (clean.length === 0 ? t("parent.fieldHint.householdWords.sounds") : badBeatText(t, clean, reference.phonemes)),
   });
 }
 
@@ -195,24 +228,51 @@ export function HouseholdWords({ onChange }: { onChange: () => void }) {
   );
 }
 
+const PHOTO_TYPES = "image/png,image/jpeg,image/webp,image/gif";
+
+/** Uploads a photo as a household word's picture (the picture route with `hw:<id>`, SPEC 17). */
+function usePhotoUpload() {
+  const { household } = useHousehold();
+  return (wordId: string, file: File) =>
+    unwrap(
+      api.PUT("/api/households/{household_id}/pictures/{word_id}", {
+        params: { path: { household_id: household.id, word_id: wordId } },
+        ...multipart<{ file: string }>({ file }),
+      }),
+    );
+}
+
+/**
+ * The add form (SPEC 5.4, TASK-69): a dictionary hit shows its sounds in one line, with the
+ * picker behind Change the sounds; the assistant's suggestion and manual entry open the picker.
+ * The picture (an emoji or a photo) is part of the form; a photo is uploaded right after the
+ * word is saved, and a word saved without a picture is said not to appear in pictured practice.
+ */
 function AddWord({ onAdded }: { onAdded: () => void }) {
   const { t } = useText();
   const { household } = useHousehold();
+  const sounds = useSoundsText();
+  const uploadPhoto = usePhotoUpload();
   const path = { household_id: household.id };
   const [word, setWord] = useState("");
   const [categories, setCategories] = useState("");
   const [minAge, setMinAge] = useState("");
   const [emoji, setEmoji] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
   const [found, setFound] = useState<{ word: string; route: Route } | null>(null);
   const [ipa, setIpa] = useState<Syllables>([[]]);
+  const [picking, setPicking] = useState(false);
+  const [added, setAdded] = useState<{ word: string; pictured: boolean } | null>(null);
 
   const lookUp = useAction(async () => {
     const r = await unwrap(api.POST("/api/households/{household_id}/household-words/transcription", { params: { path }, body: { word } }));
     setFound({ word: r.word, route: r.route });
     setIpa(r.ipa ?? [[]]);
+    setPicking(r.route !== "dictionary" || !r.ipa);
+    setAdded(null);
   });
   const save = useAction(async () => {
-    await unwrap(
+    const saved = await unwrap(
       api.POST("/api/households/{household_id}/household-words", {
         params: { path },
         body: {
@@ -228,9 +288,24 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
     setCategories("");
     setMinAge("");
     setEmoji("");
+    setPhoto(null);
     setFound(null);
     setIpa([[]]);
+    setPicking(false);
+    // The word is in either way; a photo that fails to upload leaves it without a picture.
+    let pictured = saved.picture !== null;
+    let failed: unknown = null;
+    if (photo) {
+      try {
+        await uploadPhoto(saved.word_id, photo);
+        pictured = true;
+      } catch (e) {
+        failed = e;
+      }
+    }
+    setAdded({ word: saved.word, pictured });
     onAdded();
+    if (failed) throw failed;
   });
 
   const ready = found !== null && found.word === word.trim().replace(/\s+/g, " ");
@@ -256,6 +331,7 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
             maxLength={40}
             onChange={(e) => {
               setWord(e.target.value);
+              setAdded(null);
               lookUp.clearError();
             }}
             {...wordHints.input("word")}
@@ -267,12 +343,30 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
       </div>
       {wordHints.error("word")}
       <ErrorBanner message={lookUp.error} onDismiss={lookUp.clearError} />
+      {added && (
+        <p role="status">
+          {added.pictured
+            ? t("parent.householdWords.added", { word: added.word })
+            : t("parent.householdWords.addedNoPicture", { word: added.word })}
+        </p>
+      )}
       {ready && (
         <>
           <p className={`route route-${found.route}`} role="status">
             {t(`parent.householdWords.route.${found.route}`)}
           </p>
-          <PhonemePicker value={ipa} onChange={setIpa} hints={soundHints} />
+          {picking ? (
+            <PhonemePicker value={ipa} onChange={setIpa} hints={soundHints} />
+          ) : (
+            <p className="row wrap">
+              <span>
+                <strong>{t("parent.householdWords.sounds")}</strong> {sounds(cleanIpa(ipa))}
+              </span>
+              <button type="button" className="link" onClick={() => setPicking(true)}>
+                {t("parent.householdWords.editSounds")}
+              </button>
+            </p>
+          )}
           <label>
             {t("parent.householdWords.categories")}
             <input value={categories} onChange={(e) => setCategories(e.target.value)} />
@@ -281,17 +375,53 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
             {t("parent.householdWords.minAge")}
             <input type="number" inputMode="numeric" min={1} max={216} value={minAge} onChange={(e) => setMinAge(e.target.value)} />
           </label>
-          <label>
-            {t("parent.householdWords.emoji")}
-            <input value={emoji} maxLength={16} onChange={(e) => setEmoji(e.target.value)} />
-          </label>
+          <fieldset className="stack tight">
+            <legend>{t("parent.householdWords.picture")}</legend>
+            <p className="hint">{t("parent.householdWords.pictureHint")}</p>
+            <label>
+              {t("parent.householdWords.emoji")}
+              <input value={emoji} maxLength={16} onChange={(e) => setEmoji(e.target.value)} />
+            </label>
+            <label>
+              {t("parent.householdWords.photo")}
+              <input type="file" accept={PHOTO_TYPES} onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+            </label>
+          </fieldset>
           <button type="submit" className="primary" {...soundHints.button(save.busy)}>
             {save.busy ? t("parent.householdWords.saving") : t("parent.householdWords.save")}
           </button>
-          <ErrorBanner message={save.error} onDismiss={save.clearError} />
         </>
       )}
+      <ErrorBanner message={save.error} onDismiss={save.clearError} />
     </form>
+  );
+}
+
+/** A household word's photo, added from its row when it has no picture yet. */
+function RowPhoto({ word, onDone }: { word: HouseholdWord; onDone: () => void }) {
+  const { t } = useText();
+  const uploadPhoto = usePhotoUpload();
+  const upload = useAction(async (file: File) => {
+    await uploadPhoto(word.word_id, file);
+    onDone();
+  });
+  return (
+    <span className="upload">
+      <label className="button secondary small file">
+        {upload.busy ? t("parent.wordsPage.uploading") : t("parent.wordsPage.addPicture")}
+        <input
+          type="file"
+          accept={PHOTO_TYPES}
+          aria-label={t("parent.wordsPage.uploadFor", { word: word.word })}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void upload.run(file);
+          }}
+        />
+      </label>
+      <ErrorBanner message={upload.error} onDismiss={upload.clearError} />
+    </span>
   );
 }
 
@@ -322,7 +452,12 @@ function WordRow({ word, onChanged }: { word: HouseholdWord; onChanged: () => vo
           {sounds(word.ipa)} <span className="hint">({t(`parent.householdWords.source.${word.ipa_source}`)})</span>
         </span>
         {word.categories.length > 0 && <span className="hint">{word.categories.join(t("common.listSep"))}</span>}
-        {!word.picture && <span className="hint">{t("parent.householdWords.noPicture")}</span>}
+        {!word.picture && (
+          <span className="row wrap">
+            <span className="hint">{t("parent.householdWords.noPictureYet")}</span>
+            <RowPhoto word={word} onDone={onChanged} />
+          </span>
+        )}
         {editing ? (
           <div className="stack tight">
             <PhonemePicker value={editing} onChange={setEditing} hints={editHints} />

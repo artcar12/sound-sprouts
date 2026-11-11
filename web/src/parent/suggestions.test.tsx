@@ -60,7 +60,7 @@ describe("child page: suggestions", () => {
     expect(text[2]).toContain("Looks learned. Mark it as learned?");
     expect(text[3]).toContain("Looks resolved");
     expect(text[3]).toContain("80% right on the check tries in round 2.");
-    expect(text[4]).toContain("Mention to the SLP");
+    expect(text[4]).toContain("Mention to your speech therapist (SLP)");
     expect(text[4]).toContain("Some words come out differently each time.");
     expect(within(items[4] as HTMLElement).getByRole("button", { name: "Got it" })).toBeTruthy();
   });

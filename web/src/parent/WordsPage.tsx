@@ -10,7 +10,8 @@ import { useHousehold } from "../session";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading, PictureView } from "../ui";
 import { HouseholdWords } from "./HouseholdWords";
-import { recordingFilename, recordingSupported, useRecorder } from "./recorder";
+import { RecordClip } from "./RecordClip";
+import { recordingFilename, recordingSupported } from "./recorder";
 import { modelWordId, SOUND_LEVELS, type SoundLevel } from "./soundModels";
 
 const LIST_LIMIT = 40;
@@ -251,8 +252,7 @@ function WordCard({
 function Recorder({ wordId, hasModel, onDone }: { wordId: string; hasModel: boolean; onDone: () => void }) {
   const { t } = useText();
   const { household } = useHousehold();
-  const rec = useRecorder();
-  const upload = useAction(async (blob: Blob) => {
+  const save = async (blob: Blob) => {
     await unwrap(
       api.POST("/api/households/{household_id}/recordings", {
         params: { path: { household_id: household.id } },
@@ -260,35 +260,8 @@ function Recorder({ wordId, hasModel, onDone }: { wordId: string; hasModel: bool
       }),
     );
     onDone();
-  });
-  if (!recordingSupported()) return null;
-  const recording = rec.state !== "idle";
-  return (
-    <div className="stack tight">
-      <button
-        type="button"
-        className={recording ? "danger" : "secondary"}
-        disabled={upload.busy || rec.state === "stopping"}
-        onClick={async () => {
-          if (!recording) {
-            await rec.start();
-            return;
-          }
-          const blob = await rec.stop();
-          if (blob) await upload.run(blob);
-        }}
-      >
-        {recording
-          ? t("parent.wordsPage.stopSave")
-          : upload.busy
-            ? t("parent.wordsPage.saving")
-            : hasModel
-              ? t("parent.wordsPage.recordAgain")
-              : t("parent.wordsPage.recordModel")}
-      </button>
-      <ErrorBanner message={rec.error ?? upload.error} />
-    </div>
-  );
+  };
+  return <RecordClip voice="you" startLabel={t("parent.wordsPage.recordModel")} hasSaved={hasModel} save={save} unsupported="hide" />;
 }
 
 /** "model:<level>:<phoneme_id>:<label>" (SPEC 6) into its parts. */

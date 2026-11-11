@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:14'
-updated_date: '2026-11-11 19:18'
+updated_date: '2026-11-11 19:31'
 labels:
   - frontend
   - ux
@@ -51,6 +51,8 @@ Parent forms disable their submit button until the input is valid, but don't say
 2026-11-11 implementer: web/src/fieldHints.tsx (useFieldHints, ExampleHint). Input-blocked submits are aria-disabled (focusable, tappable) instead of disabled; disabled only while busy. Submit attempt or focus on the held-back button reveals messages; submit attempt focuses the first blocked field; nothing flagged on first load; messages clear per field and the form forgets once unblocked. Covered: ConfusionPage QuickAdd (meant, heard, example lines, explainer), ConfusionAnalysis (Make a goal, nothing ticked), GoalFromText (Check: paste box; Send: edited box; LLM-off stays disabled), GoalFromLists (Make a draft, nothing in the goal), GoalReview (Approve with no targets; unsaved-edit disable left for TASK-54), HouseholdWords (Find the sounds, Add the word, Save the sounds), ChildForm and WordsPage (example placeholders to example lines), plus PrivacyPage household delete (password; form noValidate so the field message shows instead of the browser bubble), IntelligibilityPage typed words (none or over 100), ChildPage approach switch (archive confirm). Settings and sign-in only disable while busy: unchanged. RatePage (rater-facing, not a parent form) unchanged. Text: parent.fieldHint.* in text/parent/fieldHints.ts; two term-bearing keys in plain/clinical. Old placeholder keys parent.wordsPage.exampleIsolation/exampleSyllable now unused (left in place to keep text edits additive). Tests: new web/src/parent/field-hints.test.tsx (mix-up form, goal from lists, household words, hook busy/focus/reset); existing .disabled assertions on these buttons switched to aria-disabled. SPEC 3.3 and 5.4, changelog 1.62. Merge notes for TASK-53/54/55/48/56/52 in the coordinator's shared notes folder.
 
 2026-11-11 review: US spelling fix (practise to practice). Merged main: GoalReview Approve now combines TASK-54 (save then approve; disabled only while saving or approving) with the no-targets field hint; SPEC 3.3 no longer lists unsaved edits as a plain-disabled case; changelog entry renumbered 1.67. Validation after merge: tsc clean; vitest field-hints, goals, confusion, confusion-analysis, household-words, children, data-rights, words, intelligibility, sound-models, terms, text, styles: 13 files, 367 tests passed, no errors. Before merge: make test ruff and pytest 1460 passed; full vitest 40 files, 607 tests passed.
+
+2026-11-11 second merge of main (TASK-56/57/59/61/62/63/66/69): QuickAdd keeps TASK-66's RecordClip with the TASK-49 hints; household-word picker keeps TASK-69's live per-beat vowel messages, and the TASK-49 sounds hint now only adds the empty case on a save attempt (blocker text for a bad beat reuses TASK-69's syllableNoVowel/ManyVowels, needsVowel is gone in main); picker aria-describedby names the bad beats when there are any. SPEC changelog entry renumbered 1.75. tsc clean; touched vitest 13 files, 370 tests passed, no errors.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
