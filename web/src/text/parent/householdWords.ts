@@ -27,7 +27,7 @@ export const householdWordsText = {
   "parent.householdWords.emptySyllable": "(empty)",
   "parent.householdWords.picture": "Picture",
   "parent.householdWords.pictureHint": "Without a picture the word can't appear in pictured practice yet. You can add one later too.",
-  "parent.householdWords.photo": "Or a photo (optional)",
+  "parent.householdWords.photo": "Or a photo (optional, used instead of the emoji)",
   "parent.householdWords.added": "{word} is added.",
   "parent.householdWords.addedNoPicture": "{word} is added. It has no picture yet, so it can't appear in pictured practice: add one in its row below.",
 } satisfies Record<string, Entry>;
