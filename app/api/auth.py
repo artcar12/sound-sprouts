@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlmodel import select
 
 from app.api.deps import SettingsDep, UserDep
@@ -31,6 +31,14 @@ class Me(BaseModel):
     id: int
     email: str
     households: list[HouseholdOut]
+    # The app intro was finished or skipped (TASK-50); while false, parent mode opens it.
+    intro_seen: bool
+
+
+class MePatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    intro_seen: bool
 
 
 def me_out(db: DbDep, user) -> Me:
@@ -44,6 +52,7 @@ def me_out(db: DbDep, user) -> Me:
         id=user.id,
         email=user.email,
         households=[HouseholdOut(id=h.id, name=h.name, role=role) for h, role in rows],
+        intro_seen=user.intro_seen,
     )
 
 
@@ -84,4 +93,15 @@ def logout(
 
 @router.get("/me", operation_id="getMe")
 def me(db: DbDep, user: UserDep) -> Me:
+    return me_out(db, user)
+
+
+@router.patch("/me", operation_id="updateMe")
+def update_me(body: MePatch, db: DbDep, user: UserDep) -> Me:
+    """Record the app intro as finished or skipped (true), or ask for it again (false, from
+    Settings). Only the signed-in user's own flag; nothing else about a login changes here."""
+    user.intro_seen = body.intro_seen
+    db.add(user)
+    db.commit()
+    db.refresh(user)
     return me_out(db, user)

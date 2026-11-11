@@ -155,3 +155,40 @@ def test_seed_script_reads_password_from_env(tmp_path, monkeypatch) -> None:
     )
     assert r.returncode == 0, r.stderr
     assert "a fake test password" not in r.stdout + r.stderr
+
+
+# --- App intro seen flag (TASK-50) -------------------------------------------------------------
+
+
+def test_intro_seen_starts_false_and_is_saved_per_user(db: Session, app: FastAPI) -> None:
+    seed_household(db, "Fake household", "parent@example.test", PASSWORD)
+    seed_household(db, "Other household", "other@example.test", PASSWORD)
+    a, b = make_client(app), make_client(app)
+    r = a.post("/api/auth/login", json={"email": "parent@example.test", "password": PASSWORD})
+    assert r.json()["intro_seen"] is False
+    b.post("/api/auth/login", json={"email": "other@example.test", "password": PASSWORD})
+
+    r = a.patch("/api/auth/me", json={"intro_seen": True})
+    assert r.status_code == 200
+    assert r.json()["intro_seen"] is True
+    assert r.json()["email"] == "parent@example.test"
+    assert len(r.json()["households"]) == 1
+    # Remembered on the server: a new sign-in (another device) sees it, the other login doesn't.
+    c = make_client(app)
+    r = c.post("/api/auth/login", json={"email": "parent@example.test", "password": PASSWORD})
+    assert r.json()["intro_seen"] is True
+    assert b.get("/api/auth/me").json()["intro_seen"] is False
+
+    # Settings' "show the intro again".
+    assert a.patch("/api/auth/me", json={"intro_seen": False}).json()["intro_seen"] is False
+    assert c.get("/api/auth/me").json()["intro_seen"] is False
+
+
+def test_update_me_needs_a_login_and_refuses_other_fields(db: Session, client: TestClient) -> None:
+    _seed(db)
+    assert client.patch("/api/auth/me", json={"intro_seen": True}).status_code == 401
+    client.post("/api/auth/login", json={"email": "parent@example.test", "password": PASSWORD})
+    assert client.patch("/api/auth/me", json={"email": "x@example.test"}).status_code == 422
+    assert client.patch("/api/auth/me", json={"intro_seen": True, "id": 9}).status_code == 422
+    assert client.patch("/api/auth/me", json={"intro_seen": None}).status_code == 422
+    assert client.get("/api/auth/me").json()["email"] == "parent@example.test"

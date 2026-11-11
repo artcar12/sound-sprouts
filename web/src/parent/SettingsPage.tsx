@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { Retention } from "../api/types";
 import { InstallHint } from "../pwa/InstallHint";
-import { STYLE_IDS, useHousehold } from "../session";
+import { STYLE_IDS, useHousehold, useSession } from "../session";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading } from "../ui";
 
@@ -95,9 +95,38 @@ export function SettingsPage() {
         </fieldset>
         <ErrorBanner message={save.error} onDismiss={save.clearError} />
       </section>
+      <IntroSection />
       <RetentionSection />
       <InstallHint />
     </div>
+  );
+}
+
+/**
+ * Show the app intro again (TASK-50): turns the getting-started tips back on, clearing the
+ * one-time tips seen (as the checkbox above does), then clears this user's `intro_seen`, which
+ * opens the intro over this page at once. The button stays enabled while saving so it keeps
+ * focus, and focus comes back to it when the intro closes.
+ */
+function IntroSection() {
+  const { t } = useText();
+  const { updateDisplay } = useHousehold();
+  const { setIntroSeen } = useSession();
+  const show = useAction(async () => {
+    await updateDisplay({ walkthrough: true, walkthrough_seen: [] });
+    await setIntroSeen(false);
+  });
+  return (
+    <section aria-labelledby="settings-intro" className="stack">
+      <h2 id="settings-intro">{t("parent.settings.intro")}</h2>
+      <p className="hint">{t("parent.settings.introHint")}</p>
+      <div>
+        <button type="button" className="secondary" onClick={() => void (show.busy || show.run())}>
+          {t("parent.settings.introShow")}
+        </button>
+      </div>
+      <ErrorBanner message={show.error} onDismiss={show.clearError} />
+    </section>
   );
 }
 
