@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:50'
-updated_date: '2026-11-11 17:47'
+updated_date: '2026-11-11 18:47'
 labels:
   - frontend
   - ux
@@ -45,4 +45,6 @@ Server: GET /api/children/{child_id}/practice-check (checkPractice, app/api/sess
 Web: web/src/practiceReady.ts maps skips to a SetupStep (no_active_targets -> make a goal; needs_recording with a sound -> recordPath; no_picturable_words/no_pair_pictures -> /parent/words, whose first section is Missing pictures). Goals' next step (TASK-32) wins on the child page so a draft goes to its review. Unknown codes (approach_skips_kind, attempt_goal_used, pattern with no sound to record), a failed or pending check -> Start practice as before.
 ChildPage: page-head action is the step link (primary) instead of Start practice; Start practice is primary otherwise (it was secondary while the next-step panel showed). The check reloads with the targets. KidMode: empty screen gains 'Grown-ups: fix this', which opens the full gate (taps then sum) and on pass leaves to the fix place (child page for goals) instead of the menu. Text keys added: parent.childPage.setup.{makeGoal,approveDraft,addRecording,addPicture}, kid.empty.fix (common, so both term sets).
 Tests: tests/api/test_practice_check.py (no goal, missing recording, ready + nothing stored, other household 404); web/src/practice-ready.test.tsx (child page: no goal, missing recording, missing pictures, no active target with an approved goal, ready, unknown reason; kid: recording fix path, goal fix path, gate Back stays); walkthrough.test.tsx updated for the head action. SPEC 10 'Before handing over', 1.62.
+
+Committed bf5c306. Verification: ruff clean, pytest 1466 passed, tsc clean; vitest: every file passed across runs (the machine was overloaded, so full runs hit worker-start timeouts, not test failures); text.test needed literal keys, so ChildPage uses a setupLabel switch instead of a template key.
 <!-- SECTION:NOTES:END -->
