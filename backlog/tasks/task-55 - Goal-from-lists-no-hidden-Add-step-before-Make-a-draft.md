@@ -1,11 +1,11 @@
 ---
 id: TASK-55
 title: 'Goal from lists: no hidden Add step before Make a draft'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:42'
-updated_date: '2026-11-11 19:06'
+updated_date: '2026-11-11 19:24'
 labels:
   - frontend
   - ux
@@ -22,9 +22,9 @@ Source: UX review synthesis 2026-11-11 (.agent-runs/REVIEW-ux-synthesis.md, item
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 When the current selection is valid, the primary button includes it in the draft (and says what it will add), so one tap makes the draft
-- [ ] #2 Add becomes 'add another' and cannot add the same target twice
-- [ ] #3 Vitest covers making a draft with no Add tap, adding several targets and the duplicate guard
+- [x] #1 When the current selection is valid, the primary button includes it in the draft (and says what it will add), so one tap makes the draft
+- [x] #2 Add becomes 'add another' and cannot add the same target twice
+- [x] #3 Vitest covers making a draft with no Add tap, adding several targets and the duplicate guard
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -46,4 +46,12 @@ Implemented in GoalFromLists.tsx: samePick() compares kind, process, phoneme, po
 Verification: ruff, pytest and tsc pass (make test reached web-test). Full vitest under heavy machine load: 360/360 tests that ran passed, but some files never started (vitest-pool 'Timeout waiting for worker to respond'); goals.test.tsx (13) and text tests pass when run alone.
 
 Review round 1: sound-models.test.tsx still clicked the removed 'Add to the goal' (2 tests); both now click 'Add, then pick another' (the first keeps its list check, then Make a draft). Label changed to 'Add {target}, then make a draft' (read badly with blends). sound-models, goals and text tests: 3 files, 39 tests pass, no Errors line (--maxWorkers=1 --testTimeout=60000); tsc clean. No other references to the old label in the repo.
+
+Finalize: merged local main (clean). On the merged tree tsc is clean and sound-models, goals and text tests pass (3 files, 42 tests, no Errors line, --maxWorkers=1 --testTimeout=60000). Reviewer passed round 2.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Pick from lists no longer hides an Add step. Make a draft now sends the current valid selection with the listed targets and says what it adds ('Add {target}, then make a draft'), so one tap makes the draft. The secondary button is 'Add, then pick another': it adds the target and clears the choice, and is disabled (with an 'already in the goal' hint) for a target already listed, whatever its level. Changes are in GoalFromLists.tsx and text/parent/goalFromLists.ts. Verified with vitest in goals.test.tsx (one-tap draft, buttons off with nothing chosen, several targets including the same sound as another kind, duplicate guard across levels), sound-models.test.tsx updated for the new button, text tests and tsc, all on the merged tree. No SPEC change: no section describes this screen's buttons.
+<!-- SECTION:FINAL_SUMMARY:END -->
