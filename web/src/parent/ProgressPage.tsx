@@ -197,21 +197,21 @@ export function ProgressPage({ childId }: { childId: number }) {
   );
 }
 
-/** One plain line before the charts (TASK-61): this week's practice and what is being practised. */
+/** One plain line before the charts (TASK-61): this week's practice and what is being practiced. */
 function Summary({ data }: { data: ChildProgress }) {
   const { t, refName } = useText();
   const { reference } = useHousehold();
   const { sessions, tries } = thisWeek(data.volume);
-  const practising = data.targets.filter((target) => target.status === "active");
+  const practicing = data.targets.filter((target) => target.status === "active");
   const week = t("parent.progress.summaryWeek", {
     sessions: t("parent.progress.summarySessions", { count: sessions }),
     tries: t("parent.progress.summaryTries", { count: tries }),
   });
   const what =
-    practising.length === 0
+    practicing.length === 0
       ? t("parent.progress.summaryNothing")
-      : t("parent.progress.summaryPractising", {
-          targets: practising.map((target) => targetTitle(t, refName, reference, target)).join(t("common.listSep")),
+      : t("parent.progress.summaryPracticing", {
+          targets: practicing.map((target) => targetTitle(t, refName, reference, target)).join(t("common.listSep")),
         });
   return <p>{`${week} ${what}`}</p>;
 }

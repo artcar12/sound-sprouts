@@ -387,25 +387,25 @@ describe("progress screen", () => {
     expect(thisWeek([v("2026-10-26", 2, 10)], thursday)).toEqual({ sessions: 0, tries: 0 });
   });
 
-  it("says this week's practice and what is being practised before the charts", async () => {
+  it("says this week's practice and what is being practiced before the charts", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 5, 12)); // Thursday; this week starts 2026-11-02
     const learned = kTarget({ target_id: 22, phoneme_id: "g", status: "mastered" });
     await open({ ...full(), targets: [kTarget(), learned] });
     const title = within(screen.getByRole("region", { name: "How often it was right" })).getAllByRole("article")[0]?.getAttribute("aria-label");
     const line = screen.getByText(/^This week:/);
-    expect(line.textContent).toBe(`This week: 3 sessions and 9 scored tries. Practising ${title}.`);
+    expect(line.textContent).toBe(`This week: 3 sessions and 9 scored tries. Practicing ${title}.`);
     // Before the first chart.
     const first = screen.getByRole("region", { name: "How often it was right" });
     expect(line.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("words the summary for one of each and for nothing to practise", async () => {
+  it("words the summary for one of each and for nothing to practice", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 5, 12));
     const one = WEEKS.map((period, i) => ({ period, sessions: i === 2 ? 1 : 0, scored_attempts: i === 2 ? 1 : 0, exposures: 0 }));
     await open(empty({ volume: one }));
-    expect(screen.getByText(/^This week:/).textContent).toBe("This week: 1 session and 1 scored try. No sounds to practise yet.");
+    expect(screen.getByText(/^This week:/).textContent).toBe("This week: 1 session and 1 scored try. No sounds to practice yet.");
   });
 
   it("is linked from the child page", async () => {
