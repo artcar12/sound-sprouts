@@ -28,7 +28,7 @@ describe.each([
   ["everyday words", {}],
   ["clinical terms", clinicalTerms()],
 ])("child page goal groups (%s)", (_name, terms) => {
-  it("lists drafts as waiting for review, not practised yet, apart from the goals added to practice", async () => {
+  it("lists drafts as waiting for review, not practiced yet, apart from the goals added to practice", async () => {
     renderAt("/parent/children/3", { ...signedInRoutes(), ...terms, [GOALS]: { body: mixed } });
     const drafts = await screen.findByRole("region", { name: "Waiting for your review" });
     const inPractice = screen.getByRole("region", { name: "Added to practice" });
@@ -36,11 +36,11 @@ describe.each([
     // Newest first in each group; the archived goal is in neither.
     expect(goalLinks(drafts)).toEqual(["/parent/goals/13", "/parent/goals/12"]);
     expect(goalLinks(inPractice)).toEqual(["/parent/goals/10"]);
-    expect(within(drafts).getByText(/drafts are not practised yet/i)).toBeTruthy();
+    expect(within(drafts).getByText(/drafts are not practiced yet/i)).toBeTruthy();
     for (const item of within(drafts).getAllByRole("listitem")) {
-      expect(item.textContent).toMatch(/not practised yet/);
+      expect(item.textContent).toMatch(/not practiced yet/);
     }
-    expect(inPractice.textContent).not.toMatch(/not practised yet/);
+    expect(inPractice.textContent).not.toMatch(/not practiced yet/);
     expect(screen.queryByRole("region", { name: "Old goals" })).toBeNull();
   });
 

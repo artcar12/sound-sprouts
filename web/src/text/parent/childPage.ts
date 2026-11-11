@@ -72,10 +72,10 @@ export const childPageText = {
   "parent.childPage.showArchived": "Show {count} old goals",
   "parent.childPage.goalsDraftTitle": "Waiting for your review",
   "parent.childPage.goalsDraftHint":
-    "Drafts are not practised yet. Open one to check it, then approve it to add it to practice.",
+    "Drafts are not practiced yet. Open one to check it, then approve it to add it to practice.",
   "parent.childPage.goalsApprovedTitle": "Added to practice",
   "parent.childPage.goalsArchivedTitle": "Old goals",
-  "parent.childPage.notPractisedYet": "not practised yet",
+  "parent.childPage.notPracticedYet": "not practiced yet",
 
   "parent.childPage.targetsAria": "Targets",
   "parent.childPage.targetsTitle": "What your child is practising",
@@ -97,4 +97,10 @@ export const childPageText = {
   "parent.childPage.removeButton": "Remove {name}",
   "parent.childPage.removeQuestion": "Remove {name} and all their practice history? This can't be undone.",
   "parent.childPage.removeConfirm": "Remove",
+
+  "parent.childPage.quickActionsAria": "Quick actions",
+  "parent.childPage.reviewDrafts": "Review drafts ({count})",
+  "parent.childPage.setupTitle": "Practice setup",
+  "parent.childPage.setupSummary": "Approach: {approach} · {settings}",
+  "parent.childPage.setupShow": "Settings and approach",
 } satisfies Record<string, Entry>;
