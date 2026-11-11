@@ -40,6 +40,7 @@ export const goalReviewText = {
     "Throw away this draft? It won't be practised and can't be approved later.",
   "parent.goalReview.archive.confirm": "Throw away",
   "parent.goalReview.saveFirst": "Save your changes before approving.",
+  "parent.goalReview.approveSaves": "You have unsaved changes. Approving saves them first.",
   "parent.goalReview.approvedNote": {
     one: "Approved. {count} target is now in practice.",
     other: "Approved. {count} targets are now in practice.",

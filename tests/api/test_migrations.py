@@ -130,6 +130,52 @@ def test_child_auto_assist_upgrades_and_downgrades_an_existing_row(tmp_path: Pat
     engine.dispose()
 
 
+def test_user_intro_seen_upgrades_and_downgrades_an_existing_row(tmp_path: Path) -> None:
+    """TASK-50: an existing login reads as not having seen the intro after the upgrade; the
+    downgrade drops the column, keeps the row, its membership and session, and keeps the
+    never-reused ids (AUTOINCREMENT) of a8c2e4f6b1d3."""
+    from sqlalchemy import text
+
+    url = f"sqlite:///{tmp_path / 'intro.db'}"
+    cfg = _config(url)
+    command.upgrade(cfg, "a8c2e4f6b1d3")
+    engine = make_engine(url)
+    t = f"'{SEED_TIME}'"
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO household (id, name, settings) VALUES (1, 'Fake', '{}')"))
+        conn.execute(
+            text("INSERT INTO user (id, email, password_hash) VALUES (4, 'p@example.test', 'x')")
+        )
+        conn.execute(
+            text("INSERT INTO membership (user_id, household_id, role) VALUES (4, 1, 'owner')")
+        )
+        conn.execute(
+            text(
+                "INSERT INTO auth_session (id, user_id, created_at, expires_at)"
+                f" VALUES ('tok', 4, {t}, {t})"
+            )
+        )
+    command.upgrade(cfg, "b9d4e6a2c8f1")
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT email, intro_seen FROM user WHERE id = 4")).one()
+    assert tuple(row) == ("p@example.test", 0)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE user SET intro_seen = 1 WHERE id = 4"))
+    command.downgrade(cfg, "a8c2e4f6b1d3")
+    assert "intro_seen" not in {c["name"] for c in inspect(engine).get_columns("user")}
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT email FROM user WHERE id = 4")).scalar() == (
+            "p@example.test"
+        )
+        assert conn.execute(text("SELECT count(*) FROM membership")).scalar() == 1
+        assert conn.execute(text("SELECT count(*) FROM auth_session")).scalar() == 1
+        sql = conn.execute(
+            text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'user'")
+        ).scalar()
+    assert "AUTOINCREMENT" in sql
+    engine.dispose()
+
+
 def test_record_attempts_and_audit_event_upgrade_and_downgrade_existing_rows(
     tmp_path: Path,
 ) -> None:
