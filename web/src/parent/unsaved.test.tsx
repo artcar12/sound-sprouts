@@ -54,8 +54,8 @@ describe("goal review: leave guard", () => {
     expect(window.location.pathname).toBe("/parent/goals/11");
 
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    // Approve is enabled again once the save has landed and nothing is unsaved.
-    await waitFor(() => expect((screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(false));
+    // The unsaved-changes hint goes once the save has landed.
+    await waitFor(() => expect(screen.queryByText(/You have unsaved changes/)).toBeNull());
     fireEvent.click(screen.getByRole("link", { name: "← Back to the child" }));
     expect(confirm).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(window.location.pathname).toBe("/parent/children/3"));
@@ -78,6 +78,36 @@ describe("goal review: undo a removed target", () => {
     expect(titles()[1]).toMatch(/\/s\/ anywhere/i);
     // Nothing else had changed, so there is nothing to save and leaving does not ask.
     expect((screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("puts the target back exactly, with its unticked words still unticked and able to come back", async () => {
+    const { api } = renderAt("/parent/goals/11", { ...twoTargets(), "PUT /api/goals/{goal_id}/targets": { body: goal({ targets: [k, s] }) } });
+    const kCard = () => screen.getByRole("article", { name: /\/k\/ at the start/i });
+    await screen.findByRole("article", { name: /\/k\/ at the start/i });
+    fireEvent.click(within(kCard()).getByRole("checkbox", { name: "cup" }));
+    fireEvent.click(within(kCard()).getByRole("button", { name: "Remove this target" }));
+    fireEvent.click(within(screen.getByRole("status")).getByRole("button", { name: "Undo" }));
+
+    const cup = within(kCard()).getByRole("checkbox", { name: "cup" }) as HTMLInputElement;
+    expect(cup.checked).toBe(false);
+    expect((within(kCard()).getByRole("checkbox", { name: "key" }) as HTMLInputElement).checked).toBe(true);
+    // Saving now sends the target without the unticked word.
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(api.callsTo("PUT /api/goals/{goal_id}/targets")).toHaveLength(1));
+    const sent = api.callsTo("PUT /api/goals/{goal_id}/targets")[0]?.body as { targets: { phoneme_id?: string; words: { word_id: string }[] }[] };
+    expect(sent.targets.map((tg) => tg.phoneme_id)).toEqual(["k", "s"]);
+    expect(sent.targets[0]?.words.map((w) => w.word_id)).toEqual(["key"]);
+  });
+
+  it("lets a word unticked before the remove be ticked again after the undo", async () => {
+    renderAt("/parent/goals/11", twoTargets());
+    const kCard = () => screen.getByRole("article", { name: /\/k\/ at the start/i });
+    await screen.findByRole("article", { name: /\/k\/ at the start/i });
+    fireEvent.click(within(kCard()).getByRole("checkbox", { name: "cup" }));
+    fireEvent.click(within(kCard()).getByRole("button", { name: "Remove this target" }));
+    fireEvent.click(within(screen.getByRole("status")).getByRole("button", { name: "Undo" }));
+    fireEvent.click(within(kCard()).getByRole("checkbox", { name: "cup" }));
+    expect((within(kCard()).getByRole("checkbox", { name: "cup" }) as HTMLInputElement).checked).toBe(true);
   });
 
   it("keeps earlier unsaved edits unsaved after an undo", async () => {

@@ -27,8 +27,12 @@ function toProposal(tg: GoalTarget): ProposalTarget {
   };
 }
 
-/** A draft target with a key fixed when the goal loads, so removing one card never shifts another's state. */
-type Entry = { key: string; target: GoalTarget };
+/**
+ * A draft target with a key fixed when the goal loads, so removing one card never shifts another's
+ * state, and the target's full word list as loaded, so unticked words can be ticked again even
+ * after the card is removed and put back (TASK-67).
+ */
+type Entry = { key: string; target: GoalTarget; allWords: GoalTarget["words"] };
 
 /** How long a removed target can be put back (TASK-67). */
 export const UNDO_MS = 8000;
@@ -52,7 +56,7 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
   const loads = useRef(0);
   const entries = (g: Goal): Entry[] => {
     loads.current += 1;
-    return g.targets.map((target, i) => ({ key: `${g.id}.${loads.current}.${i}`, target }));
+    return g.targets.map((target, i) => ({ key: `${g.id}.${loads.current}.${i}`, target, allWords: target.words }));
   };
   const [draft, setDraft] = useState<Entry[]>(() => entries(goal));
   const [dirty, setDirty] = useState(false);
@@ -97,7 +101,7 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
   const archive = useAction(async () => onChange(await unwrap(api.POST("/api/goals/{goal_id}/archive", path))));
 
   const update = (key: string, target: GoalTarget) => {
-    setDraft((all) => all.map((e) => (e.key === key ? { key, target } : e)));
+    setDraft((all) => all.map((e) => (e.key === key ? { ...e, target } : e)));
     setDirty(true);
     // An edit after a remove stays unsaved even if the remove is undone.
     setRemoved((r) => (r && !r.dirty ? { ...r, dirty: true } : r));
@@ -229,10 +233,11 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
           {editable ? t("parent.goalReview.noTargetsEditable") : ""}
         </p>
       )}
-      {draft.map(({ key, target }) => (
+      {draft.map(({ key, target, allWords }) => (
         <TargetCard
           key={key}
           target={target}
+          allWords={allWords}
           words={words}
           levels={levels}
           editable={editable}
@@ -297,6 +302,7 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
 function TargetCard({
   target,
   words,
+  allWords,
   levels,
   editable,
   goalId,
@@ -304,6 +310,8 @@ function TargetCard({
   onRemove,
 }: {
   target: GoalTarget;
+  /** The full original list, so unticking and re-ticking a word restores it. */
+  allWords: GoalTarget["words"];
   words: Map<string, Word> | undefined;
   levels: Level[];
   editable: boolean;
@@ -325,17 +333,16 @@ function TargetCard({
   // Levels that need the parent's recording first (SPEC 9.2); the server lists every such level.
   const needs = new Map(target.recording_needs.map((n) => [n.level, n]));
   const need = needs.get(target.level);
-  const [removed, setRemoved] = useState<Set<string>>(new Set());
   const label = (id: string) => words?.get(id)?.word ?? id;
-
-  // The full original list, so unticking and re-ticking a word restores it.
-  const [allWords] = useState(target.words);
+  // Unticked practice words: those in the original list but not in the target now. Derived from
+  // props, so a card put back by Undo shows exactly what it had (TASK-67).
+  const kept = new Set(targetWords.map((w) => w.word_id));
+  const removed = new Set(allWords.filter((w) => w.role === "target" && !kept.has(w.word_id)).map((w) => w.word_id));
 
   const toggleWord = (wordId: string) => {
     const next = new Set(removed);
     if (next.has(wordId)) next.delete(wordId);
     else next.add(wordId);
-    setRemoved(next);
     // A removed practice word takes its pair's contrast word with it.
     const droppedPairs = new Set(
       allWords.filter((w) => w.role === "target" && next.has(w.word_id) && w.pair_set_id).map((w) => w.pair_set_id),

@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:52'
-updated_date: '2026-11-11 18:44'
+updated_date: '2026-11-11 19:17'
 labels:
   - frontend
   - ux
@@ -44,4 +44,6 @@ Source: UX review synthesis 2026-11-11 (.agent-runs/REVIEW-ux-synthesis.md, item
 <!-- SECTION:NOTES:BEGIN -->
 Implemented. Guard: router.tsx useLeaveGuard(dirty) registry; navigate() asks via window.confirm (common.leaveGuard), force skips it for a page's own save/send/regenerate, replace never asks; module-level popstate listener (registered before the router subscribes) asks on back/forward and undoes a refused move with history.go(delta) using an ssIdx index in history.state; beforeunload while dirty. Hookups: GoalReview (draft dirty), GoalFromText (pasted text differs from the start, or checked text edited), ChildForm (any field differs from the saved child / empty add form). Undo: Remove shows a status banner with Undo for UNDO_MS (8 s), reinserting at the old index and restoring the earlier dirty flag (an edit after the remove keeps it dirty). Return path: GoalReview picture and recording links carry ?goal=<id>; WordsPage shows Back to the goal and keeps the param across its search. Test setup stubs window.confirm to true. Tests: src/leave-guard.test.tsx (router), src/parent/unsaved.test.tsx (pages, undo, return path); two sound-models assertions updated for &goal=11. make test: ruff, pytest 1460, tsc pass; vitest 41 files / 619 tests pass (run with --maxWorkers=1, since workers failed to start under machine load in the default run).
 Open points for review: native confirm dialog rather than an in-app one (needed for back/forward and close); an undone target card remounts, so words unticked before the remove cannot be re-ticked on that card until reload; sign-out and session expiry are not guarded; replace navigations (kid gate, privacy reset) never ask.
+
+Review round 1 fixes: merged local main (clean). Undo now restores a target exactly: each draft entry keeps the target's full word list as loaded (allWords) and TargetCard derives its unticked words from props instead of local state, so a card put back by Undo shows its unticked words and they can be ticked again; two tests added. SPEC 1.67: rule Unsaved edits are protected (8), pointer in 7, changelog entry. tsc clean; vitest 13 files / 155 tests pass with --maxWorkers=1 --testTimeout=60000, no Errors line. Unsaved-guard test now waits for the TASK-54 unsaved hint to go instead of Approve becoming enabled.
 <!-- SECTION:NOTES:END -->
