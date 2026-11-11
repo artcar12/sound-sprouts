@@ -65,6 +65,7 @@ export const plain = {
   "term.confusionAnalysis.title": "Patterns in the mix-ups",
   "term.confusionAnalysis.mostly": "mostly {to} for {from}",
   "term.confusionAnalysis.mostlyDropped": "mostly leaves out {from}",
+  "parent.confusion.analysis.needEntries": "Log a first mix-up above, then look for patterns.",
   "parent.confusion.logOne": "Log a mix-up",
   // The patterns panel when no entry could be looked at, and the earlier result under a failed rerun (TASK-48).
   "parent.confusion.analysis.noneLookedAt":

@@ -35,7 +35,7 @@ export function ConfusionPage({ childId }: { childId: number }) {
       {/* Saving and deleting reload the list from the server, so a delete that finishes during
           a save never comes back from a copy of the list taken when the save began. */}
       <QuickAdd childId={childId} onSaved={entries.reload} />
-      <AnalysisPanel childId={childId} logged={entries.data?.length ?? 0} />
+      <AnalysisPanel childId={childId} logged={entries.data?.length} />
       <section aria-label={t("parent.confusion.recentAria")} className="panel">
         <h2>{t("parent.confusion.recentTitle")}</h2>
         <ErrorBanner message={entries.error} />

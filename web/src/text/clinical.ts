@@ -65,6 +65,7 @@ export const clinical: TermSet = {
   "term.confusionAnalysis.title": "Confusion log analysis",
   "term.confusionAnalysis.mostly": "mostly {from} → {to}",
   "term.confusionAnalysis.mostlyDropped": "mostly {from} deleted",
+  "parent.confusion.analysis.needEntries": "Log a first entry above to run the analysis.",
   "parent.confusion.logOne": "Log an entry",
   // The patterns panel when no entry could be looked at, and the earlier result under a failed rerun (TASK-48).
   "parent.confusion.analysis.noneLookedAt":
