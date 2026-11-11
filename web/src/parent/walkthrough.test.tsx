@@ -10,7 +10,7 @@ import { DEFAULT_DISPLAY, renderAt, signedInRoutes, storedSettings, walkthroughO
 const GOALS = "GET /api/children/{child_id}/goals" as const;
 const PATCH = "PATCH /api/households/{household_id}/display-settings" as const;
 
-const MAKE_GOAL_TIP = /a goal tells the app which sounds to practise/i;
+const MAKE_GOAL_TIP = /a goal tells the app which sounds to practice/i;
 const APPROVE_TIP = /your goal is still a draft/i;
 const START_TIP = /practice picks from the sounds and words you approved/i;
 

@@ -21,7 +21,7 @@ describe("child form", () => {
     expect(approach.value).toBe("traditional");
     expect(approach.selectedOptions[0]?.textContent).toMatch(/\(suggested\)/);
     expect((approach.querySelector('option[value="minimal_pairs"]') as HTMLOptionElement).textContent).not.toMatch(/suggested/);
-    expect(screen.getByText(/check how your child will practise/i).textContent).toMatch(/keep the suggested one/);
+    expect(screen.getByText(/check how your child will practice/i).textContent).toMatch(/keep the suggested one/);
     fireEvent.change(approach, { target: { value: "minimal_pairs" } });
     // The settings preview names the age band the defaults come from.
     expect(screen.getByText(/start from the usual ones for children/i).textContent).toMatch(/years/);
@@ -94,19 +94,19 @@ describe("child form", () => {
     const { api } = renderAt("/parent/children/3/edit", { ...signedInRoutes(), "PATCH /api/children/{child_id}": { body: child() } });
     const shortest = (await screen.findByLabelText("Shortest session (minutes)")) as HTMLInputElement;
     fireEvent.change(shortest, { target: { value: "14" } });
-    fireEvent.change(screen.getByLabelText("Sticker every (tries)"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Sticker every (tries, on average)"), { target: { value: "" } });
     await waitFor(() => expect(shortest.value).toBe("14"));
-    await waitFor(() => expect((screen.getByLabelText("Sticker every (tries)") as HTMLInputElement).value).toBe(""));
+    await waitFor(() => expect((screen.getByLabelText("Sticker every (tries, on average)") as HTMLInputElement).value).toBe(""));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/fix the practice settings/i);
     const longest = screen.getByLabelText("Longest session (minutes)");
     expect(longest.getAttribute("aria-invalid")).toBe("true");
     expect(document.getElementById(longest.getAttribute("aria-describedby")!)?.textContent).toMatch(/at least the shortest/i);
-    expect(screen.getByLabelText("Sticker every (tries)").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText("Sticker every (tries, on average)").getAttribute("aria-invalid")).toBe("true");
     expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(0);
 
     fireEvent.change(shortest, { target: { value: "4" } });
-    fireEvent.change(screen.getByLabelText("Sticker every (tries)"), { target: { value: "5" } });
+    fireEvent.change(screen.getByLabelText("Sticker every (tries, on average)"), { target: { value: "5" } });
     await waitFor(() => expect(screen.getByLabelText("Longest session (minutes)").getAttribute("aria-invalid")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.callsTo("PATCH /api/children/{child_id}")).toHaveLength(1));

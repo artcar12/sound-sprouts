@@ -13,7 +13,7 @@ export const goalFromListsText = {
   "parent.goalFromLists.chooseSound": "Choose a sound",
   "parent.goalFromLists.clusterEither": "Either (sun and stop)",
   "parent.goalFromLists.startingLevel": "Starting level",
-  // TASK-68: the sound comes first; these hold what to practise, position, blends and level.
+  // TASK-68: the sound comes first; these hold what to practice, position, blends and level.
   "parent.goalFromLists.moreOptions": "More specific options",
   "parent.goalFromLists.moreOptionsHint":
     "Not sure? Leave these as they are. The usual choices suit most children starting out.",

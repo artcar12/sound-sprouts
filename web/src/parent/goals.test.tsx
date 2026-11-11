@@ -157,6 +157,59 @@ describe("goal review", () => {
     expect(await screen.findByText(/approved/i, { selector: ".status" })).toBeTruthy();
   });
 
+  it("approves with unsaved edits by saving them first, in one tap (TASK-54)", async () => {
+    const { api } = renderAt("/parent/goals/11", {
+      ...signedInRoutes(),
+      ...clinicalTerms(),
+      "GET /api/goals/{goal_id}": { body: goal() },
+      "PUT /api/goals/{goal_id}/targets": ({ body }) => ({ body: goal({ targets: [{ ...goal().targets[0]!, ...((body as { targets: object[] }).targets[0] as object) }] }) }),
+      "POST /api/goals/{goal_id}/approve": { body: goal({ status: "approved", approved_at: "2026-11-02T10:00:00Z", target_ids: [5] }) },
+    });
+    const target = await screen.findByRole("article", { name: /\/k\/ at the start/i });
+    fireEvent.change(within(target).getByLabelText("Level"), { target: { value: "phrase" } });
+    expect(screen.getByText(/approving saves them first/i)).toBeTruthy();
+    const approve = screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement;
+    expect(approve.disabled).toBe(false);
+    fireEvent.click(approve);
+    expect(await screen.findByText(/approved/i, { selector: ".status" })).toBeTruthy();
+    const order = api.calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.path}`);
+    expect(order).toEqual(["PUT /api/goals/11/targets", "POST /api/goals/11/approve"]);
+    const sent = api.callsTo("PUT /api/goals/{goal_id}/targets")[0]?.body as { targets: { level: string }[] };
+    expect(sent.targets[0]?.level).toBe("phrase");
+  });
+
+  it("approves without edits with no save call (TASK-54)", async () => {
+    const { api } = renderAt("/parent/goals/11", {
+      ...signedInRoutes(),
+      ...clinicalTerms(),
+      "GET /api/goals/{goal_id}": { body: goal() },
+      "POST /api/goals/{goal_id}/approve": { body: goal({ status: "approved", approved_at: "2026-11-02T10:00:00Z", target_ids: [5] }) },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    expect(await screen.findByText(/approved/i, { selector: ".status" })).toBeTruthy();
+    expect(api.callsTo("POST /api/goals/{goal_id}/approve")).toHaveLength(1);
+    expect(api.callsTo("PUT /api/goals/{goal_id}/targets")).toHaveLength(0);
+  });
+
+  it("leaves the goal a draft and shows the error when the save before approving fails (TASK-54)", async () => {
+    const { api } = renderAt("/parent/goals/11", {
+      ...signedInRoutes(),
+      ...clinicalTerms(),
+      "GET /api/goals/{goal_id}": { body: goal() },
+      "PUT /api/goals/{goal_id}/targets": { status: 409, body: { detail: "goal is not a draft", code: "save_refused_for_test", params: {} } },
+      "POST /api/goals/{goal_id}/approve": { body: goal({ status: "approved", approved_at: "2026-11-02T10:00:00Z", target_ids: [5] }) },
+    });
+    const target = await screen.findByRole("article", { name: /\/k\/ at the start/i });
+    fireEvent.change(within(target).getByLabelText("Level"), { target: { value: "phrase" } });
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(api.callsTo("PUT /api/goals/{goal_id}/targets")).toHaveLength(1));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(api.callsTo("POST /api/goals/{goal_id}/approve")).toHaveLength(0);
+    expect(screen.getByText(/draft/i, { selector: ".status" })).toBeTruthy();
+    // The edit is still on screen to try again.
+    expect((within(target).getByLabelText("Level") as HTMLSelectElement).value).toBe("phrase");
+  });
+
   it("keeps each target's own words after removing an earlier target", async () => {
     const k = goal().targets[0]!;
     const s = {

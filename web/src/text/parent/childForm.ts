@@ -20,7 +20,7 @@ export const childFormText = {
   // TASK-68: the first approach is offered as the suggested one, never chosen silently.
   "parent.childForm.approachSuggested": " (suggested)",
   "parent.childForm.approachConfirm":
-    "Check how your child will practise. If you're not sure, keep the suggested one. If a speech therapist uses another approach, choose that. You can change it later on your child's page.",
+    "Check how your child will practice. If you're not sure, keep the suggested one. If a speech therapist uses another approach, choose that. You can change it later on your child's page.",
   "parent.childForm.startFromBand":
     "Settings start from the usual ones for children {band}. You can change them after adding your child.",
   "parent.childForm.startFromAge": "Settings start from the usual ones for your child's age.",
@@ -43,7 +43,7 @@ export const childFormText = {
   "parent.childForm.minutesHi": "Longest session (minutes)",
   "parent.childForm.triesLo": "Fewest tries per session",
   "parent.childForm.triesHi": "Most tries per session",
-  "parent.childForm.reward": "Sticker every (tries)",
+  "parent.childForm.reward": "Sticker every (tries, on average)",
   "parent.childForm.showText": "Show the written word",
   "parent.childForm.no": "No",
   "parent.childForm.yes": "Yes",

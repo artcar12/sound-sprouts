@@ -1,11 +1,11 @@
 ---
 id: TASK-68
 title: Help parents choose a goal source without clinical knowledge
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:52'
-updated_date: '2026-11-11 18:46'
+updated_date: '2026-11-11 19:17'
 labels:
   - frontend
   - ux
@@ -22,10 +22,10 @@ Source: UX review synthesis 2026-11-11 (.agent-runs/REVIEW-ux-synthesis.md, item
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The next step offers three paths in plain words: written goals from a speech therapist, a known sound, or not sure (log mix-ups first)
-- [ ] #2 Pick from lists shows the common sound choice first, with position, blend and level behind more specific options
-- [ ] #3 The child form asks the parent to confirm the approach (or leave the suggested one) instead of defaulting silently
-- [ ] #4 Wording via the text dictionary; tests cover each path
+- [x] #1 The next step offers three paths in plain words: written goals from a speech therapist, a known sound, or not sure (log mix-ups first)
+- [x] #2 Pick from lists shows the common sound choice first, with position, blend and level behind more specific options
+- [x] #3 The child form asks the parent to confirm the approach (or leave the suggested one) instead of defaulting silently
+- [x] #4 Wording via the text dictionary; tests cover each path
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -48,4 +48,12 @@ Implemented (implementer, awaiting review):
 - AC4: walkthrough.test (three paths, hrefs, hints, each path navigates), goals.test (sound before closed disclosure, fields inside it, usual pick posts kind sound at word level), children.test (suggested label + ask line), review-labels.test expectations gain ' (suggested)'.
 - SPEC 1.62: sections 7 and 8 plus changelog. TASK-52 also bumps to 1.62: renumber at merge.
 - make test: ruff ok, pytest 1460 passed, tsc ok, vitest 591 (full run had worker-start timeouts under load; reran failures: all pass, children.test flaky once then passed).
+
+Review fix: new strings use US spelling (makeGoal tip, child form approach line, SPEC lines; tests updated). Pre-existing labels such as 'What to practise' left for the TASK-79 sweep. Merged main (SPEC entry renumbered to 1.67, all changelog entries kept). After merge: tsc ok; vitest --maxWorkers=1 on walkthrough, goals, children, review-labels, child-hub, text, styles, sound-models: 303 passed, no errors.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Parents without a speech therapist now get a plain-word way in. The child page's make-a-goal prompt asks where they are starting from and offers three links with a line each: written goals from a speech therapist (paste), a sound they know (pick from lists), or not sure yet (confusion log). Pick from lists shows the sound picker first, with what to practice, position, blends and starting level behind a closed More specific options disclosure (defaults unchanged, recording warning outside). The add-child form marks the first approach as suggested and asks the parent to check it. Wording in the text dictionary; SPEC 7, 8 and changelog 1.67. Verified by vitest (walkthrough: three paths, hrefs, hints, navigation per path; goals: sound before the closed disclosure, fields inside, usual pick posts sound at word level; children and review-labels: suggested label and the ask line), tsc, ruff and pytest.
+<!-- SECTION:FINAL_SUMMARY:END -->

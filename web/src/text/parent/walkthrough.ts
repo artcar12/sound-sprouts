@@ -12,7 +12,7 @@ export const walkthroughText = {
 
   "parent.walkthrough.next.makeGoal.title": "Next: make a goal",
   "parent.walkthrough.next.makeGoal.tip":
-    "A goal tells the app which sounds to practise. You don't need to know the speech terms: pick the way in that fits you. Practice starts once you approve a goal.",
+    "A goal tells the app which sounds to practice. You don't need to know the speech terms: pick the way in that fits you. Practice starts once you approve a goal.",
   // The three ways in (TASK-68), in plain words in both term sets.
   "parent.walkthrough.next.makeGoal.question": "Where are you starting from?",
   "parent.walkthrough.next.makeGoal.slp.link": "We have written goals from a speech therapist",
