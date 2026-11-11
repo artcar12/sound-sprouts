@@ -22,16 +22,22 @@ function startPractice(): HTMLElement {
   return within(head).getByRole("link", { name: "Start practice" });
 }
 
+/** Practice can't run yet: the page head names the step instead of Start practice (TASK-63). */
+function headStep(name: string): HTMLElement {
+  const head = document.querySelector(".page-head") as HTMLElement;
+  expect(within(head).queryByRole("link", { name: "Start practice" })).toBeNull();
+  return within(head).getByRole("link", { name });
+}
+
 describe("child page next step", () => {
-  it("with no goal, says to make one, links to both ways, and Start practice is not primary", async () => {
+  it("with no goal, says to make one, links to both ways, and the head names the step, not Start practice", async () => {
     renderAt("/parent/children/3", signedInRoutes());
     const panel = await screen.findByRole("region", { name: "Next step" });
     expect(within(panel).getByRole("heading", { name: "Next: make a goal" })).toBeTruthy();
     expect(within(panel).getByRole("link", { name: "Pick from lists" }).getAttribute("href")).toBe("/parent/children/3/goals/new");
     expect(within(panel).getByRole("link", { name: "Paste SLP goals" }).getAttribute("href")).toBe("/parent/children/3/goals/paste");
     expect(within(panel).getByText(MAKE_GOAL_TIP)).toBeTruthy();
-    expect(startPractice().className).not.toMatch(/primary/);
-    expect(startPractice().className).toMatch(/secondary/);
+    expect(headStep("Make a goal to start practice").getAttribute("href")).toBe("/parent/children/3/goals/new");
   });
 
   it("the make-goal link goes straight to the goal screen", async () => {
@@ -57,7 +63,7 @@ describe("child page next step", () => {
     expect(within(panel).getByRole("link", { name: "Check the goal" }).getAttribute("href")).toBe("/parent/goals/12");
     expect(within(panel).getByText(APPROVE_TIP)).toBeTruthy();
     expect(within(panel).queryByRole("link", { name: "Pick from lists" })).toBeNull();
-    expect(startPractice().className).not.toMatch(/primary/);
+    expect(headStep("Check the draft goal to start practice").getAttribute("href")).toBe("/parent/goals/12");
   });
 
   it("with an approved goal and no draft, shows no panel and Start practice is primary again", async () => {
@@ -121,7 +127,7 @@ describe("getting-started tips", () => {
     expect(within(panel).getByRole("link", { name: "Pick from lists" })).toBeTruthy();
     expect(screen.queryByText(MAKE_GOAL_TIP)).toBeNull();
     expect(screen.queryByRole("button", { name: "Hide tips" })).toBeNull();
-    expect(startPractice().className).not.toMatch(/primary/);
+    expect(headStep("Make a goal to start practice")).toBeTruthy();
   });
 
   it("are hidden on the goal review with the setting off, while the prompt stays", async () => {

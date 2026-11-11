@@ -116,6 +116,7 @@ const parent = {
   "parent.settings.walkthrough": "Show getting-started tips",
   "parent.settings.walkthroughHint":
     "Short tips that say why each step is needed, from making a goal to scoring practice. Turning them on again also brings back the tips you have already seen.",
+  "parent.settings.saved": "Saved.",
   "parent.settings.intro": "Getting started",
   "parent.settings.introHint": "A short tour of the app, the one shown when you first signed in. It also turns the getting-started tips back on.",
   "parent.settings.introShow": "Show the intro again",
@@ -189,6 +190,7 @@ const kid = {
   "kid.empty.body": "A grown-up needs to set up practice words first. Tap “Grown-ups” three times to go back.",
   "kid.empty.why": "Why (for grown-ups)",
   "kid.empty.reason": "{activity}: {reason}",
+  "kid.empty.fix": "Grown-ups: fix this",
   "kid.done.label": "All done",
   "kid.done.text": "All done! Amazing work!",
   "kid.done.stickers": "Stickers",
