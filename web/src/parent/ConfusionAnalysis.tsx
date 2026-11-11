@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "../api/client";
-import { unwrap, useAction, useLoad } from "../api/hooks";
+import { serverCode, unwrap, useAction, useLoad } from "../api/hooks";
 import { useServerText } from "../api/serverText";
 import type { AnalysisSuggestion, ConfusionAnalysis } from "../api/types";
 import { phonemeInText } from "../reference";
-import { navigate, useLocation } from "../router";
+import { Link, navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
 import { useText } from "../text";
 import { ErrorBanner, Loading } from "../ui";
@@ -16,6 +16,9 @@ export const ANALYSIS_ANCHOR = "patterns";
 /** How many of the top suggestions start ticked. */
 const PRESELECTED = 3;
 
+/** Run failures with no analysis to come for now: the panel offers the lists instead (TASK-56). */
+const NO_ANALYSIS = new Set(["analysis_llm_not_configured", "analysis_llm_unavailable"]);
+
 /**
  * The confusion log analysis (SPEC 12 steps 1 to 4, TASK-10): run or re-run it, then the
  * patterns ranked by how many mix-ups each explains (with the most common sound change), the
@@ -23,15 +26,25 @@ const PRESELECTED = 3;
  * weren't looked at (open, with its own message, when that is every entry; TASK-48). Ticked
  * suggestions become a draft goal (source 3, SPEC 8), reviewed on the goal screen like every
  * other draft. A failed re-run labels the result still on screen as the earlier one. `logged` changes when an entry is added or deleted, so
- * "logged since" stays current.
+ * "logged since" stays current; it is undefined while the log loads. With nothing logged the run
+ * button is disabled with the reason, and a run that can't analyse links to the lists (TASK-56).
  */
-export function AnalysisPanel({ childId, logged }: { childId: number; logged: number }) {
+export function AnalysisPanel({ childId, logged }: { childId: number; logged: number | undefined }) {
   const { t } = useText();
+  const [offerLists, setOfferLists] = useState(false);
   const path = { params: { path: { child_id: childId } } };
   const analysis = useLoad(() => unwrap(api.GET("/api/children/{child_id}/confusion/analysis", path)), [childId, logged]);
   const run = useAction(async () => {
-    analysis.setData(await unwrap(api.POST("/api/children/{child_id}/confusion/analysis", path)));
+    setOfferLists(false);
+    try {
+      analysis.setData(await unwrap(api.POST("/api/children/{child_id}/confusion/analysis", path)));
+    } catch (e) {
+      setOfferLists(NO_ANALYSIS.has(serverCode(e)?.code ?? ""));
+      throw e;
+    }
   });
+  const empty = logged === 0;
+  const emptyId = `${ANALYSIS_ANCHOR}-empty`;
   const a = analysis.data;
   // Opened from the child page's link: bring the panel into view once it is on screen.
   const section = useRef<HTMLElement>(null);
@@ -44,6 +57,11 @@ export function AnalysisPanel({ childId, logged }: { childId: number; logged: nu
       <h2>{t("term.confusionAnalysis.title")}</h2>
       <p className="hint">{t("parent.confusion.analysis.intro")}</p>
       <ErrorBanner message={analysis.error ?? run.error} />
+      {run.error && offerLists && (
+        <Link to={`/parent/children/${childId}/goals/new`} className="tap-link">
+          {t("parent.confusion.analysis.pickFromLists")}
+        </Link>
+      )}
       {analysis.loading && <Loading />}
       {!analysis.loading && (
         <p className="hint">
@@ -56,8 +74,19 @@ export function AnalysisPanel({ childId, logged }: { childId: number; logged: nu
           {a && a.new_entries > 0 && t("parent.confusion.analysis.newSince", { count: a.new_entries })}
         </p>
       )}
+      {empty && (
+        <p id={emptyId} className="hint">
+          {t("parent.confusion.analysis.needEntries")}
+        </p>
+      )}
       <div className="row wrap">
-        <button type="button" className={a ? "secondary" : "primary"} disabled={run.busy || analysis.loading} onClick={() => void run.run()}>
+        <button
+          type="button"
+          className={a ? "secondary" : "primary"}
+          disabled={run.busy || analysis.loading || empty}
+          aria-describedby={empty ? emptyId : undefined}
+          onClick={() => void run.run()}
+        >
           {run.busy
             ? t("common.ellipsis", { what: t("parent.confusion.analysis.running") })
             : a

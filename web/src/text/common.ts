@@ -156,6 +156,21 @@ const parent = {
 
   "parent.recorder.unsupported": "This browser can't record audio.",
   "parent.recorder.refused": "Microphone access was refused. Allow it in the browser settings to record.",
+  // The shared recorder control (parent/RecordClip.tsx, TASK-66).
+  "parent.recorder.voiceChild": "Records {name}'s voice.",
+  "parent.recorder.voiceYourChild": "Records your child's voice.",
+  "parent.recorder.voiceYou": "Records your voice.",
+  "parent.recorder.start": "Start recording",
+  "parent.recorder.startOptional": "Record it (optional)",
+  "parent.recorder.stop": "Stop recording",
+  "parent.recorder.recordingNow": "Recording… tap Stop when done.",
+  "parent.recorder.playAria": "Play the recording",
+  "parent.recorder.save": "Save the recording",
+  "parent.recorder.saving": "Saving",
+  "parent.recorder.saveAgain": "Try saving again",
+  "parent.recorder.saved": "Recording saved.",
+  "parent.recorder.recordAgain": "Record again",
+  "parent.recorder.remove": "Remove recording",
 } satisfies Record<string, Entry>;
 
 /** Kid mode, its parent gate and the activities. Child-facing feedback is checked against FEEDBACK_BANNED. */
@@ -175,10 +190,12 @@ const kid = {
   "kid.empty.body": "A grown-up needs to set up practice words first. Tap “Grown-ups” three times to go back.",
   "kid.empty.why": "Why (for grown-ups)",
   "kid.empty.reason": "{activity}: {reason}",
+  "kid.empty.fix": "Grown-ups: fix this",
   "kid.done.label": "All done",
   "kid.done.text": "All done! Amazing work!",
   "kid.done.stickers": "Stickers",
-  "kid.done.finish": "Finish",
+  "kid.done.finish": "Back to the start",
+  "kid.done.grownUps": "Grown-ups: tap “Grown-ups” in the corner three times to see how it went.",
   "kid.reward.label": "Sticker! Tap to keep going",
   "kid.reward.text": "Sticker!",
   "kid.menu.title": "Parent menu",
