@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:42'
-updated_date: '2026-11-11 19:30'
+updated_date: '2026-11-11 19:33'
 labels:
   - frontend
   - ux
@@ -51,10 +51,12 @@ Review fix: new wording uses US spelling (not practiced yet, Drafts are not prac
 Second merge of main (TASK-56, 61, 66, 69 landed meanwhile): SPEC version and changelog conflict only; TASK-52 changelog renumbered to 1.71. tsc clean; vitest --maxWorkers=1 on goal-groups, walkthrough, goals, sound-models, terms, text and styles tests: 7 files, 283 tests passed, no errors.
 
 Third merge of main (TASK-57, 59, 62, 63): ChildPage conflict with TASK-63's setup link resolved keeping both: the head shows the TASK-63 setup step while practice can't run, but a draft beside an approved goal keeps Start practice there while the next-step panel still prompts for the draft. SPEC changelog renumbered to 1.75. tsc clean; vitest --maxWorkers=1 on goal-groups, walkthrough, goals, sound-models, terms, child-hub, practice-ready, text and styles tests: 9 files, 300 tests passed, no errors.
+
+Fourth merge of main (TASK-53, 58, 67 landed meanwhile): SPEC only (version, TASK-67 bullet kept beside TASK-52's, changelog); TASK-52 entry renumbered to 1.77. tsc clean; vitest --maxWorkers=1 on goal-groups, walkthrough, goals, sound-models, terms, child-hub, practice-ready, unsaved, leave-guard, text and styles tests: 11 files, 319 tests passed, no errors.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-The child page's goals panel now groups drafts under Waiting for your review (each marked not practiced yet, with a line explaining drafts are not practiced until approved) apart from approved goals under Added to practice, with old goals as a third group behind the toggle and empty groups hidden; drafts carry a dashed edge, approved goals a solid one. The next-step prompt to check and approve the newest draft shows whenever a draft exists, also beside an approved goal, so a later draft is not missed; Start practice stays the head's action once a goal is approved (the TASK-63 setup link applies otherwise). The goal review's approve button reads Approve and add to practice (text only). Wording is terms-neutral dictionary keys, the same in both term sets. SPEC 1.75. Verified with goal-groups.test.tsx (grouping under everyday words and clinical terms, empty groups, old goals toggle) and walkthrough.test.tsx (later-draft prompt beside an approved goal), plus ruff and pytest (1460 passed) before merging main, and tsc and the touched vitest files after the final merge (300 passed).
+The child page's goals panel now groups drafts under Waiting for your review (each marked not practiced yet, with a line explaining drafts are not practiced until approved) apart from approved goals under Added to practice, with old goals as a third group behind the toggle and empty groups hidden; drafts carry a dashed edge, approved goals a solid one. The next-step prompt to check and approve the newest draft shows whenever a draft exists, also beside an approved goal, so a later draft is not missed; Start practice stays the head's action once a goal is approved (the TASK-63 setup link applies otherwise). The goal review's approve button reads Approve and add to practice (text only). Wording is terms-neutral dictionary keys, the same in both term sets. SPEC 1.77. Verified with goal-groups.test.tsx (grouping under everyday words and clinical terms, empty groups, old goals toggle) and walkthrough.test.tsx (later-draft prompt beside an approved goal), plus ruff and pytest (1460 passed) before merging main, and tsc and the touched vitest files after the final merge (319 passed).
 <!-- SECTION:FINAL_SUMMARY:END -->

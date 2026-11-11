@@ -2,6 +2,7 @@ import type { Entry } from "../index";
 
 /** Wording of parent/WordsPage.tsx (SPEC 3.1). Keys: parent.wordsPage.* */
 export const wordsPageText = {
+  "parent.wordsPage.backToGoal": "← Back to the goal",
   "parent.wordsPage.title": "Words & pictures",
   "parent.wordsPage.intro":
     "Words without a picture are skipped in practice. If you record a word yourself, your child hears you instead of the computer voice.",

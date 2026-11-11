@@ -4,7 +4,7 @@ import { api, mediaUrl } from "../api/client";
 import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
 import type { Level, PairSet, Recording, Word } from "../api/types";
 import { phonemeInText, soundChoice } from "../reference";
-import { navigate, useLocation } from "../router";
+import { Link, navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading, PictureView } from "../ui";
@@ -27,6 +27,8 @@ export function WordsPage() {
   const hh = { params: { path: { household_id: household.id } } };
   const { search } = useLocation();
   const [query, setQuery] = useState(search.get("q") ?? "");
+  // Goal review links here with ?goal=<id> (a numeric id only, SPEC 18) so the parent can go back (TASK-67).
+  const backToGoal = Number(search.get("goal")) || null;
 
   const words = useLoad(() => unwrap(api.GET("/api/households/{household_id}/words", hh)), [household.id]);
   const missing = useLoad(() => unwrap(api.GET("/api/households/{household_id}/words/unpicturable", hh)), [household.id]);
@@ -61,6 +63,13 @@ export function WordsPage() {
 
   return (
     <div className="stack">
+      {backToGoal && (
+        <p>
+          <Link to={`/parent/goals/${backToGoal}`} className="tap-link">
+            {t("parent.wordsPage.backToGoal")}
+          </Link>
+        </p>
+      )}
       <h1>{t("parent.wordsPage.title")}</h1>
       <p className="hint">{t("parent.wordsPage.intro")}</p>
 
@@ -110,7 +119,11 @@ export function WordsPage() {
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
-              navigate(e.target.value ? `/parent/words?q=${encodeURIComponent(e.target.value)}` : "/parent/words", { replace: true });
+              const q = new URLSearchParams();
+              if (e.target.value) q.set("q", e.target.value);
+              if (backToGoal) q.set("goal", String(backToGoal));
+              const qs = q.toString();
+              navigate(qs ? `/parent/words?${qs}` : "/parent/words", { replace: true });
             }}
           />
         </label>

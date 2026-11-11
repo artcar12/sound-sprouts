@@ -48,6 +48,8 @@ export const goalReviewText = {
   "parent.goalReview.thisPattern": "this pattern",
   "parent.goalReview.thisSound": "this sound",
   "parent.goalReview.removeTarget": "Remove this target",
+  "parent.goalReview.removed": "Removed {title}.",
+  "parent.goalReview.undoRemove": "Undo",
   "parent.goalReview.level": "Level",
   "parent.goalReview.levelLine": "Level: {level}",
   "parent.goalReview.words": "Words to practise",
