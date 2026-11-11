@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-11 16:01'
+updated_date: '2026-11-11 16:03'
 labels:
   - follow-up
 dependencies: []
@@ -41,90 +41,125 @@ Do not start item 2 before the owner has made the privacy call and TASK-19 (Azur
 4. AC #2: plan only, docs/plans/kid-mode-try-capture.md, linked from SPEC 15; no capture code.
 5. Tests first (tests/api/test_attempt_recordings.py), SPEC 15/18/20, 1.51, make types, make test, commit.
 
-## AC2 try capture plan (draft, awaiting owner approval)
+## AC2 try capture plan (draft rev 1, awaiting owner approval)
 
-Plan only. No capture code until the owner answers the decision questions (D1 to D10) below. Builds on docs/plans/kid-mode-try-capture.md (TASK-39 round 0); this plan supersedes it where they differ, and the doc is brought in line in the build commit.
+Plan only. No capture code until the owner answers D1 to D12 below. Builds on docs/plans/kid-mode-try-capture.md (TASK-39 round 0); this plan supersedes it where they differ, and the doc is brought in line in the build commit. Context as of 2026-11-11: the owner's household is the only user, signup stays closed (TASK-22 parked); production has no LLM configured, which this feature does not depend on (auto-assist uses the speech assessor, not the LLM).
 
 ### Current system (checked 2026-11-11)
-- Server: POST /api/sessions/{id}/recordings (upload_attempt_recording, app/api/sessions.py) stores MediaFile kind attempt_recording with child_id; 422 recording_disabled when Child.record_attempts is off (checked first), 409 session_ended before and after the read (rollback removes the file). log_attempts answers 422 invalid_attempt_recording when only a recording_key is wrong. Auto-assist gate assesses only parent-scored attempts with the child's own attempt_recording, provider ready.
-- Child flags: Child.auto_assist default off, Child.record_attempts default ON. Both are checkboxes in parent/ChildForm.tsx with term.autoAssist.* and term.recordAttempts.* keys in text/plain.ts and text/clinical.ts.
-- Provider: AUTO_ASSIST_PROVIDER none (default) | fake | azure (refuses to start until TASK-19). TASK-19 is To Do.
-- Retention: app/retention.py CHILD_VOICE_KINDS includes attempt_recording; clears Attempt.recording_key, keeps the attempt (AC #4 test).
-- Web: kid/KidMode.tsx start screen tap primes audio then POSTs the session; scored tries go to AttemptQueue (kid/attemptQueue.ts, localStorage ss:attempts:<id>); kid/outbox.ts owns queues outside any screen and drains them after kid mode closes; 409 is retried generically. parent/recorder.ts has pickRecorderMime (iOS mp4/aac first, webm elsewhere) and recordingSupported(). No IndexedDB anywhere yet. Sign-out clears media cache but keeps the attempt queue; household delete calls forgetSessions (PrivacyPage.tsx).
-- Activities: SayIt (child says the word, parent scores via ScoreBar), MinimalPairs (child says or points), Listening (exposures, result null, never scored).
-- Corrections to the earlier doc: the session starts from the kid-mode start screen, not parent mode, so the mic explanation is a parent card on that screen (like the TASK-32.2 scoring tips card); clip delivery must live in the outbox, not only the on-screen queue, since queues drain after kid mode closes; MIME order must reuse pickRecorderMime (iOS first), not webm first.
+- Server: POST /api/sessions/{id}/recordings (upload_attempt_recording, app/api/sessions.py) stores MediaFile kind attempt_recording with child_id; 422 recording_disabled when Child.record_attempts is off (checked first), 409 session_ended before and after the read (rollback removes the file). It does NOT check auto_assist or the assessor today. log_attempts answers 422 invalid_attempt_recording when only a recording_key is wrong. The auto-assist gate assesses only parent-scored attempts with the child's own attempt_recording, provider ready. A new session start closes any open session for the child.
+- Child flags: Child.auto_assist default off, Child.record_attempts default ON, both checkboxes in parent/ChildForm.tsx with term.autoAssist.* and term.recordAttempts.* keys in text/plain.ts and text/clinical.ts.
+- Provider: AUTO_ASSIST_PROVIDER none (default) | fake | azure (refuses to start until TASK-19, To Do). No environment flag separates dev from production; fake is allowed anywhere.
+- Retention: app/retention.py CHILD_VOICE_KINDS includes attempt_recording; age from MediaFile.created_at; clears Attempt.recording_key and keeps the attempt (AC #4 test).
+- Web: kid/KidMode.tsx start tap primes audio, then POSTs the session; scored tries go to AttemptQueue (kid/attemptQueue.ts: items in memory, persisted with save() to ss:attempts:<id>); kid/outbox.ts owns queues outside any screen, posts the end after the queue drains, and recoverStoredAttempts runs at app start; 409 is retried generically. parent/recorder.ts has pickRecorderMime (iOS mp4/aac first, webm elsewhere) and recordingSupported(). No IndexedDB in web/src. Sign-out clears the media cache, keeps the attempt queue; household delete calls forgetSessions (PrivacyPage.tsx).
+- Activities: SayIt (child says the word, parent scores via ScoreBar), MinimalPairs (child says or points), Listening (exposures, result null).
 
-### Owner decisions (recommended default in brackets)
-- D1 Privacy call: record the child's voice on every scored try at all? [Yes, but only for a child with auto_assist on, record_attempts on and a provider ready; otherwise the mic is never opened.]
-- D2 Consent: is the Child form opt-in enough while it is your own household, with a COPPA consent step required before any invited family can turn it on (TASK-36 AC #5)? [Yes: build now behind the opt-in; the invite gate in SPEC 18 already blocks other families.]
-- D3 Provider: record only while a provider is ready, or also with provider none so you can listen back? [Only while ready. With fake in dev/test.]
-- D4 Build timing: build now against the fake provider, or wait for TASK-19? [Build now behind fake; nothing records in production until AUTO_ASSIST_PROVIDER=azure exists, so no production audio before TASK-19.]
-- D5 Minimal pairs: record when the child says the word, or never? [Record every scored MinimalPairs item; a pointed answer just yields a near-silent clip the provider scores low, and the parent's tap still counts. Alternative: never.]
-- D6 Clip length cap [8 s] and device limits [20 MB of unsent clips, clips older than 7 days dropped; the attempt is always kept].
-- D7 Sign-out: keep unsent clips with the attempt queue, or delete them? [Delete clips on sign-out and 401-expiry (a shared device should not hold a child's voice for an absent login); tries themselves still stay, sent without recordings.]
-- D8 Ended sessions: keep 409 session_ended as final (lose clips of a session closed by the next start or another device), or add a grace window? [Keep final.]
-- D9 Child-facing indicator: show a recording mark in kid mode? [No; the browser's own mic indicator shows. Nothing changes for the child.]
-- D10 Listen back: should the parent hear a try from the session attempt list? [Not in this AC; follow-up if wanted.]
-- D11 Retention nudge: when auto-assist is turned on and the household keeps recordings until deleted, suggest a window? [Yes, a hint linking to the retention setting, suggesting 90 days; no automatic change.]
+### Precondition change (owner to confirm)
+The task description says not to start item 2 until the privacy call is made and TASK-19 is decided. Approving this plan with D4 = "build now" lifts that precondition for code built behind the fake provider only; D4 = "wait" keeps it. Either way the plan, the server gate and the tests are the same.
+
+### Owner decisions (recommended default in brackets where there is one)
+- D1 Privacy call: record the child's voice on every recorded try at all? [Yes, only for a child with the scoring helper on, Record tries on and a provider ready; the server refuses uploads otherwise.]
+- D2 Consent: with only your own household using the app and signup closed, is your own opt-in in the child form enough for now, with verifiable parental consent (TASK-22 AC #8, parked) a release-gate item that must be recorded before any invited family can turn the scoring helper on? [Yes.]
+- D3 Provider: record only while a provider is ready, or also with none so you can listen back? [Only while ready.]
+- D4 Timing, no default: (a) build now behind the fake provider, accepting possible rework when TASK-19 fixes the provider's audio format and data terms (Azure short-audio REST takes WAV PCM or OGG Opus; the browser gives webm/Opus on Chrome and mp4/AAC on iOS, so either the server transcodes or the client captures PCM); or (b) wait until TASK-19 has checked Azure's input formats and data terms, then build.
+- D5 Minimal pairs: [never record MinimalPairs]. Alternative: record every scored item, at the cost of recording room noise or other voices when the child points, sending that to the provider, and producing "not yet" suggestions against your "correct" that pull percent agreement and kappa down for every pair round. (A third option, record only when you mark the item as said, adds a tap and is not recommended.)
+- D6 Limits: [8 s cap per clip; 20 MB of unsent clips per device; unsent clips older than 7 days dropped; the try itself is never dropped].
+- D7a Sign-out: [delete unsent clips; the tries stay and are sent without recordings].
+- D7b Login lapse (401 expiry, same parent at home): [keep clips until the next sign-in, still subject to the 7-day and 20 MB rules].
+- D8 Offline session then next start: any new session start closes the open one, and uploads to a closed session answer 409 session_ended. After an airplane-mode session, tapping Let's play right away usually starts the new session before the old clips upload, so every clip of the offline session would be lost; two devices for one child do the same. Options: (a) [bounded wait before start: kid mode waits up to 5 s for pending clip uploads of the child's earlier sessions, then starts anyway]; (b) server grace window (uploads accepted for N hours after the end); (c) accept the loss.
+- D9 Child-facing indicator: [none; the browser's mic indicator shows anyway].
+- D10 Listen back from the attempt list: [not in this AC; follow-up if wanted].
+- D11 Retention when the scoring helper is turned on and the household keeps recordings until deleted, no default: (a) hint only, linking to the retention setting and suggesting 90 days; (b) set 90 days automatically when the helper is turned on, shown in the form and undoable.
+- D12 Fake provider on the home server: fake + scoring helper on records and stores a real child's voice (suggestions are meaningless). [Refuse: at startup, AUTO_ASSIST_PROVIDER=fake needs AUTO_ASSIST_FAKE_OK=1 (set by tests and make dev), otherwise the app stops with an error saying fake records real audio.] Alternative: allow it and only document it in docs/DEPLOY.md.
+
+### Server authority (opt-in enforced on the server)
+- upload_attempt_recording refuses with 422 recording_disabled, checked first, unless child.record_attempts and child.auto_assist and assessor.ready. So a session started before the parent turns the helper off, a stale cached build or any other client stores nothing once either switch is off or the provider is none. Reuses the code the uploader already handles (drop clip, stop capture for the session).
+- SessionStart gains capture_tries: bool, the same three-way condition, a bare boolean. It only spares the client from opening the mic when the server would refuse anyway; the server stays the authority.
+- D12 startup guard in app/speech/assess.py / app/config.py, if chosen.
+- make types for the schema change.
 
 ### Opt-in (per child, default off)
-- Opt-in switch stays Child.auto_assist (default off) in the child's edit form (parent mode, ChildForm "Scoring helper" fieldset). Record tries (default on) is the off switch that also stops capture. No new setting; no change to ChildSettings, so practice settings stay untouched.
-- Copy, both term sets, through the text dictionary only: rewrite term.autoAssist.toggleHint to say each scored try is recorded during practice (a few seconds, only the child's turn), sent to the scoring service named in the privacy policy, kept for the household retention window; term.recordAttempts.toggleHint gains "recordings are made only while the scoring helper is on". New keys term.autoAssist.retentionHint (D11), kid.mic.* for the start-screen card. text.test.tsx key parity covers both sets. Policy text (text/policy.ts) and the Privacy page "On this device" list gain the clip store.
-- Server: SessionStart gains capture_tries: bool = child.auto_assist and child.record_attempts and assessor.ready. Neutral name keeps the auto/assess key scan (tests/api/test_auto_assist.py:613) passing; kid mode never learns why. make types.
+- The opt-in switch stays Child.auto_assist (default off) in the child's edit form (parent mode, ChildForm "Scoring helper" fieldset). Record tries (default on) is the off switch that also stops capture. No new setting; ChildSettings untouched.
+- Copy, both term sets, text dictionary only (text.test.tsx key parity): term.autoAssist.toggleHint says each recorded try is recorded during practice (a few seconds, the child's turn only), sent to the scoring service named in the privacy policy, kept for the household retention window, and that the app's own playback is never recorded but voices in the room during the child's turn are. term.recordAttempts.toggleHint gains "recordings are made only while the scoring helper is on" (now true at the API). New keys: term.autoAssist.retentionHint (D11), kid.mic.* for the start-screen parent card and the mic-blocked note. text/policy.ts and the Privacy page "On this device" list gain the clip store and the room-voices sentence.
 
 ### Mic permission and fallback (kid mode)
-- Only when capture_tries is true. First time per device (flag ss:mic-explained), the start screen shows a parent card above the start button: what is recorded, when, where it goes, retention, how to turn it off. The kid never sees it after the start.
-- getUserMedia({audio: true}) is called after the session POST answers capture_tries (no gesture needed for the mic; the start tap already primed TTS). The browser prompt appears once; the parent answers it.
-- Denied, unsupported (recordingSupported() false), NotFoundError, or any recorder error: the session runs exactly as today with no recordings, no message in kid mode; a one-line note shows on the next start card for the parent ("Microphone blocked, tries are not recorded"). Never retried within the session.
-- Stream lifetime: build step 1 is a device spike (iPhone Safari tab and home-screen PWA, iPad, Android Chrome) on whether an open mic lowers or reroutes TTS and parent-recording playback (iOS play-and-record session). If it does, acquire the track per item after the model finishes and stop it at the score tap; if not, keep one stream for the session. Either way all tracks stop on session end, pagehide, visibilitychange hidden for over 30 s, kid mode unmount and the parent gate opening.
+- Only when the child's capture_tries is known true. The session start answer carries it, but the prompt must not land in front of the child, so the mic is acquired on the start screen before Let's play: KidMode fetches the child's capture state with the existing child read (ChildOut already has auto_assist and record_attempts; ready comes from a neutral GET field added to the child read or from the last SessionStart, decided in step 2) and, when capture is on and the device has no granted permission (navigator.permissions query where supported, else a per-device ss:mic-ok flag), shows a parent card: what is recorded, when, where it goes, retention, how to turn it off, with an "Allow microphone" button that calls getUserMedia in the parent's hands. Let's play stays available; skipping the card means this session records nothing.
+- If the stream is not yet held at Let's play (granted earlier, new page load), getUserMedia is called in the start tap before the session POST; with permission already granted no prompt shows. If a prompt would show (iOS home-screen PWAs have re-prompted per launch), the step 1 spike decides whether the card must show every launch on that device.
+- Denied, unsupported (recordingSupported() false), NotFoundError or recorder error: the session runs exactly as today without recordings, nothing shows in kid mode, the next start card shows the parent a one-line mic-blocked note (with how to re-enable on iOS: Settings). Not retried within the session.
+- Track lifecycle: a track that ends or stays muted over 2 s (call, Siri, another app taking the mic), a pagehide, visibility hidden over 30 s, the parent gate opening or kid mode unmounting stops all tracks and ends capture for the rest of the session; tries are logged without keys and the parent sees the mic-blocked note at the next start. No resume within a session (keeps the state machine small; the next session re-acquires).
+- Stream lifetime: build step 1 is a device spike (iPhone Safari tab and home-screen PWA, iPad, Android Chrome) on (i) whether an open mic lowers or reroutes TTS and parent-recording playback (iOS play-and-record) and (ii) how often each re-prompts. If (i) happens, the track is acquired per item after the model finishes and stopped at the score tap; otherwise one stream per session.
 
 ### Capture UX per activity (no added friction)
-- New hook kid/tryCapture.ts (useTryCapture) owned by KidMode, passed to activities through ActivityEnv as two neutral callbacks: turnStarts() and turnEnds(clientId | null). Activities call them; they hold no recorder state, show nothing, and the kid-mode source scan stays clean of auto-assist words.
-- SayIt: turn starts when the item is shown and no model is playing; a model play (PlayButton) pauses/discards the current clip and restarts after playback ends, so a parent's or TTS voice is never captured. Ends on the ScoreBar tap (first tap; the optional error-type second tap does not extend recording). Isolation and syllable levels included.
-- MinimalPairs: same, per D5; the mismatch retry is a new item with its own clip.
-- Listening: never records (exposures, result null).
-- Clip rules: cap per D6 (auto stop), under 300 ms or empty blob is dropped. Score tap never waits on the recorder: the attempt is queued synchronously as today; the clip attaches by client_id when the recorder's stop event fires.
-- Never records between items, on feedback/reward screens, the gated parent menu, parent mode or the rater page.
+- New kid/tryCapture.ts (useTryCapture) owned by KidMode, passed through ActivityEnv as two neutral callbacks, turnStarts() and turnEnds(clientId | null). Activities hold no recorder state and show nothing; the kid-mode source scan stays clean.
+- SayIt: the turn starts when the item is shown and no model is playing; a model play discards the current clip and the turn restarts when playback ends, so the app's own playback is never recorded. Voices in the room during the child's turn (a parent coaching, a sibling, the TV) are recorded; copy and SPEC say so. Ends on the first ScoreBar tap; the error-type second tap does not extend it. Isolation and syllable levels included.
+- MinimalPairs: per D5, recommended never. Listening: never.
+- Clip rules: cap per D6; under 300 ms or empty is dropped. The score tap never waits: the attempt is queued synchronously as today and the clip attaches by client_id when the recorder's stop event fires.
+- Never records between items, on feedback or reward screens, the gated parent menu, parent mode or the rater page.
 
 ### Offline queue (upload before attempt)
-- Clip store: IndexedDB database ss-capture, store clips, key client_id, value {client_id, session_id, blob, type, created_at, tries}. No word, no name. Opened lazily only when capture_tries is true. If IndexedDB is unavailable or quota errors, the clip is dropped.
-- Attempt marker: AttemptIn queued with a local-only field pending_clip: true (stripped before posting). Attach writes recording_key into the stored attempt in localStorage, then deletes the clip.
-- Upload step lives in the shared drain path (attemptQueue.drain via outbox), so queues drained after kid mode closes or recovered by recoverStoredAttempts also upload first. Before each batch post: for each attempt with pending_clip, wait up to 2 s for a clip still being written, upload it, store the key, delete the clip; then post the batch. A reload between upload and post resends the stored key, no second upload.
-- Upload answers: 201 key stored; network/5xx/408/429 retried with the queue backoff, at most 3 tries per clip (tries counted in the record), then clip dropped and attempt sent without a key; 401 pauses as today, clip waits (or is deleted at sign-out per D7); 409 session_ended final: clip dropped, attempt sent without a key, and the uploader checks the code so the queue's generic 409 retry never applies; 422 recording_disabled: clip dropped, remaining clips for that session dropped, capture stops for the session; 413/415 clip dropped; 403/404 whole queue moves to refused as today, its clips deleted (refused tries are resent without recordings).
-- Batch 422 invalid_attempt_recording: resend the batch once with recording keys removed instead of the per-attempt refused path.
-- Session end: the outbox posts the end only after the queue (uploads included) is empty, so this device never ends a session before its own uploads. A session closed by the next start or another device loses its offline clips via 409 (D8).
-- Storage limits: total clip bytes capped at 20 MB, oldest clip dropped first; clips older than 7 days dropped at app start and before each drain. Attempts are never dropped for audio reasons.
-- Cleanup: forgetSessions (household delete) also deletes those sessions' clips; refused-tries Discard deletes them; sign-out and 401 expiry delete all clips per D7 (alongside clearMediaCache in session.tsx); child delete on another device is covered by the 404 refused path.
+- Clip store: IndexedDB ss-capture, store clips, key client_id, value {client_id, session_id, child_id, blob, type, created_at, tries}. No word, no name. Opened only when capture is on. IndexedDB unavailable or quota error: clip dropped.
+- Attempt marker: a local-only pending_clip: true on the queued attempt (stripped before posting). Cleared at once through the queue when the recorder errors, the clip is dropped (too short, cap, quota) or the IndexedDB write fails.
+- AttemptQueue gains setRecording(clientId, key | null): updates the in-memory item (key set, pending_clip cleared) and calls save(). The uploader uses only this, never a storage-only write.
+- Upload step in the shared drain (AttemptQueue.flush, used by the outbox and recoverStoredAttempts), so queues drained after kid mode closes also upload first. Before each batch post, for each pending_clip attempt: if this page has a live recorder for that session, wait for its write (up to 2 s); otherwise (recovery, other tab, killed page) a missing clip means none at once, setRecording(id, null). Then upload, setRecording(id, key), delete the clip, post the batch. A reload between upload and post resends the stored key without a second upload.
+- Upload answers: 201 key stored; network, 5xx, 408, 429 retried with the queue backoff, at most 3 tries per clip (tries kept in the record), then setRecording(id, null) and the clip deleted; 401 pauses as today, clip waits (D7b); 409 session_ended final, clip dropped, attempt sent without a key (the uploader checks the code so the generic 409 retry never applies); 422 recording_disabled: clip dropped, the session's other clips dropped, capture stops for the session; 413, 415 clip dropped; 403, 404 whole queue moves to refused as today and its clips are deleted.
+- Batch 422 invalid_attempt_recording: resend once with recording keys removed instead of the per-attempt refused path.
+- Start after an offline session (D8 a): before POST /children/{id}/sessions, KidMode waits up to 5 s (like keepMediaOffline) for the outbox to finish uploading clips of that child's earlier sessions (clips carry child_id), then starts regardless.
+- Session end: the outbox already posts the end only after the queue, uploads included, is empty.
+- Storage limits per D6: oldest clip dropped first, clips over 7 days dropped at app start and before each drain, through setRecording(id, null). Attempts are never dropped for audio reasons.
+- Cleanup: forgetSessions (household delete) deletes those sessions' clips; refused-tries Discard deletes them; sign-out deletes all clips (D7a, next to clearMediaCache in session.tsx); 401 expiry keeps them (D7b); child delete on another device is covered by the 404 refused path.
 
 ### Retention, export, delete
-- Server side needs no change: uploads are attempt_recording media with child_id, so retention (CHILD_VOICE_KINDS), child export (data_rights.child_media), household export, child delete and household delete already cover them, including unattached uploads. Retention age counts from upload; with the 7-day device rule a clip can be kept at most 7 days longer than the window, which the SPEC and policy state.
-- Device side: the clip store is listed under SPEC 18 "On the device" and removed by the cleanup above. Media backups and the 90-day media-deleted window apply as for every recording (COPPA.md section 2 row updated: "kid mode records only for opted-in children").
+- Uploads are attempt_recording media with child_id, so retention (CHILD_VOICE_KINDS), child and household export, child delete and household delete already cover them, attached or not. Only the upload gate above changes on the server. Retention age counts from upload; with the 7-day device rule a clip can outlive the window by at most 7 days, stated in SPEC 17/18 and the policy.
+- Device: the clip store, ss:mic-ok and the mic-blocked note flag are listed under SPEC 18 "On the device" and removed by the cleanup above. Backups and the 90-day media-deleted window apply as for every recording.
 
 ### Test plan
 pytest:
-- capture_tries in the session start answer for all 8 combinations of auto_assist, record_attempts, provider ready (none vs fake); true only when all three hold; key scan still clean.
-- End to end with FakeAssessor: start session (capture_tries true), upload a FAKE:close clip, post the batch naming it, suggestion stored, Attempt.result untouched; retention then clears the clip and key.
-- Existing 409 session_ended and 422 recording_disabled tests stay; add record_attempts off makes capture_tries false.
-vitest (fake getUserMedia and MediaRecorder; fake-indexeddb added as a dev dependency with npm install --before per SPEC 20):
-- capture_tries false: getUserMedia never called, ss-capture never opened.
-- true: one clip per scored SayIt and MinimalPairs item, none for Listening, none while a model plays (restart after playback), stop on score tap and at the cap, no recording after the first score tap; tracks stop on end, pagehide, gate open, unmount.
-- Mic denied, unsupported, recorder error: tries logged without keys, nothing rendered in kid mode, parent note on the next start card; first-time mic card shown once.
-- Upload before post: batch carries the key and clip is deleted; reload between upload and post sends the stored key without a second upload; drained by the outbox after kid mode closes and by recoverStoredAttempts.
-- Every upload answer above, including 409 session_ended not retried and 422 recording_disabled stopping capture.
-- Batch 422 invalid_attempt_recording resent without keys, nothing in refused.
-- 20 MB cap and 7-day rule drop oldest audio, never the attempt.
-- forgetSessions, Discard, sign-out and 401 expiry remove clips.
-- Kid-mode source scan (TASK-20) and the opted-in screen/call scan still pass; text key parity.
-Owner device checks: mic prompt and indicator on iPhone Safari tab and home-screen PWA, iPad, Android Chrome; TTS and parent-recording volume with the mic open (step 1 spike); airplane-mode session then upload; clip quality with the phone held by a parent.
+- Upload refused 422 recording_disabled, nothing stored, for auto_assist off, provider none and record_attempts off (each alone), and accepted only when all hold; a session started with capture on, then auto_assist turned off, refuses the next upload.
+- capture_tries in SessionStart for all 8 combinations, true only when all three hold, a bare boolean; the auto/assess key scan still passes.
+- D12 if chosen: fake without AUTO_ASSIST_FAKE_OK refuses to start.
+- End to end with FakeAssessor: upload a FAKE:close clip, post the batch naming it, suggestion stored, Attempt.result untouched; retention clears clip and key.
+vitest (fake getUserMedia, MediaRecorder, MediaStreamTrack events; fake-indexeddb as a dev dependency via npm install --before, SPEC 20):
+- capture off: getUserMedia never called, ss-capture never opened, no card.
+- Start-screen card: shown only when capture is on and permission not granted; Allow calls getUserMedia before Let's play; skip means no recording that session.
+- One clip per scored SayIt item, none for MinimalPairs (D5) and Listening, none during model playback (restart after), stop on the first score tap and at the cap.
+- Track ended or muted mid-item, pagehide, 30 s hidden, gate open, unmount: tracks stop, capture ends for the session, tries logged without keys, mic-blocked note next start.
+- Mic denied, unsupported, recorder error, IndexedDB write failure: pending_clip cleared at once, nothing in kid mode.
+- Recovery with pending_clip and no clip and no live recorder: posted without waiting.
+- setRecording survives a later add() (the key is not lost).
+- Upload before post, reload between upload and post, drain by the outbox after kid mode closes and by recoverStoredAttempts.
+- Every upload answer above, including 409 not retried and 422 recording_disabled stopping capture.
+- Batch 422 invalid_attempt_recording resent without keys, nothing refused.
+- D8 a: start waits for the child's earlier clips (up to 5 s), then starts; old clips land before the new session closes the old one.
+- 20 MB and 7-day rules drop audio, never the attempt.
+- forgetSessions, Discard, sign-out delete clips; 401 expiry keeps them.
+- Kid-mode source scan and the opted-in screen and call scan still pass; text key parity.
+Owner device checks: card and mic prompt on iPhone Safari tab and home-screen PWA (re-prompt per launch?), iPad, Android Chrome; a denied prompt and recovering from it; TTS and parent-recording volume with the mic open; airplane-mode session then Let's play right away; a phone call mid-session; clip quality with the phone held by a parent.
 
-### SPEC sections to update
-- 10 (attempt flow: clip attach before batch post, session end after uploads), 15 (capture_tries, capture rules per activity, never-child-facing still true), 17 (recorder MIME reuse, clip cap), 18 ("On the device": ss-capture and ss:mic-explained; sign-out and household delete clear clips; data minimisation sentence), 19.1 (offline queue answers table), 20 (tests list), 6 (SessionStart.capture_tries), changelog version bump; docs/plans/kid-mode-try-capture.md marked done; docs/COPPA.md section 2 attempt recordings row and checklist; text/policy.ts on-device and scoring helper wording.
+### SPEC and docs to update
+- 6 (SessionStart.capture_tries), 10 (attempt flow: clip attach before batch post, bounded wait before start, end after uploads), 15 (server upload gate on auto_assist and ready; capture rules per activity; capture_tries is the one auto-assist-derived field kid mode receives, a bare boolean that only says whether to open the mic, never shown and never feedback, which is why the never-child-facing rule still holds; room voices are recorded), 17 (recorder MIME reuse, clip cap, provider format note from TASK-19), 18 ("On the device": ss-capture, ss:mic-ok, mic-blocked note flag; sign-out deletes clips, expiry keeps them; data minimisation sentence naming the server gate; release-gate bullet "verifiable parental consent recorded before any invited family can turn on the scoring helper"), 19.1 (upload answers table), 20 (tests), changelog bump.
+- docs/COPPA.md: section 2 attempt recordings row (recorded in kid mode for opted-in children, server-enforced, room voices included), checklist line for consent before an invited family enables the scoring helper (TASK-22 AC #8).
+- docs/DEPLOY.md: AUTO_ASSIST_PROVIDER values and the D12 rule.
+- text/policy.ts on-device and scoring helper wording; docs/plans/kid-mode-try-capture.md marked done.
 
 ### Build order (after approval)
-1. Device spike on stream lifetime (no commit beyond notes). 2. Server capture_tries + pytest + make types. 3. Clip store and uploader in attemptQueue/outbox + vitest. 4. useTryCapture + activity hooks + mic card + copy. 5. Cleanup paths. 6. SPEC/COPPA/policy, make test twice, reviewer session.
+1. Device spike (mic and playback, re-prompts), notes only. 2. Server upload gate, capture_tries, D12 guard, pytest, make types. 3. If D4 = a: proceed; if b: wait for TASK-19 format check before step 4. 4. Clip store, setRecording and uploader in attemptQueue/outbox, bounded start wait, vitest. 5. useTryCapture, activity hooks, start-screen card, copy. 6. Cleanup paths. 7. SPEC, COPPA, DEPLOY, policy; make test twice; reviewer session.
 
 ### Out of scope
-- The Azure provider and its data terms (TASK-19); the COPPA consent method and record (TASK-36 AC #5, TASK-22); parent listen-back of tries (D10 follow-up); confusion-log audio and intelligibility probes (already parent-initiated); any child-facing feedback from suggestions; server-side grace window for ended sessions (unless D8 changes); background sync via the service worker (uploads run only while the app is open, like attempts today); changing the retention default.
+The Azure provider, its formats and data terms (TASK-19); the consent method and record (TASK-22 AC #8); parent listen-back (D10); confusion-log audio and intelligibility probes (parent-initiated); child-facing feedback from suggestions; a server grace window for ended sessions (unless D8 = b); background upload through the service worker (uploads run while the app is open, like attempts); anything needing the LLM.
+
+### Revision 1 (plan review FAIL, comment #1, 12 findings)
+1. High, server-side opt-in: fixed. The upload route refuses 422 recording_disabled unless record_attempts, auto_assist and assessor.ready; pytest per switch and for a mid-session switch-off; SPEC 15/18 and COPPA row say so.
+2. Medium, D4 vs precondition: fixed. D4 is neutral (build now with format rework risk vs wait), the precondition change is stated, a format line and a build-order gate are added, D12 handles fake on the home server.
+3. Medium, D8 loss: fixed. Loss case stated, options a/b/c, recommended bounded 5 s wait before start, with a vitest.
+4. Medium, mic prompt before the child: fixed. Mic acquired from a parent card on the start screen before Let's play; re-prompt frequency in the spike; denied and re-prompt cases in device checks.
+5. Medium, privacy overclaim: fixed. Wording is now "the app's own playback is never recorded; voices in the room during the child's turn are", in copy, SPEC 15 and COPPA.
+6. Medium, D5 default: fixed. Recommended never record MinimalPairs; every-item alternative with its agreement cost stated.
+7. Medium, wrong consent reference: fixed. Cites TASK-22 AC #8; SPEC 18 release-gate bullet and COPPA checklist line added.
+8. Low, pending_clip without writer: fixed. Cleared at once on recorder or write failure; no wait without a live recorder; tests for both.
+9. Low, attach through the queue: fixed. AttemptQueue.setRecording updates memory and saves; test that a later add keeps the key.
+10. Low, mic lifecycle: fixed. Ended or muted track ends capture for the session with the parent note; no resume; vitest for a track end mid-item.
+11. Low, D7 and D11 framing: fixed. D7 split into sign-out (delete) and expiry (keep); D11 has hint vs automatic 90 days with no default, and "changing the retention default" no longer pre-answers it in scope.
+12. Low, never-child-facing meaning: fixed. SPEC 15 states capture_tries is the one auto-assist-derived field and why it is not feedback; pytest asserts a bare boolean; the mic-blocked note key is listed under SPEC 18 "On the device".
+Also from 2026-11-11 facts: only the owner's household uses the app and signup is closed (D2 reworded); no LLM in production, which this feature does not use.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
