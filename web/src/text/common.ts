@@ -31,6 +31,7 @@ const app = {
   "common.yes": "Yes",
   "common.cancel": "Cancel",
   "common.dismiss": "Dismiss",
+  "common.leaveGuard": "You have changes that aren't saved. Leave this page and lose them?",
   "common.listOr": "{rest} or {last}",
   "common.listSep": ", ",
   "common.listAnd": "{rest} and {last}",

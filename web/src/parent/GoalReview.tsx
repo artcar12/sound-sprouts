@@ -5,7 +5,7 @@ import { unwrap, useAction, useLoad } from "../api/hooks";
 import { useServerText } from "../api/serverText";
 import type { Goal, GoalTarget, Level, ProposalTarget, Word } from "../api/types";
 import { supportedLevels, targetSubject, targetTitle } from "../reference";
-import { Link, navigate } from "../router";
+import { Link, navigate, useLeaveGuard } from "../router";
 import { useHousehold } from "../session";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, FlagView, Loading, PictureView, RefLabel, ReviewBadge } from "../ui";
@@ -30,6 +30,11 @@ function toProposal(tg: GoalTarget): ProposalTarget {
 /** A draft target with a key fixed when the goal loads, so removing one card never shifts another's state. */
 type Entry = { key: string; target: GoalTarget };
 
+/** How long a removed target can be put back (TASK-67). */
+export const UNDO_MS = 8000;
+/** The last removed target, where it was, and whether the draft had unsaved edits before it went. */
+type Removed = { entry: Entry; at: number; dirty: boolean };
+
 /** SPEC 8 review screen: targets, levels, words, flags, unmapped items; edit, approve, regenerate. */
 export function GoalReview({ goalId }: { goalId: number }) {
   const goal = useLoad(() => unwrap(api.GET("/api/goals/{goal_id}", { params: { path: { goal_id: goalId } } })), [goalId]);
@@ -41,7 +46,7 @@ export function GoalReview({ goalId }: { goalId: number }) {
 
 function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Word> | undefined; onChange: (g: Goal) => void }) {
   const { reference } = useHousehold();
-  const { t, tRich } = useText();
+  const { t, tRich, refName } = useText();
   const server = useServerText();
   // Every load (first render, save, approve) gets fresh keys, so cards remount with the server's words.
   const loads = useRef(0);
@@ -51,12 +56,21 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
   };
   const [draft, setDraft] = useState<Entry[]>(() => entries(goal));
   const [dirty, setDirty] = useState(false);
+  const [removed, setRemoved] = useState<Removed | null>(null);
   const first = useRef(goal);
   useEffect(() => {
     if (goal === first.current) return;
     setDraft(entries(goal));
     setDirty(false);
+    setRemoved(null);
   }, [goal]);
+  useLeaveGuard(dirty);
+  const removedKey = removed?.entry.key;
+  useEffect(() => {
+    if (!removedKey) return;
+    const timer = setTimeout(() => setRemoved(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [removedKey]);
 
   const editable = goal.status === "draft";
   const levels = supportedLevels(reference, goal.approach.id);
@@ -71,10 +85,22 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
   const update = (key: string, target: GoalTarget) => {
     setDraft((all) => all.map((e) => (e.key === key ? { key, target } : e)));
     setDirty(true);
+    // An edit after a remove stays unsaved even if the remove is undone.
+    setRemoved((r) => (r && !r.dirty ? { ...r, dirty: true } : r));
   };
   const remove = (key: string) => {
-    setDraft((all) => all.filter((e) => e.key !== key));
+    const at = draft.findIndex((e) => e.key === key);
+    const entry = draft[at];
+    if (!entry) return;
+    setRemoved({ entry, at, dirty });
+    setDraft(draft.filter((e) => e.key !== key));
     setDirty(true);
+  };
+  const undoRemove = () => {
+    if (!removed) return;
+    setDraft((all) => [...all.slice(0, removed.at), removed.entry, ...all.slice(removed.at)]);
+    setDirty(removed.dirty);
+    setRemoved(null);
   };
 
   const regeneratePath =
@@ -175,6 +201,14 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
       )}
 
       <h2>{t("parent.goalReview.targets")}</h2>
+      {removed && (
+        <p role="status" className="banner info">
+          {t("parent.goalReview.removed", { title: targetTitle(t, refName, reference, removed.entry.target) })}{" "}
+          <button type="button" className="link" onClick={undoRemove}>
+            {t("parent.goalReview.undoRemove")}
+          </button>
+        </p>
+      )}
       {draft.length === 0 && (
         <p>
           {t("parent.goalReview.noTargets")}
@@ -188,6 +222,7 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
           words={words}
           levels={levels}
           editable={editable}
+          goalId={goal.id}
           onChange={(nt) => update(key, nt)}
           onRemove={() => remove(key)}
         />
@@ -197,7 +232,7 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
         <p className="hint">
           {tRich(
             "parent.goalReview.unpicturable",
-            { link: <Link to="/parent/words">{t("parent.goalReview.addPictures")}</Link> },
+            { link: <Link to={`/parent/words?goal=${goal.id}`}>{t("parent.goalReview.addPictures")}</Link> },
             { count: goal.unpicturable_words.length },
           )}
         </p>
@@ -216,7 +251,7 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
             label={t("parent.goalReview.regenerate.label")}
             question={t("parent.goalReview.regenerate.question")}
             confirmLabel={t("parent.goalReview.regenerate.confirm")}
-            onConfirm={() => navigate(regeneratePath)}
+            onConfirm={() => navigate(regeneratePath, { force: true })}
           />
           <ConfirmButton
             label={t("parent.goalReview.archive.label")}
@@ -250,6 +285,7 @@ function TargetCard({
   words,
   levels,
   editable,
+  goalId,
   onChange,
   onRemove,
 }: {
@@ -257,6 +293,7 @@ function TargetCard({
   words: Map<string, Word> | undefined;
   levels: Level[];
   editable: boolean;
+  goalId: number;
   onChange: (tg: GoalTarget) => void;
   onRemove: () => void;
 }) {
@@ -327,7 +364,7 @@ function TargetCard({
       ) : (
         <p>{t("parent.goalReview.levelLine", { level: t(`term.level.${target.level}`) })}</p>
       )}
-      {need && <NeedWarning reference={reference} need={need} />}
+      {need && <NeedWarning reference={reference} need={need} goalId={goalId} />}
 
       <h4>{t("parent.goalReview.words")}</h4>
       <ul className="word-grid">
@@ -379,7 +416,7 @@ function TargetCard({
               </li>
             ))}
           </ul>
-          <Link to="/parent/words">{t("parent.goalReview.addPictures")}</Link>
+          <Link to={`/parent/words?goal=${goalId}`}>{t("parent.goalReview.addPictures")}</Link>
         </section>
       )}
     </article>

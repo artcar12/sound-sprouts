@@ -14,10 +14,11 @@ export type SoundLevel = "isolation" | "syllable";
 export const SOUND_LEVELS: readonly SoundLevel[] = ["isolation", "syllable"];
 export const isSoundLevel = (level: Level): level is SoundLevel => (SOUND_LEVELS as readonly Level[]).includes(level);
 
-/** Where a sound model is recorded, with the sound and level preselected. */
-export function recordPath(sound: string | undefined, level: Level): string {
+/** Where a sound model is recorded, with the sound and level preselected (and the goal to go back to). */
+export function recordPath(sound: string | undefined, level: Level, goalId?: number | undefined): string {
   const q = new URLSearchParams({ level });
   if (sound) q.set("sound", sound);
+  if (goalId !== undefined) q.set("goal", String(goalId));
   return `/parent/words?${q.toString()}#sound-models`;
 }
 
@@ -69,10 +70,13 @@ export function RecordingWarning({
   reference,
   need,
   coded,
+  goalId,
 }: {
   reference: Reference;
   need: { level: Level; sounds: string[] };
   coded?: Coded & { message: string };
+  /** Set on goal review, so the recording page offers a way back (TASK-67). */
+  goalId?: number | undefined;
 }) {
   const { t, refName, terms } = useText();
   const server = useServerText();
@@ -89,12 +93,19 @@ export function RecordingWarning({
   return (
     <div className="banner warn" role="note">
       <p>{serverText ?? t("parent.soundModel.warning", { sounds, how })}</p>
-      <Link to={recordPath(need.sounds[0], need.level)}>{t("parent.soundModel.record", { sounds, how })}</Link>
+      <Link to={recordPath(need.sounds[0], need.level, goalId)}>{t("parent.soundModel.record", { sounds, how })}</Link>
     </div>
   );
 }
 
 /** A server-reported need as the warning above. */
-export function NeedWarning({ reference, need }: { reference: Reference; need: RecordingNeed }) {
-  return <RecordingWarning reference={reference} need={{ level: need.level, sounds: need.sounds.map((s) => s.id) }} coded={need} />;
+export function NeedWarning({ reference, need, goalId }: { reference: Reference; need: RecordingNeed; goalId?: number | undefined }) {
+  return (
+    <RecordingWarning
+      reference={reference}
+      need={{ level: need.level, sounds: need.sounds.map((s) => s.id) }}
+      coded={need}
+      goalId={goalId}
+    />
+  );
 }
