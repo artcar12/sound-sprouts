@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { GoalPick, Level, Position, TargetKind } from "../api/types";
+import { useFieldHints } from "../fieldHints";
 import { formatAge, POSITIONS, soundChoice, supportedLevels } from "../reference";
 import { navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
@@ -69,6 +70,15 @@ export function GoalFromLists({ childId }: { childId: number }) {
     navigate(`/parent/goals/${goal.id}`);
   });
 
+  // Make a draft needs something in the goal (TASK-49); the message sits under the sound or
+  // pattern list. Worked out here, before the loading returns, from the same state as `chosen`.
+  const chosenNow = (kind || KINDS.find((k) => allowed.includes(k))) === "pattern" ? processId : phonemeId;
+  const hints = useFieldHints({
+    choose:
+      picks.length === 0 &&
+      (chosenNow ? t("parent.fieldHint.goalFromLists.add") : t("parent.fieldHint.goalFromLists.choose")),
+  });
+
   if (child.loading) return <Loading />;
   if (!child.data) return <ErrorBanner message={child.error} />;
 
@@ -126,7 +136,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
         {effectiveKind === "pattern" ? (
           <label>
             {t("parent.goalFromLists.pattern")}
-            <select value={processId} onChange={(e) => setProcessId(e.target.value)}>
+            <select value={processId} onChange={(e) => setProcessId(e.target.value)} {...hints.input("choose")}>
               <option value="">{t("parent.goalFromLists.choosePattern")}</option>
               {processes.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -140,7 +150,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
         ) : (
           <label>
             {t("parent.goalFromLists.sound")}
-            <select value={phonemeId} onChange={(e) => setPhonemeId(e.target.value)}>
+            <select value={phonemeId} onChange={(e) => setPhonemeId(e.target.value)} {...hints.input("choose")}>
               <option value="">{t("parent.goalFromLists.chooseSound")}</option>
               {consonants.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -151,6 +161,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
             </select>
           </label>
         )}
+        {hints.error("choose")}
         {effectiveKind === "pattern" && processId && (
           <>
             {reference.processes[processId] && <p className="hint">{refDescription(reference.processes[processId])}</p>}
@@ -228,7 +239,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
       </section>
       <ErrorBanner message={create.error} />
       <div className="row">
-        <button type="button" className="primary" disabled={picks.length === 0 || create.busy} onClick={() => void create.run()}>
+        <button type="button" className="primary" {...hints.button(create.busy)} onClick={hints.guard(() => void create.run())}>
           {t("parent.goalFromLists.makeDraft")}
         </button>
         <button type="button" className="secondary" onClick={() => navigate(`/parent/children/${childId}`)}>

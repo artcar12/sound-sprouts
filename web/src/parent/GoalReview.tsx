@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import { useServerText } from "../api/serverText";
 import type { Goal, GoalTarget, Level, ProposalTarget, Word } from "../api/types";
+import { useFieldHints } from "../fieldHints";
 import { supportedLevels, targetSubject, targetTitle } from "../reference";
 import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
@@ -67,6 +68,8 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
   });
   const approve = useAction(async () => onChange(await unwrap(api.POST("/api/goals/{goal_id}/approve", path))));
   const archive = useAction(async () => onChange(await unwrap(api.POST("/api/goals/{goal_id}/archive", path))));
+  // Approve needs a target (TASK-49); unsaved edits disable it outright (the saveFirst hint says why).
+  const hints = useFieldHints({ targets: draft.length === 0 && t("parent.fieldHint.goalReview.noTargets") });
 
   const update = (key: string, target: GoalTarget) => {
     setDraft((all) => all.map((e) => (e.key === key ? { key, target } : e)));
@@ -176,11 +179,12 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
 
       <h2>{t("parent.goalReview.targets")}</h2>
       {draft.length === 0 && (
-        <p>
+        <p {...hints.group("targets")}>
           {t("parent.goalReview.noTargets")}
           {editable ? t("parent.goalReview.noTargetsEditable") : ""}
         </p>
       )}
+      {hints.error("targets")}
       {draft.map(({ key, target }) => (
         <TargetCard
           key={key}
@@ -209,7 +213,7 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
           <button type="button" className="secondary" disabled={!dirty || save.busy} onClick={() => void save.run()}>
             {t("parent.goalReview.save")}
           </button>
-          <button type="button" className="primary" disabled={dirty || approve.busy || draft.length === 0} onClick={() => void approve.run()}>
+          <button type="button" className="primary" {...hints.button(dirty || approve.busy)} onClick={hints.guard(() => void approve.run())}>
             {t("parent.goalReview.approve")}
           </button>
           <ConfirmButton

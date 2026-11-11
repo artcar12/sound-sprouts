@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { RedactionPreview } from "../api/types";
+import { useFieldHints } from "../fieldHints";
 import { formatAge } from "../reference";
 import { Link, navigate, useLocation } from "../router";
 import { useText } from "../text";
@@ -29,6 +30,8 @@ export function GoalFromText({ childId }: { childId: number }) {
   // Set only when the preview reports llm_configured false. A 503 from sending (provider down or
   // timed out) is shown as an error and Send stays enabled so the parent can retry (SPEC 16).
   const [llmOff, setLlmOff] = useState<string | null>(null);
+  const pasteHints = useFieldHints({ paste: !original.trim() && t("parent.fieldHint.goalFromText.paste") });
+  const sendHints = useFieldHints({ edited: !edited.trim() && t("parent.fieldHint.goalFromText.edited") });
 
   useEffect(() => {
     // Regenerating from pasted text starts from the redacted text the old draft was made from.
@@ -79,11 +82,13 @@ export function GoalFromText({ childId }: { childId: number }) {
             setOriginal(e.target.value);
             setPreview(null);
           }}
+          {...pasteHints.input("paste")}
         />
       </label>
+      {pasteHints.error("paste")}
       <ErrorBanner message={redact.error} />
       <div className="row">
-        <button type="button" className="secondary" disabled={!original.trim() || redact.busy} onClick={() => void redact.run()}>
+        <button type="button" className="secondary" {...pasteHints.button(redact.busy)} onClick={pasteHints.guard(() => void redact.run())}>
           {t("parent.goalFromText.check")}
         </button>
       </div>
@@ -110,15 +115,21 @@ export function GoalFromText({ childId }: { childId: number }) {
           <p className="hint">{t("parent.goalFromText.sentAge", { age: formatAge(t, preview.age_months) })}</p>
           <label>
             {t("parent.goalFromText.textLabel")}
-            <textarea rows={10} value={edited} onChange={(e) => setEdited(e.target.value)} />
+            <textarea rows={10} value={edited} onChange={(e) => setEdited(e.target.value)} {...sendHints.input("edited")} />
           </label>
+          {sendHints.error("edited")}
           <div role="note" className="banner info">
             <p>{t("parent.goalFromText.noteRead")}</p>
             <p>{t("parent.goalFromText.noteCommon")}</p>
           </div>
           <ErrorBanner message={send.error} onDismiss={send.clearError} />
           <div className="row">
-            <button type="button" className="primary" disabled={!!llmOff || !edited.trim() || send.busy} onClick={() => void send.run()}>
+            <button
+              type="button"
+              className="primary"
+              {...sendHints.button(send.busy || !!llmOff)}
+              onClick={sendHints.guard(() => void send.run())}
+            >
               {t("parent.goalFromText.send")}
             </button>
           </div>

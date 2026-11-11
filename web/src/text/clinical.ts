@@ -65,6 +65,7 @@ export const clinical: TermSet = {
   "term.confusionAnalysis.title": "Confusion log analysis",
   "term.confusionAnalysis.mostly": "mostly {from} → {to}",
   "term.confusionAnalysis.mostlyDropped": "mostly {from} deleted",
+  "parent.fieldHint.confusionAnalysis.pick": "Select at least one process to build a goal from.",
   "parent.confusion.logOne": "Log an entry",
 
   "parent.goalReview.pairs": "Minimal pairs",
@@ -191,6 +192,7 @@ export const clinical: TermSet = {
   "parent.householdWords.syllable": "Syllable {n}",
   "parent.householdWords.newSyllable": "Syllable break",
   "parent.householdWords.needsVowel": "Each syllable needs exactly one vowel.",
+  "parent.fieldHint.householdWords.sounds": "Enter the transcription, one syllable at a time.",
   "parent.householdWords.vowels": "Vowels",
   "parent.householdWords.consonants": "Consonants",
   "term.vowel.iy": "/i/ (see)",

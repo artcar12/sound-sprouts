@@ -65,6 +65,7 @@ export const plain = {
   "term.confusionAnalysis.title": "Patterns in the mix-ups",
   "term.confusionAnalysis.mostly": "mostly {to} for {from}",
   "term.confusionAnalysis.mostlyDropped": "mostly leaves out {from}",
+  "parent.fieldHint.confusionAnalysis.pick": "Tick at least one pattern to make a goal from.",
   "parent.confusion.logOne": "Log a mix-up",
 
   // Screen wording that names a clinical idea, so it has a clinical form too (TASK-34.3).
@@ -196,6 +197,7 @@ export const plain = {
   "parent.householdWords.syllable": "Beat {n}",
   "parent.householdWords.newSyllable": "Next beat",
   "parent.householdWords.needsVowel": "Each beat needs exactly one vowel sound.",
+  "parent.fieldHint.householdWords.sounds": "Add the word's sounds, one beat at a time.",
   "parent.householdWords.vowels": "Vowel sounds",
   "parent.householdWords.consonants": "Other sounds",
   "term.vowel.iy": "ee (see)",

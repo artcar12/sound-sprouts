@@ -146,7 +146,7 @@ describe("confusion log analysis", () => {
     expect(box.checked).toBe(false);
     expect(box.disabled).toBe(true);
     expect(screen.getByText(/these mix-ups don't show a sound to practise for Saying t for k/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Make a goal from these" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Make a goal from these" }).getAttribute("aria-disabled")).toBe("true");
   });
 });
 

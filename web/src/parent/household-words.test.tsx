@@ -189,7 +189,7 @@ describe("household words", () => {
       "The dictionary doesn't have this word. Enter the sounds below, one beat at a time.",
     );
     const save = within(region).getByRole("button", { name: "Add the word" }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
+    expect(save.getAttribute("aria-disabled")).toBe("true");
     const next = within(region).getByRole("button", { name: "Next beat" }) as HTMLButtonElement;
     expect(next.disabled).toBe(true); // nothing in this beat yet
     const pick = within(region).getByLabelText("Add a sound");
@@ -200,10 +200,10 @@ describe("household words", () => {
     fireEvent.change(pick, { target: { value: "t" } });
     fireEvent.change(pick, { target: { value: "iy" } });
     fireEvent.change(pick, { target: { value: "aa" } }); // two vowels in beat 2
-    expect(save.disabled).toBe(true);
+    expect(save.getAttribute("aria-disabled")).toBe("true");
     const beat2 = within(region).getByRole("group", { name: "Beat 2" });
     fireEvent.click(within(beat2).getByRole("button", { name: "Take out ee (see)" }));
-    expect(save.disabled).toBe(false);
+    expect(save.getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(save);
     await waitFor(() => expect(api.callsTo(ADD)).toHaveLength(1));
     expect((api.callsTo(ADD)[0]?.body as { ipa: string[][] }).ipa).toEqual([
@@ -235,7 +235,7 @@ describe("household words", () => {
     const row = await within(await panel()).findByRole("listitem", { name: "Tar" });
     fireEvent.click(within(row).getByRole("button", { name: "Change the sounds" }));
     fireEvent.click(within(row).getByRole("button", { name: "Take out ah (hot)" }));
-    expect((within(row).getByRole("button", { name: "Save the sounds" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(row).getByRole("button", { name: "Save the sounds" }).getAttribute("aria-disabled")).toBe("true");
     fireEvent.change(within(row).getByLabelText("Add a sound"), { target: { value: "iy" } });
     fireEvent.click(within(row).getByRole("button", { name: "Save the sounds" }));
     await waitFor(() => expect(api.callsTo(PATCH)).toHaveLength(1));

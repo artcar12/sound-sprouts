@@ -1,10 +1,11 @@
 ---
 id: TASK-49
 title: Forms show which fields are missing or wrong while submit is disabled
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-11 16:14'
-updated_date: '2026-11-11 16:42'
+updated_date: '2026-11-11 17:48'
 labels:
   - frontend
   - ux
@@ -29,8 +30,21 @@ Parent forms disable their submit button until the input is valid, but don't say
 - [ ] #6 Example values are no longer placeholders inside inputs: inputs start empty and a visible 'Example: ...' hint sits under the label, tied with aria-describedby (ConfusionPage QuickAdd, ChildForm, WordsPage and any other form using example placeholders), with a one-line explainer above the mix-up pair
 <!-- AC:END -->
 
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. New web/src/fieldHints.tsx: useFieldHints(blockers) hook. Blockers are an ordered map of field key to message (falsy = fine). Input-blocked submits use aria-disabled (still focusable and tappable) instead of disabled; real disabled stays only for a request in flight (AC4). Submit attempt (form submit, click, Enter) or focusing the blocked button reveals the messages; first blocked field gets focus. Messages hide again once nothing blocks, so a cleared form after save is not flagged. Inputs get id, aria-invalid, aria-describedby (error plus any example hint); groups (lists, pickers) get aria-describedby and a .field-invalid highlight (aria-invalid is not allowed on group roles). An ExampleHint piece renders 'Example: ...' under a label.
+2. Text: new terms-neutral file text/parent/fieldHints.ts (keys parent.fieldHint.*) spread into common, so sibling branches editing per-screen files don't conflict; only additive.
+3. CSS: button[aria-disabled=true] looks like a disabled button; select/textarea[aria-invalid] border; .field-invalid for groups.
+4. Apply: ConfusionPage QuickAdd (meant, heard; example hints replace placeholders; one-line explainer above the pair), GoalFromText (paste box for Check, edited box for Send; LLM-off stays disabled with its banner), GoalFromLists (Make a draft: nothing picked, message on the sound or pattern select; TASK-55 will narrow the condition), GoalReview (Approve with no targets; unsaved-edit disable left to TASK-54), HouseholdWords (word for Find sounds, sounds picker for Save and Save the sounds), ConfusionAnalysis (Make a goal with nothing ticked), ChildForm and WordsPage (example placeholders to hints), plus other parent forms found with input-disabled submits: PrivacyPage delete household (password), IntelligibilityPage typed words (none or too many), ChildPage approach switch (archive confirm box). Settings and sign-in disable only while busy: no change.
+5. Tests: helper unit test; update tests asserting .disabled on these buttons to aria-disabled; vitest for mix-up form, goal from lists, household words (named, cleared once filled).
+6. SPEC: state the form rule (parent mode UI section) with a changelog entry. make test.
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-11: AC added from the UX review synthesis item 1 (example words read as filled values).
+
+2026-11-11 implementer: web/src/fieldHints.tsx (useFieldHints, ExampleHint). Input-blocked submits are aria-disabled (focusable, tappable) instead of disabled; disabled only while busy. Submit attempt or focus on the held-back button reveals messages; submit attempt focuses the first blocked field; nothing flagged on first load; messages clear per field and the form forgets once unblocked. Covered: ConfusionPage QuickAdd (meant, heard, example lines, explainer), ConfusionAnalysis (Make a goal, nothing ticked), GoalFromText (Check: paste box; Send: edited box; LLM-off stays disabled), GoalFromLists (Make a draft, nothing in the goal), GoalReview (Approve with no targets; unsaved-edit disable left for TASK-54), HouseholdWords (Find the sounds, Add the word, Save the sounds), ChildForm and WordsPage (example placeholders to example lines), plus PrivacyPage household delete (password; form noValidate so the field message shows instead of the browser bubble), IntelligibilityPage typed words (none or over 100), ChildPage approach switch (archive confirm). Settings and sign-in only disable while busy: unchanged. RatePage (rater-facing, not a parent form) unchanged. Text: parent.fieldHint.* in text/parent/fieldHints.ts; two term-bearing keys in plain/clinical. Old placeholder keys parent.wordsPage.exampleIsolation/exampleSyllable now unused (left in place to keep text edits additive). Tests: new web/src/parent/field-hints.test.tsx (mix-up form, goal from lists, household words, hook busy/focus/reset); existing .disabled assertions on these buttons switched to aria-disabled. SPEC 3.3 and 5.4, changelog 1.62. Merge notes for TASK-53/54/55/48/56/52 in the coordinator's shared notes folder.
 <!-- SECTION:NOTES:END -->

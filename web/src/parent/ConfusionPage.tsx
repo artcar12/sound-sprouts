@@ -3,6 +3,7 @@ import { type FormEvent, type KeyboardEvent, type PointerEvent, useEffect, useMe
 import { api, mediaUrl } from "../api/client";
 import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
 import type { ConfusionEntry } from "../api/types";
+import { ExampleHint, useFieldHints } from "../fieldHints";
 import { Link } from "../router";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading } from "../ui";
@@ -55,7 +56,12 @@ function QuickAdd({ childId, onSaved }: { childId: number; onSaved: () => void }
   const [clip, setClip] = useState<Blob | null>(null);
   const [saved, setSaved] = useState<ConfusionEntry | null>(null);
   const meantRef = useRef<HTMLInputElement>(null);
-  const ready = meant.trim() !== "" && heard.trim() !== "";
+  const hints = useFieldHints({
+    meant: meant.trim() === "" && t("parent.fieldHint.confusion.meant"),
+    heard: heard.trim() === "" && t("parent.fieldHint.confusion.heard"),
+  });
+  const meantExample = hints.id("meant", "example");
+  const heardExample = hints.id("heard", "example");
 
   const save = useAction(async () => {
     const fields = { meant: meant.trim(), heard: heard.trim() };
@@ -78,18 +84,19 @@ function QuickAdd({ childId, onSaved }: { childId: number; onSaved: () => void }
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (ready && !save.busy) void save.run();
+    if (!hints.stop() && !save.busy) void save.run();
   };
 
   return (
     <form className="panel stack form" onSubmit={submit}>
+      <p className="hint">{t("parent.fieldHint.confusion.pair")}</p>
       <label>
         {t("parent.confusion.meant")}
         <input
           ref={meantRef}
           value={meant}
           onChange={(e) => setMeant(e.target.value)}
-          placeholder={t("parent.confusion.meantExample")}
+          {...hints.input("meant", meantExample)}
           maxLength={80}
           autoFocus
           autoComplete="off"
@@ -97,12 +104,14 @@ function QuickAdd({ childId, onSaved }: { childId: number; onSaved: () => void }
           enterKeyHint="next"
         />
       </label>
+      <ExampleHint id={meantExample} example={t("parent.confusion.meantExample")} />
+      {hints.error("meant")}
       <label>
         {t("parent.confusion.heard")}
         <input
           value={heard}
           onChange={(e) => setHeard(e.target.value)}
-          placeholder={t("parent.confusion.heardExample")}
+          {...hints.input("heard", heardExample)}
           maxLength={80}
           autoComplete="off"
           autoCapitalize="none"
@@ -111,8 +120,10 @@ function QuickAdd({ childId, onSaved }: { childId: number; onSaved: () => void }
           enterKeyHint="done"
         />
       </label>
+      <ExampleHint id={heardExample} example={t("parent.confusion.heardExample")} />
+      {hints.error("heard")}
       <HoldToRecord clip={clip} onClip={setClip} disabled={save.busy} />
-      <button type="submit" className="primary" disabled={!ready || save.busy}>
+      <button type="submit" className="primary" {...hints.button(save.busy)}>
         {save.busy ? t("common.ellipsis", { what: t("parent.confusion.saving") }) : t("parent.confusion.save")}
       </button>
       <ErrorBanner message={save.error} />
