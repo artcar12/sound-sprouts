@@ -186,7 +186,7 @@ export const plain = {
 
   // Household words (SPEC 5.4, TASK-15): the panel on the words page.
   "parent.householdWords.heading": "Your own words",
-  "parent.householdWords.intro": "Add words your child knows, like a pet's name or a favourite toy. The app finds the sounds and you check them. Your words are used in practice like the app's own, and nobody else sees them.",
+  "parent.householdWords.intro": "Add words your child knows, like a pet's name or a favourite toy. The app finds the sounds and you check them. Your words are used in practice like the app's own. Other families never see them, but a word the dictionary doesn't know is sent to the AI to suggest its sounds (never your child's name or a name on your list), and a listening check can include your words, so the listener sees them.",
   "parent.householdWords.route.dictionary": "These sounds are from the dictionary.",
   "parent.householdWords.route.assistant": "These sounds were suggested by the assistant: check them before you save.",
   "parent.householdWords.route.manual": "The dictionary doesn't have this word. Enter the sounds below, one beat at a time.",

@@ -181,7 +181,7 @@ export const clinical: TermSet = {
 
   // Household words (SPEC 5.4, TASK-15): the panel on the words page.
   "parent.householdWords.heading": "Household words",
-  "parent.householdWords.intro": "Household vocabulary (pet names, toys). Transcriptions come from CMUdict, the LLM or manual entry; household words take part in word lists and minimal pair derivation like seed words, and are visible to this household only.",
+  "parent.householdWords.intro": "Household vocabulary (pet names, toys). Transcriptions come from CMUdict, the LLM or manual entry; household words take part in word lists and minimal pair derivation like seed words, and are visible to this household only, except that a word not in CMUdict is sent to the LLM for a transcription (never one the redactors match) and naming probes can include household words, which the rater then sees.",
   "parent.householdWords.route.dictionary": "Transcription from CMUdict.",
   "parent.householdWords.route.assistant": "Transcription suggested by the LLM: check it before saving.",
   "parent.householdWords.route.manual": "Not in CMUdict. Enter the transcription phoneme by phoneme, with syllable breaks.",
