@@ -9,7 +9,7 @@ export const childFormText = {
   "parent.childForm.editTitle": "Edit {name}",
   "parent.childForm.addTitle": "Add a child",
   "parent.childForm.name": "Name",
-  "parent.childForm.nameHint": "First name only. The app stores nothing else that identifies your child.",
+  "parent.childForm.nameHint": "First name only, no surname. The first name and date of birth are all the app stores that identifies your child; the date of birth is used to pick practice that suits their age.",
   "parent.childForm.dob": "Date of birth",
   "parent.childForm.nicknames": "Other names they go by",
   "parent.childForm.nicknamesPlaceholder": "Separate with commas",
