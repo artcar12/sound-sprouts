@@ -67,6 +67,10 @@ export const clinical: TermSet = {
   "term.confusionAnalysis.mostlyDropped": "mostly {from} deleted",
   "parent.fieldHint.confusionAnalysis.pick": "Select at least one process to build a goal from.",
   "parent.confusion.logOne": "Log an entry",
+  // The patterns panel when no entry could be looked at, and the earlier result under a failed rerun (TASK-48).
+  "parent.confusion.analysis.noneLookedAt":
+    "No entries could be analyzed: their meant words are not in the dictionary, or they were held back as private. The list below gives the reason for each.",
+  "parent.confusion.analysis.earlier": "The new analysis failed. Below is the previous result, from {when}.",
 
   "parent.goalReview.pairs": "Minimal pairs",
   "parent.goalReview.pairsNeedPicture": "Minimal pairs not used yet: each needs a picture",

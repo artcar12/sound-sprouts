@@ -63,12 +63,26 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
   const levels = supportedLevels(reference, goal.approach.id);
   const path = { params: { path: { goal_id: goal.id } } };
 
-  const save = useAction(async () => {
+  const saveDraft = async () =>
     onChange(await unwrap(api.PUT("/api/goals/{goal_id}/targets", { ...path, body: { targets: draft.map((e) => toProposal(e.target)) } })));
+  const save = useAction(saveDraft);
+  // TASK-54: Approve saves pending edits first. A failed save throws before the approve call, so the
+  // goal stays a draft and the error shows; a failed approve after a good save keeps the saved edits.
+  const approve = useAction(async () => {
+    if (dirty) await saveDraft();
+    onChange(await unwrap(api.POST("/api/goals/{goal_id}/approve", path)));
   });
-  const approve = useAction(async () => onChange(await unwrap(api.POST("/api/goals/{goal_id}/approve", path))));
+  // One banner shows both errors, so each button clears the other's stale one.
+  const onSave = () => {
+    approve.clearError();
+    void save.run();
+  };
+  const onApprove = () => {
+    save.clearError();
+    void approve.run();
+  };
   const archive = useAction(async () => onChange(await unwrap(api.POST("/api/goals/{goal_id}/archive", path))));
-  // Approve needs a target (TASK-49); unsaved edits disable it outright (the saveFirst hint says why).
+  // Approve needs a target (TASK-49): the button says so instead of only greying out.
   const hints = useFieldHints({ targets: draft.length === 0 && t("parent.fieldHint.goalReview.noTargets") });
 
   const update = (key: string, target: GoalTarget) => {
@@ -210,10 +224,10 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
       <ErrorBanner message={save.error ?? approve.error ?? archive.error} />
       {editable && (
         <div className="row wrap sticky-actions">
-          <button type="button" className="secondary" disabled={!dirty || save.busy} onClick={() => void save.run()}>
+          <button type="button" className="secondary" disabled={!dirty || save.busy || approve.busy} onClick={onSave}>
             {t("parent.goalReview.save")}
           </button>
-          <button type="button" className="primary" {...hints.button(dirty || approve.busy)} onClick={hints.guard(() => void approve.run())}>
+          <button type="button" className="primary" {...hints.button(approve.busy || save.busy)} onClick={hints.guard(onApprove)}>
             {t("parent.goalReview.approve")}
           </button>
           <ConfirmButton
@@ -231,7 +245,7 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
           />
         </div>
       )}
-      {editable && dirty && <p className="hint">{t("parent.goalReview.saveFirst")}</p>}
+      {editable && dirty && <p className="hint">{t("parent.goalReview.approveSaves")}</p>}
       {goal.status === "approved" && (
         // Right after Approve and whenever an approved goal is opened: point on to practice (TASK-32).
         <section aria-label={t("parent.walkthrough.nextAria")} className="banner info next-step">

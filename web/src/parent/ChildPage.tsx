@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { api } from "../api/client";
 import { check, type Loaded, serverCode, unwrap, useAction, useLoad } from "../api/hooks";
@@ -31,6 +31,9 @@ import { SuggestionList } from "./suggestions";
 /** How many confusion log entries the child page shows; the log's own page has the rest. */
 const RECENT_CONFUSION = 3;
 
+/** The goals section's anchor, where Review drafts goes when there are several (TASK-65). */
+const GOALS_ANCHOR = "child-goals";
+
 export function ChildPage({ childId }: { childId: number }) {
   const path = { params: { path: { child_id: childId } } };
   const child = useLoad(() => unwrap(api.GET("/api/children/{child_id}", path)), [childId]);
@@ -39,7 +42,6 @@ export function ChildPage({ childId }: { childId: number }) {
   // Loaded here, not in its panel, so it reloads with the targets: a level or status change
   // closes a target's open suggestions on the server (SPEC 11, TASK-14).
   const suggestions = useLoad(() => unwrap(api.GET("/api/children/{child_id}/suggestions", path)), [childId]);
-  const bandText = useBandText();
   const { t } = useText();
 
   if (child.loading) return <Loading />;
@@ -71,33 +73,32 @@ export function ChildPage({ childId }: { childId: number }) {
         {c.nicknames.length > 0 && <>{t("parent.childPage.alsoCalled", { nicknames: c.nicknames.join(", ") })}</>}
       </p>
 
-      {c.settings_moved_from && <MovedNotice child={c} onDone={child.setData} />}
-      {c.band_offer && <BandOffer child={c} onDone={child.setData} />}
+      {/* TASK-65: the everyday actions first; the page head's Start practice is the first of them. */}
+      <QuickActions childId={c.id} goals={goals.data} />
 
       {next && <NextStep childId={c.id} next={next} />}
 
       <SuggestionsSection open={suggestions} targets={targets.data} onApproved={reloadTargets} onTargetsChanged={targets.reload} />
 
-      <section aria-label={t("parent.childPage.settingsAria")} className="panel">
-        <div className="panel-head">
-          <h2>{t("parent.childPage.settingsTitle")}</h2>
-          <Link to={`/parent/children/${c.id}/edit`} className="button secondary small">
-            {t("parent.childPage.edit")}
-          </Link>
-        </div>
-        <p className="source">
-          {c.settings_source === "custom"
-            ? t("parent.childPage.sourceCustom")
-            : t("parent.childPage.sourceDefaults", { band: bandText(c) })}
-        </p>
-        <SettingsList settings={c.settings} />
-      </section>
-
-      <ApproachSection child={c} onChanged={refreshAll} />
-
-      <GoalsSection childId={c.id} goals={goals.data} error={goals.error} loading={goals.loading} />
-
       <TargetsSection childId={c.id} targets={targets.data} error={targets.error} loading={targets.loading} />
+
+      <PracticeSetup
+        child={c}
+        warnings={
+          <>
+            {c.settings_moved_from && <MovedNotice child={c} onDone={child.setData} />}
+            {c.band_offer && <BandOffer child={c} onDone={child.setData} />}
+          </>
+        }
+      >
+        <SettingsSection child={c} />
+
+        <ApproachSection child={c} onChanged={refreshAll} />
+      </PracticeSetup>
+
+      <div id={GOALS_ANCHOR} className="anchor">
+        <GoalsSection childId={c.id} goals={goals.data} error={goals.error} loading={goals.loading} />
+      </div>
 
       <ConfusionSection childId={c.id} />
       <IntelligibilitySection childId={c.id} />
@@ -119,6 +120,90 @@ export function ChildPage({ childId }: { childId: number }) {
     </div>
   );
 
+}
+
+/**
+ * The everyday actions under the child's name (TASK-65): log a mix-up, review drafts with
+ * their count (only while there are some: one opens it, several go to the goals section),
+ * see progress. Start practice, the first action, stays in the page head (TASK-32, TASK-63).
+ */
+function QuickActions({ childId, goals }: { childId: number; goals: Goal[] | undefined }) {
+  const { t } = useText();
+  const drafts = (goals ?? []).filter((g) => g.status === "draft");
+  const only = drafts.length === 1 ? drafts[0] : undefined;
+  const reviewLabel = t("parent.childPage.reviewDrafts", { count: drafts.length });
+  return (
+    <nav aria-label={t("parent.childPage.quickActionsAria")} className="quick-actions">
+      <Link to={`/parent/children/${childId}/confusion`} className="button secondary">
+        {t("parent.confusion.logOne")}
+      </Link>
+      {only && (
+        <Link to={`/parent/goals/${only.id}`} className="button secondary">
+          {reviewLabel}
+        </Link>
+      )}
+      {/* A same-page jump: a plain link, since the router's Link would push it as a new page. */}
+      {drafts.length > 1 && (
+        <a href={`#${GOALS_ANCHOR}`} className="button secondary">
+          {reviewLabel}
+        </a>
+      )}
+      <Link to={`/parent/children/${childId}/progress`} className="button secondary">
+        {t("parent.progress.open")}
+      </Link>
+    </nav>
+  );
+}
+
+/**
+ * Practice setup (TASK-65): the settings and the approach, folded away by default since they
+ * change rarely. The heading, a one-line summary and the age-band notices stay visible while
+ * it is folded, so nothing needing an answer hides.
+ */
+function PracticeSetup({ child, warnings, children }: { child: Child; warnings: ReactNode; children: ReactNode }) {
+  const bandText = useBandText();
+  const { t, tRich } = useText();
+  return (
+    <section aria-labelledby="practice-setup-title" className="panel practice-setup">
+      <h2 id="practice-setup-title">{t("parent.childPage.setupTitle")}</h2>
+      <p className="hint">
+        {tRich("parent.childPage.setupSummary", {
+          approach: <RefLabel entry={child.approach} />,
+          settings:
+            child.settings_source === "custom"
+              ? t("parent.childPage.sourceCustom")
+              : t("parent.childPage.sourceDefaults", { band: bandText(child) }),
+        })}
+      </p>
+      {warnings}
+      <details>
+        <summary>{t("parent.childPage.setupShow")}</summary>
+        <div className="stack">{children}</div>
+      </details>
+    </section>
+  );
+}
+
+/** The child's practice settings and where they came from, with the way to edit them (SPEC 7). */
+function SettingsSection({ child: c }: { child: Child }) {
+  const bandText = useBandText();
+  const { t } = useText();
+  return (
+    <section aria-label={t("parent.childPage.settingsAria")} className="panel">
+      <div className="panel-head">
+        <h2>{t("parent.childPage.settingsTitle")}</h2>
+        <Link to={`/parent/children/${c.id}/edit`} className="button secondary small">
+          {t("parent.childPage.edit")}
+        </Link>
+      </div>
+      <p className="source">
+        {c.settings_source === "custom"
+          ? t("parent.childPage.sourceCustom")
+          : t("parent.childPage.sourceDefaults", { band: bandText(c) })}
+      </p>
+      <SettingsList settings={c.settings} />
+    </section>
+  );
 }
 
 /**

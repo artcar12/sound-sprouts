@@ -21,8 +21,9 @@ const PRESELECTED = 3;
  * The confusion log analysis (SPEC 12 steps 1 to 4, TASK-10): run or re-run it, then the
  * patterns ranked by how many mix-ups each explains (with the most common sound change), the
  * mention-to-SLP line when some words come out differently each time, and the entries that
- * weren't looked at. Ticked suggestions become a draft goal (source 3, SPEC 8), reviewed on the
- * goal screen like every other draft. `logged` changes when an entry is added or deleted, so
+ * weren't looked at (open, with its own message, when that is every entry; TASK-48). Ticked
+ * suggestions become a draft goal (source 3, SPEC 8), reviewed on the goal screen like every
+ * other draft. A failed re-run labels the result still on screen as the earlier one. `logged` changes when an entry is added or deleted, so
  * "logged since" stays current.
  */
 export function AnalysisPanel({ childId, logged }: { childId: number; logged: number }) {
@@ -48,9 +49,10 @@ export function AnalysisPanel({ childId, logged }: { childId: number; logged: nu
       {!analysis.loading && (
         <p className="hint">
           {a
-            ? t("parent.confusion.analysis.when", {
-                when: new Date(a.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
-              })
+            ? // A failed Look again leaves the stored result on screen: say it is the earlier one (TASK-48).
+              run.error
+              ? t("parent.confusion.analysis.earlier", { when: shown(a.created_at) })
+              : t("parent.confusion.analysis.when", { when: shown(a.created_at) })
             : t("parent.confusion.analysis.never")}{" "}
           {a && a.new_entries > 0 && t("parent.confusion.analysis.newSince", { count: a.new_entries })}
         </p>
@@ -97,6 +99,8 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
   };
   const quoted = (words: string[]) => words.map((word) => t("parent.confusion.analysis.quoted", { word })).join(t("common.listSep"));
   const unexplained = analysis.labels.filter((l) => l.process_ids.length === 0).map((l) => l.meant);
+  // Every entry was skipped (private or not in the dictionary), so nothing was looked at (TASK-48).
+  const allSkipped = analysis.labels.length === 0 && analysis.unmapped_words.length > 0;
   const toggle = (id: string) =>
     setPicked((all) => {
       const next = new Set(all);
@@ -117,7 +121,7 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
       )}
 
       {analysis.suggestions.length === 0 ? (
-        <p>{t("parent.confusion.analysis.noneFound")}</p>
+        <p>{allSkipped ? t("parent.confusion.analysis.noneLookedAt") : t("parent.confusion.analysis.noneFound")}</p>
       ) : (
         <>
           <p className="hint">{t("parent.confusion.analysis.pickHint")}</p>
@@ -160,7 +164,7 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
       {unexplained.length > 0 && <p className="hint">{t("parent.confusion.analysis.unexplained", { words: quoted(unexplained) })}</p>}
 
       {analysis.unmapped_words.length > 0 && (
-        <details>
+        <details open={allSkipped}>
           <summary>{t("parent.confusion.analysis.skippedTitle")}</summary>
           <ul>
             {analysis.unmapped_words.map((u) => (
@@ -175,6 +179,11 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
       )}
     </div>
   );
+}
+
+/** When a stored analysis ran, as the panel shows it. */
+function shown(createdAt: string): string {
+  return new Date(createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 }
 
 function preselect(suggestions: AnalysisSuggestion[]): Set<string> {
