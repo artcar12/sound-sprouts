@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { Child, ChildPatch, ChildSettings } from "../api/types";
 import { ageInMonths, bandFor, bandLabel, currentBand, matchBand, sameSettings } from "../reference";
-import { navigate } from "../router";
+import { navigate, useLeaveGuard } from "../router";
 import { useHousehold } from "../session";
 import { type TFn, useText } from "../text";
 import { ErrorBanner, Loading, ReviewBadge, splitList, useReviewSuffix } from "../ui";
@@ -83,6 +83,15 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
   // What would be saved: the selects plus the number fields once they parse.
   const effective = settings && parsed?.values ? withNumbers(settings, parsed.values) : settings;
   const settingsDirty = !!child && !!effective && (!parsed?.values || !sameSettings(effective, child.settings));
+  const sameList = (text: string, saved: string[] | undefined) => splitList(text).join("\n") === (saved ?? []).join("\n");
+  useLeaveGuard(
+    name.trim() !== (child?.name ?? "") ||
+      dob !== (child?.dob ?? "") ||
+      !sameList(nicknames, child?.nicknames) ||
+      !sameList(interests, child?.interests) ||
+      settingsDirty ||
+      (child ? autoAssist !== child.auto_assist || recordAttempts !== child.record_attempts : approachId !== (approachIds[0] ?? "")),
+  );
 
   const save = useAction(async () => {
     if (!child) {
@@ -98,7 +107,7 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
           },
         }),
       );
-      navigate(`/parent/children/${created.id}`);
+      navigate(`/parent/children/${created.id}`, { force: true });
       return;
     }
     const patch: ChildPatch = {};
@@ -115,7 +124,7 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
     if (recordAttempts !== child.record_attempts) patch.record_attempts = recordAttempts;
     const updated = await unwrap(api.PATCH("/api/children/{child_id}", { params: { path: { child_id: child.id } }, body: patch }));
     setChild(updated);
-    navigate(`/parent/children/${updated.id}`);
+    navigate(`/parent/children/${updated.id}`, { force: true });
   });
 
   const reset = useAction(async () => {
