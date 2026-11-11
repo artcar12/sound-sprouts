@@ -989,9 +989,9 @@ How auto-assist is built (TASK-20; the Azure provider is TASK-19):
 - **Config (`.env`):**
 
   ```
-  LLM_MODEL=opencode_go/deepseek-v4-pro   # provider prefix confirmed at build time
+  LLM_MODEL=openai/deepseek-v4-pro        # OpenCode Go is OpenAI-compatible
   LLM_API_KEY=...
-  LLM_API_BASE=                           # optional
+  LLM_API_BASE=https://opencode.ai/inference/go/openai/v1   # Go; empty for a provider's default
   LLM_MODEL_GOALS=                        # optional per-task overrides
   LLM_MODEL_ANALYSIS=
   LLM_MODEL_TRANSCRIPTION=
@@ -1002,6 +1002,8 @@ How auto-assist is built (TASK-20; the Azure provider is TASK-19):
   COOKIE_SECURE=true                      # false only for plain-http local dev
   AUTO_ASSIST_PROVIDER=none               # none | fake | azure (15; azure arrives with TASK-19)
   ```
+
+  Every call sends `x-opencode-session` (a new UUID per task run, kept across that run's retries; OpenCode Go refuses calls without it) and `User-Agent: sound-sprouts/<version>`. Other providers ignore both.
 
   Later: `LLM_MODEL=anthropic/claude-sonnet-5-5` with an Anthropic key.
 - **Tasks:** `goals` (SLP goal text to targets, 8), `analysis` (confusion entry labels, 12), `intelligibility` (TASK-16: rated probe words, the child's most practised words and confusion patterns to targets with a reason each, 8 source 4) and `transcription` (TASK-15: one household word the dictionary lacks to syllables of phoneme ids, 5.4). Each has a prompt in `app/llm/tasks.py`, a reply schema built from the reference ids in `app/llm/schemas.py` (the transcription reply is `{syllables: [[phoneme_id]]}`, every id a `Literal` of `phonemes.yaml` and one vowel per syllable, so instructor retries anything else), an optional per-task model override (`LLM_MODEL_GOALS`, `LLM_MODEL_ANALYSIS`, `LLM_MODEL_TRANSCRIPTION`, `LLM_MODEL_INTELLIGIBILITY`), eval cases and hand-written replay recordings. The transcription prompt gets the word only, after the household's redactors left it unchanged; it is asked only when `LLM_API_KEY` is set, and its failures fall back to manual entry instead of an error (5.4).
