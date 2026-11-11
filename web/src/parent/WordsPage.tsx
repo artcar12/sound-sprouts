@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { api, mediaUrl } from "../api/client";
 import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
 import type { Level, PairSet, Recording, Word } from "../api/types";
+import { ExampleHint } from "../fieldHints";
 import { phonemeInText, soundChoice } from "../reference";
 import { Link, navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
@@ -296,6 +297,7 @@ function SoundModels({ recordings, onRecordings }: { recordings: Recording[]; on
   const [sound, setSound] = useState(asked && reference.phonemes[asked] ? asked : "");
   const [level, setLevel] = useState<Level>(search.get("level") === "syllable" ? "syllable" : "isolation");
   const [label, setLabel] = useState("");
+  const labelExample = `${useId()}-label-example`;
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     if (asked) section.current?.scrollIntoView?.({ block: "start" });
@@ -368,10 +370,14 @@ function SoundModels({ recordings, onRecordings }: { recordings: Recording[]; on
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder={level === "isolation" ? t("parent.wordsPage.exampleIsolation") : t("parent.wordsPage.exampleSyllable")}
+            aria-describedby={labelExample}
             maxLength={40}
           />
         </label>
+        <ExampleHint
+          id={labelExample}
+          example={level === "isolation" ? t("parent.fieldHint.wordsPage.isolation") : t("parent.fieldHint.wordsPage.syllable")}
+        />
         {sound ? (
           recordingSupported() ? (
             <Recorder wordId={wordId} hasModel={recordings.some((r) => r.word_id === wordId)} onDone={onRecordings} />

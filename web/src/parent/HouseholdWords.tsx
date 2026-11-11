@@ -4,9 +4,10 @@ import { api } from "../api/client";
 import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
 import type { components } from "../api/schema";
 import type { Phoneme } from "../api/types";
+import { type FieldHints, useFieldHints } from "../fieldHints";
 import { phonemeNamed, soundChoice } from "../reference";
 import { useHousehold } from "../session";
-import { useText } from "../text";
+import { type TFn, useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading, PictureView, splitList } from "../ui";
 
 type HouseholdWord = components["schemas"]["HouseholdWordOut"];
@@ -58,7 +59,16 @@ const vowelCount = (s: string[], phonemes: Record<string, Phoneme>) => s.filter(
  * Picks a word's sounds from the phoneme list, syllable by syllable (SPEC 5.4): a sound goes into
  * the last syllable, "next syllable" starts a new one, and each sound can be taken out again.
  */
-export function PhonemePicker({ value, onChange }: { value: Syllables; onChange: (ipa: Syllables) => void }) {
+export function PhonemePicker({
+  value,
+  onChange,
+  hints,
+}: {
+  value: Syllables;
+  onChange: (ipa: Syllables) => void;
+  /** The form's field hints (TASK-49): the picker is the "sounds" field. */
+  hints?: FieldHints<"sounds">;
+}) {
   const { t } = useText();
   const { reference } = useHousehold();
   const label = usePhonemeLabel();
@@ -69,8 +79,10 @@ export function PhonemePicker({ value, onChange }: { value: Syllables; onChange:
   const last = syllables[syllables.length - 1] ?? [];
   const idBase = useId();
   // A beat with sounds but not exactly one vowel is marked and named under the picker (TASK-69);
-  // an empty beat is just the next one being started. TASK-49's field hints may take this over.
+  // an empty beat is just the next one being started. A word with no sounds at all is the form's
+  // field hint (TASK-49), shown on a save attempt.
   const perBeat = syllables.map((s) => (s.length > 0 ? vowelCount(s, reference.phonemes) : 1));
+  const badBeats = perBeat.flatMap((c, si) => (c === 1 ? [] : [si]));
 
   const add = (id: string) => onChange([...syllables.slice(0, -1), [...last, id]]);
   const remove = (si: number, pi: number) => {
@@ -79,7 +91,10 @@ export function PhonemePicker({ value, onChange }: { value: Syllables; onChange:
   };
 
   return (
-    <fieldset className="stack tight phoneme-picker">
+    <fieldset
+      {...(hints?.group("sounds", "stack tight phoneme-picker") ?? { className: "stack tight phoneme-picker" })}
+      {...(badBeats.length > 0 ? { "aria-describedby": badBeats.map((si) => `${idBase}-bad-${si}`).join(" ") } : {})}
+    >
       <legend>{t("parent.householdWords.sounds")}</legend>
       <ol className="chips syllables">
         {syllables.map((s, si) => (
@@ -149,11 +164,37 @@ export function PhonemePicker({ value, onChange }: { value: Syllables; onChange:
           </p>
         ),
       )}
+      {/* The empty case has no beat message of its own: the form's field hint says it (TASK-49). */}
+      {perBeat.every((c) => c === 1) && hints?.error("sounds")}
     </fieldset>
   );
 }
 
 const cleanIpa = (ipa: Syllables) => ipa.filter((s) => s.length > 0);
+
+/** The first beat that breaks the one-vowel rule, as the picker names it (TASK-69). */
+function badBeatText(t: TFn, ipa: Syllables, phonemes: Record<string, Phoneme>): string {
+  const si = ipa.findIndex((s) => vowelCount(s, phonemes) !== 1);
+  const count = vowelCount(ipa[si] ?? [], phonemes);
+  return count === 0
+    ? t("parent.householdWords.syllableNoVowel", { n: si + 1 })
+    : t("parent.householdWords.syllableManyVowels", { n: si + 1, count });
+}
+
+/**
+ * Saving sounds needs every syllable to have one vowel (TASK-49). Bad beats are named under the
+ * picker as they happen (TASK-69); this hint adds the empty case on a save attempt.
+ */
+function useSoundsHints(ipa: Syllables): FieldHints<"sounds"> {
+  const { t } = useText();
+  const { reference } = useHousehold();
+  const clean = cleanIpa(ipa);
+  return useFieldHints({
+    sounds:
+      !syllablesOk(clean, reference.phonemes) &&
+      (clean.length === 0 ? t("parent.fieldHint.householdWords.sounds") : badBeatText(t, clean, reference.phonemes)),
+  });
+}
 
 /**
  * The household's own words (SPEC 5.4, TASK-15): add one with its sounds from the dictionary,
@@ -209,7 +250,7 @@ function usePhotoUpload() {
  */
 function AddWord({ onAdded }: { onAdded: () => void }) {
   const { t } = useText();
-  const { household, reference } = useHousehold();
+  const { household } = useHousehold();
   const sounds = useSoundsText();
   const uploadPhoto = usePhotoUpload();
   const path = { household_id: household.id };
@@ -268,14 +309,17 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
   });
 
   const ready = found !== null && found.word === word.trim().replace(/\s+/g, " ");
+  const wordHints = useFieldHints({ word: !word.trim() && t("parent.fieldHint.householdWords.word") });
+  const soundHints = useSoundsHints(ipa);
   return (
     <form
       className="stack"
       aria-label={t("parent.householdWords.addHeading")}
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) void save.run();
-        else if (word.trim()) void lookUp.run();
+        if (ready) {
+          if (!soundHints.stop() && !save.busy) void save.run();
+        } else if (!wordHints.stop() && !lookUp.busy) void lookUp.run();
       }}
     >
       <h3>{t("parent.householdWords.addHeading")}</h3>
@@ -290,12 +334,14 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
               setAdded(null);
               lookUp.clearError();
             }}
+            {...wordHints.input("word")}
           />
         </label>
-        <button type="button" className="secondary" disabled={!word.trim() || lookUp.busy} onClick={() => void lookUp.run()}>
+        <button type="button" className="secondary" {...wordHints.button(lookUp.busy)} onClick={wordHints.guard(() => void lookUp.run())}>
           {lookUp.busy ? t("parent.householdWords.finding") : t("parent.householdWords.findSounds")}
         </button>
       </div>
+      {wordHints.error("word")}
       <ErrorBanner message={lookUp.error} onDismiss={lookUp.clearError} />
       {added && (
         <p role="status">
@@ -310,7 +356,7 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
             {t(`parent.householdWords.route.${found.route}`)}
           </p>
           {picking ? (
-            <PhonemePicker value={ipa} onChange={setIpa} />
+            <PhonemePicker value={ipa} onChange={setIpa} hints={soundHints} />
           ) : (
             <p className="row wrap">
               <span>
@@ -341,7 +387,7 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
               <input type="file" accept={PHOTO_TYPES} onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
             </label>
           </fieldset>
-          <button type="submit" className="primary" disabled={save.busy || !syllablesOk(cleanIpa(ipa), reference.phonemes)}>
+          <button type="submit" className="primary" {...soundHints.button(save.busy)}>
             {save.busy ? t("parent.householdWords.saving") : t("parent.householdWords.save")}
           </button>
         </>
@@ -381,10 +427,11 @@ function RowPhoto({ word, onDone }: { word: HouseholdWord; onDone: () => void })
 
 function WordRow({ word, onChanged }: { word: HouseholdWord; onChanged: () => void }) {
   const { t } = useText();
-  const { household, reference } = useHousehold();
+  const { household } = useHousehold();
   const sounds = useSoundsText();
   const path = { household_id: household.id, household_word_id: word.id };
   const [editing, setEditing] = useState<Syllables | null>(null);
+  const editHints = useSoundsHints(editing ?? []);
 
   const update = useAction(async (ipa: Syllables) => {
     await unwrap(api.PATCH("/api/households/{household_id}/household-words/{household_word_id}", { params: { path }, body: { ipa } }));
@@ -413,13 +460,13 @@ function WordRow({ word, onChanged }: { word: HouseholdWord; onChanged: () => vo
         )}
         {editing ? (
           <div className="stack tight">
-            <PhonemePicker value={editing} onChange={setEditing} />
+            <PhonemePicker value={editing} onChange={setEditing} hints={editHints} />
             <div className="row">
               <button
                 type="button"
                 className="primary small"
-                disabled={update.busy || !syllablesOk(cleanIpa(editing), reference.phonemes)}
-                onClick={() => void update.run(cleanIpa(editing))}
+                {...editHints.button(update.busy)}
+                onClick={editHints.guard(() => void update.run(cleanIpa(editing)))}
               >
                 {t("parent.householdWords.saveSounds")}
               </button>

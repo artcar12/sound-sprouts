@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { serverCode, unwrap, useAction, useLoad } from "../api/hooks";
 import { useServerText } from "../api/serverText";
 import type { AnalysisSuggestion, ConfusionAnalysis } from "../api/types";
+import { useFieldHints } from "../fieldHints";
 import { phonemeInText } from "../reference";
 import { Link, navigate, useLocation } from "../router";
 import { useHousehold } from "../session";
@@ -122,6 +123,7 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
   const replaces = Number(search.get("replaces")) || null;
   const [picked, setPicked] = useState<Set<string>>(() => preselect(analysis.suggestions));
   useEffect(() => setPicked(preselect(analysis.suggestions)), [analysis.id, analysis.suggestions]);
+  const hints = useFieldHints({ pick: picked.size === 0 && t("parent.fieldHint.confusionAnalysis.pick") });
 
   const make = useAction(async () => {
     const process_ids = analysis.suggestions.filter((s) => picked.has(s.process_id)).map((s) => s.process_id);
@@ -183,7 +185,7 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
             {preticked > 0 && t("parent.confusion.analysis.preticked", { count: preticked })}{" "}
             {t("parent.confusion.analysis.overlap")}
           </p>
-          <ol aria-label={t("parent.confusion.analysis.rankingAria")} className="list">
+          <ol aria-label={t("parent.confusion.analysis.rankingAria")} {...hints.group("pick", "list")}>
             {analysis.suggestions.map((s) => {
               const counts = analysis.processes.find((p) => p.process_id === s.process_id);
               const top = counts?.substitutions[0];
@@ -210,9 +212,10 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
               );
             })}
           </ol>
+          {hints.error("pick")}
           <ErrorBanner message={make.error} />
           <div className="row wrap">
-            <button type="button" className="primary" disabled={picked.size === 0 || make.busy} onClick={() => void make.run()}>
+            <button type="button" className="primary" {...hints.button(make.busy)} onClick={hints.guard(() => void make.run())}>
               {make.busy ? t("common.ellipsis", { what: t("parent.confusion.analysis.making") }) : t("parent.confusion.analysis.makeGoal")}
             </button>
           </div>

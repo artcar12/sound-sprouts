@@ -3,6 +3,7 @@ import { childFormText } from "./parent/childForm";
 import { childPageText } from "./parent/childPage";
 import { confusionText } from "./parent/confusion";
 import { dataRightsText } from "./parent/dataRights";
+import { fieldHintText } from "./parent/fieldHints";
 import { goalFromListsText } from "./parent/goalFromLists";
 import { goalFromTextText } from "./parent/goalFromText";
 import { goalReviewText } from "./parent/goalReview";
@@ -283,6 +284,7 @@ export const commonParts: Record<string, Record<string, Entry>> = {
   rateText,
   dataRightsText,
   policyText,
+  fieldHintText,
 };
 
 export const common = {
@@ -307,4 +309,5 @@ export const common = {
   ...rateText,
   ...dataRightsText,
   ...policyText,
+  ...fieldHintText,
 };

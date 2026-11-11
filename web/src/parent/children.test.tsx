@@ -223,9 +223,9 @@ describe("approach change", () => {
     expect(preview.textContent).toMatch(/put away/i);
 
     const apply = within(preview).getByRole("button", { name: "Switch approach" }) as HTMLButtonElement;
-    expect(apply.disabled).toBe(true);
+    expect(apply.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(within(preview).getByLabelText(/put away these 1 target/i));
-    expect(apply.disabled).toBe(false);
+    expect(apply.getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(apply);
     await waitFor(() =>
       expect(api.callsTo("POST /api/children/{child_id}/approach")[0]?.body).toEqual({
@@ -300,7 +300,7 @@ describe("approach change", () => {
     const box = within(preview).getByLabelText(/put away these 2 targets/i) as HTMLInputElement;
     expect(box.checked).toBe(false);
     const apply = within(preview).getByRole("button", { name: "Switch approach" }) as HTMLButtonElement;
-    expect(apply.disabled).toBe(true);
+    expect(apply.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(box);
     fireEvent.click(apply);
     await waitFor(() => expect(screen.queryByRole("region", { name: /what changes/i })).toBeNull());

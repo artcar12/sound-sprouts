@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { check, unwrap, useAction, useLoad } from "../api/hooks";
 import type { AuditEvent, RedactionKind, RedactionTermIn } from "../api/types";
+import { useFieldHints } from "../fieldHints";
 import { navigate } from "../router";
 import { forgetSessions, householdSessionsOnDevice } from "../kid/outbox";
 import { useHousehold, useSession } from "../session";
@@ -193,6 +194,7 @@ function DeleteHousehold({ householdId }: { householdId: number }) {
   const { logout } = useSession();
   const [asking, setAsking] = useState(false);
   const [password, setPassword] = useState("");
+  const hints = useFieldHints({ password: !password && t("parent.fieldHint.dataRights.password") });
   const del = useAction(async () => {
     // Which unsent tries on this device are this household's: asked first, while the login
     // still works (the keys name only a session id).
@@ -211,7 +213,7 @@ function DeleteHousehold({ householdId }: { householdId: number }) {
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void del.run();
+    if (!hints.stop() && !del.busy) void del.run();
   };
   return (
     <section aria-labelledby="household-delete" className="panel danger-zone stack">
@@ -222,7 +224,7 @@ function DeleteHousehold({ householdId }: { householdId: number }) {
           {t("parent.dataRights.deleteButton")}
         </button>
       ) : (
-        <form className="confirm stack" role="group" aria-label={t("parent.dataRights.deleteButton")} onSubmit={submit}>
+        <form className="confirm stack" role="group" aria-label={t("parent.dataRights.deleteButton")} onSubmit={submit} noValidate>
           <p>{t("parent.dataRights.deleteQuestion")}</p>
           <label>
             {t("parent.dataRights.deletePassword")}
@@ -232,11 +234,13 @@ function DeleteHousehold({ householdId }: { householdId: number }) {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              {...hints.input("password")}
             />
           </label>
+          {hints.error("password")}
           <ErrorBanner message={del.error} onDismiss={del.clearError} />
           <div className="row">
-            <button type="submit" className="danger" disabled={del.busy || !password}>
+            <button type="submit" className="danger" {...hints.button(del.busy)}>
               {t("parent.dataRights.deleteConfirm")}
             </button>
             <button

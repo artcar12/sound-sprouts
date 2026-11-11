@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { api, mediaUrl } from "../api/client";
 import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
 import type { Probe, ProbeKind, Rating } from "../api/types";
+import { useFieldHints } from "../fieldHints";
 import { Link, navigate, useLocation } from "../router";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading, PictureView } from "../ui";
@@ -202,18 +203,25 @@ function WordsForm({ probe, onChange }: { probe: Probe; onChange: (p: Probe) => 
     onChange(updated);
   });
   const count = text.split(/\s+/).filter(Boolean).length;
+  const hints = useFieldHints({
+    words:
+      count === 0
+        ? t("parent.fieldHint.intelligibility.none")
+        : count > MAX_TYPED_WORDS && t("parent.fieldHint.intelligibility.tooMany", { count: count - MAX_TYPED_WORDS }),
+  });
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!save.busy) void save.run();
+    if (!hints.stop() && !save.busy) void save.run();
   };
   return (
     <form className="stack tight form" onSubmit={submit}>
       <label>
         {t("parent.intelligibility.wordsLabel")}
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={2000} />
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={2000} {...hints.input("words")} />
       </label>
+      {hints.error("words")}
       <p className="hint">{t("parent.intelligibility.wordsHint")}</p>
-      <button type="submit" className="secondary" disabled={save.busy || count === 0 || count > MAX_TYPED_WORDS}>
+      <button type="submit" className="secondary" {...hints.button(save.busy)}>
         {t("parent.intelligibility.saveWords")}
       </button>
       <ErrorBanner message={save.error} />

@@ -70,6 +70,7 @@ export const clinical: TermSet = {
   "term.confusionAnalysis.title": "Confusion log analysis",
   "term.confusionAnalysis.mostly": "mostly {from} → {to}",
   "term.confusionAnalysis.mostlyDropped": "mostly {from} deleted",
+  "parent.fieldHint.confusionAnalysis.pick": "Select at least one process to build a goal from.",
   "parent.confusion.analysis.needEntries": "Log a first entry above to run the analysis.",
   "parent.confusion.logOne": "Log an entry",
   // The patterns panel when no entry could be looked at, and the earlier result under a failed rerun (TASK-48).
@@ -205,6 +206,7 @@ export const clinical: TermSet = {
   "parent.householdWords.sounds": "Transcription",
   "parent.householdWords.syllable": "Syllable {n}",
   "parent.householdWords.newSyllable": "Syllable break",
+  "parent.fieldHint.householdWords.sounds": "Enter the transcription, one syllable at a time.",
   "parent.householdWords.syllableNoVowel": "Syllable {n} has no vowel. Each syllable needs exactly one.",
   "parent.householdWords.syllableManyVowels": "Syllable {n} has {count} vowels. Each syllable needs exactly one.",
   "parent.householdWords.vowels": "Vowels",

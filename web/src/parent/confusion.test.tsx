@@ -135,13 +135,13 @@ describe("confusion log quick-add", () => {
     expect(await screen.findByRole("heading", { name: "Mix-ups: Testy" })).toBeTruthy();
     expect(screen.getByText("Nothing logged yet.")).toBeTruthy();
     const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
+    expect(save.getAttribute("aria-disabled")).toBe("true");
 
     type(/what they meant/i, " cookie ");
     type(/what it sounded like/i, "   ");
-    expect(save.disabled).toBe(true);
+    expect(save.getAttribute("aria-disabled")).toBe("true");
     type(/what it sounded like/i, "tootie");
-    expect(save.disabled).toBe(false);
+    expect(save.getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(save);
 
     await waitFor(() => expect(api.callsTo(POST)).toHaveLength(1));

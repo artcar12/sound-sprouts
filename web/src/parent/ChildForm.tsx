@@ -1,8 +1,9 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 
 import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { Child, ChildPatch, ChildSettings } from "../api/types";
+import { ExampleHint } from "../fieldHints";
 import { KID_COLOR_IDS, kidColorProps, kidColorsOf } from "../kid/colors";
 import { themeFor } from "../kid/themes";
 import { ageInMonths, bandFor, bandLabel, currentBand, matchBand, sameSettings } from "../reference";
@@ -72,6 +73,7 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
   const [showErrors, setShowErrors] = useState(false);
   const [autoAssist, setAutoAssist] = useState(initial?.auto_assist ?? false);
   const [recordAttempts, setRecordAttempts] = useState(initial?.record_attempts ?? true);
+  const interestsExample = `${useId()}-interests-example`;
   const [kidColors, setKidColors] = useState(kidColorsOf(initial?.kid_colors));
 
   useEffect(() => {
@@ -172,8 +174,9 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
       <p className="hint">{t("parent.childForm.nicknamesHint")}</p>
       <label>
         {t("parent.childForm.interests")}
-        <input value={interests} onChange={(e) => setInterests(e.target.value)} placeholder={t("parent.childForm.interestsPlaceholder")} autoComplete="off" />
+        <input value={interests} onChange={(e) => setInterests(e.target.value)} aria-describedby={interestsExample} autoComplete="off" />
       </label>
+      <ExampleHint id={interestsExample} example={t("parent.childForm.interestsPlaceholder")} />
 
       {!child && (
         <>

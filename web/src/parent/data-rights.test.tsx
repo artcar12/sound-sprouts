@@ -63,7 +63,13 @@ describe("privacy page household section", () => {
     const dialog = within(section).getByRole("group", { name: "Delete our household" });
     expect(within(dialog).getByText(/can't be undone/i)).toBeTruthy();
     const go = within(dialog).getByRole("button", { name: "Delete everything" }) as HTMLButtonElement;
-    expect(go.disabled).toBe(true);
+    // Held back until the password is typed (TASK-49): trying says what is missing, sends nothing.
+    expect(go.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(go);
+    const pw = within(dialog).getByLabelText("Your password, to confirm");
+    expect(pw.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(pw.getAttribute("aria-describedby")!)?.textContent).toBe("Type your password to confirm.");
+    expect(api.callsTo(DELETE_HH)).toHaveLength(0);
     // Cancel closes it with nothing sent.
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(api.callsTo(DELETE_HH)).toHaveLength(0);

@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 import { api } from "../api/client";
 import { check, type Loaded, serverCode, unwrap, useAction, useLoad } from "../api/hooks";
 import type { ApproachChangePreview, Child, Goal, Suggestion, Target } from "../api/types";
+import { useFieldHints } from "../fieldHints";
 import {
   bandLabel,
   currentBand,
@@ -498,6 +499,7 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
 
   const moves = new Map((preview?.level_moves ?? []).map((m) => [m.target_id, m]));
   const needsConfirm = (preview?.unsupported.length ?? 0) > 0;
+  const hints = useFieldHints({ confirm: needsConfirm && !confirmArchive && t("parent.fieldHint.childPage.confirmArchive") });
 
   return (
     <section aria-label={t("parent.childPage.approachAria")} className="panel">
@@ -596,14 +598,20 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
                 ))}
               </ul>
               <label className="check">
-                <input type="checkbox" checked={confirmArchive} onChange={(e) => setConfirmArchive(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={confirmArchive}
+                  onChange={(e) => setConfirmArchive(e.target.checked)}
+                  {...hints.input("confirm")}
+                />
                 {t("parent.childPage.archiveThese", { count: preview.unsupported.length })}
               </label>
+              {hints.error("confirm")}
             </>
           )}
           <ErrorBanner message={apply.error} />
           <div className="row">
-            <button type="button" className="primary" disabled={apply.busy || (needsConfirm && !confirmArchive)} onClick={() => void apply.run()}>
+            <button type="button" className="primary" {...hints.button(apply.busy)} onClick={hints.guard(() => void apply.run())}>
               {t("parent.childPage.switchApproach")}
             </button>
             <button type="button" className="secondary" onClick={() => setPreview(null)}>

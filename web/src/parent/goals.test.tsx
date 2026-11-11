@@ -304,7 +304,7 @@ describe("goal from lists", () => {
   it("keeps the draft button off until something is chosen", async () => {
     renderAt("/parent/children/3/goals/new", listsRoutes());
     await screen.findByLabelText("What to practise");
-    expect((screen.getByRole("button", { name: "Make a draft" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Make a draft" }).getAttribute("aria-disabled")).toBe("true");
     expect((screen.getByRole("button", { name: "Add, then pick another" }) as HTMLButtonElement).disabled).toBe(true);
   });
 

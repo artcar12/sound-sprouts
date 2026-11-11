@@ -275,6 +275,7 @@ button.link {
   padding: 8px 6px;
 }
 button:disabled,
+button[aria-disabled="true"],
 .button[aria-disabled="true"] {
   opacity: 0.5;
   cursor: not-allowed;
@@ -352,8 +353,21 @@ legend + * {
   font-size: 0.9rem;
   margin: 4px 0 0;
 }
-input[aria-invalid="true"] {
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
   border-color: var(--error-ink);
+}
+/* An example line or field message sits close under its field in a stacked form (TASK-49). */
+.stack > label + .example,
+.stack > label + .field-error,
+.stack > .example + .field-error {
+  margin: calc(4px - var(--gap)) 0 0;
+}
+/* A list or picker that holds a form back as a whole (TASK-49): aria-invalid isn't allowed there. */
+.field-invalid {
+  border-left: 4px solid var(--error-line);
+  padding-left: 10px;
 }
 /* A beat of the household-word picker that breaks the one-vowel rule (TASK-69). */
 .syllable.invalid {

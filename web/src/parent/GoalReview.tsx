@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import { useServerText } from "../api/serverText";
 import type { Goal, GoalTarget, Level, ProposalTarget, Word } from "../api/types";
+import { useFieldHints } from "../fieldHints";
 import { supportedLevels, targetSubject, targetTitle } from "../reference";
 import { Link, navigate, useLeaveGuard } from "../router";
 import { useHousehold } from "../session";
@@ -99,6 +100,8 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
     void approve.run();
   };
   const archive = useAction(async () => onChange(await unwrap(api.POST("/api/goals/{goal_id}/archive", path))));
+  // Approve needs a target (TASK-49): the button says so instead of only greying out.
+  const hints = useFieldHints({ targets: draft.length === 0 && t("parent.fieldHint.goalReview.noTargets") });
 
   const update = (key: string, target: GoalTarget) => {
     setDraft((all) => all.map((e) => (e.key === key ? { ...e, target } : e)));
@@ -228,11 +231,12 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
         </p>
       )}
       {draft.length === 0 && (
-        <p>
+        <p {...hints.group("targets")}>
           {t("parent.goalReview.noTargets")}
           {editable ? t("parent.goalReview.noTargetsEditable") : ""}
         </p>
       )}
+      {hints.error("targets")}
       {draft.map(({ key, target, allWords }) => (
         <TargetCard
           key={key}
@@ -263,7 +267,7 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
           <button type="button" className="secondary" disabled={!dirty || save.busy || approve.busy} onClick={onSave}>
             {t("parent.goalReview.save")}
           </button>
-          <button type="button" className="primary" disabled={approve.busy || save.busy || draft.length === 0} onClick={onApprove}>
+          <button type="button" className="primary" {...hints.button(approve.busy || save.busy)} onClick={hints.guard(onApprove)}>
             {t("parent.goalReview.approve")}
           </button>
           <ConfirmButton
