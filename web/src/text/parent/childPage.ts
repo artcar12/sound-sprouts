@@ -93,4 +93,10 @@ export const childPageText = {
   "parent.childPage.removeButton": "Remove {name}",
   "parent.childPage.removeQuestion": "Remove {name} and all their practice history? This can't be undone.",
   "parent.childPage.removeConfirm": "Remove",
+
+  "parent.childPage.quickActionsAria": "Quick actions",
+  "parent.childPage.reviewDrafts": "Review drafts ({count})",
+  "parent.childPage.setupTitle": "Practice setup",
+  "parent.childPage.setupSummary": "Approach: {approach} · {settings}",
+  "parent.childPage.setupShow": "Settings and approach",
 } satisfies Record<string, Entry>;

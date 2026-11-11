@@ -4,12 +4,13 @@ import json
 import logging
 import sys
 import typing
+import uuid
 
 import litellm
 import pytest
 from pydantic import SecretStr, ValidationError
 
-from app.config import REPO_ROOT, Settings
+from app.config import APP_VERSION, REPO_ROOT, Settings
 from app.llm import (
     LLMClient,
     LLMInvalidReply,
@@ -242,6 +243,21 @@ def test_label_confusions(ref: Reference) -> None:
     assert out.entries[0].process_ids == ["fronting"]
     assert replay.calls[0]["model"] == "replay/analysis"
     assert "k uh . k iy" in replay.calls[0]["messages"][-1]["content"]
+
+
+def test_opencode_headers_sent_and_stable_across_retries(ref: Reference) -> None:
+    replay = ReplayCompletion(["not json", reply(targets=[K_INITIAL])])
+    propose_goals(LLMClient(settings(), replay), ref, "x", 52)
+    assert len(replay.calls) == 2  # one retry
+    headers = [c["extra_headers"] for c in replay.calls]
+    assert headers[0]["User-Agent"] == f"sound-sprouts/{APP_VERSION}"
+    session = headers[0]["x-opencode-session"]
+    assert str(uuid.UUID(session)) == session
+    assert headers[1] == headers[0]  # the retry keeps the run's session id
+
+    again = ReplayCompletion([reply(targets=[K_INITIAL])])
+    propose_goals(LLMClient(settings(), again), ref, "x", 52)
+    assert again.calls[0]["extra_headers"]["x-opencode-session"] != session  # new run, new id
 
 
 def test_timeout_is_sent(ref: Reference) -> None:
