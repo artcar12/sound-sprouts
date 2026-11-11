@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-11 14:56'
+updated_date: '2026-11-11 16:01'
 labels:
   - follow-up
 dependencies: []
@@ -149,3 +149,43 @@ Validation: make test run 1 green: ruff clean, pytest 1419, tsc clean, vitest 56
 
 Fix round 2 (23e17f7): regenerated web/src/api/schema.d.ts after the round 1 docstring rewrap of upload_attempt_recording (CI make types-check would have failed), reflowed that docstring, made the SPEC 18 delete bullet's wording for older attempts' attempt_recording media plain (same meaning). make types-check passes; make test passed first run: ruff clean, pytest 1419, tsc, vitest 567.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: @reviewer
+created: 2026-11-11 16:01
+---
+Plan review (AC2 try capture plan, commit 89257b4), reviewer session. Checked against app/api/sessions.py, app/auto_assist.py, app/models/tables.py, app/speech/assess.py, app/retention.py, app/media.py, web/src/kid/{KidMode,attemptQueue,outbox}.ts(x), web/src/activities/*, web/src/parent/{ChildForm,PrivacyPage,recorder}, web/src/pwa, SPEC 15/18/20, docs/COPPA.md, TASK-19/22/36.
+
+Verified correct: upload route order (422 recording_disabled first, 409 session_ended before and after the read, rollback); log_attempts 422 invalid_attempt_recording only when the rest is valid; gate (auto_assist, ready, scorer parent, attempt_recording of the household); Child.auto_assist default off, record_attempts default on, both in ChildForm; provider none|fake|azure with azure refusing to start; retention CHILD_VOICE_KINDS and created_at age; attemptQueue retries 409 generically; outbox drains before posting the end and recoverStoredAttempts runs at app start; no IndexedDB in web/src; forgetSessions called from PrivacyPage household delete; pickRecorderMime puts iOS first; key scan at tests/api/test_auto_assist.py:613 checks "auto"/"assess" substrings; next session start closes any open session for the child (start_session).
+
+Findings:
+
+1. High (privacy, opt-in enforced only on the client). The plan says "Server side needs no change", and capture_tries is decided once at session start. The upload route checks only record_attempts (default on), not auto_assist or assessor.ready. So a session started before the parent turns the scoring helper off keeps recording and uploading the child's voice for the rest of that session; a stale cached build or any client can upload while auto_assist is off; and the new record_attempts hint ("recordings are made only while the scoring helper is on") would be untrue at the API. Data minimisation (SPEC 18, COPPA.md 312.7) needs the server to be the authority. Fix: upload_attempt_recording refuses unless child.auto_assist and assessor.ready (reuse 422 recording_disabled, checked first, so the plan's uploader already stops capture and drops the session's clips on it); pytest for auto_assist off and provider none; SPEC 15/18 and the COPPA.md row say the server refuses.
+
+2. Medium (D4 contradicts the task's own precondition and risks rework). TASK-39's description says not to start item 2 until the privacy call is made and TASK-19 is decided; D4 recommends building now. The provider also decides the audio format: Azure's short-audio REST takes WAV PCM or OGG Opus, while pickRecorderMime yields webm (Chrome) and mp4/aac (iOS), so either the server transcodes or the client captures PCM, and TASK-19 data terms may change what may be captured at all. Also, "nothing records in production until azure exists" is only true while production runs AUTO_ASSIST_PROVIDER=none: fake is allowed in any environment, and fake plus auto_assist on would record a real child at home and store it. Fix: frame D4 neutrally as "build now (accepting possible format rework) vs wait for TASK-19", state the precondition change, add a format line (verify Azure input formats in TASK-19 before step 3), and either refuse fake outside dev/test or say plainly that setting fake on the home server records real audio.
+
+3. Medium (D8 default loses clips in the normal offline flow; question framed with a biased default). Any next start for the child closes the open session server-side. After an airplane-mode session, opening the app and tapping Let's play right away races recoverStoredAttempts: the start POST usually lands before the old queue's uploads, so every clip from the offline session gets 409 and is dropped. Two devices for one child do the same. Fix: before POST /children/{id}/sessions, kid mode waits (bounded, a few seconds, like keepMediaOffline) for pending clip uploads of that child's earlier sessions, then starts; test it. Present D8 with the loss case stated, and options "bounded wait before start (recommended)", "server grace window", "accept loss".
+
+4. Medium (mic prompt lands in front of the child). getUserMedia runs after the session POST, i.e. on the first item, with the child holding the device; a child can tap Allow or Deny, and a Deny is sticky (iOS needs Settings to undo). Home-screen PWAs on iOS have historically re-prompted per launch, so this can recur. Fix: acquire the mic on the start screen from the parent card ("Allow microphone" button) before Let's play, so the prompt is answered in the parent context; record the device result in the step 1 spike (tab vs home-screen PWA, re-prompt frequency); add the denied/re-prompt cases to owner device checks.
+
+5. Medium (overclaim in privacy copy). "A parent's or TTS voice is never captured" is only true for app playback. A parent coaching aloud, a sibling or the TV during the child's turn are recorded and sent to the provider. Copy, SPEC 15 and the COPPA.md row must say "the app's own playback is never recorded; voices in the room during the child's turn are". Fix: correct the wording in the plan and the hint copy; no code change.
+
+6. Medium (D5 recommended default works against data minimisation and the agreement stats). Recording pointed MinimalPairs answers captures room noise or other voices, sends it to the provider and produces "not yet" suggestions against the parent's correct, dragging percent agreement and kappa down for every pair round. Fix: recommend "never record MinimalPairs" (or record only when the parent marks the item as said), and present "every item" as the alternative with its cost to agreement stated.
+
+7. Medium (wrong reference, missing release gate). D2 cites "COPPA consent step ... (TASK-36 AC #5)"; TASK-36 AC #5 is the no-recordings switch (done) and TASK-36 is closed; the consent record moved to TASK-22 (parked). The SPEC 18 "Before inviting other families" list has no item that blocks turning auto-assist capture on for an invited family. Fix: cite TASK-22, and add to the plan's SPEC 18 changes a release-gate bullet "verifiable consent recorded before any invited family can turn on the scoring helper", plus a COPPA.md checklist line.
+
+8. Low (pending_clip with no clip). "Wait up to 2 s for a clip still being written" assumes a writer exists. After a kill between the score tap and the IndexedDB write, after an IndexedDB quota error, or on a recovering tab, there is none, and every drain would pay the wait. Fix: clear pending_clip when the recorder errors or the write fails; on recovery (no live recorder for that session) treat a missing clip as none at once; test both.
+
+9. Low (attach must go through the queue). "Attach writes recording_key into the stored attempt in localStorage": AttemptQueue holds items in memory and rewrites storage from them, so a storage-only write is lost on the next add. Fix: specify a queue method that updates the in-memory item and persists, used by the drain-time uploader.
+
+10. Low (mic lifecycle gaps). Tracks stop after 30 s hidden, but the plan does not say whether capture resumes on return (and "never retried within the session" suggests not); iOS also mutes or ends the track on a call or Siri. Fix: state that a stopped or ended track ends capture for the session (tries logged without keys, parent note), handle track "ended"/"mute" events, and add a vitest for track end mid-item.
+
+11. Low (D7 and D11 framing). Deleting clips on 401 expiry throws away an offline session's audio whenever a login lapses at home, which is a different case from sign-out on a shared device; and "changing the retention default" is ruled out of scope, which pre-answers D11. Fix: split D7 into sign-out (delete) and expiry (keep until the next sign-in, the 7-day rule still applies); add a D11 option "set 90 days automatically when the scoring helper is turned on (shown, undoable)" next to "hint only", without a pre-picked default.
+
+12. Low (SPEC 15 never-child-facing). capture_tries is an auto-assist decision in the session start payload; naming it neutrally passes the key scan but changes what the rule means. Fix: SPEC 15 states explicitly that capture_tries is the one auto-assist-derived field kid mode receives and why it is not feedback, and the API test asserts it is a bare boolean. Also list the "mic blocked" note key in SPEC 18 "On the device".
+
+Verdict: FAIL, needs a revision round (finding 1 must be fixed in the plan; 2 to 7 change owner questions or copy).
+---
+<!-- COMMENTS:END -->
