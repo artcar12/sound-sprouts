@@ -3,11 +3,11 @@ import type { Entry } from "../index";
 /** Wording of parent/GoalFromText.tsx (SPEC 3.1). Keys: parent.goalFromText.* */
 export const goalFromTextText = {
   "parent.goalFromText.llmOff": "Making drafts from pasted goals isn't set up yet.",
-  "parent.goalFromText.title": "Paste SLP goals for {name}",
+  "parent.goalFromText.title": "Paste goals from {name}'s speech therapist (SLP)",
   "parent.goalFromText.replaces":
     "This replaces the draft from {date}; that draft is archived once the new one is saved.",
   "parent.goalFromText.intro":
-    "Paste goals from an evaluation, plan of care, IEP/IFSP or progress note. First you see exactly what would be sent, with names and dates taken out. Nothing leaves the app until you send it.",
+    "Paste goals from an evaluation, plan of care, progress note, school plan (IEP) or early intervention plan (IFSP). First you see exactly what would be sent, with names and dates taken out. Nothing leaves the app until you send it.",
   "parent.goalFromText.namesHint":
     "Names are only taken out if the app knows them: your child's name and nicknames, plus your {link} (SLP, clinic, school, siblings, surname, parents).",
   "parent.goalFromText.privacyLink": "list of names to take out",

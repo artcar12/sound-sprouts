@@ -355,6 +355,12 @@ legend + * {
 input[aria-invalid="true"] {
   border-color: var(--error-ink);
 }
+/* A beat of the household-word picker that breaks the one-vowel rule (TASK-69). */
+.syllable.invalid {
+  outline: 2px solid var(--error-ink);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
 .form {
   max-width: 640px;
 }
@@ -615,6 +621,19 @@ a.tap-link {
 }
 .source.custom {
   color: var(--info-ink);
+}
+/* A setting's "Saved." line (TASK-59). Empty, it stays in the page as a live region but takes
+   no space, so a stack's gap doesn't open up under every control. */
+.save-status {
+  color: var(--ok-ink);
+  font-weight: 600;
+}
+.save-status:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .loading {
   color: var(--muted);
@@ -890,20 +909,6 @@ a.tap-link {
   font-weight: 700;
   margin: 0;
 }
-/* The confusion page's hold-to-record button (SPEC 12). */
-.hold {
-  position: relative;
-  overflow: hidden;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  /* Not `manipulation` (the button default): a finger drifting past the touch slop would start
-     a pan and the browser would send pointercancel, ending the hold (TASK-33). */
-  touch-action: none;
-}
-.hold-label {
-  position: relative;
-}
 /* The parent gate's triple-tap buttons (SPEC 10, TASK-45). touch-action none: the browser never
    takes a tap for a pan or a double-tap zoom, so every tap reaches the button. */
 .taps {
@@ -1167,7 +1172,7 @@ a.tap-link {
   margin-top: 6px;
   background: var(--accent);
   border-radius: 2px;
-  animation: shrink var(--ms, 6000ms) linear forwards;
+  animation: shrink var(--ms, 12000ms) linear forwards;
 }
 
 .reward {
