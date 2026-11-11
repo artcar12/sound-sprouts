@@ -379,6 +379,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/children/{child_id}/practice-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Practice
+         * @description A read-only dry run of the plan Start would make (TASK-63, SPEC 10): `ready` is whether
+         *     it has any activity, `skipped` the planner's coded reasons. Nothing is stored: no session
+         *     is closed or opened and no scheduler state changes, so it can only predict Start, which
+         *     stays the authority (a 409 there still lists the reasons).
+         */
+        get: operations["checkPractice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/children/{child_id}/probes": {
         parameters: {
             query?: never;
@@ -1773,6 +1796,8 @@ export interface components {
              */
             end: string;
             errors: components["schemas"]["ErrorTrend"];
+            /** First Practice */
+            first_practice: string | null;
             /**
              * Group
              * @enum {string}
@@ -2497,6 +2522,16 @@ export interface components {
             level: "isolation" | "syllable" | "word" | "phrase" | "sentence";
             /** Target Id */
             target_id: string;
+        };
+        /**
+         * PracticeCheck
+         * @description Whether Start practice would find something to practise now (TASK-63).
+         */
+        PracticeCheck: {
+            /** Ready */
+            ready: boolean;
+            /** Skipped */
+            skipped: components["schemas"]["SkippedEntry"][];
         };
         /** ProbeIn */
         ProbeIn: {
@@ -4218,6 +4253,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RedactionPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkPractice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeCheck"];
                 };
             };
             /** @description Validation Error */

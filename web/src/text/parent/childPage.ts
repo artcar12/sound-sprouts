@@ -4,6 +4,10 @@ import type { Entry } from "../index";
 export const childPageText = {
   "parent.childPage.notFound": "Child not found.",
   "parent.childPage.startPractice": "Start practice",
+  "parent.childPage.setup.makeGoal": "Make a goal to start practice",
+  "parent.childPage.setup.approveDraft": "Check the draft goal to start practice",
+  "parent.childPage.setup.addRecording": "Add a recording to start practice",
+  "parent.childPage.setup.addPicture": "Add pictures to start practice",
   "parent.childPage.likes": " · likes {interests}",
   "parent.childPage.alsoCalled": " · also called {nicknames}",
   "parent.childPage.settingsAria": "Practice settings",

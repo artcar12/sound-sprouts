@@ -65,6 +65,7 @@ export const plain = {
   "term.confusionAnalysis.title": "Patterns in the mix-ups",
   "term.confusionAnalysis.mostly": "mostly {to} for {from}",
   "term.confusionAnalysis.mostlyDropped": "mostly leaves out {from}",
+  "parent.confusion.analysis.needEntries": "Log a first mix-up above, then look for patterns.",
   "parent.confusion.logOne": "Log a mix-up",
   // The patterns panel when no entry could be looked at, and the earlier result under a failed rerun (TASK-48).
   "parent.confusion.analysis.noneLookedAt":
@@ -199,7 +200,8 @@ export const plain = {
   "parent.householdWords.sounds": "Sounds",
   "parent.householdWords.syllable": "Beat {n}",
   "parent.householdWords.newSyllable": "Next beat",
-  "parent.householdWords.needsVowel": "Each beat needs exactly one vowel sound.",
+  "parent.householdWords.syllableNoVowel": "Beat {n} has no vowel sound yet. Each beat needs exactly one.",
+  "parent.householdWords.syllableManyVowels": "Beat {n} has {count} vowel sounds. Each beat needs exactly one.",
   "parent.householdWords.vowels": "Vowel sounds",
   "parent.householdWords.consonants": "Other sounds",
   "term.vowel.iy": "ee (see)",
