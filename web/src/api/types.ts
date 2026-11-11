@@ -10,6 +10,7 @@ import type { components } from "./schema";
 type S = { [K in keyof components["schemas"]]: Readable<components["schemas"][K]> };
 
 export type Me = S["Me"];
+export type MePatch = S["MePatch"];
 export type Household = S["HouseholdOut"];
 export type AuditEvent = S["AuditEventOut"];
 export type DisplaySettings = S["DisplaySettings"];
