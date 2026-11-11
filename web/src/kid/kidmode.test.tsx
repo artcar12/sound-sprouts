@@ -13,6 +13,14 @@ import { FEEDBACK_BANNED } from "./feedback";
 import { LEASE_MS, TAB_ID } from "./attemptQueue";
 import { resetOutboxForTests } from "./outbox";
 
+// Stickers land on a random try in each block of reward_every (TASK-47); these tests pin the
+// draw to the block's last try, the fixed every-Nth schedule, so sticker positions are known.
+// stickerSchedule.test.ts covers the random schedule itself.
+vi.mock("./stickerSchedule", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./stickerSchedule")>();
+  return { ...real, stickerSchedule: (every: number) => real.stickerSchedule(every, () => 0.999) };
+});
+
 type Batch = { attempts: AttemptIn[] };
 
 const PATCH = "PATCH /api/households/{household_id}/display-settings" as const;

@@ -127,7 +127,7 @@ const parent = {
   "parent.settingsList.tries": "Tries per session",
   "parent.settingsList.triesValue": "{min} to {max}",
   "parent.settingsList.reward": "Sticker",
-  "parent.settingsList.rewardValue": "every {n} tries",
+  "parent.settingsList.rewardValue": "every {n} tries on average",
   "parent.settingsList.showText": "Show the written word",
   "parent.settingsList.look": "Screen style",
   "parent.settingsList.lookValue.simple": "simple",

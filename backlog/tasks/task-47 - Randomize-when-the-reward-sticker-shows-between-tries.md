@@ -1,9 +1,11 @@
 ---
 id: TASK-47
 title: Randomize when the reward sticker shows between tries
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-11 16:12'
+updated_date: '2026-11-11 16:27'
 labels:
   - frontend
   - kid-mode
@@ -26,3 +28,20 @@ Kid mode shows a reward sticker on a fixed schedule (every reward_every tries, e
 - [ ] #4 The Practice settings wording for the sticker rate says it is on average (text dictionary, both term sets)
 - [ ] #5 Vitest covers the schedule with a seeded or injected random source: gap bounds, average rate, stickers off
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Add web/src/kid/stickerSchedule.ts: a pure helper stickerSchedule(every, random = Math.random) returning isDue(n) for the nth scored try. Tries are split into blocks of reward_every; each block gets exactly one sticker at a random position (1 + floor(random() * every)), drawn lazily per block and cached. Gaps are then 1 to 2*every - 1, the mean gap is exactly every, and after n tries the count is floor(n/every) or one more. every <= 0 never fires. random() near 1 reproduces the old every-Nth schedule.
+2. KidMode.tsx: hold the schedule in a ref, made fresh on session start and remade if reward_every changes; replace n % every === 0 with schedule(n). Goal/time-limit ending and the done screen's sticker row stay as they are.
+3. kidmode.test.tsx: pin Math.random high in the sticker tests so their positions stay deterministic.
+4. Text: parent.childForm.reward and parent.settingsList.rewardValue (common part, shared by both term sets) say on average; update the tests that match the old label.
+5. stickerSchedule.test.ts: seeded random source, gap bounds, average rate over long runs, stickers off, deterministic block bounds.
+6. docs/SPEC.md Rewards (10) and changelog 1.62; make test.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Implemented web/src/kid/stickerSchedule.ts (one sticker on a random try per block of reward_every, random injectable, drawn lazily per block). KidMode keeps it in a ref, reset on session start and remade if reward_every changes; goal and time-limit ending unchanged, so the done screen's sticker row still lists every sticker earned. kidmode.test.tsx mocks the schedule to the block's last try (old every-Nth positions) so its sticker assertions stay deterministic. Wording: the sticker strings are in the common part of the dictionary (parent.childForm.reward, parent.settingsList.rewardValue), which both term sets share, so one change covers both; no plain/clinical keys hold sticker wording. SPEC 1.62: Rewards (10), tests list (20), changelog.
+<!-- SECTION:NOTES:END -->
