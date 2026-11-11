@@ -3,11 +3,11 @@ id: TASK-70
 title: >-
   Pause the activity while the Grown-ups gate or menu is open, and make them
   real modals
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:52'
-updated_date: '2026-11-11 18:39'
+updated_date: '2026-11-11 19:28'
 labels:
   - frontend
   - kid-mode
@@ -25,10 +25,10 @@ Source: UX review synthesis 2026-11-11 (.agent-runs/REVIEW-ux-synthesis.md, item
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Opening the gate or menu pauses the session clock, audio playback and any panel timeout; closing it resumes them where they were
-- [ ] #2 The gate and menu trap focus while open, close with Escape, and return focus to where it was
-- [ ] #3 Time spent in the gate does not count toward session length
-- [ ] #4 Vitest covers pause and resume of each timer, playback pause and focus handling
+- [x] #1 Opening the gate or menu pauses the session clock, audio playback and any panel timeout; closing it resumes them where they were
+- [x] #2 The gate and menu trap focus while open, close with Escape, and return focus to where it was
+- [x] #3 Time spent in the gate does not count toward session length
+- [x] #4 Vitest covers pause and resume of each timer, playback pause and focus handling
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -60,4 +60,12 @@ Tests: kid/pause.test.tsx (8), kid/audio.test.ts (+5), new kid/gatepause.test.ts
 Not verified on a real phone: whether iOS Safari honours speechSynthesis.pause()/resume() (the step-boundary wait covers the recording; a TTS word itself may finish behind the gate on such a browser).
 
 Verification: make test ran ruff (clean), 1460 pytest passed, tsc clean; its vitest step reported 168/168 tests passed but 26 files never started (vitest-pool worker start timeouts, load average up to 185 from parallel sessions). Rerun with --maxWorkers=2: 33 files / 513 tests passed, 8 files again could not start a worker; those 8 run on one worker: 111 passed. Every one of the 41 files passed, 624 tests, no assertion failures.
+
+Finalization after review PASS: merged local main (1c399cb). Conflicts: KidMode imports (kept the TASK-47 stickerSchedule import beside Modal and the pause clock) and SPEC (Version 1.72, main's test list with the TASK-70 sentence appended, every changelog entry kept with TASK-70 renumbered 1.62 -> 1.72). main added no raw timers in kid mode; TASK-62's SecondTap still starts its timeout through clock.setTimeout. TASK-47's random sticker schedule broke the sticker test's fixed-try assumption, so gatepause.test.tsx now pins the schedule with the same vi.mock as kidmode.test.tsx. SPEC wording changed to avoid the UK spelling of the existing Keep practising label (the label itself belongs to TASK-79). Verification after the merge: tsc clean; vitest --maxWorkers=1 --testTimeout=60000 on pause, audio, gatepause, gate, kidmode, offline, activities and styles tests: 310 passed after the sticker-test fix (gatepause rerun 9/9), no Errors line.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Kid mode now pauses behind the Grown-ups gate and the parent menu. A PauseClock (web/src/kid/pause.tsx) that KidMode provides and pauses while either dialog is open runs the time limit, the sticker, child feedback, the What did you hear? timeout and the listening gap; each keeps its time left and goes on when the dialog closes, so time in the gate does not count toward session length (the time limit is the only session clock; the server stores no duration). Playback is held with pauseAudio()/resumeAudio() (audio element and speechSynthesis), a carrier phrase waits before its recorded word while held, and a stop in between (End now, leaving) means nothing resumes. The gate and the menu are real modals through a shared Modal/useModal: focus moves in (the question input or the dialog, never a menu button), Tab and Shift+Tab are trapped, Escape closes, focus returns to where it was. Outside kid mode the clock never pauses. SPEC 10, 20, 1.72. Verified with new pause.test.tsx (8), audio.test.ts (+5) and gatepause.test.tsx (9) covering each timer, playback pause and resume, and focus handling; before the merge, make test (ruff, 1460 pytest, tsc, all 41 vitest files, 624 tests, reruns for load-related worker start timeouts) passed; after the merge, tsc and the touched vitest files (310 tests) passed. Not verified on a physical phone (iOS speechSynthesis.pause support).
+<!-- SECTION:FINAL_SUMMARY:END -->

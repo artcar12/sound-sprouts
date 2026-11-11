@@ -9,6 +9,13 @@ import { renderAt, signedInRoutes, storedSettings, walkthroughOff } from "../tes
 import { resetAudioForTests } from "./audio";
 import { resetOutboxForTests } from "./outbox";
 
+// Pin the sticker to the last try of each reward_every block (the old fixed schedule, TASK-47),
+// as kidmode.test.tsx does, so the sticker test knows which try shows it.
+vi.mock("./stickerSchedule", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./stickerSchedule")>();
+  return { ...real, stickerSchedule: (every: number) => real.stickerSchedule(every, () => 0.999) };
+});
+
 /**
  * TASK-70: while the Grown-ups gate or the parent menu is open the session is paused (the time
  * limit, the sticker, feedback, the "What did you hear?" panel, the listening gap and playback),
