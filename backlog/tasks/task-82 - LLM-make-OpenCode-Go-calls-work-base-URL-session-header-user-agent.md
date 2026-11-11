@@ -1,9 +1,11 @@
 ---
 id: TASK-82
 title: 'LLM: make OpenCode Go calls work (base URL, session header, user agent)'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-11 17:36'
+updated_date: '2026-11-11 17:40'
 labels:
   - llm
   - bug
@@ -30,3 +32,9 @@ Production cannot reach the LLM. LiteLLM 1.106.2 has no opencode_go provider, so
 - [ ] #4 docs/DEPLOY.md LLM setup says which LLM_MODEL/LLM_API_BASE to use for Go and that Go needs the session header
 - [ ] #5 make test passes
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. config: add app version for User-Agent. 2. client.py: generate uuid4 session id per task run (reused on retries), pass extra_headers {x-opencode-session, User-Agent: sound-sprouts/<version>} via the injectable completion fn. 3. Unit tests asserting headers via fake completion. 4. Update .env.example, deploy/env.example, SPEC env block, docs/DEPLOY.md. 5. ruff + tests/llm, full pytest.
+<!-- SECTION:PLAN:END -->
