@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.64, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.65, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -690,6 +690,7 @@ sequenceDiagram
   - They are never stored; the engine recomputes them whenever they're displayed, so they change as the child gets older.
 - **Targets fit the child's approach.** A proposed target of a kind the child's approach doesn't practise is listed as not mapped, with the reason and the approaches that take it; a level the approach can't run moves to the nearest supported one (section 7). A duplicate target (same kind, ids, position and cluster limit, any level) is merged into the first. Each move and merge is listed in the draft's notes, so nothing from the SLP text changes silently.
 - **Regenerate** (`replaces_goal_id` on either create route) archives the old draft only once the new one is saved, after re-checking that it is still a draft (409 if it was approved meanwhile); a failed LLM call changes nothing. Each goal keeps its own `source`.
+- **Approve saves pending edits (TASK-54).** On the review screen, edits to a draft (levels, words, removed targets) stay on the page until saved. Save changes stores them without approving; Approve with unsaved edits first stores them through `PUT /api/goals/{id}/targets` and then approves, in one tap, so Approve is never disabled by pending edits (a hint under the buttons says approving saves them first). If the save fails, approve is not called: the goal stays a draft, the edits stay on screen and the error shows. If the save succeeds and approval is refused (a level that needs a recording, say), the edits stay saved and the error shows. With no edits, Approve only approves.
 - **Word lists come from the word bank.** The LLM may suggest words, but only words that exist in the bank (or are accepted as new household words with a CMUdict transcription) are used. That keeps every word picturable and transcribed.
 
 ## 9. Activities
@@ -1199,3 +1200,5 @@ The app installs to a phone's or iPad's home screen and keeps a session going wi
 - 1.63 (2026-11-11): TASK-48. The confusion log's patterns panel says plainly when every entry was skipped (not in the dictionary or private): no mix-ups could be looked at and why, instead of "No pattern explained the mix-ups looked at", with the not-looked-at list open. A failed Look again labels the result still on screen as the earlier one. No API change: the result already tells the case apart (no labels, some unmapped words) (12).
 
 - 1.64 (2026-11-11): TASK-50. An app intro opens over parent mode at a user's first sign-in, covering the parent areas, kid mode and the Grown-ups gate, skippable at every step; finishing or skipping is saved per user as `User.intro_seen` (migration `b9d4e6a2c8f1`, `PATCH /api/auth/me`), and Settings' Show the intro again clears it and turns the getting-started tips back on (6, 18).
+
+- 1.65 (2026-11-11): TASK-54. Approve on the goal review screen saves unsaved edits and then approves in one tap instead of being disabled until Save; a failed save leaves the draft unapproved with the error shown (8).
