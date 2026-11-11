@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:12'
-updated_date: '2026-11-11 16:15'
+updated_date: '2026-11-11 17:15'
 labels:
   - frontend
   - bug
@@ -38,3 +38,10 @@ Found in the 2026-11-11 Stage 1 walkthrough on the live site: with one logged mi
 5. Vitest: all-skipped case (message, no noneFound, details open) and a failed rerun with a stored result (earlier label). Keep existing tests.
 6. SPEC 12 Screen bullet + changelog 1.62, version line. make test with Node 24.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Implemented in e1847fb (branch claude/task-48-patterns-skipped-fff634). No API change: labels empty plus unmapped_words non-empty already marks 'every entry skipped', and such a run makes no LLM call. ConfusionAnalysis.tsx shows parent.confusion.analysis.noneLookedAt instead of noneFound in that case and renders the 'Not looked at' details open; when Look again fails with a result on screen, the when-line uses parent.confusion.analysis.earlier. New keys in plain.ts and clinical.ts (both term sets). Four new vitests in confusion-analysis.test.tsx (all-skipped plain and clinical, list closed otherwise, failed rerun labels the earlier result). SPEC 12 Screen bullet and changelog 1.62.
+Tests: ruff and tsc passed, pytest 1460 passed. Vitest: confusion-analysis and text tests pass on their own; full runs under a machine load average of 250 to 570 (other sessions) gave worker-start timeouts and 5 s test timeouts in files this change does not touch (children, terms, progress-page, plus the known confusion-analysis 'words a failed run' flake), different tests each run; one full run had all 551 tests pass with 3 worker-start errors. Needs a clean vitest run when the machine is quieter.
+<!-- SECTION:NOTES:END -->
