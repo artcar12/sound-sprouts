@@ -596,10 +596,6 @@ function declOf(selector: string, prop: string, media: string | null = null): st
 }
 
 describe("layout rules jsdom cannot see (TASK-43)", () => {
-  it("the hold-to-record button takes every touch: touch-action none, so a drifting finger never pans and cancels the hold (TASK-33)", () => {
-    expect(declOf(".hold", "touch-action")).toBe("none");
-  });
-
   it("the gate's tap buttons take every touch: touch-action none, so no tap is swallowed by a pan or a double-tap zoom (TASK-45)", () => {
     expect(declOf(".taps", "touch-action")).toBe("none");
   });

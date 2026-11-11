@@ -841,20 +841,6 @@ a.tap-link {
   font-weight: 700;
   margin: 0;
 }
-/* The confusion page's hold-to-record button (SPEC 12). */
-.hold {
-  position: relative;
-  overflow: hidden;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  /* Not `manipulation` (the button default): a finger drifting past the touch slop would start
-     a pan and the browser would send pointercancel, ending the hold (TASK-33). */
-  touch-action: none;
-}
-.hold-label {
-  position: relative;
-}
 /* The parent gate's triple-tap buttons (SPEC 10, TASK-45). touch-action none: the browser never
    takes a tap for a pan or a double-tap zoom, so every tap reaches the button. */
 .taps {
