@@ -52,7 +52,12 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Me
+         * @description Record the app intro as finished or skipped (true), or ask for it again (false, from
+         *     Settings). Only the signed-in user's own flag; nothing else about a login changes here.
+         */
+        patch: operations["updateMe"];
         trace?: never;
     };
     "/api/children": {
@@ -2340,6 +2345,13 @@ export interface components {
             households: components["schemas"]["HouseholdOut"][];
             /** Id */
             id: number;
+            /** Intro Seen */
+            intro_seen: boolean;
+        };
+        /** MePatch */
+        MePatch: {
+            /** Intro Seen */
+            intro_seen: boolean;
         };
         /** MinimalPairsItem */
         MinimalPairsItem: {
@@ -3444,6 +3456,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MePatch"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

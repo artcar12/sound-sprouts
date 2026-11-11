@@ -18,12 +18,13 @@ and an age in months (SPEC 18), so the log holds redacted text only.
 
 import json
 import logging
+import uuid
 from collections.abc import Callable, Sequence
 from typing import Any, Literal, TypeVar
 
 from pydantic import BaseModel
 
-from app.config import Settings
+from app.config import APP_VERSION, Settings
 
 log = logging.getLogger("app.llm")
 
@@ -33,6 +34,7 @@ Message = dict[str, str]
 M = TypeVar("M", bound=BaseModel)
 
 MAX_RETRIES = 2  # retries after the first reply, so at most three calls (SPEC 8)
+USER_AGENT = f"sound-sprouts/{APP_VERSION}"
 
 
 def configure_logging() -> None:
@@ -160,6 +162,13 @@ class LLMClient:
             kwargs["api_key"] = self.settings.llm_api_key.get_secret_value()
         if self.settings.llm_api_base:
             kwargs["api_base"] = self.settings.llm_api_base
+        # OpenCode Go refuses calls without x-opencode-session and asks clients to name
+        # themselves; other providers ignore both. One session id per task run, so instructor's
+        # retries of the same run reuse it.
+        kwargs["extra_headers"] = {
+            "x-opencode-session": str(uuid.uuid4()),
+            "User-Agent": USER_AGENT,
+        }
         model = self.model_for(task)
         try:
             return self._client().chat.completions.create(
