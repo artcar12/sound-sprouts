@@ -122,7 +122,14 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
   const { search } = useLocation();
   const replaces = Number(search.get("replaces")) || null;
   const [picked, setPicked] = useState<Set<string>>(() => preselect(analysis.suggestions));
-  useEffect(() => setPicked(preselect(analysis.suggestions)), [analysis.id, analysis.suggestions]);
+  // Reset the ticks only for a new analysis: a refetch of the same one returns a new suggestions
+  // array, and resetting on that would undo what the parent just ticked or unticked.
+  const shownId = useRef(analysis.id);
+  useEffect(() => {
+    if (shownId.current === analysis.id) return;
+    shownId.current = analysis.id;
+    setPicked(preselect(analysis.suggestions));
+  }, [analysis.id, analysis.suggestions]);
   const hints = useFieldHints({ pick: picked.size === 0 && t("parent.fieldHint.confusionAnalysis.pick") });
 
   const make = useAction(async () => {
