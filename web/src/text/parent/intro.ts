@@ -20,11 +20,11 @@ export const introText = {
 
   "parent.intro.children.title": "Start with your child",
   "parent.intro.children.body":
-    "Children is the first screen. Add your child there, then make a goal: the sounds to practise. Pick them from lists, or paste the goals from your SLP. Practice starts once you approve the goal.",
+    "Children is the first screen. Add your child there, then make a goal: the sounds to practice. Pick them from lists, or paste the goals from your SLP. Practice starts once you approve the goal.",
 
   "parent.intro.childPage.title": "Your child's page",
   "parent.intro.childPage.body":
-    "Tap a child to see their goals and what they practise. Their page also has {confusion} (write down words your child says differently), {intelligibility} (how much of your child's speech other people understand) and progress (charts of how practice is going).",
+    "Tap a child to see their goals and what they practice. Their page also has {confusion} (write down words your child says differently), {intelligibility} (how much of your child's speech other people understand) and progress (charts of how practice is going).",
 
   "parent.intro.words.title": "Words & pictures",
   "parent.intro.words.body":
