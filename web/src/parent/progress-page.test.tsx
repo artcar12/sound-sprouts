@@ -318,7 +318,9 @@ describe("progress screen", () => {
 
   it("is linked from the child page", async () => {
     renderAt("/parent/children/3", signedInRoutes());
-    const link = await screen.findByRole("link", { name: "See progress" });
+    // The targets panel's link; the quick actions have one too (TASK-65, child-hub.test.tsx).
+    const targets = await screen.findByRole("region", { name: "Targets" });
+    const link = within(targets).getByRole("link", { name: "See progress" });
     expect(link.getAttribute("href")).toBe(PAGE);
   });
 });
