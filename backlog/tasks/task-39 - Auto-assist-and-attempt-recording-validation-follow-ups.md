@@ -1,14 +1,15 @@
 ---
 id: TASK-39
 title: Auto-assist and attempt recording validation follow-ups
-status: In Progress
+status: To Do
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-11 16:07'
+updated_date: '2026-11-11 16:08'
 labels:
   - follow-up
-dependencies: []
+dependencies:
+  - TASK-19
 priority: low
 ordinal: 47000
 ---
@@ -183,6 +184,8 @@ Fix round 1 (review PASS, two Lows):
 Validation: make test run 1 green: ruff clean, pytest 1419, tsc clean, vitest 567/567.
 
 Fix round 2 (23e17f7): regenerated web/src/api/schema.d.ts after the round 1 docstring rewrap of upload_attempt_recording (CI make types-check would have failed), reflowed that docstring, made the SPEC 18 delete bullet's wording for older attempts' attempt_recording media plain (same meaning). make types-check passes; make test passed first run: ruff clean, pytest 1419, tsc, vitest 567.
+
+2026-11-11 owner approved the AC2 plan (after review round 2 PASS, 3b6f938): D1 D2 D3 D5 D6 D7 D8(a) D9 D10 D12 take the recommended answers; D4 = (b) wait until TASK-19 has checked Azure's input formats and data terms, then build; D11 = (b) set 90 days automatically when the scoring helper is turned on, shown in the form and undoable. No capture code until TASK-19 is done; AC #2 stays unchecked until the build is done and tested.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
