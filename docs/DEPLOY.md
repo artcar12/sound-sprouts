@@ -427,7 +427,7 @@ new VM; destroy the old VM so it can never resume replicating.
 
 | Date | Backup age | DB rows restored vs prod | Media files | Checked in the app | Result |
 |---|---|---|---|---|---|
-| (pending: first drill to be run once production is live) | | | | | |
+| 2026-11-11 | Seconds (Litestream continuous; restore at 16:15 UTC) | Every table equal to `sound-sprouts-backup-check` live counts (attempt 20, target_word 47, session 2, user 1); integrity check passed | 0 in prod, 0 restored | Fresh Nanode (Ubuntu 24.04, Atlanta), install.sh, prod .env and backup.env copied server to server (read/write key, backups left off), `sound-sprouts-restore` (4.5 s), release from main via push.sh (migrations ran, healthy). Checked over an SSH tunnel to 127.0.0.1:8000 instead of a Cloudflare hostname (steps 2 and 6 certificate and DNS skipped): signed in with the production login, child, approved goal, session 2 with 20 attempts (17 correct, 3 close), open level-up suggestion and mix-up entries all present. Media not exercised (none exist yet). About 15 min from VM boot to verified | Pass |
 
 ## Developer setup
 

@@ -1,11 +1,11 @@
 ---
 id: TASK-8
 title: Deploy and restore test
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-11 16:01'
+updated_date: '2026-11-11 16:20'
 labels: []
 milestone: m-0
 dependencies:
@@ -26,7 +26,7 @@ Puts Stage 1 on the Linode VM and proves backups restore before daily use starts
 - [x] #1 GitHub Actions deploys to the Linode VM after CI passes: rsync over SSH, alembic upgrade head, systemctl restart sound-sprouts; Actions holds only the deploy SSH key
 - [x] #2 uvicorn runs under systemd behind Caddy; Cloudflare proxies DNS with Full (strict) TLS; .env on the server is readable only by the service user
 - [x] #3 Litestream replicates SQLite continuously to Linode Object Storage and rclone syncs media nightly
-- [ ] #4 A restore from Object Storage to a fresh VM is performed and documented, and the restored app serves the restored data
+- [x] #4 A restore from Object Storage to a fresh VM is performed and documented, and the restored app serves the restored data
 - [x] #5 A parent can set up the child, approve targets, and run a say-it or minimal pairs session on a phone or iPad with every attempt logged, on the deployed site (Stage 1 done when)
 <!-- AC:END -->
 
@@ -94,4 +94,12 @@ Review round 2, finding 8 (a half-applied migration leaves alembic_version at th
 2026-11-11 owner: restore drill (#4) to be run by Claude over SSH on a fresh VM the owner creates; Stage 1 check (#5) done as a guided walkthrough.
 
 2026-11-11 Stage 1 check (AC #5): on the deployed site the owner ran a say-it session on a phone against the approved goal; GET /api/children/1/sessions shows session 2 ended cleanly with attempt_count 20 (17 correct, 3 close), matching the owner's count, and a level_up suggestion (word to phrase) was created. Found during the walkthrough: the server has no LLM configured (POST confusion/analysis answers 503 analysis_llm_not_configured), see TASK-28.
+
+2026-11-11 restore drill (AC #4) passed on a fresh VM (45.79.220.202, sound-sprouts-restore-test): restored counts equal production on every table, release deployed and healthy, restored data checked in the app over an SSH tunnel (no Cloudflare hostname). Logged in docs/DEPLOY.md Restore test log. Media restore path ran but had 0 files to test. Drill VM to be deleted after the owner confirms.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Stage 1 runs on the Linode VM: GitHub Actions deploys after CI (rsync, alembic, restart), uvicorn under systemd behind Caddy with Cloudflare Full (strict), Litestream to Object Storage and nightly rclone of media. Verified 2026-11-11: a restore drill on a fresh VM restored every table to production's counts and served the data (docs/DEPLOY.md Restore test log), and the owner ran a say-it session on a phone on the live site with all 20 attempts logged.
+<!-- SECTION:FINAL_SUMMARY:END -->
