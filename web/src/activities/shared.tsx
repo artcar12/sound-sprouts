@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { feedbackFor, type Result } from "../kid/feedback";
 import { type Model, playModel, speechAvailable } from "../kid/audio";
+import { usePausableTimeout, usePauseClock } from "../kid/pause";
 import { useText } from "../text";
 import type { ErrorChoice } from "./types";
 
@@ -110,14 +111,15 @@ export function SecondTap({
   skip.current = onSkip;
   const shown = useRef(onTipShown);
   shown.current = onTipShown;
+  // Kid mode's clock: the timeout stops while the Grown-ups gate or menu is open (TASK-70).
+  const clock = usePauseClock();
   useEffect(() => {
     if (explained) {
       shown.current?.();
       return;
     }
-    const timer = setTimeout(() => skip.current(), ms);
-    return () => clearTimeout(timer);
-  }, [ms, explained]);
+    return clock.setTimeout(() => skip.current(), ms);
+  }, [ms, explained, clock]);
   return (
     <div className="second-tap" role="group" aria-label={t("activity.secondTap.title")}>
       <p className="second-tap-title">{t("activity.secondTap.title")}</p>
@@ -150,13 +152,10 @@ export function Feedback({ result, n }: { result: Result; n: number }) {
   );
 }
 
-/** Calls `fn` after `ms` while `active`; cancelled when it goes inactive or unmounts. */
+/**
+ * Calls `fn` after `ms` while `active`; cancelled when it goes inactive or unmounts. Time while
+ * kid mode is paused (Grown-ups gate or menu open, TASK-70) does not count.
+ */
 export function useAfter(active: boolean, ms: number, fn: () => void): void {
-  const ref = useRef(fn);
-  ref.current = fn;
-  useEffect(() => {
-    if (!active) return;
-    const timer = setTimeout(() => ref.current(), ms);
-    return () => clearTimeout(timer);
-  }, [active, ms]);
+  usePausableTimeout(active, ms, fn);
 }

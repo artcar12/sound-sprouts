@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { playModel, speechAvailable, stopAudio } from "../kid/audio";
+import { usePauseClock } from "../kid/pause";
 import { useText } from "../text";
 import { PictureView } from "../ui";
 import type { ActivityProps } from "./types";
@@ -26,6 +27,8 @@ export function Listening({ round, env, onAttempt, onItemEnd, onDone }: Activity
   const item = index === null ? round.items[0] : round.items[index];
   const targetId = Number(round.target_id);
   const gap = env.listenGapMs ?? LISTEN_GAP_MS;
+  // Kid mode's clock: the gap stops while the Grown-ups gate or menu is open (TASK-70).
+  const clock = usePauseClock();
 
   // The latest callbacks, so the playing effect depends on the word only.
   const latest = useRef({ onAttempt, onItemEnd, onDone });
@@ -36,11 +39,11 @@ export function Listening({ round, env, onAttempt, onItemEnd, onDone }: Activity
     const word = round.items[index];
     if (!word) return;
     let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelTimer: (() => void) | undefined;
     void playModel({ text: word.word, label: word.word, recordingKey: word.model_recording_key }).then((r) => {
       if (cancelled || r === "stopped") return;
       if (r === "unavailable") setSilent(true);
-      timer = setTimeout(
+      cancelTimer = clock.setTimeout(
         () => {
           if (cancelled) return;
           const { onAttempt: log, onItemEnd: itemEnd, onDone: done } = latest.current;
@@ -60,9 +63,9 @@ export function Listening({ round, env, onAttempt, onItemEnd, onDone }: Activity
     });
     return () => {
       cancelled = true;
-      if (timer) clearTimeout(timer);
+      cancelTimer?.();
     };
-  }, [index, round, targetId, gap]);
+  }, [index, round, targetId, gap, clock]);
 
   useEffect(() => () => stopAudio(), []);
 

@@ -59,6 +59,8 @@ function audioElement(): HTMLAudioElement | null {
 /** For tests: forget the shared element so each test sees a fresh one. */
 export function resetAudioForTests(): void {
   element = null;
+  held = null;
+  waiting = [];
 }
 
 export function speechAvailable(): boolean {
@@ -139,11 +141,54 @@ export function splitCarrier(text: string, label: string): [string, string] | nu
   return [text.slice(0, at).trim(), text.slice(at + label.length).replace(/^[\s.,!?]+$/, "").trim()];
 }
 
-/** Stop anything playing (a new tap, leaving the item). */
+// What pauseAudio() held, so resumeAudio() restarts only that and nothing a stop ended.
+let held: { element: boolean; speech: boolean } | null = null;
+// Plays waiting at a step boundary for the hold to end (resume or stop).
+let waiting: (() => void)[] = [];
+
+function release(): void {
+  const w = waiting;
+  waiting = [];
+  w.forEach((go) => go());
+}
+
+/** Resolves at once unless audio is held, else when it is resumed or stopped. */
+function unheld(): Promise<void> {
+  if (!held) return Promise.resolve();
+  return new Promise((resolve) => waiting.push(resolve));
+}
+
+/** Stop anything playing (a new tap, leaving the item). A held pause is forgotten. */
 export function stopAudio(): void {
   playToken += 1;
+  held = null;
+  release();
   if (speechAvailable()) window.speechSynthesis.cancel();
   element?.pause();
+}
+
+/**
+ * Hold whatever is playing where it is (the Grown-ups gate or menu opened, TASK-70). The play
+ * in progress stays current: its promise settles only once it is resumed and finishes, or is
+ * stopped. A second call while held changes nothing.
+ */
+export function pauseAudio(): void {
+  if (held) return;
+  const el = element;
+  const speech = speechAvailable() && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+  held = { element: Boolean(el && !el.paused && !el.ended), speech };
+  if (held.element) el?.pause();
+  if (speech) window.speechSynthesis.pause?.();
+}
+
+/** Go on from where `pauseAudio()` held; nothing if a stop or a new play came in between. */
+export function resumeAudio(): void {
+  const was = held;
+  held = null;
+  release();
+  if (!was) return;
+  if (was.element) element?.play()?.catch(() => undefined);
+  if (was.speech && speechAvailable()) window.speechSynthesis.resume?.();
 }
 
 /**
@@ -160,8 +205,10 @@ export async function playModel(model: Model): Promise<PlayResult> {
     const parts = splitCarrier(model.text, model.label);
     try {
       if (parts && tts && parts[0]) await speak(parts[0]);
+      await unheld(); // a browser whose speech ignores pause() must not start the recording
       if (superseded()) return "stopped";
       await playRecording(model.recordingKey);
+      await unheld();
       if (superseded()) return "stopped";
       if (parts && tts && parts[1]) await speak(parts[1]);
       return superseded() ? "stopped" : "recording";

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockMediaPlay, mockSpeech, noSpeech } from "../test/media";
-import { playModel, primeAudio, resetAudioForTests, splitCarrier } from "./audio";
+import { pauseAudio, playModel, primeAudio, resetAudioForTests, resumeAudio, splitCarrier, stopAudio } from "./audio";
 
 beforeEach(() => resetAudioForTests());
 afterEach(() => vi.restoreAllMocks());
@@ -78,5 +78,114 @@ describe("audio (SPEC 17)", () => {
     await expect(second).resolves.toBe("recording");
     expect(play).toHaveBeenCalledTimes(2);
     expect(speech.synth.speak).not.toHaveBeenCalled();
+  });
+});
+
+/** An audio element that plays until `end()`, with a real `paused` state. */
+function heldMedia() {
+  let playing = false;
+  const els: HTMLMediaElement[] = [];
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (this: HTMLMediaElement) {
+    playing = true;
+    els.push(this);
+    return Promise.resolve();
+  });
+  const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {
+    playing = false;
+  });
+  vi.spyOn(HTMLMediaElement.prototype, "paused", "get").mockImplementation(() => !playing);
+  const end = () => {
+    playing = false;
+    els.at(-1)?.dispatchEvent(new Event("ended"));
+  };
+  return { play, pause, end, playing: () => playing };
+}
+
+/** Speech that ends only when told to, and reports `speaking` until then. */
+function heldSpeech() {
+  const speech = mockSpeech();
+  const synth = Object.assign(speech.synth, { speaking: false, pending: false, pause: vi.fn(), resume: vi.fn() });
+  synth.speak.mockImplementation((u) => {
+    speech.spoken.push(u);
+    synth.speaking = true;
+  });
+  const end = () => {
+    synth.speaking = false;
+    speech.spoken.at(-1)?.onend?.();
+  };
+  return { ...speech, synth, end };
+}
+
+const flush = async () => {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+};
+
+describe("holding playback behind the Grown-ups gate (TASK-70)", () => {
+  it("pauses the recording playing and resumes it where it was; the play finishes after that", async () => {
+    mockSpeech();
+    const media = heldMedia();
+    let result: string | null = null;
+    void playModel({ text: "key", label: "key", recordingKey: "rec0000000000000001" }).then((r) => (result = r));
+    await flush();
+    expect(media.playing()).toBe(true);
+
+    pauseAudio();
+    expect(media.playing()).toBe(false);
+    pauseAudio(); // a second hold changes nothing
+    await flush();
+    expect(result).toBeNull();
+
+    resumeAudio();
+    expect(media.playing()).toBe(true);
+    expect(media.play).toHaveBeenCalledTimes(2);
+    media.end();
+    await flush();
+    expect(result).toBe("recording");
+  });
+
+  it("pauses and resumes speech in progress", () => {
+    const speech = heldSpeech();
+    void playModel({ text: "cup", label: "cup" });
+    pauseAudio();
+    expect(speech.synth.pause).toHaveBeenCalledTimes(1);
+    resumeAudio();
+    expect(speech.synth.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it("a stop while held (End now, leaving) means closing the gate resumes nothing", async () => {
+    const speech = heldSpeech();
+    const media = heldMedia();
+    void playModel({ text: "key", label: "key", recordingKey: "rec0000000000000001" });
+    await flush();
+    speech.synth.speaking = true;
+    pauseAudio();
+    stopAudio();
+    resumeAudio();
+    expect(media.play).toHaveBeenCalledTimes(1);
+    expect(media.playing()).toBe(false);
+    expect(speech.synth.resume).not.toHaveBeenCalled();
+  });
+
+  it("nothing playing: resume after a pause starts nothing", () => {
+    heldSpeech();
+    const media = heldMedia();
+    pauseAudio();
+    resumeAudio();
+    expect(media.play).not.toHaveBeenCalled();
+  });
+
+  it("a carrier phrase whose speech ends anyway while held waits to play the recorded word until resumed", async () => {
+    const speech = heldSpeech();
+    const media = heldMedia();
+    void playModel({ text: "I see a key on the table", label: "key", recordingKey: "rec0000000000000001" });
+    await flush();
+    expect(speech.texts()).toEqual(["I see a"]);
+    pauseAudio();
+    speech.end(); // a browser whose speechSynthesis ignores pause()
+    await flush();
+    expect(media.play).not.toHaveBeenCalled();
+    resumeAudio();
+    await flush();
+    expect(media.play).toHaveBeenCalledTimes(1);
   });
 });
