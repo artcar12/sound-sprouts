@@ -6,6 +6,8 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { useText } from "./text";
+
 /**
  * A small router on the History API (no dependency). Routes are a flat list of patterns with
  * `:param` segments; parent and kid mode each export their own list and App concatenates them,
@@ -41,9 +43,81 @@ export function useLocation(): { pathname: string; search: URLSearchParams } {
   return { pathname: url.pathname, search: url.searchParams };
 }
 
-export function navigate(to: string, { replace = false } = {}): void {
-  if (replace) window.history.replaceState(null, "", to);
-  else window.history.pushState(null, "", to);
+/**
+ * Leave guard (TASK-67): pages with unsaved edits register here through useLeaveGuard. In-app
+ * navigation asks first, the back and forward buttons are put back if the parent stays, and a
+ * close or reload gets the browser's own prompt. A page's own save or send passes `force`.
+ */
+const guards = new Map<symbol, string>();
+
+/** True when nothing is unsaved, or the parent agreed to leave it. */
+export function leaveAllowed(): boolean {
+  const message = guards.values().next().value;
+  return message === undefined || window.confirm(message);
+}
+
+/** Ask before leaving while `dirty` (in-app links, back/forward, close or reload). */
+export function useLeaveGuard(dirty: boolean): void {
+  const { t } = useText();
+  const message = t("common.leaveGuard");
+  useEffect(() => {
+    if (!dirty) return;
+    const key = Symbol("leave-guard");
+    guards.set(key, message);
+    return () => {
+      guards.delete(key);
+    };
+  }, [dirty, message]);
+}
+
+// Each entry this router makes carries its position, so a refused back/forward can be undone.
+const IDX = "ssIdx";
+const indexOf = (state: unknown): number =>
+  typeof state === "object" && state !== null && typeof (state as Record<string, unknown>)[IDX] === "number"
+    ? ((state as Record<string, number>)[IDX] as number)
+    : 0;
+let index = 0;
+let lastHref = "";
+let restoring = false;
+
+if (typeof window !== "undefined") {
+  index = indexOf(window.history.state);
+  lastHref = window.location.href;
+  // Registered at load, before any router subscriber, so a refused move never re-renders.
+  window.addEventListener("popstate", (e) => {
+    if (restoring) {
+      restoring = false;
+      e.stopImmediatePropagation();
+      return;
+    }
+    const to = indexOf(e.state);
+    if (!leaveAllowed()) {
+      e.stopImmediatePropagation();
+      const delta = index - to;
+      if (delta !== 0) {
+        restoring = true;
+        window.history.go(delta);
+      } else {
+        window.history.pushState({ [IDX]: ++index }, "", lastHref);
+      }
+      return;
+    }
+    index = to;
+    lastHref = window.location.href;
+  });
+  window.addEventListener("beforeunload", (e) => {
+    if (guards.size === 0) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
+}
+
+/** `replace` (query updates, redirects) never asks; `force` is for a page's own save or send. */
+export function navigate(to: string, { replace = false, force = false } = {}): void {
+  if (!force && !replace && !leaveAllowed()) return;
+  if (replace) window.history.replaceState({ [IDX]: index }, "", to);
+  else window.history.pushState({ [IDX]: ++index }, "", to);
+  lastHref = window.location.href;
   window.scrollTo?.(0, 0);
   window.dispatchEvent(new Event(NAV_EVENT));
 }

@@ -56,6 +56,11 @@ export const clinical: TermSet = {
   "term.schedulerConfig.rotate_every_sessions": "rotate every sessions {value}",
   "term.schedulerConfig.probe_attempts": "probe attempts {value}",
   "term.schedulerConfig.resolved_threshold": "resolved threshold {value}",
+  "term.schedulerRule.accuracy": "Level advances at {rate} accuracy.",
+  "term.schedulerRule.time_based": {
+    one: "Targets rotate every session.",
+    other: "Targets rotate every {count} sessions.",
+  },
 
   // Sound names are already marked (/s/), so nothing is added.
   "term.soundInText": "{sound}",
@@ -71,6 +76,11 @@ export const clinical: TermSet = {
   "parent.confusion.analysis.noneLookedAt":
     "No entries could be analyzed: their meant words are not in the dictionary, or they were held back as private. The list below gives the reason for each.",
   "parent.confusion.analysis.earlier": "The new analysis failed. Below is the previous result, from {when}.",
+  // After saving a mix-up, and the hint under the quick-add's intro (TASK-53).
+  "parent.confusion.savedCount": { one: "1 entry logged.", other: "{count} entries logged." },
+  "parent.confusion.savedCountMany": "{count} or more entries logged.",
+  "parent.confusion.notYet": "Practice is unchanged until a goal is made from the analysis.",
+  "parent.confusion.fewHint": "Log several entries over a few days before running the analysis.",
 
   "parent.goalReview.pairs": "Minimal pairs",
   "parent.goalReview.pairsNeedPicture": "Minimal pairs not used yet: each needs a picture",
@@ -186,7 +196,7 @@ export const clinical: TermSet = {
 
   // Household words (SPEC 5.4, TASK-15): the panel on the words page.
   "parent.householdWords.heading": "Household words",
-  "parent.householdWords.intro": "Household vocabulary (pet names, toys). Transcriptions come from CMUdict, the LLM or manual entry; household words take part in word lists and minimal pair derivation like seed words, and are visible to this household only.",
+  "parent.householdWords.intro": "Household vocabulary (pet names, toys). Transcriptions come from CMUdict, the LLM or manual entry; household words take part in word lists and minimal pair derivation like seed words, and are visible to this household only, except that a word not in CMUdict is sent to the LLM for a transcription (never one the redactors match).",
   "parent.householdWords.route.dictionary": "Transcription from CMUdict.",
   "parent.householdWords.route.assistant": "Transcription suggested by the LLM: check it before saving.",
   "parent.householdWords.route.manual": "Not in CMUdict. Enter the transcription phoneme by phoneme, with syllable breaks.",
@@ -266,6 +276,7 @@ export const clinical: TermSet = {
   "term.autoAssist.agreement": "Percent agreement {percent}% (n = {n}).",
   "term.autoAssist.kappa": "Cohen's kappa {kappa} ({band}).",
   "term.autoAssist.kappaNone": "Cohen's kappa undefined (one category throughout).",
+  "term.autoAssist.kappaMore": "Cohen's kappa",
   "term.autoAssist.band.none": "poor",
   "term.autoAssist.band.slight": "slight",
   "term.autoAssist.band.fair": "fair",

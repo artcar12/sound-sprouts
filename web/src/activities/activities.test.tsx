@@ -11,6 +11,7 @@ import { mockMediaPlay, mockSpeech, noSpeech } from "../test/media";
 import { Listening } from "./Listening";
 import { MinimalPairs } from "./MinimalPairs";
 import { SayIt } from "./SayIt";
+import { SECOND_TAP_MS } from "./shared";
 import type { ActivityEnv, AttemptEvent } from "./types";
 
 const env: ActivityEnv = {
@@ -338,6 +339,72 @@ describe("first-session second-tap hint (SPEC 10, TASK-32.2)", () => {
     expect(screen.queryByText(HINT)).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(screen.queryByRole("group", { name: /what did you hear/i })).toBeNull();
+  });
+});
+
+describe("second-tap panel timeout (SPEC 10, TASK-62)", () => {
+  const PANEL = /what did you hear/i;
+  const panel = () => screen.queryByRole("group", { name: PANEL });
+
+  function open(events: AttemptEvent[], panelEnv: ActivityEnv = env) {
+    mockSpeech();
+    render(<SayIt round={say()} env={panelEnv} onAttempt={(e) => events.push(e)} onItemEnd={() => undefined} onDone={() => undefined} />);
+    fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+    const g = panel();
+    if (!g) throw new Error("no panel");
+    return g;
+  }
+
+  it("defaults to 12 seconds, long enough to read", async () => {
+    expect(SECOND_TAP_MS).toBe(12_000);
+    const events: AttemptEvent[] = [];
+    const { secondTapMs: _ms, ...rest } = env;
+    open(events, rest);
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
+    expect(panel()).not.toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+    expect(panel()).toBeNull();
+    expect(events.map((e) => [e.result, e.error_process_id])).toEqual([["not_yet", null]]);
+  });
+
+  it("pauses while touched, then gives the full time again after the finger lifts", async () => {
+    const events: AttemptEvent[] = [];
+    const g = open(events);
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    fireEvent.pointerDown(g);
+    const bar = g.querySelector<HTMLElement>(".second-tap-timer");
+    expect(bar?.style.animationPlayState).toBe("paused");
+    await act(() => vi.advanceTimersByTimeAsync(20_000)); // well past the timeout: still there
+    expect(panel()).toBe(g);
+    fireEvent.pointerUp(window);
+    expect(g.querySelector<HTMLElement>(".second-tap-timer")?.style.animationPlayState).toBe("running");
+    await act(() => vi.advanceTimersByTimeAsync(2_500)); // more than what was left before the touch
+    expect(panel()).toBe(g);
+    await act(() => vi.advanceTimersByTimeAsync(1_000)); // env.secondTapMs from the release
+    expect(panel()).toBeNull();
+    expect(events).toHaveLength(1);
+  });
+
+  it("pauses while focus is inside it and resumes when focus leaves", async () => {
+    const events: AttemptEvent[] = [];
+    const g = open(events);
+    const skip = within(g).getByRole("button", { name: "Skip" });
+    act(() => skip.focus());
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(panel()).toBe(g);
+    act(() => skip.blur());
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(panel()).toBeNull();
+    expect(events).toHaveLength(1);
+  });
+
+  it("Skip still closes it at once, paused or not", () => {
+    const events: AttemptEvent[] = [];
+    const g = open(events);
+    fireEvent.pointerDown(g);
+    fireEvent.click(within(g).getByRole("button", { name: "Skip" }));
+    expect(panel()).toBeNull();
+    expect(events.map((e) => [e.result, e.error_process_id])).toEqual([["not_yet", null]]);
   });
 });
 

@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
 import type { RedactionPreview } from "../api/types";
 import { formatAge } from "../reference";
-import { Link, navigate, useLocation } from "../router";
+import { Link, navigate, useLeaveGuard, useLocation } from "../router";
 import { useText } from "../text";
 import { ErrorBanner, Loading } from "../ui";
 
@@ -29,6 +29,8 @@ export function GoalFromText({ childId }: { childId: number }) {
   // Set only when the preview reports llm_configured false. A 503 from sending (provider down or
   // timed out) is shown as an error and Send stays enabled so the parent can retry (SPEC 16).
   const [llmOff, setLlmOff] = useState<string | null>(null);
+  // Unsaved: text pasted or changed from what the page started with, or the checked text edited.
+  useLeaveGuard(original.trim() !== (old.data?.input_text ?? "").trim() || (!!preview && edited !== preview.text));
 
   useEffect(() => {
     // Regenerating from pasted text starts from the redacted text the old draft was made from.
@@ -49,7 +51,7 @@ export function GoalFromText({ childId }: { childId: number }) {
         body: replaces ? { text: edited, replaces_goal_id: replaces } : { text: edited },
       }),
     );
-    navigate(`/parent/goals/${goal.id}`);
+    navigate(`/parent/goals/${goal.id}`, { force: true });
   });
 
   if (child.loading || old.loading) return <Loading />;

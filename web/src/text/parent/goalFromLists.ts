@@ -15,7 +15,9 @@ export const goalFromListsText = {
   "parent.goalFromLists.startingLevel": "Starting level",
   "parent.goalFromLists.needsRecordingHint":
     "At this level your child copies your recording of the sound. Choose the sound to see which one to record.",
-  "parent.goalFromLists.add": "Add to the goal",
+  "parent.goalFromLists.addAnother": "Add, then pick another",
+  "parent.goalFromLists.alreadyInGoal": "This is already in the goal. Pick something else to add another.",
+  "parent.goalFromLists.addAndMakeDraft": "Add {target}, then make a draft",
   "parent.goalFromLists.targetsInGoal": "Targets in this goal",
   "parent.goalFromLists.inGoal": "In this goal",
   "parent.goalFromLists.nothingAdded": "Nothing added yet.",

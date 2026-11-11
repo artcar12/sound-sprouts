@@ -56,6 +56,12 @@ export const plain = {
   "term.schedulerConfig.rotate_every_sessions": "changes pattern every {value} sessions",
   "term.schedulerConfig.probe_attempts": "{value} check tries",
   "term.schedulerConfig.resolved_threshold": "done at {value} right",
+  // One-sentence rule for the approach summary (TASK-57); exact settings sit behind a detail.
+  "term.schedulerRule.accuracy": "Your child moves up a level after getting about {rate} right lately.",
+  "term.schedulerRule.time_based": {
+    one: "Your child works on each sound pattern for one session, then moves to the next.",
+    other: "Your child works on each sound pattern for {count} sessions, then moves to the next.",
+  },
 
   // A sound's letters inside a sentence (soundInText): quoted in everyday words.
   "term.soundInText": "“{sound}”",
@@ -71,6 +77,11 @@ export const plain = {
   "parent.confusion.analysis.noneLookedAt":
     "None of the mix-ups could be looked at: the app doesn't know how their words sound yet, or they look like a name or other private detail. The list below says which.",
   "parent.confusion.analysis.earlier": "Looking again didn't work. Below is the earlier result, from {when}.",
+  // After saving a mix-up, and the hint under the quick-add's intro (TASK-53).
+  "parent.confusion.savedCount": { one: "That's 1 mix-up logged so far.", other: "That's {count} mix-ups logged so far." },
+  "parent.confusion.savedCountMany": "That's {count} or more mix-ups logged so far.",
+  "parent.confusion.notYet": "This doesn't change practice yet. That happens when you look for patterns and make a goal from them.",
+  "parent.confusion.fewHint": "Log a few over several days before looking for patterns: one or two don't show much.",
 
   // Screen wording that names a clinical idea, so it has a clinical form too (TASK-34.3).
   "parent.goalReview.pairs": "Word pairs",
@@ -107,7 +118,7 @@ export const plain = {
   "term.suggestion.mastered": "Looks learned. Mark it as learned?",
   "term.suggestion.stepBack": "Step back to {level}?",
   "term.suggestion.resolved": "Looks resolved",
-  "term.suggestion.mentionToSlp": "Mention to the SLP",
+  "term.suggestion.mentionToSlp": "Mention to your speech therapist (SLP)",
 
   "term.kindShort.pattern": "sound pattern",
   "term.kindShort.sound": "sound",
@@ -156,7 +167,7 @@ export const plain = {
   "server.only_draft_replaced": "Only a draft goal can be replaced.",
   "server.goal_not_draft": "This goal is {status}, so it can't be changed.",
   "server.draft_no_targets": "This draft has nothing to practise yet.",
-  "server.llm_not_configured": "Reading SLP goals isn't set up here. Pick goals from the lists instead.",
+  "server.llm_not_configured": "Reading goals from your speech therapist (SLP) isn't set up here. Pick goals from the lists instead.",
   "server.llm_unavailable": "The goal reader can't be reached right now ({cause}). Try again later, or pick goals from the lists.",
   "server.llm_invalid_reply": "The goal reader's answer didn't make sense, even after {retries} more tries. Try again.",
   "server.nothing_to_practice": "Nothing to practise yet.",
@@ -182,7 +193,7 @@ export const plain = {
   "server.analysis_llm_not_configured": "Looking for patterns isn't set up here. You can still log mix-ups and pick goals from the lists.",
   "server.analysis_llm_unavailable": "The pattern finder can't be reached right now ({cause}). Try again later.",
   "server.analysis_llm_invalid_reply": "The pattern finder's answer didn't make sense, even after {retries} more tries. Try again.",
-  "server.mention_to_slp": "Some words come out differently each time. Mention this to your SLP: very inconsistent errors can point to a motor-planning difference that needs a different approach.",
+  "server.mention_to_slp": "Some words come out differently each time. Mention this to your speech therapist (SLP): a word that comes out a different way every time can mean your child finds it hard to plan the mouth movements for speech (motor planning), which needs a different kind of practice.",
   "server.confusion_no_target": "{approach} works on single sounds, and these mix-ups don't show a sound to practise for {process}.",
   "server.not_in_analysis": "{process} isn't one of the patterns found. Look for patterns again.",
   // Suggestions (SPEC 11, TASK-13)
@@ -191,7 +202,7 @@ export const plain = {
 
   // Household words (SPEC 5.4, TASK-15): the panel on the words page.
   "parent.householdWords.heading": "Your own words",
-  "parent.householdWords.intro": "Add words your child knows, like a pet's name or a favourite toy. The app finds the sounds and you check them. Your words are used in practice like the app's own, and nobody else sees them.",
+  "parent.householdWords.intro": "Add words your child knows, like a pet's name or a favorite toy. The app finds the sounds and you check them. Your words are used in practice like the app's own. Other families never see them. A word the dictionary doesn't know is sent to the AI to suggest its sounds, but never your child's name or a name on your list.",
   "parent.householdWords.route.dictionary": "These sounds are from the dictionary.",
   "parent.householdWords.route.assistant": "These sounds were suggested by the assistant: check them before you save.",
   "parent.householdWords.route.manual": "The dictionary doesn't have this word. Enter the sounds below, one beat at a time.",
@@ -269,8 +280,9 @@ export const plain = {
   "term.autoAssist.notReady": "The scoring helper isn't set up in this app yet, so nothing is suggested. Your taps are saved as usual.",
   "term.autoAssist.notEnough": "Not enough tries to compare yet: {n} of the {min} needed.",
   "term.autoAssist.agreement": "It agrees with you {percent}% of the time, over {n} tries.",
-  "term.autoAssist.kappa": "Kappa {kappa}: {band}. Kappa leaves out the agreement you'd get by luck; 1 is perfect, 0 is no better than luck.",
-  "term.autoAssist.kappaNone": "Kappa can't be worked out, because every score so far was the same.",
+  "term.autoAssist.kappa": "Some of those matches would happen by luck. Leaving those out, it's {band} (kappa {kappa}, where 1 is a perfect match and 0 is no better than luck).",
+  "term.autoAssist.kappaNone": "Every score so far was the same, so the app can't tell yet how many of the matches were luck.",
+  "term.autoAssist.kappaMore": "What about lucky matches?",
   "term.autoAssist.band.none": "no better than luck",
   "term.autoAssist.band.slight": "only a little better than luck",
   "term.autoAssist.band.fair": "somewhat better than luck",

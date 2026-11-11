@@ -20,7 +20,7 @@ const LOGGED = {
 };
 
 const MENTION =
-  "Some words come out differently each time. Mention this to your SLP: very inconsistent errors can point to a motor-planning difference that needs a different approach.";
+  "Some words come out differently each time. Mention this to your speech therapist (SLP): a word that comes out a different way every time can mean your child finds it hard to plan the mouth movements for speech (motor planning), which needs a different kind of practice.";
 
 function analysis(overrides: Partial<ConfusionAnalysis> = {}): ConfusionAnalysis {
   return {
@@ -251,7 +251,72 @@ describe("confusion log analysis", () => {
     expect(box.checked).toBe(false);
     expect(box.disabled).toBe(true);
     expect(screen.getByText(/these mix-ups don't show a sound to practise for Saying t for k/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Make a goal from these" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Make a draft goal (you check it first)" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("evidence and preselection (TASK-64)", () => {
+  const label = (entry_id: number, meant: string, heard: string, process_ids: string[]) => ({
+    entry_id,
+    meant,
+    heard,
+    substitutions: [],
+    process_ids,
+    unmapped: null,
+  });
+
+  it("lists up to three meant/heard pairs under each pattern", async () => {
+    const base = analysis();
+    renderAt(LOG, {
+      ...signedInRoutes(),
+      [GET]: {
+        body: analysis({
+          labels: [
+            label(1, "cookie", "tootie", ["fronting"]),
+            label(2, "car", "tar", ["fronting"]),
+            label(3, "sun", "tun", ["stopping", "fronting"]),
+            label(4, "go", "do", ["fronting"]),
+          ],
+          processes: [
+            { ...base.processes[0]!, entries: 4, entry_ids: [2, 1, 3, 4] },
+            // No entry_ids: the labels naming the pattern are the evidence.
+            { ...base.processes[1]!, entry_ids: [] },
+          ],
+        }),
+      },
+    });
+    const ranking = await screen.findByRole("list", { name: "Patterns, most mix-ups first" });
+    const [fronting, stopping] = within(ranking).getAllByRole("listitem");
+    expect(
+      within(fronting!).getByText("For example: “car” sounded like “tar”, “cookie” sounded like “tootie”, “sun” sounded like “tun”."),
+    ).toBeTruthy();
+    expect(fronting!.textContent).not.toContain("“go”");
+    // An entry can back more than one pattern.
+    expect(within(stopping!).getByText("For example: “sun” sounded like “tun”.")).toBeTruthy();
+  });
+
+  it("says why patterns start ticked and that a mix-up can fit more than one", async () => {
+    renderAt(LOG, { ...signedInRoutes(), [GET]: { body: analysis() } });
+    expect(
+      await screen.findByText(
+        "The top 2 patterns a goal can practice start ticked. One mix-up can fit more than one pattern, so it may count under each.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Make a draft goal (you check it first)" })).toBeTruthy();
+  });
+
+  it("leaves out the ticked sentence when nothing can be practiced", async () => {
+    const [first] = analysis().suggestions;
+    renderAt(LOG, {
+      ...signedInRoutes(),
+      [GET]: {
+        body: analysis({
+          suggestions: [{ ...first!, pick: null, reason: { code: "confusion_no_target", params: { process_id: "fronting", approach: "traditional" }, text: "x" } }],
+        }),
+      },
+    });
+    expect(await screen.findByText("One mix-up can fit more than one pattern, so it may count under each.")).toBeTruthy();
+    expect(screen.queryByText(/start ticked|starts ticked/)).toBeNull();
   });
 });
 
@@ -268,7 +333,7 @@ describe("goal from the confusion log", () => {
     expect(boxes.map((b) => b.checked)).toEqual([true, true]); // the top suggestions start ticked
     fireEvent.click(boxes[1] as HTMLInputElement);
     await waitFor(() => expect((screen.getAllByRole("checkbox")[1] as HTMLInputElement).checked).toBe(false));
-    fireEvent.click(screen.getByRole("button", { name: "Make a goal from these" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make a draft goal (you check it first)" }));
     await waitFor(() => expect(api.callsTo(MAKE)).toHaveLength(1));
     expect(api.callsTo(MAKE)[0]?.body).toEqual({ process_ids: ["fronting"] });
     await waitFor(() => expect(window.location.pathname).toBe("/parent/goals/21"));
@@ -290,7 +355,7 @@ describe("goal from the confusion log", () => {
       [MAKE]: { status: 201, body: draft },
       "GET /api/goals/{goal_id}": { body: draft },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Make a goal from these" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Make a draft goal (you check it first)" }));
     await waitFor(() => expect(api.callsTo(MAKE)).toHaveLength(1));
     expect(api.callsTo(MAKE)[0]?.body).toEqual({ process_ids: ["fronting", "stopping"], replaces_goal_id: 21 });
   });
@@ -320,7 +385,7 @@ describe("goal from the confusion log", () => {
     await within(panel).findByRole("note", { name: "Something to tell your SLP" });
     act(() => navigate("/parent/children/3"));
     const list = await screen.findByRole("region", { name: "Suggestions" });
-    expect(list.textContent).toContain("Mention to the SLP");
+    expect(list.textContent).toContain("Mention to your speech therapist (SLP)");
     expect(list.textContent).toContain(MENTION);
     const [run] = api.callsTo(RUN);
     const loads = api.callsTo("GET /api/children/{child_id}/suggestions").map((c) => api.calls.indexOf(c));
