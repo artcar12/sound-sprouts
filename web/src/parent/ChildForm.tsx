@@ -64,7 +64,9 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
   const [nicknames, setNicknames] = useState((initial?.nicknames ?? []).join(", "));
   const [interests, setInterests] = useState((initial?.interests ?? []).join(", "));
   const approachIds = Object.keys(reference.approaches);
-  const [approachId, setApproachId] = useState(initial?.approach.id ?? approachIds[0] ?? "");
+  // The first approach in the reference data is offered as the suggested one (TASK-68).
+  const suggestedApproach = approachIds[0] ?? "";
+  const [approachId, setApproachId] = useState(initial?.approach.id ?? suggestedApproach);
   const [settings, setSettings] = useState<ChildSettings | null>(initial?.settings ?? null);
   const [nums, setNums] = useState<NumText | null>(initial ? numText(initial.settings) : null);
   const [showErrors, setShowErrors] = useState(false);
@@ -171,12 +173,14 @@ function ChildFormBody({ initial }: { initial: Child | null }) {
                 return (
                   <option key={id} value={id}>
                     {a ? refName(a) : id}
+                    {id === suggestedApproach && t("parent.childForm.approachSuggested")}
                     {reviewSuffix(a?.review.status)}
                   </option>
                 );
               })}
             </select>
           </label>
+          <p className="hint">{t("parent.childForm.approachConfirm")}</p>
           {approach && (
             <p className="hint">
               {refDescription(approach)} <ReviewBadge status={approach.review.status} note={approach.review.note} />

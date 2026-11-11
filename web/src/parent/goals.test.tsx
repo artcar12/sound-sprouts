@@ -216,6 +216,35 @@ describe("goal review", () => {
 });
 
 describe("goal from lists", () => {
+  it("shows the sound first, keeps the rest behind More specific options, and adds the usual pick (TASK-68)", async () => {
+    const { api } = renderAt("/parent/children/3/goals/new", {
+      ...signedInRoutes(),
+      "POST /api/children/{child_id}/goals/from-lists": { status: 201, body: goal({ source: "lists" }) },
+      "GET /api/goals/{goal_id}": { body: goal({ source: "lists" }) },
+    });
+    const sound = (await screen.findByLabelText("Sound")) as HTMLSelectElement;
+    const fieldset = screen.getByRole("group", { name: "Add something to practise" });
+    const details = fieldset.querySelector("details") as HTMLDetailsElement;
+    // The sound picker comes before the disclosure, which starts closed.
+    expect(sound.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(details.open).toBe(false);
+    expect(within(details).getByText("More specific options").tagName).toBe("SUMMARY");
+    for (const label of ["What to practise", /^Blends/, "Starting level"]) {
+      expect(details.contains(within(fieldset).getByLabelText(label))).toBe(true);
+    }
+    fireEvent.change(within(details).getByLabelText("What to practise"), { target: { value: "sound_position" } });
+    expect(details.contains(within(fieldset).getByLabelText("Where in the word"))).toBe(true);
+    fireEvent.change(within(details).getByLabelText("What to practise"), { target: { value: "sound" } });
+    // Without opening it: choose the sound and add.
+    fireEvent.change(sound, { target: { value: "s" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add to the goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make a draft" }));
+    await waitFor(() => expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")).toHaveLength(1));
+    expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")[0]?.body).toEqual({
+      picks: [{ kind: "sound", phoneme_id: "s", level: "word" }],
+    });
+  });
+
   it("builds picks from the reference lists with norms labelled unreviewed", async () => {
     const { api } = renderAt("/parent/children/3/goals/new", {
       ...signedInRoutes(),
@@ -223,8 +252,9 @@ describe("goal from lists", () => {
       "POST /api/children/{child_id}/goals/from-lists": { status: 201, body: goal({ source: "lists" }) },
       "GET /api/goals/{goal_id}": { body: goal({ source: "lists" }) },
     });
-    // Traditional takes sound and sound_position, not pattern.
-    const kind = (await screen.findByLabelText("What to practise")) as HTMLSelectElement;
+    // Traditional takes sound and sound_position, not pattern; the kind is a more specific option (TASK-68).
+    fireEvent.click(await screen.findByText("More specific options"));
+    const kind = screen.getByLabelText("What to practise") as HTMLSelectElement;
     expect((kind.querySelector('option[value="pattern"]') as HTMLOptionElement).disabled).toBe(true);
     fireEvent.change(kind, { target: { value: "sound_position" } });
     const sound = screen.getByLabelText("Sound") as HTMLSelectElement;

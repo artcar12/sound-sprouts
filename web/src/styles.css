@@ -1257,6 +1257,12 @@ a.tap-link {
 .next-step .tip .hint {
   color: inherit;
 }
+/* The make-a-goal paths (TASK-68): one link and its plain-word line per row, no bullets. */
+.goal-paths {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 
 /* Kid mode scoring tips (TASK-32.2): a card for the parent above Let's play. */
 .scoring-tips {

@@ -110,19 +110,7 @@ export function GoalFromLists({ childId }: { childId: number }) {
 
       <fieldset className="stack">
         <legend>{t("parent.goalFromLists.addTarget")}</legend>
-        <label>
-          {t("parent.goalFromLists.whatToPractise")}
-          <select value={effectiveKind} onChange={(e) => setKind(e.target.value as TargetKind)}>
-            {KINDS.map((k) => (
-              <option key={k} value={k} disabled={!allowed.includes(k)}>
-                {allowed.includes(k)
-                  ? t(`term.kind.${k}`)
-                  : t("parent.goalFromLists.kindNotInApproach", { kind: t(`term.kind.${k}`) })}
-              </option>
-            ))}
-          </select>
-        </label>
-
+        {/* The common choice (a sound) comes first; the rest is behind More specific options (TASK-68). */}
         {effectiveKind === "pattern" ? (
           <label>
             {t("parent.goalFromLists.pattern")}
@@ -161,42 +149,60 @@ export function GoalFromLists({ childId }: { childId: number }) {
           <NormLine reference={reference} target={{ kind: "sound", phoneme_id: phonemeId }} />
         )}
 
-        {effectiveKind === "sound_position" && (
-          <label>
-            {t("parent.goalFromLists.position")}
-            <select value={position} onChange={(e) => setPosition(e.target.value as Position)}>
-              {POSITIONS.map((p) => (
-                <option key={p} value={p}>
-                  {t(`term.position.${p}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {effectiveKind !== "pattern" && (
-          <label>
-            {t("parent.goalFromLists.clusters")}
-            <select value={cluster} onChange={(e) => setCluster(e.target.value as "" | "true" | "false")}>
-              <option value="">{t("parent.goalFromLists.clusterEither")}</option>
-              <option value="false">{t("parent.goalFromLists.clusterNot")}</option>
-              <option value="true">{t("parent.goalFromLists.clusterOnly")}</option>
-            </select>
-          </label>
-        )}
-        <label>
-          {t("parent.goalFromLists.startingLevel")}
-          <select value={effectiveLevel} onChange={(e) => setLevel(e.target.value as Level)}>
-            {levels.map((l) => (
-              <option key={l} value={l}>
-                {chosen ? levelOptionLabel(t, l, pickNeed(reference, subject, l, recordings.data)) : t(`term.level.${l}`)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <details open={replaces !== null}>
+          <summary>{t("parent.goalFromLists.moreOptions")}</summary>
+          <div className="stack">
+            <p className="hint">{t("parent.goalFromLists.moreOptionsHint")}</p>
+            <label>
+              {t("parent.goalFromLists.whatToPractise")}
+              <select value={effectiveKind} onChange={(e) => setKind(e.target.value as TargetKind)}>
+                {KINDS.map((k) => (
+                  <option key={k} value={k} disabled={!allowed.includes(k)}>
+                    {allowed.includes(k)
+                      ? t(`term.kind.${k}`)
+                      : t("parent.goalFromLists.kindNotInApproach", { kind: t(`term.kind.${k}`) })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {effectiveKind === "sound_position" && (
+              <label>
+                {t("parent.goalFromLists.position")}
+                <select value={position} onChange={(e) => setPosition(e.target.value as Position)}>
+                  {POSITIONS.map((p) => (
+                    <option key={p} value={p}>
+                      {t(`term.position.${p}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {effectiveKind !== "pattern" && (
+              <label>
+                {t("parent.goalFromLists.clusters")}
+                <select value={cluster} onChange={(e) => setCluster(e.target.value as "" | "true" | "false")}>
+                  <option value="">{t("parent.goalFromLists.clusterEither")}</option>
+                  <option value="false">{t("parent.goalFromLists.clusterNot")}</option>
+                  <option value="true">{t("parent.goalFromLists.clusterOnly")}</option>
+                </select>
+              </label>
+            )}
+            <label>
+              {t("parent.goalFromLists.startingLevel")}
+              <select value={effectiveLevel} onChange={(e) => setLevel(e.target.value as Level)}>
+                {levels.map((l) => (
+                  <option key={l} value={l}>
+                    {chosen ? levelOptionLabel(t, l, pickNeed(reference, subject, l, recordings.data)) : t(`term.level.${l}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!chosen && effectiveLevel && isSoundLevel(effectiveLevel) && (
+              <p className="hint">{t("parent.goalFromLists.needsRecordingHint")}</p>
+            )}
+          </div>
+        </details>
         {need && <RecordingWarning reference={reference} need={need} />}
-        {!chosen && effectiveLevel && isSoundLevel(effectiveLevel) && (
-          <p className="hint">{t("parent.goalFromLists.needsRecordingHint")}</p>
-        )}
         <button
           type="button"
           className="secondary"
