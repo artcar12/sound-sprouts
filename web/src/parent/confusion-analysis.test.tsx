@@ -147,7 +147,7 @@ describe("confusion log analysis", () => {
   it("words the all-skipped case in clinical terms (TASK-48)", async () => {
     renderAt(LOG, { ...signedInRoutes(), ...clinicalTerms(), [GET]: { body: allSkipped() } });
     const panel = await screen.findByRole("region", { name: "Confusion log analysis" });
-    expect(await within(panel).findByText(/No entries could be analysed/)).toBeTruthy();
+    expect(await within(panel).findByText(/No entries could be analyzed/)).toBeTruthy();
   });
 
   it("keeps the not-looked-at list closed when some entries were looked at", async () => {

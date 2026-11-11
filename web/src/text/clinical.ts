@@ -68,7 +68,7 @@ export const clinical: TermSet = {
   "parent.confusion.logOne": "Log an entry",
   // The patterns panel when no entry could be looked at, and the earlier result under a failed rerun (TASK-48).
   "parent.confusion.analysis.noneLookedAt":
-    "No entries could be analysed: their meant words are not in the dictionary, or they were held back as private. The list below gives the reason for each.",
+    "No entries could be analyzed: their meant words are not in the dictionary, or they were held back as private. The list below gives the reason for each.",
   "parent.confusion.analysis.earlier": "The new analysis failed. Below is the previous result, from {when}.",
 
   "parent.goalReview.pairs": "Minimal pairs",
