@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.61, 2026-11-10. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.62, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -1189,3 +1189,4 @@ The app installs to a phone's or iPad's home screen and keeps a session going wi
 - 1.60 (2026-11-10): TASK-45 fix round 2. The third pointerup arms the gate but leaves the tap button mounted until the following click opens the question, preventing that click from reaching the newly rendered form; a 400 ms fallback opens if no click arrives. A click completing the armed tap is not counted as another tap, keyboard activation and touch compatibility mouse suppression remain, and the third-press acknowledgement stays filled (10). Tests cover the real pointerup-then-click order, the fallback, keyboard and corner paths, and the fill rule (20).
 
 - 1.61 (2026-11-10): TASK-46. `make add-member HOUSEHOLD=<id> EMAIL=<email> [ROLE=member|owner]` adds a login to an existing household, creating the login when the email is new or attaching an existing one unchanged (no password read or required for an existing login); it refuses unknown household, invalid role and duplicate membership with no database change, and never prints the password. Adding a member is logged as an `add_member` audit event in the same transaction, with the household owner as the actor and the added login as the target (or the added login as both when there is no owner). The owner's audit list shows the added login's email for `add_member` while that login exists. Signup and invites for other households stay closed (18).
+- 1.62 (2026-11-11): TASK-62. "What did you hear?" panel timeout 6 s to 12 s; the countdown pauses while the panel is touched or focused and restarts from the full time on release (10).
