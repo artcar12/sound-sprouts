@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:43'
-updated_date: '2026-11-11 18:44'
+updated_date: '2026-11-11 18:49'
 labels:
   - frontend
   - ux
@@ -78,4 +78,6 @@ Scoring helper, plain: "It agrees with you 75% of the time, over 24 tries." then
 Not changed, for the owner to decide (follow-up): bare "SLP" in common (both-set) strings: common.ts review.changed "SLP changed", review.unreviewed hint, review.changedTitle/changedTitleNote, parent.settings.badges "Show SLP review labels" and its hint, terms hint; childPage.goalSource.slp_text, childPage.pasteSlpGoals "Paste SLP goals"; confusion.analysis.slpAria; childForm.nicknamesHint; goalReview (3 strings); privacyPage (intro, kinds hint, kindSlp "SLP"); walkthrough goals step; goalFromText.namesHint and .paste. The paste screen title now explains SLP, so those keep the acronym; sweeping them means editing many sibling-owned files and changing clinical too.
 
 Validation: ruff clean, pytest 1460 passed, tsc clean, vitest 39 files / all tests passed (machine overloaded by parallel sessions, so vitest ran in batches with fewer workers; confusion-analysis failed once with the known flake and passed on rerun). Not checked in a running dev server.
+
+2026-11-11: owner approved all changed strings as listed above ("Approve wording"). The bare-SLP follow-up (shared strings that still say SLP) stays open.
 <!-- SECTION:NOTES:END -->
