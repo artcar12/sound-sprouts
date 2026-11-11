@@ -65,6 +65,7 @@ export const clinical: TermSet = {
   "term.confusionAnalysis.title": "Confusion log analysis",
   "term.confusionAnalysis.mostly": "mostly {from} → {to}",
   "term.confusionAnalysis.mostlyDropped": "mostly {from} deleted",
+  "parent.confusion.analysis.needEntries": "Log a first entry above to run the analysis.",
   "parent.confusion.logOne": "Log an entry",
 
   "parent.goalReview.pairs": "Minimal pairs",

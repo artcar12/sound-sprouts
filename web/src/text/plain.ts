@@ -65,6 +65,7 @@ export const plain = {
   "term.confusionAnalysis.title": "Patterns in the mix-ups",
   "term.confusionAnalysis.mostly": "mostly {to} for {from}",
   "term.confusionAnalysis.mostlyDropped": "mostly leaves out {from}",
+  "parent.confusion.analysis.needEntries": "Log a first mix-up above, then look for patterns.",
   "parent.confusion.logOne": "Log a mix-up",
 
   // Screen wording that names a clinical idea, so it has a clinical form too (TASK-34.3).
