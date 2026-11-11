@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AttemptIn, DisplaySettings, Round, RoundOf } from "../api/types";
 import { activityRegistry } from "../activities/registry";
+import { SECOND_TAP_MS } from "../activities/shared";
 import type { Handler, Reply, RouteKey } from "../test/api";
 import { child, listeningRound, pairsRound, sayItRound, sessionStart, sessionSummary, suggestion, target } from "../test/fixtures";
 import { mockMediaPlay, mockSpeech } from "../test/media";
@@ -676,7 +677,7 @@ describe("scoring tips for grown-ups (SPEC 10, TASK-32.2)", () => {
     expect(api.callsTo(PATCH)).toHaveLength(1); // already seen: nothing more to save
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByText(HINT)).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(6000));
+    await act(() => vi.advanceTimersByTimeAsync(SECOND_TAP_MS));
     expect(screen.queryByRole("group", { name: /what did you hear/i })).toBeNull();
   });
 
@@ -712,7 +713,7 @@ describe("scoring tips for grown-ups (SPEC 10, TASK-32.2)", () => {
     // Later panels close by themselves as before.
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByText(HINT)).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(6000));
+    await act(() => vi.advanceTimersByTimeAsync(SECOND_TAP_MS));
     expect(screen.queryByRole("group", { name: /what did you hear/i })).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(1500));
     await score("Correct");
@@ -726,7 +727,7 @@ describe("scoring tips for grown-ups (SPEC 10, TASK-32.2)", () => {
     await startSession();
     fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
     expect(screen.queryByText(HINT)).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(6000));
+    await act(() => vi.advanceTimersByTimeAsync(SECOND_TAP_MS));
     expect(screen.queryByRole("group", { name: /what did you hear/i })).toBeNull();
     expect(api.callsTo(PATCH)).toHaveLength(1);
   });
