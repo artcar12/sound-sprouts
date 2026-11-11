@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SECOND_TAP_MS } from "../activities/shared";
 import type { Round } from "../api/types";
 import type { Handler, Reply, RouteKey } from "../test/api";
 import { child, listeningRound, sayItRound, sessionStart, sessionSummary, target } from "../test/fixtures";
@@ -143,11 +144,15 @@ describe("kid mode pauses behind the Grown-ups gate and menu (TASK-70, SPEC 10)"
     const panel = () => screen.queryByRole("group", { name: "What did you hear? (optional)" });
     expect(panel()).not.toBeNull();
     await wait(2_000);
+    const bar = () => panel()?.querySelector<HTMLElement>(".second-tap-timer")?.style.animationPlayState;
+    expect(bar()).toBe("running");
     openGate();
-    await wait(20_000);
+    expect(bar()).toBe("paused"); // the timer bar stops with it
+    await wait(SECOND_TAP_MS * 3);
     expect(panel()).not.toBeNull();
     escape();
-    await wait(3_500);
+    expect(bar()).toBe("running");
+    await wait(SECOND_TAP_MS - 2_000 - 500); // the time it had left, not the full timeout again
     expect(panel()).not.toBeNull();
     await wait(1_000);
     expect(panel()).toBeNull();

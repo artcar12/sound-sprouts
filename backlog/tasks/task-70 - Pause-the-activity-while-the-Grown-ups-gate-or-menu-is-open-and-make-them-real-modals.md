@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:52'
-updated_date: '2026-11-11 19:28'
+updated_date: '2026-11-11 19:35'
 labels:
   - frontend
   - kid-mode
@@ -62,6 +62,8 @@ Not verified on a real phone: whether iOS Safari honours speechSynthesis.pause()
 Verification: make test ran ruff (clean), 1460 pytest passed, tsc clean; its vitest step reported 168/168 tests passed but 26 files never started (vitest-pool worker start timeouts, load average up to 185 from parallel sessions). Rerun with --maxWorkers=2: 33 files / 513 tests passed, 8 files again could not start a worker; those 8 run on one worker: 111 passed. Every one of the 41 files passed, 624 tests, no assertion failures.
 
 Finalization after review PASS: merged local main (1c399cb). Conflicts: KidMode imports (kept the TASK-47 stickerSchedule import beside Modal and the pause clock) and SPEC (Version 1.72, main's test list with the TASK-70 sentence appended, every changelog entry kept with TASK-70 renumbered 1.62 -> 1.72). main added no raw timers in kid mode; TASK-62's SecondTap still starts its timeout through clock.setTimeout. TASK-47's random sticker schedule broke the sticker test's fixed-try assumption, so gatepause.test.tsx now pins the schedule with the same vi.mock as kidmode.test.tsx. SPEC wording changed to avoid the UK spelling of the existing Keep practising label (the label itself belongs to TASK-79). Verification after the merge: tsc clean; vitest --maxWorkers=1 --testTimeout=60000 on pause, audio, gatepause, gate, kidmode, offline, activities and styles tests: 310 passed after the sticker-test fix (gatepause rerun 9/9), no Errors line.
+
+Second merge of local main (TASK-62 landed). SecondTap keeps TASK-62's held/focused pause (timer restarts in full on release, window pointerup/pointercancel listeners, timer-bar restart via key) and its timeout effect now returns clock.setTimeout (deps add clock), so the gate and menu freeze the time left on top of that. The timer bar's animation-play-state is also paused while the gate is open (clock.subscribe into gatePaused state). SPEC: Version 1.78, TASK-70 entry renumbered 1.72 -> 1.78 after main's 1.77, the TASK-62 Second-tap timeout bullet in 10 gains a sentence on the gate keeping the time left. gatepause.test.tsx panel test now uses SECOND_TAP_MS (12 s after TASK-62) and checks the bar pauses and runs again. Verification: tsc clean; vitest --maxWorkers=1 --testTimeout=60000 on pause, audio, gatepause, gate, kidmode, offline, activities and styles tests: 313 passed plus the updated gatepause file rerun with activities (29 passed), no Errors line.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
