@@ -784,7 +784,7 @@ a.tap-link {
    color: var(--ink) again. */
 .kid {
   --theme-bg: #fff6d1;
-  --theme-accent: #f0b400;
+  --theme-accent: #946f00;
   --kid-card: #ffffff;
   --kid-ink: #2b2622;
   --kid-muted: #6b6158;
@@ -806,6 +806,45 @@ a.tap-link {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   overscroll-behavior: none;
+}
+/* Kid mode's pastel color schemes (SPEC 10, TASK-51), picked per child by the parent: kid mode's
+   <main> and the child form's swatches carry data-kid-colors. Token overrides of --theme-bg and
+   --theme-accent only, after .kid so they win over its defaults; `theme` (the default) has no block
+   and keeps the interest colors set inline from kid/themes.ts. styles.test.ts checks every block
+   against kid/colors.ts and for contrast (kid ink on the background, white on the accent, the
+   accent on the background and on white). */
+[data-kid-colors="blue"] {
+  --theme-bg: #dcecfb;
+  --theme-accent: #3f6fae;
+}
+[data-kid-colors="pink"] {
+  --theme-bg: #fde4ee;
+  --theme-accent: #b8487a;
+}
+[data-kid-colors="mint"] {
+  --theme-bg: #dcf4ea;
+  --theme-accent: #2f7d63;
+}
+[data-kid-colors="lavender"] {
+  --theme-bg: #ece4fb;
+  --theme-accent: #7254b8;
+}
+[data-kid-colors="sunny"] {
+  --theme-bg: #fff4c7;
+  --theme-accent: #8a6a00;
+}
+[data-kid-colors="peach"] {
+  --theme-bg: #ffe6d6;
+  --theme-accent: #b5552c;
+}
+/* The child form's scheme picker: the background with an accent dot and ring. */
+.kid-swatch {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 3px solid var(--theme-accent);
+  background: radial-gradient(circle, var(--theme-accent) 0 30%, var(--theme-bg) 32%);
 }
 .kid-center {
   flex: 1;

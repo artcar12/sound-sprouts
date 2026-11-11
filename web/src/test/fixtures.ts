@@ -84,6 +84,7 @@ export function child(overrides: Partial<Child> = {}): Child {
     settings_moved_from: null,
     auto_assist: false,
     record_attempts: true,
+    kid_colors: "theme",
     ...overrides,
   };
 }

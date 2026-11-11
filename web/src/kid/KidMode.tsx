@@ -20,6 +20,7 @@ import { finishSession, queueFor } from "./outbox";
 import { SyncStatus } from "./SyncStatus";
 import { errorChoices, processNames } from "./errorTypes";
 import { GateDialog, TapButton, useHistoryGuard } from "./gate";
+import { kidColorProps, kidColorsOf } from "./colors";
 import { stickerFor, type Theme, themeFor } from "./themes";
 
 /**
@@ -405,12 +406,13 @@ export function KidMode({ childId }: { childId: number }) {
   }
   const c: Child = child.data;
   const round = session?.rounds[roundIndex];
-  const style = { ["--theme-bg" as string]: theme.colors[0], ["--theme-accent" as string]: theme.colors[1] };
+  // The parent's color scheme (TASK-51); theme keeps the interest colors.
+  const colors = kidColorProps(kidColorsOf(c.kid_colors), theme);
 
   const reasons = screen.kind === "empty" ? emptyReasons(t, server, screen.skipped) : [];
 
   return (
-    <main className={`kid theme-${theme.id}`} style={style}>
+    <main className={`kid theme-${theme.id}`} {...colors}>
       <header className="kid-top">
         {screen.kind === "play" && session && (
           <div className="progress" aria-label={t("kid.progress", { count, goal: session.attemptGoal })}>

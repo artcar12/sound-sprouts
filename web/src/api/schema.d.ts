@@ -1719,6 +1719,11 @@ export interface components {
             id: number;
             /** Interests */
             interests: string[];
+            /**
+             * Kid Colors
+             * @enum {string}
+             */
+            kid_colors: "theme" | "blue" | "pink" | "mint" | "lavender" | "sunny" | "peach";
             /** Name */
             name: string;
             /** Nicknames */
@@ -1741,6 +1746,8 @@ export interface components {
             dob?: string | null;
             /** Interests */
             interests?: string[] | null;
+            /** Kid Colors */
+            kid_colors?: ("theme" | "blue" | "pink" | "mint" | "lavender" | "sunny" | "peach") | null;
             /** Name */
             name?: string | null;
             /** Nicknames */
