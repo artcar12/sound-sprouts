@@ -66,6 +66,11 @@ export const plain = {
   "term.confusionAnalysis.mostly": "mostly {to} for {from}",
   "term.confusionAnalysis.mostlyDropped": "mostly leaves out {from}",
   "parent.confusion.logOne": "Log a mix-up",
+  // After saving a mix-up, and the hint under the quick-add's intro (TASK-53).
+  "parent.confusion.savedCount": { one: "That's 1 mix-up logged so far.", other: "That's {count} mix-ups logged so far." },
+  "parent.confusion.savedCountMany": "That's {count} or more mix-ups logged so far.",
+  "parent.confusion.notYet": "This doesn't change practice yet. That happens when you look for patterns and make a goal from them.",
+  "parent.confusion.fewHint": "Log a few over several days before looking for patterns: one or two don't show much.",
 
   // Screen wording that names a clinical idea, so it has a clinical form too (TASK-34.3).
   "parent.goalReview.pairs": "Word pairs",

@@ -23,6 +23,7 @@ export const confusionText = {
   "parent.confusion.save": "Save",
   "parent.confusion.saving": "Saving",
   "parent.confusion.saved": "Saved: “{meant}” sounded like “{heard}”.",
+  "parent.confusion.logAnother": "Log another",
   "parent.confusion.recentAria": "Recent entries",
   "parent.confusion.recentTitle": "Recent",
   "parent.confusion.none": "Nothing logged yet.",

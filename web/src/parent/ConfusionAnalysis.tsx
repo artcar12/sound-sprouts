@@ -39,7 +39,7 @@ export function AnalysisPanel({ childId, logged }: { childId: number; logged: nu
   }, []);
 
   return (
-    <section ref={section} id={ANALYSIS_ANCHOR} aria-label={t("term.confusionAnalysis.title")} className="panel stack">
+    <section ref={section} id={ANALYSIS_ANCHOR} tabIndex={-1} aria-label={t("term.confusionAnalysis.title")} className="panel stack">
       <h2>{t("term.confusionAnalysis.title")}</h2>
       <p className="hint">{t("parent.confusion.analysis.intro")}</p>
       <ErrorBanner message={analysis.error ?? run.error} />

@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, type PointerEvent, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
 import { api, mediaUrl } from "../api/client";
 import { check, multipart, unwrap, useAction, useLoad } from "../api/hooks";
@@ -6,14 +6,15 @@ import type { ConfusionEntry } from "../api/types";
 import { Link } from "../router";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading } from "../ui";
-import { AnalysisPanel } from "./ConfusionAnalysis";
+import { ANALYSIS_ANCHOR, AnalysisPanel } from "./ConfusionAnalysis";
 import { recordingFilename, recordingSupported, useRecorder } from "./recorder";
 
 /**
  * The confusion log quick-add (SPEC 12, TASK-9): phone-first, for a misunderstanding that just
  * happened. The child comes from the path, the time from the server; the parent types what was
  * meant and what it sounded like, may hold a button to record the child saying it, and saves
- * with one tap (one multipart request). Recent entries are listed below, newest first.
+ * with one tap (one multipart request). Recent entries are listed below, newest first, above the
+ * patterns panel so a new entry is in view (TASK-53).
  */
 export function ConfusionPage({ childId }: { childId: number }) {
   const { t } = useText();
@@ -32,10 +33,10 @@ export function ConfusionPage({ childId }: { childId: number }) {
       </Link>
       <h1>{t("parent.confusion.pageTitle", { log: t("term.confusionLog"), name })}</h1>
       <p className="hint">{t("parent.confusion.intro")}</p>
+      <p className="hint">{t("parent.confusion.fewHint")}</p>
       {/* Saving and deleting reload the list from the server, so a delete that finishes during
           a save never comes back from a copy of the list taken when the save began. */}
-      <QuickAdd childId={childId} onSaved={entries.reload} />
-      <AnalysisPanel childId={childId} logged={entries.data?.length ?? 0} />
+      <QuickAdd childId={childId} listed={entries.data} onSaved={entries.reload} />
       <section aria-label={t("parent.confusion.recentAria")} className="panel">
         <h2>{t("parent.confusion.recentTitle")}</h2>
         <ErrorBanner message={entries.error} />
@@ -44,17 +45,32 @@ export function ConfusionPage({ childId }: { childId: number }) {
           <EntryList entries={entries.data} onDeleted={entries.reload} />
         )}
       </section>
+      <AnalysisPanel childId={childId} logged={entries.data?.length ?? 0} />
     </div>
   );
 }
 
-function QuickAdd({ childId, onSaved }: { childId: number; onSaved: () => void }) {
+/** The log page lists at most this many entries (the GET's default limit), so a count that
+ * reaches it is a floor, not the total. */
+const LISTED_MAX = 100;
+/** From this many entries, looking for patterns becomes the suggested next step (TASK-53). */
+const ENOUGH_TO_LOOK = 5;
+
+/** Bring the patterns panel into view and move focus to it, as the child page's link does. */
+function goToPatterns() {
+  const panel = document.getElementById(ANALYSIS_ANCHOR);
+  panel?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  panel?.focus({ preventScroll: true });
+}
+
+function QuickAdd({ childId, listed, onSaved }: { childId: number; listed: ConfusionEntry[] | undefined; onSaved: () => void }) {
   const { t } = useText();
   const [meant, setMeant] = useState("");
   const [heard, setHeard] = useState("");
   const [clip, setClip] = useState<Blob | null>(null);
   const [saved, setSaved] = useState<ConfusionEntry | null>(null);
   const meantRef = useRef<HTMLInputElement>(null);
+  const anotherRef = useRef<HTMLButtonElement>(null);
   const ready = meant.trim() !== "" && heard.trim() !== "";
 
   const save = useAction(async () => {
@@ -73,8 +89,17 @@ function QuickAdd({ childId, onSaved }: { childId: number; onSaved: () => void }
     setClip(null);
     setSaved(entry);
     onSaved();
-    meantRef.current?.focus();
   });
+  // After a save, focus goes to the next-step buttons rather than back to the first field, so
+  // the phone keyboard doesn't cover the message (TASK-53).
+  useEffect(() => {
+    if (saved) anotherRef.current?.focus();
+  }, [saved]);
+
+  const logAnother = () => {
+    setSaved(null);
+    meantRef.current?.focus();
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -117,11 +142,53 @@ function QuickAdd({ childId, onSaved }: { childId: number; onSaved: () => void }
       </button>
       <ErrorBanner message={save.error} />
       {saved && !save.error && (
-        <p role="status" className="hint">
-          {t("parent.confusion.saved", { meant: saved.meant, heard: saved.heard })}
-        </p>
+        <SavedNext saved={saved} listed={listed} anotherRef={anotherRef} onAnother={logAnother} />
       )}
     </form>
+  );
+}
+
+/**
+ * What to do after a save (TASK-53): what was saved, how many are logged, that practice doesn't
+ * change yet, and the two ways on: look for patterns, or log another. The count waits for the
+ * list reloaded after the save, so it never counts one short.
+ */
+function SavedNext({
+  saved,
+  listed,
+  anotherRef,
+  onAnother,
+}: {
+  saved: ConfusionEntry;
+  listed: ConfusionEntry[] | undefined;
+  anotherRef: RefObject<HTMLButtonElement | null>;
+  onAnother: () => void;
+}) {
+  const { t } = useText();
+  const count = listed?.some((e) => e.id === saved.id) ? listed.length : null;
+  const enough = count !== null && count >= ENOUGH_TO_LOOK;
+  return (
+    <div className="stack tight">
+      <div role="status">
+        <p>{t("parent.confusion.saved", { meant: saved.meant, heard: saved.heard })}</p>
+        {count !== null && (
+          <p className="hint">
+            {count >= LISTED_MAX
+              ? t("parent.confusion.savedCountMany", { count })
+              : t("parent.confusion.savedCount", { count })}{" "}
+            {t("parent.confusion.notYet")}
+          </p>
+        )}
+      </div>
+      <div className="row wrap">
+        <button type="button" className={enough ? "secondary" : "primary"} ref={anotherRef} onClick={onAnother}>
+          {t("parent.confusion.logAnother")}
+        </button>
+        <button type="button" className={enough ? "primary" : "secondary"} onClick={goToPatterns}>
+          {t("parent.confusion.analysis.run")}
+        </button>
+      </div>
+    </div>
   );
 }
 

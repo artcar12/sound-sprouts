@@ -66,6 +66,11 @@ export const clinical: TermSet = {
   "term.confusionAnalysis.mostly": "mostly {from} → {to}",
   "term.confusionAnalysis.mostlyDropped": "mostly {from} deleted",
   "parent.confusion.logOne": "Log an entry",
+  // After saving a mix-up, and the hint under the quick-add's intro (TASK-53).
+  "parent.confusion.savedCount": { one: "1 entry logged.", other: "{count} entries logged." },
+  "parent.confusion.savedCountMany": "{count} or more entries logged.",
+  "parent.confusion.notYet": "Practice is unchanged until a goal is made from the analysis.",
+  "parent.confusion.fewHint": "Log several entries over a few days before running the analysis.",
 
   "parent.goalReview.pairs": "Minimal pairs",
   "parent.goalReview.pairsNeedPicture": "Minimal pairs not used yet: each needs a picture",

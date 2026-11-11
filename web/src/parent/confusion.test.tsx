@@ -156,14 +156,15 @@ describe("confusion log quick-add", () => {
     expect(String(call?.body)).not.toMatch(/name="file"/);
     expect(String(call?.body)).not.toMatch(/created_at|child_id/);
 
-    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Saved: “cookie” sounded like “tootie”.");
+    expect((await screen.findByRole("status")).textContent).toMatch(/^Saved: “cookie” sounded like “tootie”\./);
     const recent = screen.getByRole("region", { name: "Recent entries" });
     expect(await within(recent).findByText("“cookie” sounded like “tootie”")).toBeTruthy();
     // The list came back from the server after the save, not from the reply alone.
     expect(api.callsTo("GET /api/children/{child_id}/confusion")).toHaveLength(2);
     expect((screen.getByLabelText(/what they meant/i) as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText(/what it sounded like/i) as HTMLInputElement).value).toBe("");
-    expect(document.activeElement).toBe(screen.getByLabelText(/what they meant/i));
+    // Focus goes to the next step, not the first field (TASK-53).
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Log another" }));
   });
 
   it("records while the button is held and sends the clip with the entry", async () => {
@@ -349,6 +350,94 @@ describe("confusion log quick-add", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect((screen.getByLabelText(/what they meant/i) as HTMLInputElement).value).toBe("cookie");
+  });
+
+  it("lists recent entries above the patterns panel and hints to log a few first", async () => {
+    renderAt(LOG, { ...signedInRoutes(), ...serverLog([entry()]).routes });
+    const recent = await screen.findByRole("region", { name: "Recent entries" });
+    const patterns = screen.getByRole("region", { name: "Patterns in the mix-ups" });
+    expect(recent.compareDocumentPosition(patterns) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Log a few over several days before looking for patterns: one or two don't show much.")).toBeTruthy();
+  });
+
+  it("after saving, says how many are logged, that practice doesn't change yet, and offers the next steps", async () => {
+    const server = serverLog([entry({ id: 2, meant: "spoon", heard: "poon" })]);
+    renderAt(LOG, { ...signedInRoutes(), ...server.routes });
+    await screen.findByRole("region", { name: "Recent entries" });
+    expect(screen.queryByRole("button", { name: "Log another" })).toBeNull();
+    type(/what they meant/i, "cookie");
+    type(/what it sounded like/i, "tootie");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const status = await screen.findByRole("status");
+    await waitFor(() => expect(status.textContent).toMatch(/That's 2 mix-ups logged so far\./));
+    expect(status.textContent).toMatch(/This doesn't change practice yet\./);
+    const another = screen.getByRole("button", { name: "Log another" });
+    expect(document.activeElement).toBe(another);
+    // With only a few logged, logging another is the suggested step.
+    expect(another.className).toBe("primary");
+
+    // Look for patterns brings the panel into view and focuses it.
+    const panel = screen.getByRole("region", { name: "Patterns in the mix-ups" });
+    const scrolled = vi.fn();
+    panel.scrollIntoView = scrolled;
+    const look = within(status.parentElement as HTMLElement).getByRole("button", { name: "Look for patterns" });
+    expect(look.className).toBe("secondary");
+    fireEvent.click(look);
+    expect(scrolled).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    expect(document.activeElement).toBe(panel);
+
+    // Log another clears the message and goes back to the first field.
+    fireEvent.click(another);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText(/what they meant/i));
+  });
+
+  it("suggests looking for patterns once five or more are logged", async () => {
+    const earlier = [1, 2, 3, 4].map((id) => entry({ id, meant: `word${id}` }));
+    renderAt(LOG, { ...signedInRoutes(), ...serverLog(earlier).routes });
+    await screen.findByRole("region", { name: "Recent entries" });
+    type(/what they meant/i, "cookie");
+    type(/what it sounded like/i, "tootie");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const status = await screen.findByRole("status");
+    await waitFor(() => expect(status.textContent).toMatch(/That's 5 mix-ups logged so far\./));
+    const next = within(status.parentElement as HTMLElement);
+    expect(next.getByRole("button", { name: "Look for patterns" }).className).toBe("primary");
+    expect(next.getByRole("button", { name: "Log another" }).className).toBe("secondary");
+  });
+
+  it("says 1 mix-up for the first one", async () => {
+    renderAt(LOG, { ...signedInRoutes(), ...serverLog().routes });
+    await screen.findByText("Nothing logged yet.");
+    type(/what they meant/i, "cookie");
+    type(/what it sounded like/i, "tootie");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/That's 1 mix-up logged so far\./));
+  });
+
+  it("says 'or more' when the list is at its limit", async () => {
+    const full = Array.from({ length: 99 }, (_, i) => entry({ id: 1000 + i }));
+    renderAt(LOG, { ...signedInRoutes(), ...serverLog(full).routes });
+    await screen.findByRole("region", { name: "Recent entries" });
+    type(/what they meant/i, "spoon");
+    type(/what it sounded like/i, "poon");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    // A hundred list items render slowly on a busy machine: allow more than the default second.
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/That's 100 or more mix-ups logged so far\./), {
+      timeout: 5000,
+    });
+  });
+
+  it("uses clinical wording after saving in clinical terms", async () => {
+    renderAt(LOG, { ...signedInRoutes(), ...clinicalTerms(), ...serverLog([entry({ id: 2 })]).routes });
+    await screen.findByRole("region", { name: "Recent entries" });
+    expect(screen.getByText("Log several entries over a few days before running the analysis.")).toBeTruthy();
+    type(/what they meant/i, "cookie");
+    type(/what it sounded like/i, "tootie");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const status = await screen.findByRole("status");
+    await waitFor(() => expect(status.textContent).toMatch(/2 entries logged\. Practice is unchanged until a goal is made from the analysis\./));
   });
 
   it("uses the child from the path", async () => {
