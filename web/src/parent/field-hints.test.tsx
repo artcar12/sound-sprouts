@@ -75,7 +75,7 @@ describe("goal from lists", () => {
 
     fireEvent.click(make);
     expect(sound.getAttribute("aria-invalid")).toBe("true");
-    expect(messageFor(sound)).toBe("Choose what to practise, then add it to the goal.");
+    expect(messageFor(sound)).toBe("Choose what to practice, then add it to the goal.");
     expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")).toHaveLength(0);
 
     fireEvent.change(sound, { target: { value: "k" } });
