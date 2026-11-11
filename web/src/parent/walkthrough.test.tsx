@@ -60,11 +60,26 @@ describe("child page next step", () => {
     expect(startPractice().className).not.toMatch(/primary/);
   });
 
-  it("with an approved goal, shows no panel and Start practice is primary again", async () => {
-    renderAt("/parent/children/3", { ...signedInRoutes(), [GOALS]: { body: [approved({ id: 10 }), goal({ id: 12 })] } });
+  it("with an approved goal and no draft, shows no panel and Start practice is primary again", async () => {
+    renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      [GOALS]: { body: [approved({ id: 10 }), goal({ id: 12, status: "archived" })] },
+    });
     expect(await screen.findByRole("heading", { name: "Goals" })).toBeTruthy();
-    await waitFor(() => expect(screen.getAllByRole("link", { name: /from your slp/i })).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByRole("link", { name: /from your slp/i })).toHaveLength(1));
     expect(screen.queryByRole("region", { name: "Next step" })).toBeNull();
+    expect(startPractice().className).toMatch(/primary/);
+  });
+
+  it("with a later draft beside an approved goal, says to check and approve it, and Start practice stays primary (TASK-52)", async () => {
+    renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      [GOALS]: { body: [approved({ id: 10 }), goal({ id: 12, created_at: "2026-11-05T10:00:00Z" })] },
+    });
+    const panel = await screen.findByRole("region", { name: "Next step" });
+    expect(within(panel).getByRole("heading", { name: "Next: check and approve the goal" })).toBeTruthy();
+    expect(within(panel).getByRole("link", { name: "Check the goal" }).getAttribute("href")).toBe("/parent/goals/12");
+    expect(within(panel).queryByRole("link", { name: "Pick from lists" })).toBeNull();
     expect(startPractice().className).toMatch(/primary/);
   });
 });
@@ -76,7 +91,7 @@ describe("goal review start-practice prompt", () => {
       "GET /api/goals/{goal_id}": { body: goal() },
       "POST /api/goals/{goal_id}/approve": { body: approved() },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve and add to practice" }));
     await waitFor(() => expect(api.callsTo("POST /api/goals/{goal_id}/approve")).toHaveLength(1));
     const prompt = await screen.findByRole("region", { name: "Next step" });
     expect(within(prompt).getByText(/approved\. 1 target is now in practice/i)).toBeTruthy();
@@ -93,7 +108,7 @@ describe("goal review start-practice prompt", () => {
 
   it("does not show on a draft", async () => {
     renderAt("/parent/goals/11", { ...signedInRoutes(), "GET /api/goals/{goal_id}": { body: goal() } });
-    expect(await screen.findByRole("button", { name: "Approve" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Approve and add to practice" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Next step" })).toBeNull();
   });
 });

@@ -126,7 +126,7 @@ describe("goal review: levels that need a recording", () => {
       "GET /api/goals/{goal_id}": { body: goal({ targets: [s] }) },
       "POST /api/goals/{goal_id}/approve": { status: 422, body: { detail: S_ISO_NEED.message } },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve and add to practice" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Words & pictures");
   });
 });

@@ -520,6 +520,19 @@ a.tap-link {
   background: var(--neutral-bg);
   color: var(--muted);
 }
+/* Goal groups on the child page (TASK-52): drafts get a dashed edge, approved goals a solid
+   one, so the two read apart by shape as well as hue. */
+.goal-group {
+  margin-top: 12px;
+  padding-left: 12px;
+  border-left: 4px solid var(--neutral-bg);
+}
+.goal-group.draft {
+  border-left: 4px dashed var(--info-line);
+}
+.goal-group.approved {
+  border-left-color: var(--ok-line);
+}
 /* States differ by shape as well as hue: a 4px left edge in the state's line color. */
 .banner {
   border-radius: var(--radius);

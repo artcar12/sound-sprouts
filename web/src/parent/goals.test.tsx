@@ -152,7 +152,7 @@ describe("goal review", () => {
     expect(sent.targets[0]?.level).toBe("phrase");
     expect(sent.targets[0]?.words.map((w) => w.word_id)).toEqual(["key"]);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve and add to practice" }));
     await waitFor(() => expect(api.callsTo("POST /api/goals/{goal_id}/approve")).toHaveLength(1));
     expect(await screen.findByText(/approved/i, { selector: ".status" })).toBeTruthy();
   });

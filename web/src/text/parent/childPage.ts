@@ -70,6 +70,12 @@ export const childPageText = {
   },
   "parent.childPage.hideArchived": "Hide old goals",
   "parent.childPage.showArchived": "Show {count} old goals",
+  "parent.childPage.goalsDraftTitle": "Waiting for your review",
+  "parent.childPage.goalsDraftHint":
+    "Drafts are not practised yet. Open one to check it, then approve it to add it to practice.",
+  "parent.childPage.goalsApprovedTitle": "Added to practice",
+  "parent.childPage.goalsArchivedTitle": "Old goals",
+  "parent.childPage.notPractisedYet": "not practised yet",
 
   "parent.childPage.targetsAria": "Targets",
   "parent.childPage.targetsTitle": "What your child is practising",

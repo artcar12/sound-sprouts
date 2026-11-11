@@ -30,7 +30,7 @@ export const goalReviewText = {
   },
   "parent.goalReview.addPictures": "Add pictures",
   "parent.goalReview.save": "Save changes",
-  "parent.goalReview.approve": "Approve",
+  "parent.goalReview.approve": "Approve and add to practice",
   "parent.goalReview.regenerate.label": "Make a new draft",
   "parent.goalReview.regenerate.question":
     "Make a new draft? This one is put away once the new one is saved. Your edits here are not kept.",

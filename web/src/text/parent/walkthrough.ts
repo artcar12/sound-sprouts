@@ -16,7 +16,7 @@ export const walkthroughText = {
 
   "parent.walkthrough.next.approveDraft.title": "Next: check and approve the goal",
   "parent.walkthrough.next.approveDraft.tip":
-    "Your goal is still a draft. Check the sounds and words, then tap Approve. Nothing is practised until you do.",
+    "Your goal is still a draft. Check the sounds and words, then tap Approve and add to practice. Nothing is practised until you do.",
   "parent.walkthrough.next.approveDraft.open": "Check the goal",
 
   "parent.walkthrough.next.startPractice.title": "Next: start practice",
