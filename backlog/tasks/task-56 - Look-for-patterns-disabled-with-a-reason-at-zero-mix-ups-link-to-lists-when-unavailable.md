@@ -3,11 +3,11 @@ id: TASK-56
 title: >-
   Look for patterns: disabled with a reason at zero mix-ups, link to lists when
   unavailable
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:42'
-updated_date: '2026-11-11 18:34'
+updated_date: '2026-11-11 19:13'
 labels:
   - frontend
   - ux
@@ -24,9 +24,9 @@ Source: UX review synthesis 2026-11-11 (.agent-runs/REVIEW-ux-synthesis.md, item
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With zero entries the button is disabled and the panel says to log a first mix-up
-- [ ] #2 The analysis-unavailable message includes a link to pick goals from lists for this child
-- [ ] #3 Wording via the text dictionary in both term sets; vitest covers both states
+- [x] #1 With zero entries the button is disabled and the panel says to log a first mix-up
+- [x] #2 The analysis-unavailable message includes a link to pick goals from lists for this child
+- [x] #3 Wording via the text dictionary in both term sets; vitest covers both states
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -50,4 +50,12 @@ Implemented on branch claude/task-56-patterns-zero-febe96.
 - SPEC 12 screen bullet + changelog 1.62.
 - make test: ruff, pytest 1460 passed, tsc clean. vitest workers timed out under machine load (load avg ~400); every file passed when rerun in smaller batches.
 - Possible merge overlap with TASK-48: the run button was reflowed to multi-line props and the link sits right after the run ErrorBanner.
+
+Merged main (TASK-48 already there): kept TASK-48's all-skipped message and earlier-result label with the zero state and lists link; seeded LOGGED in TASK-48's failed Look again test; SPEC changelog renumbered to 1.67. After the merge: tsc clean; vitest confusion-analysis + text (--maxWorkers=1 --testTimeout=60000) 32/32, no unhandled errors. Reviewer: PASS.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Look for patterns is disabled at zero mix-ups, with a term-set reason line (plain: log a first mix-up; clinical: log a first entry) linked by aria-describedby, so the 422 is no longer reachable from the screen. A run refused with analysis_llm_not_configured or analysis_llm_unavailable shows a link to pick goals from the lists for the child; a 502 invalid reply does not. ConfusionPage passes no count while the log loads so the zero state never flashes. SPEC 12 and changelog 1.67 updated. Verified with vitest (zero state in both term sets with no POST sent, the not-configured link and its navigation, no link on 502), pytest 1460 passed, ruff and tsc clean; after merging main, confusion-analysis and text vitests 32/32.
+<!-- SECTION:FINAL_SUMMARY:END -->
