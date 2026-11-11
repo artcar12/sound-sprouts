@@ -125,6 +125,53 @@ describe("confusion log analysis", () => {
     expect(await within(panel).findByText(/The pattern finder can't be reached right now \(Timeout\)/)).toBeTruthy();
   });
 
+  const allSkipped = () =>
+    analysis({
+      entry_ids: [4],
+      labels: [],
+      unmapped_words: [{ entry_id: 4, meant: "Zorblat", reason: "not_in_dictionary" }],
+      processes: [],
+      suggestions: [],
+    });
+
+  it("says plainly when every entry was skipped and opens the not-looked-at list (TASK-48)", async () => {
+    renderAt(LOG, { ...signedInRoutes(), [GET]: { body: allSkipped() } });
+    const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+    expect(await within(panel).findByText(/None of the mix-ups could be looked at/)).toBeTruthy();
+    expect(within(panel).queryByText("No pattern explained the mix-ups looked at.")).toBeNull();
+    const list = within(panel).getByText("Not looked at").closest("details");
+    expect(list?.open).toBe(true);
+    expect(within(panel).getByText("“Zorblat”: the app doesn't know how this word sounds yet.")).toBeTruthy();
+  });
+
+  it("words the all-skipped case in clinical terms (TASK-48)", async () => {
+    renderAt(LOG, { ...signedInRoutes(), ...clinicalTerms(), [GET]: { body: allSkipped() } });
+    const panel = await screen.findByRole("region", { name: "Confusion log analysis" });
+    expect(await within(panel).findByText(/No entries could be analysed/)).toBeTruthy();
+  });
+
+  it("keeps the not-looked-at list closed when some entries were looked at", async () => {
+    renderAt(LOG, { ...signedInRoutes(), [GET]: { body: analysis({ suggestions: [] }) } });
+    const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+    expect(await within(panel).findByText("No pattern explained the mix-ups looked at.")).toBeTruthy();
+    expect(within(panel).getByText("Not looked at").closest("details")?.open).toBe(false);
+  });
+
+  it("labels the result still shown after a failed Look again as the earlier one (TASK-48)", async () => {
+    renderAt(LOG, {
+      ...signedInRoutes(),
+      [GET]: { body: analysis() },
+      [RUN]: { status: 503, body: { detail: "x", code: "analysis_llm_not_configured", params: {} } },
+    });
+    const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+    expect(await within(panel).findByText(/^Last looked /)).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Look again" }));
+    expect(await within(panel).findByText(/Looking for patterns isn't set up here/)).toBeTruthy();
+    expect(within(panel).getByText(/^Looking again didn't work\. Below is the earlier result, from /)).toBeTruthy();
+    expect(within(panel).queryByText(/^Last looked /)).toBeNull();
+    expect(within(panel).getByRole("list", { name: "Patterns, most mix-ups first" })).toBeTruthy();
+  });
+
   it("explains a pattern the approach can't practise and leaves it unticked", async () => {
     renderAt(LOG, {
       ...signedInRoutes(),

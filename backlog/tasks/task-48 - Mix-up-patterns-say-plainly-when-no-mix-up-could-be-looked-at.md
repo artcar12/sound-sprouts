@@ -1,9 +1,11 @@
 ---
 id: TASK-48
 title: 'Mix-up patterns: say plainly when no mix-up could be looked at'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-11 16:12'
+updated_date: '2026-11-11 16:15'
 labels:
   - frontend
   - bug
@@ -25,3 +27,14 @@ Found in the 2026-11-11 Stage 1 walkthrough on the live site: with one logged mi
 - [ ] #3 When Look again fails, any earlier result shown is labelled as the earlier result
 - [ ] #4 Wording goes through the text dictionary in both term sets; vitest covers the all-skipped case and the failed rerun
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. No server change: the result already tells all-skipped apart (labels empty, unmapped_words non-empty); a run with every entry skipped makes no LLM call.
+2. ConfusionAnalysis.tsx: allSkipped = labels.length === 0 && unmapped_words.length > 0. Then show a new parent.confusion.analysis.noneLookedAt message (why: words the app can't sound out yet, or held back as private) instead of noneFound, and render the 'Not looked at' details open.
+3. Failed Look again: when run.error and an earlier result is on screen, the when-line reads parent.confusion.analysis.earlier ('Looking again didn't work. Below is the earlier result, from {when}.') instead of 'Last looked'.
+4. Wording in plain.ts and clinical.ts (both term sets, mix-ups vs entries), next to parent.confusion.logOne.
+5. Vitest: all-skipped case (message, no noneFound, details open) and a failed rerun with a stored result (earlier label). Keep existing tests.
+6. SPEC 12 Screen bullet + changelog 1.62, version line. make test with Node 24.
+<!-- SECTION:PLAN:END -->
