@@ -1,7 +1,7 @@
 """LLM eval (SPEC 16): precision and recall per model over evals/cases.
 
 Live (needs LLM_API_KEY in .env; costs tokens):
-    make llm-eval MODEL="opencode_go/deepseek-v4-pro anthropic/claude-sonnet-5-5"
+    make llm-eval MODEL="openai/deepseek-v4-pro anthropic/claude-sonnet-5-5"
     uv run python scripts/llm_eval.py --model M [--model M2] [--record]
   --record writes each model's replies to evals/recordings/<model with / as __>/.
 Replay (no network; recorded replies):
