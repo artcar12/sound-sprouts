@@ -1,4 +1,14 @@
-import { type FormEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { navigate } from "../router";
 import { useText } from "../text";
@@ -127,6 +137,69 @@ export function TapButton({
   );
 }
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Make a dialog a real modal (TASK-70): on open it remembers what had focus and moves focus
+ * into the dialog (the dialog itself, unless something inside already took it); Tab and
+ * Shift+Tab cycle inside it; Escape calls `onEscape`; on close focus goes back where it was,
+ * if that element is still on the page. Spread the returned `onKeyDown` on the dialog element,
+ * which needs `tabIndex={-1}`.
+ */
+export function useModal(dialog: RefObject<HTMLElement | null>, onEscape: () => void): { onKeyDown: (e: KeyboardEvent) => void } {
+  const escape = useRef(onEscape);
+  escape.current = onEscape;
+  useEffect(() => {
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const box = dialog.current;
+    if (box && !box.contains(document.activeElement)) box.focus();
+    return () => {
+      if (before?.isConnected) before.focus();
+    };
+  }, [dialog]);
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      escape.current();
+      return;
+    }
+    const box = dialog.current;
+    if (e.key !== "Tab" || !box) return;
+    const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!first || !last) {
+      e.preventDefault();
+      box.focus();
+      return;
+    }
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || at === box || !box.contains(at))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (at === last || !box.contains(at))) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+  return { onKeyDown };
+}
+
+/** A kid-mode dialog (the gate, the parent menu) on its backdrop, as a real modal (`useModal`). */
+export function Modal({ label, onEscape, children }: { label: string; onEscape: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const { onKeyDown } = useModal(box, onEscape);
+  return (
+    <div className="gate-backdrop">
+      <div ref={box} role="dialog" aria-modal="true" aria-label={label} className="gate" tabIndex={-1} onKeyDown={onKeyDown}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function newQuestion(): { a: number; b: number } {
   const n = () => 6 + Math.floor(Math.random() * 7); // 6..12: easy for an adult, not for a 4-year-old
   return { a: n(), b: n() };
@@ -167,38 +240,36 @@ export function GateDialog({
   };
 
   return (
-    <div className="gate-backdrop">
-      <div role="dialog" aria-modal="true" aria-label={t("kid.gate.title")} className="gate">
-        <h2>{t("kid.gate.title")}</h2>
-        {stage === "taps" ? (
-          <>
-            <p>{t("kid.gate.tapHint")}</p>
-            <TapButton label={t("kid.gate.tapHere")} onTapped={() => setStage("question")} className="primary" />
-          </>
-        ) : (
-          <form onSubmit={submit} className="stack">
-            <label>
-              {t("kid.gate.question", { a: q.a, b: q.b })}
-              <input
-                ref={input}
-                inputMode="numeric"
-                pattern="[0-9]*"
-                autoComplete="off"
-                value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
-              />
-            </label>
-            {wrong && <p className="gate-hint">{t("kid.gate.wrong")}</p>}
-            <button type="submit" className="primary">
-              {t("kid.gate.continue")}
-            </button>
-          </form>
-        )}
-        <button type="button" className="secondary" onClick={onCancel}>
-          {t("kid.gate.back")}
-        </button>
-      </div>
-    </div>
+    <Modal label={t("kid.gate.title")} onEscape={onCancel}>
+      <h2>{t("kid.gate.title")}</h2>
+      {stage === "taps" ? (
+        <>
+          <p>{t("kid.gate.tapHint")}</p>
+          <TapButton label={t("kid.gate.tapHere")} onTapped={() => setStage("question")} className="primary" />
+        </>
+      ) : (
+        <form onSubmit={submit} className="stack">
+          <label>
+            {t("kid.gate.question", { a: q.a, b: q.b })}
+            <input
+              ref={input}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="off"
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+            />
+          </label>
+          {wrong && <p className="gate-hint">{t("kid.gate.wrong")}</p>}
+          <button type="submit" className="primary">
+            {t("kid.gate.continue")}
+          </button>
+        </form>
+      )}
+      <button type="button" className="secondary" onClick={onCancel}>
+        {t("kid.gate.back")}
+      </button>
+    </Modal>
   );
 }
 

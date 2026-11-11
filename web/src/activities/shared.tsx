@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { feedbackFor, type Result } from "../kid/feedback";
 import { type Model, playModel, speechAvailable } from "../kid/audio";
+import { usePausableTimeout, usePauseClock } from "../kid/pause";
 import { useText } from "../text";
 import type { ErrorChoice } from "./types";
 
@@ -127,11 +128,15 @@ export function SecondTap({
   useEffect(() => {
     if (explained) shown.current?.();
   }, [explained]);
+  // Kid mode's clock: while the Grown-ups gate or menu is open the timeout also stops, keeping
+  // its time left (TASK-70); a hold or focus here restarts it in full when it ends (TASK-62).
+  const clock = usePauseClock();
+  const [gatePaused, setGatePaused] = useState(clock.paused);
+  useEffect(() => clock.subscribe(setGatePaused), [clock]);
   useEffect(() => {
     if (explained || paused) return;
-    const timer = setTimeout(() => skip.current(), ms);
-    return () => clearTimeout(timer);
-  }, [ms, explained, paused]);
+    return clock.setTimeout(() => skip.current(), ms);
+  }, [ms, explained, paused, clock]);
   // The release can land outside the panel (a finger or mouse sliding off), so listen on window.
   useEffect(() => {
     if (!held) return;
@@ -170,7 +175,7 @@ export function SecondTap({
         <span
           key={run}
           className="second-tap-timer"
-          style={{ ["--ms" as string]: `${ms}ms`, animationPlayState: paused ? "paused" : "running" }}
+          style={{ ["--ms" as string]: `${ms}ms`, animationPlayState: paused || gatePaused ? "paused" : "running" }}
           aria-hidden="true"
         />
       )}
@@ -191,13 +196,10 @@ export function Feedback({ result, n }: { result: Result; n: number }) {
   );
 }
 
-/** Calls `fn` after `ms` while `active`; cancelled when it goes inactive or unmounts. */
+/**
+ * Calls `fn` after `ms` while `active`; cancelled when it goes inactive or unmounts. Time while
+ * kid mode is paused (Grown-ups gate or menu open, TASK-70) does not count.
+ */
 export function useAfter(active: boolean, ms: number, fn: () => void): void {
-  const ref = useRef(fn);
-  ref.current = fn;
-  useEffect(() => {
-    if (!active) return;
-    const timer = setTimeout(() => ref.current(), ms);
-    return () => clearTimeout(timer);
-  }, [active, ms]);
+  usePausableTimeout(active, ms, fn);
 }

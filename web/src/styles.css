@@ -1305,6 +1305,10 @@ a.tap-link {
   user-select: text;
   -webkit-user-select: text;
 }
+/* The dialog takes focus itself when it opens (TASK-70); its buttons keep their own rings. */
+.gate:focus {
+  outline: none;
+}
 .gate-hint {
   color: var(--muted);
 }

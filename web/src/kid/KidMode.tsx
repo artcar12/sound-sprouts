@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { activityRegistry } from "../activities/registry";
 import { SCORE_BUTTONS } from "../activities/shared";
@@ -14,14 +14,15 @@ import { useReference } from "../session";
 import { type TFn, useText } from "../text";
 import { ErrorBanner } from "../ui";
 import { useWalkthrough } from "../walkthrough";
-import { primeAudio, stopAudio } from "./audio";
+import { pauseAudio, primeAudio, resumeAudio, stopAudio } from "./audio";
 import { keepMediaOffline, mediaKeysOf, releaseMedia } from "../offline/media";
 import type { AttemptQueue } from "./attemptQueue";
 import { finishSession, queueFor } from "./outbox";
 import { SyncStatus } from "./SyncStatus";
 import { errorChoices, processNames } from "./errorTypes";
-import { GateDialog, TapButton, useHistoryGuard } from "./gate";
+import { GateDialog, Modal, TapButton, useHistoryGuard } from "./gate";
 import { kidColorProps, kidColorsOf } from "./colors";
+import { createPauseClock, PauseProvider } from "./pause";
 import { type StickerSchedule, stickerSchedule } from "./stickerSchedule";
 import { stickerFor, type Theme, themeFor } from "./themes";
 
@@ -36,7 +37,9 @@ import { stickerFor, type Theme, themeFor } from "./themes";
  * goal or the time limit is reached in a scored round followed by listening for the same target
  * (cycles' closing bombardment), those listening rounds play before the end; the next target's
  * opening listening never does. Navigation, ending early and the
- * back button are behind the parent gate.
+ * back button are behind the parent gate. While the gate or the parent menu is open the session
+ * is paused (TASK-70): every pacing timer runs on the PauseClock provided here, and playback is
+ * held where it was.
  *
  * Offline (SPEC 19.1): starting needs the server, and offline the start screen says so. Once a
  * session has started its pictures and recordings are copied into memory, so it plays to the
@@ -198,6 +201,17 @@ export function KidMode({ childId }: { childId: number }) {
   const [secondTapTip, setSecondTapTip] = useState(false);
   const onSecondTapTip = useCallback(() => setSecondTapTip(false), []);
 
+  // Paused while the gate or the parent menu is open (TASK-70): timers keep their time left and
+  // playback is held, both go on when the dialog closes. A stop in between (End now, leaving)
+  // forgets the held playback, so closing never restarts it.
+  const [clock] = useState(createPauseClock);
+  const paused = gate !== null || menu;
+  useLayoutEffect(() => {
+    clock.setPaused(paused);
+    if (paused) pauseAudio();
+    else resumeAudio();
+  }, [paused, clock]);
+
   const { leaveTo } = useHistoryGuard(() => {
     setMenu(false);
     setGate({ tapped: false });
@@ -251,18 +265,17 @@ export function KidMode({ childId }: { childId: number }) {
     void finish(queue.current);
   }, [finish]);
 
-  // Time limit: the item in progress is finished, then the session ends.
+  // Time limit: the item in progress is finished, then the session ends. Time paused behind the
+  // gate does not count (TASK-70).
   useEffect(() => {
     if (!session || screen.kind !== "play") return;
-    const timer = setTimeout(() => setTimeUp(true), session.timeLimitMinutes * 60_000);
-    return () => clearTimeout(timer);
-  }, [session, screen.kind]);
+    return clock.setTimeout(() => setTimeUp(true), session.timeLimitMinutes * 60_000);
+  }, [session, screen.kind, clock]);
 
   useEffect(() => {
     if (!reward) return;
-    const timer = setTimeout(() => setReward(null), REWARD_MS);
-    return () => clearTimeout(timer);
-  }, [reward]);
+    return clock.setTimeout(() => setReward(null), REWARD_MS);
+  }, [reward, clock]);
 
   const start = async () => {
     // Same gesture, before any await: iOS Safari only speaks after a user gesture (SPEC 17).
@@ -423,6 +436,7 @@ export function KidMode({ childId }: { childId: number }) {
   const fixPath = !setup || setup.step === "makeGoal" ? `/parent/children/${childId}` : setupPath(childId, setup);
 
   return (
+    <PauseProvider clock={clock}>
     <main className={`kid theme-${theme.id}`} {...colors}>
       <header className="kid-top">
         {screen.kind === "play" && session && (
@@ -508,8 +522,7 @@ export function KidMode({ childId }: { childId: number }) {
         />
       )}
       {menu && (
-        <div className="gate-backdrop">
-          <div role="dialog" aria-modal="true" aria-label={t("kid.menu.title")} className="gate">
+        <Modal label={t("kid.menu.title")} onEscape={() => setMenu(false)}>
             <h2>{t("kid.menu.title")}</h2>
             {screen.kind === "done" && (
               summary ? (
@@ -564,9 +577,9 @@ export function KidMode({ childId }: { childId: number }) {
             <button type="button" className="primary" onClick={() => setMenu(false)}>
               {screen.kind === "play" ? t("kid.menu.keepPractising") : t("kid.menu.close")}
             </button>
-          </div>
-        </div>
+        </Modal>
       )}
     </main>
+    </PauseProvider>
   );
 }
