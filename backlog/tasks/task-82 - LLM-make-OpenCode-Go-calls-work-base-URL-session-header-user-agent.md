@@ -1,0 +1,32 @@
+---
+id: TASK-82
+title: 'LLM: make OpenCode Go calls work (base URL, session header, user agent)'
+status: To Do
+assignee: []
+created_date: '2026-11-11 17:36'
+labels:
+  - llm
+  - bug
+dependencies: []
+references:
+  - app/llm/client.py
+  - app/config.py
+  - 'https://opencode.ai/v2/docs/console/go/'
+priority: high
+ordinal: 90000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Production cannot reach the LLM. LiteLLM 1.106.2 has no opencode_go provider, so LLM_MODEL=opencode_go/deepseek-v4-pro fails with 'LLM Provider NOT provided'. Go is OpenAI-compatible at https://opencode.ai/inference/go/openai/v1 (model openai/deepseek-v4-pro), and it rejects requests without an x-opencode-session header ('Request is missing x-opencode-session and cannot be routed efficiently'). Go's docs (https://opencode.ai/v2/docs/console/go/) ask clients to send a stable session id per conversation and identify themselves with their own User-Agent. A manual call from the production server with base URL, x-opencode-session and User-Agent sound-sprouts/1.0 answered in 3.2 s on 2026-11-11. Needed before the 2026-11-11 3pm EST demo.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Every LLM call sends an x-opencode-session header with one id per task run (stable across retries of the same run) and a User-Agent of the form sound-sprouts/<version>
+- [ ] #2 Headers are passed through the injectable completion function so unit tests can assert them without network access
+- [ ] #3 .env.example, deploy/env.example and the SPEC env block show LLM_MODEL=openai/deepseek-v4-pro with LLM_API_BASE=https://opencode.ai/inference/go/openai/v1 instead of the opencode_go prefix
+- [ ] #4 docs/DEPLOY.md LLM setup says which LLM_MODEL/LLM_API_BASE to use for Go and that Go needs the session header
+- [ ] #5 make test passes
+<!-- AC:END -->
