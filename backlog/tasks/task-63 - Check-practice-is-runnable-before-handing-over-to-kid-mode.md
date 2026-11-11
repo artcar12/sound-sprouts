@@ -1,9 +1,11 @@
 ---
 id: TASK-63
 title: Check practice is runnable before handing over to kid mode
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-11 16:50'
+updated_date: '2026-11-11 17:47'
 labels:
   - frontend
   - ux
@@ -24,3 +26,23 @@ Source: UX review synthesis 2026-11-11 (.agent-runs/REVIEW-ux-synthesis.md, item
 - [ ] #2 The server stays the authority: if kid mode still finds nothing to practise, it offers a grown-up path straight to the section that needs fixing
 - [ ] #3 Wording via the text dictionary in both term sets; tests cover no approved goal, missing recording and the ready state
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Server: GET /api/children/{child_id}/practice-check, a read-only dry run of the same scheduler plan Start uses (no commit, no session closed): {ready, skipped} with the planner's coded skips. make types.
+2. Web helper (web/src/practiceReady.ts): from the goals' next step and the check, pick the setup step that blocks practice: make a goal / review the draft (no active targets), add a recording (needs_recording, recordPath), add a picture (no_picturable_words, no_pair_pictures -> Words & pictures); null when ready, unknown, or not loaded.
+3. ChildPage: the page-head action becomes that step's link (primary) instead of Start practice; Start practice stays primary when ready. Check reloads with targets.
+4. KidMode empty screen: a 'Grown-ups: fix this' button opens the gate and, on pass, goes straight to the fixing section (child page for goals) instead of the menu.
+5. Dictionary keys (additive) in parent childPage text and common kid keys; pytest for the check (no goal, missing recording, ready, no side effects); vitest for the child page (no goal, draft, missing recording, missing picture, ready) and kid empty-screen fix path.
+6. SPEC (sessions + child page) with changelog entry; make test.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Server: GET /api/children/{child_id}/practice-check (checkPractice, app/api/sessions.py) runs practice_state + the approach scheduler's plan_session without assigning or committing anything; returns {ready, skipped} with the planner's coded skips. It does not close open sessions or refresh age defaults first, so it can differ from Start in edge cases; Start stays the authority (its 409 still lists reasons). make types regenerated schema.d.ts.
+Web: web/src/practiceReady.ts maps skips to a SetupStep (no_active_targets -> make a goal; needs_recording with a sound -> recordPath; no_picturable_words/no_pair_pictures -> /parent/words, whose first section is Missing pictures). Goals' next step (TASK-32) wins on the child page so a draft goes to its review. Unknown codes (approach_skips_kind, attempt_goal_used, pattern with no sound to record), a failed or pending check -> Start practice as before.
+ChildPage: page-head action is the step link (primary) instead of Start practice; Start practice is primary otherwise (it was secondary while the next-step panel showed). The check reloads with the targets. KidMode: empty screen gains 'Grown-ups: fix this', which opens the full gate (taps then sum) and on pass leaves to the fix place (child page for goals) instead of the menu. Text keys added: parent.childPage.setup.{makeGoal,approveDraft,addRecording,addPicture}, kid.empty.fix (common, so both term sets).
+Tests: tests/api/test_practice_check.py (no goal, missing recording, ready + nothing stored, other household 404); web/src/practice-ready.test.tsx (child page: no goal, missing recording, missing pictures, no active target with an approved goal, ready, unknown reason; kid: recording fix path, goal fix path, gate Back stays); walkthrough.test.tsx updated for the head action. SPEC 10 'Before handing over', 1.62.
+<!-- SECTION:NOTES:END -->

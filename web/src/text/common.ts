@@ -170,6 +170,7 @@ const kid = {
   "kid.empty.body": "A grown-up needs to set up practice words first. Tap “Grown-ups” three times to go back.",
   "kid.empty.why": "Why (for grown-ups)",
   "kid.empty.reason": "{activity}: {reason}",
+  "kid.empty.fix": "Grown-ups: fix this",
   "kid.done.label": "All done",
   "kid.done.text": "All done! Amazing work!",
   "kid.done.stickers": "Stickers",

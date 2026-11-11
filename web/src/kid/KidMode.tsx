@@ -8,6 +8,7 @@ import { ApiError, errorText, unwrap, useAction, useErrorText, useLoad } from ".
 import { type Coded, type ServerTextFn, useServerText } from "../api/serverText";
 import type { ActivityId, Child, Round, RoundOf, Suggestion, Target } from "../api/types";
 import { SuggestionList } from "../parent/suggestions";
+import { setupPath, setupStepOf } from "../practiceReady";
 import { isActivityName } from "../reference";
 import { useReference } from "../session";
 import { type TFn, useText } from "../text";
@@ -172,7 +173,8 @@ export function KidMode({ childId }: { childId: number }) {
   const [stickers, setStickers] = useState<string[]>([]);
   const [reward, setReward] = useState<string | null>(null);
   const [timeUp, setTimeUp] = useState(false);
-  const [gate, setGate] = useState<null | { tapped: boolean }>(null);
+  // `to`: the gate leads straight to where a grown-up fixes an empty plan (TASK-63), not the menu.
+  const [gate, setGate] = useState<null | { tapped: boolean; to?: string }>(null);
   const [menu, setMenu] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [tally, setTally] = useState<Tally>(NO_TALLY);
@@ -408,6 +410,9 @@ export function KidMode({ childId }: { childId: number }) {
   const style = { ["--theme-bg" as string]: theme.colors[0], ["--theme-accent" as string]: theme.colors[1] };
 
   const reasons = screen.kind === "empty" ? emptyReasons(t, server, screen.skipped) : [];
+  const setup = screen.kind === "empty" ? setupStepOf(screen.skipped) : null;
+  // Goals are fixed from the child page, whose next-step panel knows about drafts (TASK-32).
+  const fixPath = !setup || setup.step === "makeGoal" ? `/parent/children/${childId}` : setupPath(childId, setup);
 
   return (
     <main className={`kid theme-${theme.id}`} style={style}>
@@ -448,6 +453,9 @@ export function KidMode({ childId }: { childId: number }) {
         <section className="kid-center empty-screen">
           <p className="kid-text">{t("kid.empty.title")}</p>
           <p>{t("kid.empty.body")}</p>
+          <button type="button" className="secondary" onClick={() => setGate({ tapped: false, to: fixPath })}>
+            {t("kid.empty.fix")}
+          </button>
           {reasons.length > 0 && (
             <details className="parent-details">
               <summary>{t("kid.empty.why")}</summary>
@@ -485,7 +493,8 @@ export function KidMode({ childId }: { childId: number }) {
           onCancel={() => setGate(null)}
           onPass={() => {
             setGate(null);
-            setMenu(true);
+            if (gate.to) leaveTo(gate.to);
+            else setMenu(true);
           }}
         />
       )}
