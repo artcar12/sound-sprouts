@@ -12,7 +12,9 @@ import {
   isSchedulerId,
   matchBand,
   schedulerConfigValue,
+  schedulerRate,
 } from "../reference";
+import { type SetupStep, setupPath, setupStepOf } from "../practiceReady";
 import { Link, navigate } from "../router";
 import { useHousehold } from "../session";
 import { type TFn, useText } from "../text";
@@ -41,15 +43,19 @@ export function ChildPage({ childId }: { childId: number }) {
   // Loaded here, not in its panel, so it reloads with the targets: a level or status change
   // closes a target's open suggestions on the server (SPEC 11, TASK-14).
   const suggestions = useLoad(() => unwrap(api.GET("/api/children/{child_id}/suggestions", path)), [childId]);
+  // Would Start practice find anything (TASK-63)? Reloads with the targets.
+  const check = useLoad(() => unwrap(api.GET("/api/children/{child_id}/practice-check", path)), [childId]);
   const { t } = useText();
 
   if (child.loading) return <Loading />;
   if (!child.data) return <ErrorBanner message={child.error ?? t("parent.childPage.notFound")} />;
   const c = child.data;
   const next = nextStep(goals.data);
+  const setup: SetupStep | null = next ?? (check.data && !check.data.ready ? setupStepOf(check.data.skipped) : null);
   const reloadTargets = () => {
     targets.reload();
     suggestions.reload();
+    check.reload();
   };
   const refreshAll = (updated: Child) => {
     child.setData(updated);
@@ -61,10 +67,16 @@ export function ChildPage({ childId }: { childId: number }) {
     <div className="stack">
       <div className="page-head">
         <h1>{c.name}</h1>
-        {/* Nothing to practise yet: the next-step panel is the way on, not this (TASK-32). */}
-        <Link to={`/kid/${c.id}`} className={next ? "button secondary" : "button primary"}>
-          {t("parent.childPage.startPractice")}
-        </Link>
+        {/* Practice can't run yet: name the setup step instead of handing over the phone (TASK-63). */}
+        {setup ? (
+          <Link to={setupPath(c.id, setup)} className="button primary">
+            {setupLabel(t, setup)}
+          </Link>
+        ) : (
+          <Link to={`/kid/${c.id}`} className="button primary">
+            {t("parent.childPage.startPractice")}
+          </Link>
+        )}
       </div>
       <p>
         {formatAge(t, c.age_months)}
@@ -247,6 +259,20 @@ function SuggestionsSection({
       />
     </section>
   );
+}
+
+/** The page-head action's wording while practice can't run (TASK-63). */
+function setupLabel(t: TFn, setup: SetupStep): string {
+  switch (setup.step) {
+    case "makeGoal":
+      return t("parent.childPage.setup.makeGoal");
+    case "approveDraft":
+      return t("parent.childPage.setup.approveDraft");
+    case "addRecording":
+      return t("parent.childPage.setup.addRecording");
+    case "addPicture":
+      return t("parent.childPage.setup.addPicture");
+  }
 }
 
 type Next = { step: "makeGoal" } | { step: "approveDraft"; goalId: number };
@@ -453,6 +479,17 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
     onChanged(updated);
   });
 
+  /** The approach's rule in one sentence, with a trailing space; "" when its headline setting is missing. */
+  function schedulerRule(id: string, config: Record<string, unknown>): string {
+    if (id === "accuracy" && typeof config.threshold === "number") {
+      return `${t("term.schedulerRule.accuracy", { rate: schedulerRate(config.threshold, terms) })} `;
+    }
+    if (id === "time_based" && typeof config.rotate_every_sessions === "number") {
+      return `${t("term.schedulerRule.time_based", { count: config.rotate_every_sessions })} `;
+    }
+    return "";
+  }
+
   const moves = new Map((preview?.level_moves ?? []).map((m) => [m.target_id, m]));
   const needsConfirm = (preview?.unsupported.length ?? 0) > 0;
 
@@ -468,19 +505,26 @@ function ApproachSection({ child, onChanged }: { child: Child; onChanged: (c: Ch
           <p className="hint">
             {t("parent.childPage.approachDetails", {
               activities: current.session_template.map((a) => (isActivityName(a) ? t(`term.activity.${a}`) : a)).join(", "),
-              scheduler: isSchedulerId(current.scheduler.id) ? t(`term.scheduler.${current.scheduler.id}`) : current.scheduler.id,
-              config:
-                Object.keys(current.scheduler.config ?? {}).length > 0
-                  ? ` (${Object.entries(current.scheduler.config ?? {})
-                      .map(([k, v]) =>
-                        isSchedulerConfigKey(k)
-                          ? t(`term.schedulerConfig.${k}`, { value: schedulerConfigValue(k, v, terms) })
-                          : `${k} ${String(v)}`,
-                      )
-                      .join(", ")})`
-                  : "",
+              rule: schedulerRule(current.scheduler.id, current.scheduler.config ?? {}),
             })}
           </p>
+          {Object.keys(current.scheduler.config ?? {}).length > 0 && (
+            <details className="hint">
+              <summary>{t("parent.childPage.approachExact")}</summary>
+              <p>
+                {t("parent.childPage.approachExactList", {
+                  scheduler: isSchedulerId(current.scheduler.id) ? t(`term.scheduler.${current.scheduler.id}`) : current.scheduler.id,
+                  config: Object.entries(current.scheduler.config ?? {})
+                    .map(([k, v]) =>
+                      isSchedulerConfigKey(k)
+                        ? t(`term.schedulerConfig.${k}`, { value: schedulerConfigValue(k, v, terms) })
+                        : `${k} ${String(v)}`,
+                    )
+                    .join(", "),
+                })}
+              </p>
+            </details>
+          )}
         </>
       )}
       {others.length > 0 && (

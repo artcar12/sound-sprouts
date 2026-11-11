@@ -67,4 +67,6 @@ export const confusionText = {
   },
   "parent.confusion.analysis.overlap": "One mix-up can fit more than one pattern, so it may count under each.",
   "parent.confusion.analysis.private": "“{meant}”: left out because it looks like a name or other private detail.",
+  // Offered under a run that can't analyse (no LLM, or it can't be reached), TASK-56.
+  "parent.confusion.analysis.pickFromLists": "Pick goals from the lists instead",
 } satisfies Record<string, Entry>;
