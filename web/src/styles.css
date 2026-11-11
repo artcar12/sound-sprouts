@@ -1172,7 +1172,7 @@ a.tap-link {
   margin-top: 6px;
   background: var(--accent);
   border-radius: 2px;
-  animation: shrink var(--ms, 6000ms) linear forwards;
+  animation: shrink var(--ms, 12000ms) linear forwards;
 }
 
 .reward {
