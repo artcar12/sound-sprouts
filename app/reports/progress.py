@@ -126,6 +126,9 @@ class ChildProgress(BaseModel):
     end: date
     group: Group
     tz: str
+    # The day of the child's first logged try ever (scored or listening), in `tz`; None before
+    # any. The screen opens on 4 weeks by day when this is recent (SPEC 14, TASK-61).
+    first_practice: date | None
     periods: list[date]  # every period in the range, by first day (volume and errors use them all)
     close_weight: float  # how a Close counts in `accuracy` (the child's approach)
     # Active targets, plus any other target with a point or a level change in the range.
@@ -237,6 +240,19 @@ def _probes(db: Session, child_id: int, lo: datetime, hi: datetime) -> list[Prob
     ]
 
 
+def _first_practice(db: Session, child_id: int, tz: ZoneInfo) -> date | None:
+    first = db.exec(
+        select(func.min(col(Attempt.created_at)))
+        .join(PracticeSession, col(PracticeSession.id) == col(Attempt.session_id))
+        .where(PracticeSession.child_id == child_id)
+    ).one()
+    if first is None:
+        return None
+    if first.tzinfo is None:  # SQLite hands an aggregate back without the column's zone
+        first = first.replace(tzinfo=UTC)
+    return first.astimezone(tz).date()
+
+
 def child_progress(db: Session, ref: Reference, child: Child, rng: ProgressRange) -> ChildProgress:
     """Every progress series for one child over `rng` (household access is the caller's check)."""
     assert child.id is not None
@@ -273,6 +289,7 @@ def child_progress(db: Session, ref: Reference, child: Child, rng: ProgressRange
         end=rng.end,
         group=rng.group,
         tz=rng.tz.key,
+        first_practice=_first_practice(db, child.id, rng.tz),
         periods=period_list,
         close_weight=close_weight,
         targets=targets,

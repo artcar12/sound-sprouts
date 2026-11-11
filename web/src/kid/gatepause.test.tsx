@@ -261,7 +261,7 @@ describe("the gate and the parent menu are real modals (TASK-70)", { timeout: 30
 
     escape();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("group", { name: /score/i })).toBeTruthy(); // Escape keeps practising
+    expect(screen.getByRole("group", { name: /score/i })).toBeTruthy(); // Escape goes on with practice
     expect(document.activeElement).toBe(corner());
   });
 });

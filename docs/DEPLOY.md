@@ -140,6 +140,13 @@ sudo -u sound-sprouts nano /etc/sound-sprouts/.env         # LLM_MODEL, LLM_API_
 sudo -u sound-sprouts nano /etc/sound-sprouts/backup.env   # bucket, endpoint, region, key
 ```
 
+LLM setup for the OpenCode Go plan: `LLM_MODEL=openai/deepseek-v4-pro`,
+`LLM_API_BASE=https://opencode.ai/inference/go/openai/v1` and the Go key in `LLM_API_KEY`.
+LiteLLM has no `opencode_go/` provider (that prefix fails with "LLM Provider NOT provided"), so Go
+is reached through its OpenAI-compatible endpoint. Go also refuses calls without an
+`x-opencode-session` header; the app sends one on every call (a new id per task run) along with
+`User-Agent: sound-sprouts/<version>`. Restart the app after editing `.env`.
+
 `install.sh` installs the pinned Caddy, Litestream, rclone and uv (sha256-checked), creates the
 users, directories, units, sudoers rule and firewall (22 and 443 only), and writes the env files
 from the templates if they do not exist. It starts Caddy only when the three certificate files
