@@ -1,11 +1,11 @@
 ---
 id: TASK-69
 title: 'Household words: fewer decisions, picture in the same flow'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:52'
-updated_date: '2026-11-11 17:33'
+updated_date: '2026-11-11 19:13'
 labels:
   - frontend
   - ux
@@ -22,10 +22,10 @@ Source: UX review synthesis 2026-11-11 (.agent-runs/REVIEW-ux-synthesis.md, item
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The sound editor stays collapsed when lookup succeeds and opens only when needed or asked for
-- [ ] #2 A syllable that breaks the vowel rule is highlighted with a message (consistent with TASK-49)
-- [ ] #3 Adding a picture is part of the add flow, and a word without one says it can't appear in pictured practice yet
-- [ ] #4 Vitest covers dictionary hit, failed lookup, bad syllable and picture prompt
+- [x] #1 The sound editor stays collapsed when lookup succeeds and opens only when needed or asked for
+- [x] #2 A syllable that breaks the vowel rule is highlighted with a message (consistent with TASK-49)
+- [x] #3 Adding a picture is part of the add flow, and a word without one says it can't appear in pictured practice yet
+- [x] #4 Vitest covers dictionary hit, failed lookup, bad syllable and picture prompt
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -50,4 +50,12 @@ Implementation (HouseholdWords.tsx, text keys, styles.css, SPEC 5.4 and 1.62; Wo
 - Vitest: dictionary hit collapsed then expandable, assistant open, manual entry with per-beat messages and highlight, clinical bad-syllable wording, photo uploaded after save, row upload for a word without a picture.
 - Changelog took 1.62; parallel tasks may claim the same number, renumber at merge.
 - The worktree had no web/node_modules; ran npm ci (Node 24) there.
+
+Review PASS. Nit taken: photo label says it is used instead of the emoji (an upload resolves first, app/api/household_words.py). Merged main; SPEC changelog conflict resolved keeping every entry, TASK-69 now 1.67. Post-merge: tsc clean; vitest household-words, text and words tests 30/30 (--maxWorkers=1). Pre-merge make test: ruff clean, 1460 pytest, all vitest files passed across reruns (load-only worker start timeouts).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Household words take fewer decisions (SPEC 5.4, 1.67): a dictionary hit shows its sounds in one line with Change the sounds, the picker opening straight away only for the assistant's suggestion and manual entry; a beat breaking the one-vowel rule is outlined and named under the picker; the add form has a Picture group (emoji, or a photo uploaded to hw:<id> after saving and used instead of the emoji), and the add confirmation and the word's row say a word without a picture can't appear in pictured practice yet, with an upload in the row. Verified with vitest (household-words: dictionary hit collapsed and expandable, assistant and manual open, per-beat messages and highlight in both term sets, photo uploaded after save, row upload), tsc, ruff and 1460 pytest. The bad-syllable message is local (.field-error) and should be unified with TASK-49's hint pattern.
+<!-- SECTION:FINAL_SUMMARY:END -->
