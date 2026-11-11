@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:12'
-updated_date: '2026-11-11 16:27'
+updated_date: '2026-11-11 17:13'
 labels:
   - frontend
   - kid-mode
@@ -44,4 +44,6 @@ Kid mode shows a reward sticker on a fixed schedule (every reward_every tries, e
 
 <!-- SECTION:NOTES:BEGIN -->
 Implemented web/src/kid/stickerSchedule.ts (one sticker on a random try per block of reward_every, random injectable, drawn lazily per block). KidMode keeps it in a ref, reset on session start and remade if reward_every changes; goal and time-limit ending unchanged, so the done screen's sticker row still lists every sticker earned. kidmode.test.tsx mocks the schedule to the block's last try (old every-Nth positions) so its sticker assertions stay deterministic. Wording: the sticker strings are in the common part of the dictionary (parent.childForm.reward, parent.settingsList.rewardValue), which both term sets share, so one change covers both; no plain/clinical keys hold sticker wording. SPEC 1.62: Rewards (10), tests list (20), changelog.
+
+Verification (machine load average near 200 from other sessions): ruff clean, pytest 1460 passed, tsc clean (after npm ci in this worktree), vitest 608 passed with 2 failures in untouched files (parent/settings.test.tsx 'are hidden by default' timed out at 5000 ms, parent/words.test.tsx could not find an article in time); rerun of those plus kidmode and stickerSchedule tests: 4 files, 49 tests passed. Default make web-test also hit 'Failed to start forks worker' under that load; vitest with --maxWorkers=2 ran.
 <!-- SECTION:NOTES:END -->
