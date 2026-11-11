@@ -1,7 +1,7 @@
 """Child profiles (SPEC 7): CRUD, age-band defaults and offers, approach change."""
 
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
@@ -50,6 +50,15 @@ Name = Annotated[str, Field(min_length=1, max_length=50)]
 Interest = Annotated[str, Field(min_length=1, max_length=40)]
 # Other names the child goes by; the redactor strips them with the name (SPEC 16).
 Nickname = Annotated[str, Field(min_length=2, max_length=50)]
+# Kid mode's color scheme (SPEC 10, TASK-51): theme is the child's interest-theme colors, the
+# rest are pastel schemes. Chosen by the parent, never inferred from anything about the child.
+KidColors = Literal["theme", "blue", "pink", "mint", "lavender", "sunny", "peach"]
+KID_COLORS: tuple[KidColors, ...] = get_args(KidColors)
+
+
+def kid_colors_of(child: Child) -> KidColors:
+    """The stored scheme, or theme for a value this release does not know."""
+    return next((c for c in KID_COLORS if c == child.kid_colors), "theme")
 
 
 class ChildOut(BaseModel):
@@ -73,6 +82,8 @@ class ChildOut(BaseModel):
     # Whether tries may be recorded (SPEC 15, 18). Off: no recording of the child's tries is
     # stored, and auto-assist has nothing to score.
     record_attempts: bool
+    # Kid mode's color scheme (SPEC 10). A stored value this release does not know reads as theme.
+    kid_colors: KidColors
 
 
 class ChildIn(BaseModel):
@@ -92,6 +103,7 @@ class ChildPatch(BaseModel):
     settings: ChildSettings | None = None  # any edit makes the settings custom
     auto_assist: bool | None = None  # not a setting: never makes the settings custom
     record_attempts: bool | None = None  # not a setting either
+    kid_colors: KidColors | None = None  # nor this: a band move never changes it
 
 
 class AgeDefaultsIn(BaseModel):
@@ -152,6 +164,7 @@ def child_out(ref: Reference, child: Child, today: date) -> ChildOut:
         else None,
         auto_assist=child.auto_assist,
         record_attempts=child.record_attempts,
+        kid_colors=kid_colors_of(child),
     )
 
 
@@ -242,6 +255,8 @@ def update_child(
         child.auto_assist = body.auto_assist
     if body.record_attempts is not None:
         child.record_attempts = body.record_attempts
+    if body.kid_colors is not None:
+        child.kid_colors = body.kid_colors
     if body.settings is not None:
         child.settings = body.settings.model_dump(mode="json")
         child.settings_source = "custom"

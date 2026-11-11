@@ -219,6 +219,42 @@ def test_record_attempts_and_audit_event_upgrade_and_downgrade_existing_rows(
     engine.dispose()
 
 
+def test_child_kid_colors_upgrades_and_downgrades_an_existing_row(tmp_path: Path) -> None:
+    """TASK-51: an existing child keeps its interest-theme colors after the upgrade (theme);
+    the downgrade drops the column and keeps the row as it was."""
+    from sqlalchemy import text
+
+    url = f"sqlite:///{tmp_path / 'kc.db'}"
+    cfg = Config(str(REPO_ROOT / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "b9d4e6a2c8f1")
+    engine = make_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO household (id, name, settings) VALUES (1, 'Fake', '{}')"))
+        conn.execute(
+            text(
+                "INSERT INTO child (id, household_id, name, nicknames, dob, interests,"
+                " approach_id, settings, settings_source, settings_band, scheduler_state,"
+                " auto_assist, record_attempts) VALUES (3, 1, 'Testy', '[]', '2022-07-01',"
+                " '[\"trucks\"]', 'traditional', '{\"reward_every\": 5}', 'custom', 'to_59',"
+                " '{}', 1, 0)"
+            )
+        )
+    command.upgrade(cfg, "b4d9e2a7c6f1")
+    with engine.begin() as conn:
+        row = conn.execute(text("SELECT name, kid_colors FROM child WHERE id = 3")).one()
+        assert tuple(row) == ("Testy", "theme")
+        conn.execute(text("UPDATE child SET kid_colors = 'mint' WHERE id = 3"))
+    command.downgrade(cfg, "b9d4e6a2c8f1")
+    assert "kid_colors" not in {c["name"] for c in inspect(engine).get_columns("child")}
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT name, interests, settings, auto_assist, record_attempts FROM child")
+        ).one()
+    assert tuple(row) == ("Testy", '["trucks"]', '{"reward_every": 5}', 1, 0)
+    engine.dispose()
+
+
 def test_media_file_child_id_upgrades_and_downgrades_an_existing_row(tmp_path: Path) -> None:
     """TASK-20 fix round 1: the upgrade fills `media_file.child_id` for an attempt recording an
     attempt already names (from its session's child); one no attempt names, and every other

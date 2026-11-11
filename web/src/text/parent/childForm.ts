@@ -50,4 +50,22 @@ export const childFormText = {
   "parent.childForm.useDefaultsAgain": "Use the usual settings again",
   "parent.childForm.matchDefaults":
     "These match the usual settings for {band}, but saving still counts them as your own.",
+
+  "parent.childForm.kidColors": "Colors in kid mode",
+  "parent.childForm.kidColorsIntro":
+    "The colors {name} sees while practicing. Stickers and words still follow {name}'s interests.",
+  "parent.childForm.kidColorsName.theme": "Match interests",
+  "parent.childForm.kidColorsHint.theme": "The colors of {name}'s sticker theme, such as green for dinosaurs.",
+  "parent.childForm.kidColorsName.blue": "Baby blue",
+  "parent.childForm.kidColorsHint.blue": "Pale sky blue with deeper blue buttons.",
+  "parent.childForm.kidColorsName.pink": "Soft pink",
+  "parent.childForm.kidColorsHint.pink": "Pale pink with rosy buttons.",
+  "parent.childForm.kidColorsName.mint": "Mint",
+  "parent.childForm.kidColorsHint.mint": "Pale mint green with leafy green buttons.",
+  "parent.childForm.kidColorsName.lavender": "Lavender",
+  "parent.childForm.kidColorsHint.lavender": "Pale lilac with violet buttons.",
+  "parent.childForm.kidColorsName.sunny": "Sunny yellow",
+  "parent.childForm.kidColorsHint.sunny": "Pale buttery yellow with golden brown buttons.",
+  "parent.childForm.kidColorsName.peach": "Peach",
+  "parent.childForm.kidColorsHint.peach": "Pale peach with warm orange buttons.",
 } satisfies Record<string, Entry>;

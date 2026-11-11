@@ -15,7 +15,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Column, Text, UniqueConstraint, false, text, true
+from sqlalchemy import JSON, Boolean, Column, String, Text, UniqueConstraint, false, text, true
 from sqlmodel import Field, SQLModel
 
 from app.llm.redact import RedactionKind
@@ -150,6 +150,14 @@ class Child(SQLModel, table=True):
     # and kid mode records nothing. Not part of `settings`, for the same reason as auto_assist.
     record_attempts: bool = Field(
         default=True, sa_column=Column(Boolean, nullable=False, server_default=true())
+    )
+    # Kid mode's color scheme, picked by the parent (SPEC 6, 10; TASK-51): `theme` (the colors
+    # of the child's interest theme) or a pastel scheme id. A plain string, not an enum, so a
+    # value a later release removes reads as `theme` instead of failing. Not part of
+    # `settings`: a band move must never change it.
+    kid_colors: str = Field(
+        default="theme",
+        sa_column=Column(String(20), nullable=False, server_default="theme"),
     )
 
 

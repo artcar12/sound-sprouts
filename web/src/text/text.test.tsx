@@ -9,6 +9,7 @@ import { Feedback, ScoreBar } from "../activities/shared";
 import type { AgeNormFlag, ChildSettings, DisplaySettings, Goal, Level, Position, ProbeKind, TargetKind } from "../api/types";
 import { CLIENT_ERRORS } from "../api/hooks";
 import { SERVER_CODES } from "../api/serverCodes";
+import { KID_COLOR_IDS } from "../kid/colors";
 import { FEEDBACK_BANNED, type Result } from "../kid/feedback";
 import { NormLine, SettingsList } from "../parent/describe";
 import { IPA_SOURCES, TRANSCRIPTION_ROUTES, VOWEL_IDS } from "../parent/HouseholdWords";
@@ -74,6 +75,8 @@ const FAMILIES: Record<string, readonly string[]> = {
   "parent.settingsList.lookValue.": Object.keys(LOOK_SET),
   "parent.settings.styleName.": Object.keys(STYLE_SET),
   "parent.settings.styleHint.": Object.keys(STYLE_SET),
+  "parent.childForm.kidColorsName.": KID_COLOR_IDS,
+  "parent.childForm.kidColorsHint.": KID_COLOR_IDS,
   "term.flag.": Object.keys(FLAG_PARTS),
   "activity.score.": Object.keys(RESULTS),
   "kid.scoringTips.score.": Object.keys(RESULTS),
