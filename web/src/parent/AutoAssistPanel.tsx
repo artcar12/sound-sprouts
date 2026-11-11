@@ -26,20 +26,32 @@ export function AutoAssistPanel({ childId }: { childId: number }) {
 }
 
 function AgreementBody({ a }: { a: AutoAssistAgreement }) {
-  const { t } = useText();
+  const { t, terms } = useText();
+  const kappa =
+    a.kappa === null
+      ? t("term.autoAssist.kappaNone")
+      : t("term.autoAssist.kappa", { kappa: a.kappa.toFixed(2), band: kappaBand(t, a.kappa) });
   return (
     <>
       <p className="hint">{t("term.autoAssist.intro")}</p>
       {!a.ready && <p className="banner info">{t("term.autoAssist.notReady")}</p>}
       {a.percent_agreement === null ? (
         <p data-testid="agreement">{t("term.autoAssist.notEnough", { n: a.n, min: a.min_pairs })}</p>
-      ) : (
+      ) : terms === "clinical" ? (
         <p data-testid="agreement">
-          {t("term.autoAssist.agreement", { percent: Math.round(a.percent_agreement * 100), n: a.n })}{" "}
-          {a.kappa === null
-            ? t("term.autoAssist.kappaNone")
-            : t("term.autoAssist.kappa", { kappa: a.kappa.toFixed(2), band: kappaBand(t, a.kappa) })}
+          {t("term.autoAssist.agreement", { percent: Math.round(a.percent_agreement * 100), n: a.n })} {kappa}
         </p>
+      ) : (
+        // Everyday words lead with percent agreement; kappa sits behind a detail (TASK-57).
+        <>
+          <p data-testid="agreement">
+            {t("term.autoAssist.agreement", { percent: Math.round(a.percent_agreement * 100), n: a.n })}
+          </p>
+          <details className="hint">
+            <summary>{t("term.autoAssist.kappaMore")}</summary>
+            <p data-testid="kappa">{kappa}</p>
+          </details>
+        </>
       )}
       <h3>{t("term.autoAssist.recent")}</h3>
       {a.recent.length === 0 ? (

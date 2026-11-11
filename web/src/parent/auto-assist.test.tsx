@@ -27,7 +27,7 @@ describe("auto-assist panel on the child page (SPEC 15, TASK-20)", () => {
     expect(api.callsTo(ROUTE)).toHaveLength(0);
   });
 
-  it("shows agreement in plain words with kappa, and the suggestions beside the parent's score", async () => {
+  it("leads with percent agreement in plain words, kappa behind a detail, and the suggestions beside the parent's score", async () => {
     renderAt("/parent/children/3", {
       ...signedInRoutes(),
       "GET /api/children/{child_id}": { body: child({ auto_assist: true }) },
@@ -36,8 +36,11 @@ describe("auto-assist panel on the child page (SPEC 15, TASK-20)", () => {
       },
     });
     const panel = await screen.findByRole("region", { name: "Scoring helper" });
-    expect((await within(panel).findByTestId("agreement")).textContent).toBe(
-      "It agrees with you 75% of the time, over 24 tries. Kappa 0.51: a fair match. Kappa leaves out the agreement you'd get by luck; 1 is perfect, 0 is no better than luck.",
+    expect((await within(panel).findByTestId("agreement")).textContent).toBe("It agrees with you 75% of the time, over 24 tries.");
+    const kappa = within(panel).getByTestId("kappa");
+    expect(kappa.closest("details")?.querySelector("summary")?.textContent).toBe("What about lucky matches?");
+    expect(kappa.textContent).toBe(
+      "Some of those matches would happen by luck. Leaving those out, it's a fair match (kappa 0.51, where 1 is a perfect match and 0 is no better than luck).",
     );
     const rows = within(panel).getAllByRole("row");
     expect(rows.map((r) => r.textContent)).toEqual(["WordYour scoreSuggested", "keyCorrectClose", "keyNot yetNot yet"]);
@@ -63,8 +66,9 @@ describe("auto-assist panel on the child page (SPEC 15, TASK-20)", () => {
       [ROUTE]: { body: agreement({ enabled: true, ready: true, provider: "fake", n: 20, agreed: 20, percent_agreement: 1, kappa: null }) },
     });
     const panel = await screen.findByRole("region", { name: "Scoring helper" });
-    expect((await within(panel).findByTestId("agreement")).textContent).toBe(
-      "It agrees with you 100% of the time, over 20 tries. Kappa can't be worked out, because every score so far was the same.",
+    expect((await within(panel).findByTestId("agreement")).textContent).toBe("It agrees with you 100% of the time, over 20 tries.");
+    expect(within(panel).getByTestId("kappa").textContent).toBe(
+      "Every score so far was the same, so the app can't tell yet how many of the matches were luck.",
     );
   });
 
@@ -77,6 +81,7 @@ describe("auto-assist panel on the child page (SPEC 15, TASK-20)", () => {
     });
     const panel = await screen.findByRole("region", { name: "Auto-assist scoring" });
     expect((await within(panel).findByTestId("agreement")).textContent).toBe("Percent agreement 85% (n = 40). Cohen's kappa 0.81 (almost perfect).");
+    expect(within(panel).queryByTestId("kappa")).toBeNull();
   });
 });
 

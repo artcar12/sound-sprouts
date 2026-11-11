@@ -1,9 +1,9 @@
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { DisplaySettings, Goal } from "../api/types";
 import { errorChoices, processNames } from "../kid/errorTypes";
-import { schedulerConfigValue, soundInText } from "../reference";
+import { schedulerConfigValue, schedulerRate, soundInText } from "../reference";
 import { navigate } from "../router";
 import { goal, reference, target } from "../test/fixtures";
 import { clinicalTerms, DEFAULT_DISPLAY, renderAt, signedInRoutes } from "../test/render";
@@ -66,15 +66,18 @@ describe("terms setting: names on screen", () => {
     renderAt("/parent/children/3", routes);
     const approach = await screen.findByRole("region", { name: "Approach" });
     expect(approach.textContent).toMatch(
-      /Each session: Say it\. Your child moves up a level based on how often your child gets it right \(moves up at 80% right\)\. These are the app's starting settings\./,
+      /Each session: Say it\. Your child moves up a level after getting about 8 in 10 right lately\. These are the app's starting settings\./,
     );
+    const exact = within(approach).getByText("Exact settings").closest("details");
+    expect(exact?.textContent).toMatch(/Based on how often your child gets it right: moves up at 80% right\./);
     const targets = await screen.findByRole("region", { name: "Targets" });
     await waitFor(() => expect(targets.textContent).toMatch(/“k” at the start, not in blends\s+· phrases/));
     cleanup();
 
     renderAt("/parent/children/3", { ...routes, ...clinicalTerms() });
     const clinical = await screen.findByRole("region", { name: "Approach" });
-    expect(clinical.textContent).toMatch(/based on accuracy \(threshold 0\.8\)/);
+    expect(clinical.textContent).toMatch(/Each session: Say it\. Level advances at 80% accuracy\./);
+    expect(clinical.textContent).toMatch(/Based on accuracy: threshold 0\.8\./);
     expect(clinical.textContent).toMatch(/Traditional articulation/);
     const clinicalTargets = await screen.findByRole("region", { name: "Targets" });
     await waitFor(() => expect(clinicalTargets.textContent).toMatch(/\/k\/ at the start, not in clusters\s+· phrase /));
@@ -194,6 +197,9 @@ describe("terms setting: names on screen", () => {
     expect(schedulerConfigValue("close_weight", 0.5, "plain")).toBe("50%");
     expect(schedulerConfigValue("window_attempts", 20, "plain")).toBe("20");
     expect(schedulerConfigValue("threshold", 0.8, "clinical")).toBe("0.8");
+    expect(schedulerRate(0.8, "plain")).toBe("8 in 10");
+    expect(schedulerRate(0.75, "plain")).toBe("8 in 10");
+    expect(schedulerRate(0.8, "clinical")).toBe("80%");
   });
 
   it("falls back to the clinical form where an entry has no plain one", () => {

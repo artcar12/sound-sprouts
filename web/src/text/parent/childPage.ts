@@ -38,7 +38,9 @@ export const childPageText = {
   "parent.childPage.approachAria": "Approach",
   "parent.childPage.approachTitle": "Approach",
   "parent.childPage.approachDetails":
-    "Each session: {activities}. Your child moves up a level based on {scheduler}{config}. These are the app's starting settings.",
+    "Each session: {activities}. {rule}These are the app's starting settings.",
+  "parent.childPage.approachExact": "Exact settings",
+  "parent.childPage.approachExactList": "Based on {scheduler}: {config}.",
   "parent.childPage.switchTo": "Switch to",
   "parent.childPage.previewChange": "Preview the change",
   "parent.childPage.changesAria": "What changes",

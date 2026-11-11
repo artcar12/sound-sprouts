@@ -14,7 +14,7 @@ const GET = "GET /api/children/{child_id}/confusion/analysis" as const;
 const MAKE = "POST /api/children/{child_id}/goals/from-confusion" as const;
 
 const MENTION =
-  "Some words come out differently each time. Mention this to your SLP: very inconsistent errors can point to a motor-planning difference that needs a different approach.";
+  "Some words come out differently each time. Mention this to your speech therapist (SLP): a word that comes out a different way every time can mean your child finds it hard to plan the mouth movements for speech (motor planning), which needs a different kind of practice.";
 
 function analysis(overrides: Partial<ConfusionAnalysis> = {}): ConfusionAnalysis {
   return {
@@ -214,7 +214,7 @@ describe("goal from the confusion log", () => {
     await within(panel).findByRole("note", { name: "Something to tell your SLP" });
     act(() => navigate("/parent/children/3"));
     const list = await screen.findByRole("region", { name: "Suggestions" });
-    expect(list.textContent).toContain("Mention to the SLP");
+    expect(list.textContent).toContain("Mention to your speech therapist (SLP)");
     expect(list.textContent).toContain(MENTION);
     const [run] = api.callsTo(RUN);
     const loads = api.callsTo("GET /api/children/{child_id}/suggestions").map((c) => api.calls.indexOf(c));

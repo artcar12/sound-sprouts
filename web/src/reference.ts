@@ -66,6 +66,14 @@ export function schedulerConfigValue(key: SchedulerConfigKey, value: unknown, te
   return String(value);
 }
 
+/**
+ * A scheduler's headline rate for the approach summary (TASK-57): in everyday words a rough
+ * "8 in 10", in clinical terms a whole percentage. The exact value sits behind a detail.
+ */
+export function schedulerRate(value: number, terms: Terms): string {
+  return terms === "plain" ? `${Math.round(value * 10)} in 10` : `${Math.round(value * 100)}%`;
+}
+
 /** Levels some activity in the approach can run (SPEC 9): the only levels a target may sit at. */
 export function supportedLevels(reference: Reference, approachId: string): Level[] {
   const approach = reference.approaches[approachId];

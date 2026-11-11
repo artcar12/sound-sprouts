@@ -56,6 +56,11 @@ export const clinical: TermSet = {
   "term.schedulerConfig.rotate_every_sessions": "rotate every sessions {value}",
   "term.schedulerConfig.probe_attempts": "probe attempts {value}",
   "term.schedulerConfig.resolved_threshold": "resolved threshold {value}",
+  "term.schedulerRule.accuracy": "Level advances at {rate} accuracy.",
+  "term.schedulerRule.time_based": {
+    one: "Targets rotate every session.",
+    other: "Targets rotate every {count} sessions.",
+  },
 
   // Sound names are already marked (/s/), so nothing is added.
   "term.soundInText": "{sound}",
@@ -260,6 +265,7 @@ export const clinical: TermSet = {
   "term.autoAssist.agreement": "Percent agreement {percent}% (n = {n}).",
   "term.autoAssist.kappa": "Cohen's kappa {kappa} ({band}).",
   "term.autoAssist.kappaNone": "Cohen's kappa undefined (one category throughout).",
+  "term.autoAssist.kappaMore": "Cohen's kappa",
   "term.autoAssist.band.none": "poor",
   "term.autoAssist.band.slight": "slight",
   "term.autoAssist.band.fair": "fair",
