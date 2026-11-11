@@ -16,6 +16,9 @@ export const ANALYSIS_ANCHOR = "patterns";
 /** How many of the top suggestions start ticked. */
 const PRESELECTED = 3;
 
+/** How many meant/heard pairs each pattern shows as its evidence (TASK-64). */
+const EXAMPLES = 3;
+
 /**
  * The confusion log analysis (SPEC 12 steps 1 to 4, TASK-10): run or re-run it, then the
  * patterns ranked by how many mix-ups each explains (with the most common sound change), the
@@ -94,6 +97,18 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
     return p ? refName(p) : id;
   };
   const quoted = (words: string[]) => words.map((word) => t("parent.confusion.analysis.quoted", { word })).join(t("common.listSep"));
+  const preticked = preselect(analysis.suggestions).size;
+  // The entries a pattern explains, as meant/heard pairs: the counted entry_ids first, else the
+  // labels naming it (TASK-64).
+  const examples = (id: string, entryIds: number[] | undefined) => {
+    const named = entryIds?.length
+      ? entryIds.map((e) => analysis.labels.find((l) => l.entry_id === e)).filter((l) => l !== undefined)
+      : analysis.labels.filter((l) => l.process_ids.includes(id));
+    return named
+      .slice(0, EXAMPLES)
+      .map((l) => t("parent.confusion.analysis.examplePair", { meant: l.meant, heard: l.heard }))
+      .join(t("common.listSep"));
+  };
   const unexplained = analysis.labels.filter((l) => l.process_ids.length === 0).map((l) => l.meant);
   const toggle = (id: string) =>
     setPicked((all) => {
@@ -119,10 +134,15 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
       ) : (
         <>
           <p className="hint">{t("parent.confusion.analysis.pickHint")}</p>
+          <p className="hint">
+            {preticked > 0 && t("parent.confusion.analysis.preticked", { count: preticked })}{" "}
+            {t("parent.confusion.analysis.overlap")}
+          </p>
           <ol aria-label={t("parent.confusion.analysis.rankingAria")} className="list">
             {analysis.suggestions.map((s) => {
               const counts = analysis.processes.find((p) => p.process_id === s.process_id);
               const top = counts?.substitutions[0];
+              const pairs = examples(s.process_id, counts?.entry_ids);
               return (
                 <li key={s.process_id} className="stack tight">
                   <label className="row">
@@ -139,6 +159,7 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
                       </span>
                     </span>
                   </label>
+                  {pairs && <p className="hint">{t("parent.confusion.analysis.examples", { pairs })}</p>}
                   {s.reason && <p className="hint">{server(s.reason, s.reason.text)}</p>}
                 </li>
               );
