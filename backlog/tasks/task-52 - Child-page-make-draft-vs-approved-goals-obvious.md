@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:42'
-updated_date: '2026-11-11 17:13'
+updated_date: '2026-11-11 18:44'
 labels:
   - frontend
   - ux
@@ -43,4 +43,6 @@ Source: UX review synthesis 2026-11-11 (.agent-runs/REVIEW-ux-synthesis.md, item
 
 <!-- SECTION:NOTES:BEGIN -->
 Implemented: GoalsSection groups drafts (Waiting for your review, each marked not practised yet, with a hint) apart from approved goals (Added to practice); old goals are a third group behind the toggle; empty groups hidden. Drafts get a dashed left edge, approved a solid ok-colored one (shape as well as hue). nextStep shows the approve-draft prompt whenever a draft exists, also beside an approved goal; Start practice stays primary once a goal is approved. GoalReview approve button text only: Approve and add to practice (walkthrough tip updated to match); tests clicking it by name updated. New wording is terms-neutral (childPage.ts), so it is the same in both term sets; goal-groups.test.tsx runs under everyday words and clinical terms. SPEC 1.62. Merge note: TASK-54 tests that find the approve button by name "Approve" need the new name.
+
+Verification: ruff clean, pytest 1460 passed, tsc clean. Vitest under heavy parallel load: serial run 38/39 files passed (children.test.tsx flaky failure, intelligibility.test.tsx worker failed to start); rerun of both passed (34 tests). Earlier parallel runs only failed on worker-start timeouts.
 <!-- SECTION:NOTES:END -->
