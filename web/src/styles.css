@@ -921,6 +921,12 @@ a.tap-link {
   color: var(--kid-on-accent);
   box-shadow: 0 6px 0 var(--kid-shadow);
 }
+/* TASK-60: the quiet grown-up line under the done screen button. */
+.end-hint {
+  font-size: 0.9rem;
+  max-width: 32ch;
+  text-align: center;
+}
 .parent-details {
   max-width: 520px;
   text-align: left;

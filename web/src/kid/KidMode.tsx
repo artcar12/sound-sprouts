@@ -469,6 +469,7 @@ export function KidMode({ childId }: { childId: number }) {
             ))}
           </p>
           <button type="button" className="big-start" onClick={backToStart}>{t("kid.done.finish")}</button>
+          <p className="hint end-hint">{t("kid.done.grownUps")}</p>
         </section>
       )}
 
