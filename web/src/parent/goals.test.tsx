@@ -152,7 +152,7 @@ describe("goal review", () => {
     expect(sent.targets[0]?.level).toBe("phrase");
     expect(sent.targets[0]?.words.map((w) => w.word_id)).toEqual(["key"]);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve and add to practice" }));
     await waitFor(() => expect(api.callsTo("POST /api/goals/{goal_id}/approve")).toHaveLength(1));
     expect(await screen.findByText(/approved/i, { selector: ".status" })).toBeTruthy();
   });
@@ -168,7 +168,7 @@ describe("goal review", () => {
     const target = await screen.findByRole("article", { name: /\/k\/ at the start/i });
     fireEvent.change(within(target).getByLabelText("Level"), { target: { value: "phrase" } });
     expect(screen.getByText(/approving saves them first/i)).toBeTruthy();
-    const approve = screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement;
+    const approve = screen.getByRole("button", { name: "Approve and add to practice" }) as HTMLButtonElement;
     expect(approve.disabled).toBe(false);
     fireEvent.click(approve);
     expect(await screen.findByText(/approved/i, { selector: ".status" })).toBeTruthy();
@@ -185,7 +185,7 @@ describe("goal review", () => {
       "GET /api/goals/{goal_id}": { body: goal() },
       "POST /api/goals/{goal_id}/approve": { body: goal({ status: "approved", approved_at: "2026-11-02T10:00:00Z", target_ids: [5] }) },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve and add to practice" }));
     expect(await screen.findByText(/approved/i, { selector: ".status" })).toBeTruthy();
     expect(api.callsTo("POST /api/goals/{goal_id}/approve")).toHaveLength(1);
     expect(api.callsTo("PUT /api/goals/{goal_id}/targets")).toHaveLength(0);
@@ -201,7 +201,7 @@ describe("goal review", () => {
     });
     const target = await screen.findByRole("article", { name: /\/k\/ at the start/i });
     fireEvent.change(within(target).getByLabelText("Level"), { target: { value: "phrase" } });
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve and add to practice" }));
     await waitFor(() => expect(api.callsTo("PUT /api/goals/{goal_id}/targets")).toHaveLength(1));
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(api.callsTo("POST /api/goals/{goal_id}/approve")).toHaveLength(0);

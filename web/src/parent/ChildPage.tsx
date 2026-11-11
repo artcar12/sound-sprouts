@@ -51,7 +51,11 @@ export function ChildPage({ childId }: { childId: number }) {
   if (!child.data) return <ErrorBanner message={child.error ?? t("parent.childPage.notFound")} />;
   const c = child.data;
   const next = nextStep(goals.data);
-  const setup: SetupStep | null = next ?? (check.data && !check.data.ready ? setupStepOf(check.data.skipped) : null);
+  const hasApproved = (goals.data ?? []).some((g) => g.status === "approved");
+  // A draft beside an approved goal still gets the next-step panel (TASK-52), but not the head's
+  // setup link: there is something to practice, so Start practice stays (TASK-63 otherwise).
+  const setup: SetupStep | null =
+    (next && !hasApproved ? next : null) ?? (check.data && !check.data.ready ? setupStepOf(check.data.skipped) : null);
   const reloadTargets = () => {
     targets.reload();
     suggestions.reload();
@@ -278,17 +282,19 @@ function setupLabel(t: TFn, setup: SetupStep): string {
 type Next = { step: "makeGoal" } | { step: "approveDraft"; goalId: number };
 
 /**
- * What a parent has to do before there is anything to practise (TASK-32): make a goal, or
- * approve the draft they made. Null once a goal is approved, or while the goals are loading.
+ * What a parent has to do next with goals (TASK-32): approve the newest draft whenever there is
+ * one, even beside an approved goal, so a later draft is not missed (TASK-52); otherwise make a
+ * goal while none is approved. Null with an approved goal and no draft, or while loading.
  */
 function nextStep(goals: Goal[] | undefined): Next | null {
-  if (!goals || goals.some((g) => g.status === "approved")) return null;
+  if (!goals) return null;
   const drafts = goals.filter((g) => g.status === "draft");
   const newest = drafts.reduce<Goal | null>(
     (a, g) => (a === null || g.created_at > a.created_at || (g.created_at === a.created_at && g.id > a.id) ? g : a),
     null,
   );
-  return newest ? { step: "approveDraft", goalId: newest.id } : { step: "makeGoal" };
+  if (newest) return { step: "approveDraft", goalId: newest.id };
+  return goals.some((g) => g.status === "approved") ? null : { step: "makeGoal" };
 }
 
 /** The next-step panel: its title and links always show; the line under them is a tip. */
@@ -626,8 +632,12 @@ function goalSource(t: TFn, source: Goal["source"]): string {
 function GoalsSection({ childId, goals, error, loading }: { childId: number; goals: Goal[] | undefined; error: string | null; loading: boolean }) {
   const { t } = useText();
   const [showArchived, setShowArchived] = useState(false);
-  const list = (goals ?? []).filter((g) => showArchived || g.status !== "archived").reverse();
-  const archived = (goals ?? []).filter((g) => g.status === "archived").length;
+  // Newest first in each group.
+  const all = [...(goals ?? [])].reverse();
+  const drafts = all.filter((g) => g.status === "draft");
+  const approved = all.filter((g) => g.status === "approved");
+  const old = all.filter((g) => g.status === "archived");
+  const archived = old.length;
   return (
     <section aria-label={t("parent.childPage.goalsAria")} className="panel">
       <div className="panel-head">
@@ -643,22 +653,40 @@ function GoalsSection({ childId, goals, error, loading }: { childId: number; goa
       </div>
       <ErrorBanner message={error} />
       {loading && <Loading />}
-      {!loading && list.length === 0 && <p>{t("parent.childPage.noGoals")}</p>}
-      <ul className="list">
-        {list.map((g) => (
-          <li key={g.id}>
-            <Link to={`/parent/goals/${g.id}`} className="tap-link">
-              {goalSource(t, g.source)}, {new Date(g.created_at).toLocaleDateString()}
-            </Link>{" "}
-            <span className={`status ${g.status}`}>{t(`parent.goalStatus.${g.status}`)}</span> · {t("parent.childPage.goalTargets", { count: g.targets.length })}
-          </li>
-        ))}
-      </ul>
+      {!loading && drafts.length + approved.length === 0 && !(showArchived && archived > 0) && <p>{t("parent.childPage.noGoals")}</p>}
+      {/* Drafts and approved goals apart, so a draft is never mistaken for one in practice (TASK-52). */}
+      <GoalGroup id="goals-draft" title={t("parent.childPage.goalsDraftTitle")} hint={t("parent.childPage.goalsDraftHint")} goals={drafts} />
+      <GoalGroup id="goals-approved" title={t("parent.childPage.goalsApprovedTitle")} goals={approved} />
+      {showArchived && <GoalGroup id="goals-archived" title={t("parent.childPage.goalsArchivedTitle")} goals={old} />}
       {archived > 0 && (
         <button type="button" className="link" onClick={() => setShowArchived((v) => !v)}>
           {showArchived ? t("parent.childPage.hideArchived") : t("parent.childPage.showArchived", { count: archived })}
         </button>
       )}
+    </section>
+  );
+}
+
+/** One group of the goals panel, left out when it has no goals. A draft says it is not practiced yet. */
+function GoalGroup({ id, title, hint, goals }: { id: string; title: string; hint?: string; goals: Goal[] }) {
+  const { t } = useText();
+  if (goals.length === 0) return null;
+  return (
+    <section aria-labelledby={id} className={`goal-group ${goals[0]!.status}`}>
+      <h3 id={id}>{title}</h3>
+      {hint && <p className="hint">{hint}</p>}
+      <ul className="list">
+        {goals.map((g) => (
+          <li key={g.id}>
+            <Link to={`/parent/goals/${g.id}`} className="tap-link">
+              {goalSource(t, g.source)}, {new Date(g.created_at).toLocaleDateString()}
+            </Link>{" "}
+            <span className={`status ${g.status}`}>{t(`parent.goalStatus.${g.status}`)}</span>
+            {g.status === "draft" && <> · {t("parent.childPage.notPracticedYet")}</>} ·{" "}
+            {t("parent.childPage.goalTargets", { count: g.targets.length })}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
