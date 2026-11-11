@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-11 16:20'
+updated_date: '2026-11-11 16:26'
 labels: []
 milestone: m-0
 dependencies:
@@ -96,6 +96,8 @@ Review round 2, finding 8 (a half-applied migration leaves alembic_version at th
 2026-11-11 Stage 1 check (AC #5): on the deployed site the owner ran a say-it session on a phone against the approved goal; GET /api/children/1/sessions shows session 2 ended cleanly with attempt_count 20 (17 correct, 3 close), matching the owner's count, and a level_up suggestion (word to phrase) was created. Found during the walkthrough: the server has no LLM configured (POST confusion/analysis answers 503 analysis_llm_not_configured), see TASK-28.
 
 2026-11-11 restore drill (AC #4) passed on a fresh VM (45.79.220.202, sound-sprouts-restore-test): restored counts equal production on every table, release deployed and healthy, restored data checked in the app over an SSH tunnel (no Cloudflare hostname). Logged in docs/DEPLOY.md Restore test log. Media restore path ran but had 0 files to test. Drill VM to be deleted after the owner confirms.
+
+2026-11-11: drill VM deleted by the owner in Linode; nothing else was created for the drill (no DNS record, origin certificate or extra access key).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
