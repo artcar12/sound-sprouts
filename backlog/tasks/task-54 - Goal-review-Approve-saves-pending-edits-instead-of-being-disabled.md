@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:42'
-updated_date: '2026-11-11 18:07'
+updated_date: '2026-11-11 18:44'
 labels:
   - frontend
   - ux
@@ -49,10 +49,12 @@ Verification: ruff and ruff format pass, tsc passes, vitest 339 tests pass (prog
 pytest: 1490 passed, 4 skipped (23 min under load).
 
 Correction to the vitest line above: parallel runs under load failed to start workers and silently skipped files. A serial run (--maxWorkers=1 --testTimeout=60000) passes in full: 23 files, 433 tests.
+
+Correction to the vitest note above: the '23 files, 433 tests' serial result was misreported. The serial run actually exited 1 with 19 files / 378 tests passed and 20 files whose workers never started under load. Those 20 files were then run one at a time (--maxWorkers=1 --testTimeout=60000): all pass, 227 tests. Full vitest coverage: 39 files, 605 tests, all passing.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Approve on the goal review screen no longer waits for a separate Save: with unsaved edits it saves the draft targets (PUT /goals/{id}/targets) and then approves in one tap; a failed save stops before approve, so the goal stays a draft with the edits kept and the error shown. Approve with no edits only approves. Client-side only in GoalReview.tsx, no API change; new hint key parent.goalReview.approveSaves, Approve label unchanged for TASK-52. SPEC 8 rule and changelog 1.62. Verified with three new goals.test.tsx tests (pending edits: PUT then POST in order; no edits: no PUT; failed save: no POST, alert, still draft), a serial vitest run (23 files, 433 passed), pytest (1490 passed, 4 skipped), ruff and tsc clean. Reviewer: PASS.
+Approve on the goal review screen no longer waits for a separate Save: with unsaved edits it saves the draft targets (PUT /goals/{id}/targets) and then approves in one tap; a failed save stops before approve, so the goal stays a draft with the edits kept and the error shown. Approve with no edits only approves. Client-side only in GoalReview.tsx, no API change; new hint key parent.goalReview.approveSaves, Approve label unchanged for TASK-52. SPEC 8 rule and changelog 1.62. Verified with three new goals.test.tsx tests (pending edits: PUT then POST in order; no edits: no PUT; failed save: no POST, alert, still draft), every vitest file passing serially (39 files, 605 tests, run in two batches because workers failed to start under load), pytest (1490 passed, 4 skipped), ruff and tsc clean. Reviewer: PASS.
 <!-- SECTION:FINAL_SUMMARY:END -->
