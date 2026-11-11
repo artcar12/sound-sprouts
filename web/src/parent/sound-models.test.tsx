@@ -53,7 +53,7 @@ describe("pick from lists: levels that need a recording", () => {
     );
     expect(recordLink(warning)).toBe("/parent/words?level=isolation&sound=s#sound-models");
 
-    fireEvent.click(screen.getByRole("button", { name: "Add to the goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add, then pick another" }));
     expect(screen.getByRole("region", { name: /targets in this goal/i }).textContent).toMatch(/record the sound first/);
     fireEvent.click(screen.getByRole("button", { name: "Make a draft" }));
     await waitFor(() => expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")).toHaveLength(1));
@@ -205,7 +205,7 @@ describe("a pattern with no sound to record", () => {
     const warning = screen.getByRole("note");
     expect(warning.textContent).toMatch(/^This has no single sound to say by itself/);
     expect(within(warning).queryByRole("link")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add to the goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add, then pick another" }));
     const list = screen.getByRole("region", { name: /targets in this goal/i });
     expect(list.textContent).toMatch(/choose words instead/);
     expect(list.textContent).not.toMatch(/record the sound first/);

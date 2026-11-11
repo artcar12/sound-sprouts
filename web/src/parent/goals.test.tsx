@@ -234,7 +234,7 @@ describe("goal from lists", () => {
     fireEvent.change(screen.getByLabelText("Where in the word"), { target: { value: "final" } });
     fireEvent.change(screen.getByLabelText(/^Blends/), { target: { value: "false" } });
     // One tap: the primary button takes the current selection, no Add needed (TASK-55).
-    fireEvent.click(screen.getByRole("button", { name: /^Add .*k.* and make a draft$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Add .*k.*, then make a draft$/ }));
     await waitFor(() => expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")).toHaveLength(1));
     expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")[0]?.body).toEqual({
       picks: [{ kind: "sound_position", phoneme_id: "k", position: "final", in_cluster: false, level: "word" }],
@@ -269,7 +269,7 @@ describe("goal from lists", () => {
     // Same sound, other kind: a different target.
     fireEvent.change(screen.getByLabelText("What to practise"), { target: { value: "sound_position" } });
     fireEvent.change(screen.getByLabelText("Sound"), { target: { value: "k" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Add .* and make a draft$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Add .*, then make a draft$/ }));
     await waitFor(() => expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")).toHaveLength(1));
     expect(api.callsTo("POST /api/children/{child_id}/goals/from-lists")[0]?.body).toEqual({
       picks: [

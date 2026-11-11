@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:42'
-updated_date: '2026-11-11 18:29'
+updated_date: '2026-11-11 19:06'
 labels:
   - frontend
   - ux
@@ -44,4 +44,6 @@ Source: UX review synthesis 2026-11-11 (.agent-runs/REVIEW-ux-synthesis.md, item
 <!-- SECTION:NOTES:BEGIN -->
 Implemented in GoalFromLists.tsx: samePick() compares kind, process, phoneme, position and in_cluster (not level). The current selection, when valid and not already listed, is 'pending': Make a draft sends picks plus pending and is labelled 'Add {target} and make a draft' (target via targetTitle, so it follows the terms setting); with nothing pending it reads 'Make a draft'. The secondary button is 'Add, then pick another': adds pending and clears the sound/pattern select; disabled for an invalid or duplicate selection, with an 'already in the goal' hint. create.run() now takes the picks as an argument. Text: addAnother, alreadyInGoal, addAndMakeDraft added to text/parent/goalFromLists.ts; the unused 'add' key removed. Tests (goals.test.tsx): existing test now makes the draft with one tap; new tests for the disabled state, several targets (incl. same sound, other kind) and the duplicate guard across levels. SPEC unchanged: 3.1 is the text dictionary and section 8 doesn't describe the pick screen's buttons.
 Verification: ruff, pytest and tsc pass (make test reached web-test). Full vitest under heavy machine load: 360/360 tests that ran passed, but some files never started (vitest-pool 'Timeout waiting for worker to respond'); goals.test.tsx (13) and text tests pass when run alone.
+
+Review round 1: sound-models.test.tsx still clicked the removed 'Add to the goal' (2 tests); both now click 'Add, then pick another' (the first keeps its list check, then Make a draft). Label changed to 'Add {target}, then make a draft' (read badly with blends). sound-models, goals and text tests: 3 files, 39 tests pass, no Errors line (--maxWorkers=1 --testTimeout=60000); tsc clean. No other references to the old label in the repo.
 <!-- SECTION:NOTES:END -->
