@@ -482,6 +482,55 @@ a.tap-link {
   border-color: var(--error-line);
 }
 
+/* Child page as a daily hub (TASK-65): the quick actions wrap two or three to a line on a
+   phone, and Practice setup folds its two panels into one, so they lose their own card. */
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.quick-actions .button {
+  flex: 1 1 9rem;
+}
+.anchor {
+  scroll-margin-top: var(--gap);
+}
+.practice-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.practice-setup h2,
+.practice-setup > .hint {
+  margin: 0;
+}
+.practice-setup summary {
+  list-style: none;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+.practice-setup summary::before {
+  content: "▸";
+}
+.practice-setup details[open] > summary::before {
+  content: "▾";
+}
+.practice-setup summary::-webkit-details-marker {
+  display: none;
+}
+.practice-setup details > .stack > .panel {
+  box-shadow: none;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: var(--gap) 0 0;
+}
+
 /* Status, badges, banners */
 .badge {
   display: inline-block;
