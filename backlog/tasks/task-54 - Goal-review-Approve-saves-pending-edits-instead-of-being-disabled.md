@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:42'
-updated_date: '2026-11-11 17:44'
+updated_date: '2026-11-11 18:05'
 labels:
   - frontend
   - ux
@@ -47,4 +47,6 @@ Tests in goals.test.tsx: approve with pending edits (PUT then POST, in that orde
 Verification: ruff and ruff format pass, tsc passes, vitest 339 tests pass (progress-page and App tests timed out at the default 5 s under load average ~650 and pass with --testTimeout=60000; untouched files). pytest result recorded below.
 
 pytest: 1490 passed, 4 skipped (23 min under load).
+
+Correction to the vitest line above: parallel runs under load failed to start workers and silently skipped files. A serial run (--maxWorkers=1 --testTimeout=60000) passes in full: 23 files, 433 tests.
 <!-- SECTION:NOTES:END -->
