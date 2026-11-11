@@ -1,11 +1,11 @@
 ---
 id: TASK-54
 title: 'Goal review: Approve saves pending edits instead of being disabled'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:42'
-updated_date: '2026-11-11 18:05'
+updated_date: '2026-11-11 18:07'
 labels:
   - frontend
   - ux
@@ -22,9 +22,9 @@ Source: UX review synthesis 2026-11-11 (.agent-runs/REVIEW-ux-synthesis.md, item
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With unsaved edits, Approve saves them and then approves in one action; a save failure leaves the draft unapproved and shows the error
-- [ ] #2 Approve with no edits behaves as today
-- [ ] #3 Tests cover approve with pending edits, approve without edits and a failed save
+- [x] #1 With unsaved edits, Approve saves them and then approves in one action; a save failure leaves the draft unapproved and shows the error
+- [x] #2 Approve with no edits behaves as today
+- [x] #3 Tests cover approve with pending edits, approve without edits and a failed save
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -50,3 +50,9 @@ pytest: 1490 passed, 4 skipped (23 min under load).
 
 Correction to the vitest line above: parallel runs under load failed to start workers and silently skipped files. A serial run (--maxWorkers=1 --testTimeout=60000) passes in full: 23 files, 433 tests.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Approve on the goal review screen no longer waits for a separate Save: with unsaved edits it saves the draft targets (PUT /goals/{id}/targets) and then approves in one tap; a failed save stops before approve, so the goal stays a draft with the edits kept and the error shown. Approve with no edits only approves. Client-side only in GoalReview.tsx, no API change; new hint key parent.goalReview.approveSaves, Approve label unchanged for TASK-52. SPEC 8 rule and changelog 1.62. Verified with three new goals.test.tsx tests (pending edits: PUT then POST in order; no edits: no PUT; failed save: no POST, alert, still draft), a serial vitest run (23 files, 433 passed), pytest (1490 passed, 4 skipped), ruff and tsc clean. Reviewer: PASS.
+<!-- SECTION:FINAL_SUMMARY:END -->
