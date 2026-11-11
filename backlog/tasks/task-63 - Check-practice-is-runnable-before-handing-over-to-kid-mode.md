@@ -1,11 +1,11 @@
 ---
 id: TASK-63
 title: Check practice is runnable before handing over to kid mode
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:50'
-updated_date: '2026-11-11 18:47'
+updated_date: '2026-11-11 19:16'
 labels:
   - frontend
   - ux
@@ -22,9 +22,9 @@ Source: UX review synthesis 2026-11-11 (.agent-runs/REVIEW-ux-synthesis.md, item
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 When practice can't run, the child page's primary action names the missing setup step (review a draft, add a recording, add a picture) and links to it instead of Start practice
-- [ ] #2 The server stays the authority: if kid mode still finds nothing to practise, it offers a grown-up path straight to the section that needs fixing
-- [ ] #3 Wording via the text dictionary in both term sets; tests cover no approved goal, missing recording and the ready state
+- [x] #1 When practice can't run, the child page's primary action names the missing setup step (review a draft, add a recording, add a picture) and links to it instead of Start practice
+- [x] #2 The server stays the authority: if kid mode still finds nothing to practise, it offers a grown-up path straight to the section that needs fixing
+- [x] #3 Wording via the text dictionary in both term sets; tests cover no approved goal, missing recording and the ready state
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -47,4 +47,12 @@ ChildPage: page-head action is the step link (primary) instead of Start practice
 Tests: tests/api/test_practice_check.py (no goal, missing recording, ready + nothing stored, other household 404); web/src/practice-ready.test.tsx (child page: no goal, missing recording, missing pictures, no active target with an approved goal, ready, unknown reason; kid: recording fix path, goal fix path, gate Back stays); walkthrough.test.tsx updated for the head action. SPEC 10 'Before handing over', 1.62.
 
 Committed bf5c306. Verification: ruff clean, pytest 1466 passed, tsc clean; vitest: every file passed across runs (the machine was overloaded, so full runs hit worker-start timeouts, not test failures); text.test needed literal keys, so ChildPage uses a setupLabel switch instead of a template key.
+
+Merged main (36bbe10): conflicts in SPEC (entry renumbered 1.67 after main's 1.62-1.66, version line 1.67) and ChildPage (kept the check next to TASK-65's QuickActions). make types clean, tsc clean; vitest --maxWorkers=1 --testTimeout=60000 on practice-ready, walkthrough, kidmode, text, children, child-hub: 6 files, 92 tests passed, no errors; pytest test_practice_check + test_sessions: 26 passed. Reviewer verdict: PASS.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Parents can no longer hand over the phone when practice can't run. A read-only GET /api/children/{id}/practice-check dry-runs the scheduler plan (nothing stored) and returns {ready, skipped}; the child page's primary action then names the blocking step (make a goal, check the draft goal, add a recording, add pictures) and links to it instead of Start practice. Start stays the authority: kid mode's 'Nothing to practise yet' gains 'Grown-ups: fix this', which leads through the full parent gate straight to the fixing place. Wording is dictionary keys shared by both term sets. Verified with tests/api/test_practice_check.py (no goal, missing recording, ready with nothing stored, cross-household 404), web/src/practice-ready.test.tsx (9: child page no goal, missing recording, missing pictures, no active target, ready, unknown reason; kid fix paths and gate Back) and the updated walkthrough tests; full pytest, ruff and tsc green; SPEC 10 and changelog updated.
+<!-- SECTION:FINAL_SUMMARY:END -->
