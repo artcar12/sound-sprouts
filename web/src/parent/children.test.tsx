@@ -16,7 +16,13 @@ describe("child form", () => {
     fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "2022-01-15" } });
     fireEvent.change(screen.getByLabelText(/other names/i), { target: { value: "Bug, T" } });
     fireEvent.change(screen.getByLabelText("Interests"), { target: { value: "dinosaurs, trains" } });
-    fireEvent.change(screen.getByLabelText("Approach"), { target: { value: "minimal_pairs" } });
+    // TASK-68: the first approach is marked suggested and the parent is asked to check it.
+    const approach = screen.getByLabelText("Approach") as HTMLSelectElement;
+    expect(approach.value).toBe("traditional");
+    expect(approach.selectedOptions[0]?.textContent).toMatch(/\(suggested\)/);
+    expect((approach.querySelector('option[value="minimal_pairs"]') as HTMLOptionElement).textContent).not.toMatch(/suggested/);
+    expect(screen.getByText(/check how your child will practice/i).textContent).toMatch(/keep the suggested one/);
+    fireEvent.change(approach, { target: { value: "minimal_pairs" } });
     // The settings preview names the age band the defaults come from.
     expect(screen.getByText(/start from the usual ones for children/i).textContent).toMatch(/years/);
     fireEvent.click(screen.getByRole("button", { name: "Add child" }));

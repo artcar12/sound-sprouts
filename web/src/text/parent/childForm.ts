@@ -17,6 +17,10 @@ export const childFormText = {
   "parent.childForm.interests": "Interests",
   "parent.childForm.interestsPlaceholder": "dinosaurs, trains",
   "parent.childForm.approach": "Approach",
+  // TASK-68: the first approach is offered as the suggested one, never chosen silently.
+  "parent.childForm.approachSuggested": " (suggested)",
+  "parent.childForm.approachConfirm":
+    "Check how your child will practice. If you're not sure, keep the suggested one. If a speech therapist uses another approach, choose that. You can change it later on your child's page.",
   "parent.childForm.startFromBand":
     "Settings start from the usual ones for children {band}. You can change them after adding your child.",
   "parent.childForm.startFromAge": "Settings start from the usual ones for your child's age.",

@@ -59,16 +59,16 @@ const BOTH = displaySettings({ show_review_badges: true, terms: "clinical" });
 
 describe("review labels in dropdown options", () => {
   it("child form: approach option unlabelled by default", async () => {
-    expect(await childFormApproach({})).toBe("One sound at a time");
+    expect(await childFormApproach({})).toBe("One sound at a time (suggested)");
   });
   it("child form: approach option labelled with the setting on", async () => {
-    expect(await childFormApproach(badgesOn())).toBe("One sound at a time (unreviewed)");
+    expect(await childFormApproach(badgesOn())).toBe("One sound at a time (suggested) (unreviewed)");
   });
   it("child form: approach option in clinical terms (TASK-34.2)", async () => {
-    expect(await childFormApproach(clinicalTerms())).toBe("Traditional articulation");
+    expect(await childFormApproach(clinicalTerms())).toBe("Traditional articulation (suggested)");
   });
   it("child form: approach option in clinical terms with the setting on", async () => {
-    expect(await childFormApproach(BOTH)).toBe("Traditional articulation (unreviewed)");
+    expect(await childFormApproach(BOTH)).toBe("Traditional articulation (suggested) (unreviewed)");
   });
 
   it("goal from lists: sound option unlabelled by default", async () => {

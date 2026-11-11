@@ -10,7 +10,7 @@ import { DEFAULT_DISPLAY, renderAt, signedInRoutes, storedSettings, walkthroughO
 const GOALS = "GET /api/children/{child_id}/goals" as const;
 const PATCH = "PATCH /api/households/{household_id}/display-settings" as const;
 
-const MAKE_GOAL_TIP = /a goal tells the app which sounds to practise/i;
+const MAKE_GOAL_TIP = /a goal tells the app which sounds to practice/i;
 const APPROVE_TIP = /your goal is still a draft/i;
 const START_TIP = /practice picks from the sounds and words you approved/i;
 
@@ -30,21 +30,35 @@ function headStep(name: string): HTMLElement {
 }
 
 describe("child page next step", () => {
-  it("with no goal, says to make one, links to both ways, and the head names the step, not Start practice", async () => {
+  it("with no goal, says to make one, offers the three ways in plain words, and the head names the step, not Start practice", async () => {
     renderAt("/parent/children/3", signedInRoutes());
     const panel = await screen.findByRole("region", { name: "Next step" });
     expect(within(panel).getByRole("heading", { name: "Next: make a goal" })).toBeTruthy();
-    expect(within(panel).getByRole("link", { name: "Pick from lists" }).getAttribute("href")).toBe("/parent/children/3/goals/new");
-    expect(within(panel).getByRole("link", { name: "Paste SLP goals" }).getAttribute("href")).toBe("/parent/children/3/goals/paste");
+    // TASK-68: written goals from a speech therapist, a known sound, or not sure yet.
+    const links = within(panel).getAllByRole("link");
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["We have written goals from a speech therapist", "/parent/children/3/goals/paste"],
+      ["I know which sound to work on", "/parent/children/3/goals/new"],
+      ["I'm not sure yet", "/parent/children/3/confusion"],
+    ]);
+    expect(within(panel).getByText(/paste them in/i)).toBeTruthy();
+    expect(within(panel).getByText(/choose the sound/i)).toBeTruthy();
+    expect(within(panel).getByText(/write down words that come out wrong/i)).toBeTruthy();
+    // No clinical words in the paths.
+    expect(panel.textContent).not.toMatch(/SLP|lists/);
     expect(within(panel).getByText(MAKE_GOAL_TIP)).toBeTruthy();
     expect(headStep("Make a goal to start practice").getAttribute("href")).toBe("/parent/children/3/goals/new");
   });
 
-  it("the make-goal link goes straight to the goal screen", async () => {
+  it.each([
+    ["We have written goals from a speech therapist", "/parent/children/3/goals/paste"],
+    ["I know which sound to work on", "/parent/children/3/goals/new"],
+    ["I'm not sure yet", "/parent/children/3/confusion"],
+  ])("the %s path goes straight to its screen", async (name, path) => {
     renderAt("/parent/children/3", signedInRoutes());
     const panel = await screen.findByRole("region", { name: "Next step" });
-    fireEvent.click(within(panel).getByRole("link", { name: "Pick from lists" }));
-    await waitFor(() => expect(window.location.pathname).toBe("/parent/children/3/goals/new"));
+    fireEvent.click(within(panel).getByRole("link", { name }));
+    await waitFor(() => expect(window.location.pathname).toBe(path));
   });
 
   it("with only drafts, says to check and approve the newest one", async () => {
@@ -62,7 +76,7 @@ describe("child page next step", () => {
     expect(within(panel).getByRole("heading", { name: "Next: check and approve the goal" })).toBeTruthy();
     expect(within(panel).getByRole("link", { name: "Check the goal" }).getAttribute("href")).toBe("/parent/goals/12");
     expect(within(panel).getByText(APPROVE_TIP)).toBeTruthy();
-    expect(within(panel).queryByRole("link", { name: "Pick from lists" })).toBeNull();
+    expect(within(panel).queryByRole("link", { name: "I know which sound to work on" })).toBeNull();
     expect(headStep("Check the draft goal to start practice").getAttribute("href")).toBe("/parent/goals/12");
   });
 
@@ -124,7 +138,7 @@ describe("getting-started tips", () => {
     renderAt("/parent/children/3", { ...signedInRoutes(), ...walkthroughOff() });
     const panel = await screen.findByRole("region", { name: "Next step" });
     expect(within(panel).getByRole("heading", { name: "Next: make a goal" })).toBeTruthy();
-    expect(within(panel).getByRole("link", { name: "Pick from lists" })).toBeTruthy();
+    expect(within(panel).getByRole("link", { name: "I know which sound to work on" })).toBeTruthy();
     expect(screen.queryByText(MAKE_GOAL_TIP)).toBeNull();
     expect(screen.queryByRole("button", { name: "Hide tips" })).toBeNull();
     expect(headStep("Make a goal to start practice")).toBeTruthy();
@@ -151,7 +165,7 @@ describe("getting-started tips", () => {
     await waitFor(() => expect(screen.queryByText(MAKE_GOAL_TIP)).toBeNull());
     // The prompt itself stays.
     expect(within(panel).getByRole("heading", { name: "Next: make a goal" })).toBeTruthy();
-    expect(within(panel).getByRole("link", { name: "Paste SLP goals" })).toBeTruthy();
+    expect(within(panel).getByRole("link", { name: "We have written goals from a speech therapist" })).toBeTruthy();
 
     // Another screen, without a reload: its tip is gone too.
     act(() => navigate("/parent/goals/11"));

@@ -301,20 +301,42 @@ function nextStep(goals: Goal[] | undefined): Next | null {
 /** The next-step panel: its title and links always show; the line under them is a tip. */
 function NextStep({ childId, next }: { childId: number; next: Next }) {
   const { t } = useText();
+  // The make-a-goal paths (TASK-68): SLP's written goals, a sound the parent knows, or not sure yet.
+  const paths = [
+    {
+      to: `/parent/children/${childId}/goals/paste`,
+      link: t("parent.walkthrough.next.makeGoal.slp.link"),
+      hint: t("parent.walkthrough.next.makeGoal.slp.hint"),
+    },
+    {
+      to: `/parent/children/${childId}/goals/new`,
+      link: t("parent.walkthrough.next.makeGoal.sound.link"),
+      hint: t("parent.walkthrough.next.makeGoal.sound.hint"),
+    },
+    {
+      to: `/parent/children/${childId}/confusion`,
+      link: t("parent.walkthrough.next.makeGoal.unsure.link"),
+      hint: t("parent.walkthrough.next.makeGoal.unsure.hint"),
+    },
+  ];
   return (
     <section aria-label={t("parent.walkthrough.nextAria")} className="banner info next-step">
       {next.step === "makeGoal" ? (
         <>
           <h2>{t("parent.walkthrough.next.makeGoal.title")}</h2>
           <WalkthroughTip>{t("parent.walkthrough.next.makeGoal.tip")}</WalkthroughTip>
-          <div className="row wrap">
-            <Link to={`/parent/children/${childId}/goals/new`} className="button primary">
-              {t("parent.childPage.pickFromLists")}
-            </Link>
-            <Link to={`/parent/children/${childId}/goals/paste`} className="button primary">
-              {t("parent.childPage.pasteSlpGoals")}
-            </Link>
-          </div>
+          {/* Three ways in, in plain words, for a parent with or without a speech therapist (TASK-68). */}
+          <p>{t("parent.walkthrough.next.makeGoal.question")}</p>
+          <ul className="stack goal-paths">
+            {paths.map(({ to, link, hint }) => (
+              <li key={to} className="row wrap">
+                <Link to={to} className="button primary">
+                  {link}
+                </Link>
+                <span>{hint}</span>
+              </li>
+            ))}
+          </ul>
         </>
       ) : (
         <>
