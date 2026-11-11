@@ -5,7 +5,7 @@ status: To Do
 assignee:
   - '@arthur'
 created_date: '2026-11-05 19:30'
-updated_date: '2026-11-05 19:38'
+updated_date: '2026-11-11 14:52'
 labels:
   - open-item
 milestone: m-0
@@ -27,3 +27,9 @@ SPEC.md section 22: "LLM model: pick the starting model on the Go plan from the 
 - [ ] #1 Go plan terms confirmed to allow LiteLLM API calls outside the opencode CLI
 - [ ] #2 Starting LLM_MODEL chosen from make llm-eval results and recorded
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-11 owner decision: keep opencode_go/deepseek-v4-pro while only the owner's household uses the app; switch to a provider with acceptable data terms before signup opens (TASK-22 #5).
+<!-- SECTION:NOTES:END -->

@@ -1,11 +1,11 @@
 ---
 id: TASK-22
 title: Release gate for other families
-status: In Progress
+status: To Do
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:30'
-updated_date: '2026-11-09 01:31'
+updated_date: '2026-11-11 14:53'
 labels: []
 milestone: m-4
 dependencies: []
@@ -29,6 +29,7 @@ Everything required before inviting other households (SPEC.md section 18 release
 - [ ] #5 LLM provider switched to Anthropic or another provider with acceptable data terms
 - [ ] #6 Restore test repeated before inviting anyone
 - [ ] #7 Once every item above is done, signup or an invite path for other households is opened (signup stays closed until then, SPEC.md section 18)
+- [ ] #8 Consent record (who, when, method, notice version) is built into signup or invites once the owner chooses the consent method (moved from TASK-36 #5)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -73,4 +74,6 @@ What remains for the owner:
 - #7: after #3 to #6, decide signup or invites (needs the consent step from #4).
 
 Verification: make test green (ruff, pytest 1339, tsc, vitest 524).
+
+2026-11-11 owner decision: not opening to other families soon. Parked in To Do until the owner decides to go public. LLM provider stays opencode_go/deepseek-v4-pro for now (TASK-28 notes). TASK-36 #5 (consent record) moved here as the last AC.
 <!-- SECTION:NOTES:END -->

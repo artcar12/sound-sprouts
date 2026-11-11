@@ -3,11 +3,11 @@ id: TASK-36
 title: >-
   Export, delete and retention hardening, plus consent and backup-expiry
   follow-ups
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:25'
-updated_date: '2026-11-09 13:32'
+updated_date: '2026-11-11 14:54'
 labels:
   - follow-up
 dependencies: []
@@ -36,9 +36,8 @@ Never put real child data in tests or fixtures.
 - [x] #2 After a successful household delete the device attempt queue keys (ss:attempts-*, ss:attempts-refused:*, ss:attempts-owner:*, ss:session-end:*) for that household are cleared, covered by the delete-flow vitest, and the policy draft wording about unsent tries matches
 - [x] #3 A refused household delete (reauth_failed and owner_only) leaves every table count, every media file, memberships and the user unchanged, asserted with table_counts and media_files taken before and after
 - [x] #4 The media-deleted/ prefix has an expiry (lifecycle rule or prune step) and the systemd journal has a documented retention, both described in docs/DEPLOY.md and docs/COPPA.md
-- [ ] #5 Consent record for signup and invites exists once the owner has chosen the method (blocked on the TASK-22 consent decision; leave this AC unchecked until then)
-- [x] #6 Per-child "no recordings" switch is either built (kid mode and uploads respect it, tested) or explicitly dropped with a note in SPEC 18
-- [x] #7 Audit log of exports and deletes (who, when, what, no content) is either built with tests or explicitly dropped with a note in SPEC 18
+- [x] #5 Per-child "no recordings" switch is either built (kid mode and uploads respect it, tested) or explicitly dropped with a note in SPEC 18
+- [x] #6 Audit log of exports and deletes (who, when, what, no content) is either built with tests or explicitly dropped with a note in SPEC 18
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -76,4 +75,12 @@ Fix round 1 (review FAIL: one Medium, three Lows), SPEC 1.48.
 - Low 4: prune boundary test (folder dated today minus MEDIA_DELETED_DAYS stays, the day before goes); bad-window test covers default, sync and prune modes.
 - Review note: after_commit hook ignores SAVEPOINT releases (session.in_nested_transaction() guard), with a test.
 Validation: make test run 1: ruff clean, pytest 1378, tsc clean, vitest 535/536 (known children.test.tsx flake); run 2: same except the known confusion-analysis.test.tsx flake; make web-test rerun 536/536.
+
+2026-11-11: the consent record AC moved to TASK-22 (parked, waits on the owner's go-public decision); the remaining ACs were verified in earlier rounds, so the task is closed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The consent record AC moved to TASK-22, which is parked until the owner decides to open signup.
+<!-- SECTION:FINAL_SUMMARY:END -->

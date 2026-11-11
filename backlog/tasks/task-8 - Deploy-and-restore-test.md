@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-06 20:36'
+updated_date: '2026-11-11 15:42'
 labels: []
 milestone: m-0
 dependencies:
@@ -90,4 +90,6 @@ SPEC 19 deploy bullet updated, changelog 1.16. Tests: tests/deploy/test_migrate.
 On the VM these need install.sh re-run (migrate unit, Caddyfile, restore.sh are root-installed copies); a deploy alone ships app/migrate.py and the health check, and the old migrate unit would keep running plain alembic until then.
 
 Review round 2, finding 8 (a half-applied migration leaves alembic_version at the old revision, so the next deploy's snapshot would overwrite the good copy with the broken DB). Coordinator decision, marker approach: app.migrate upgrade writes /var/lib/sound-sprouts/pre-migrate.db.failed (time, revision, error) when command.upgrade raises; while it exists snapshot and upgrade both refuse (SystemExit naming restore-snapshot and clear-failed), so the migrate unit fails and every deploy rolls back until an operator acts. restore-snapshot removes the marker after a successful restore; new 'clear-failed' subcommand removes it when the failed run changed nothing. restore.sh --force also removes the marker. DEPLOY.md 'A migration failed' rewritten for both paths and the layout table lists the marker; the .sound-sprouts.db-litestream path note (confirm with ls -a on the VM) is kept in the Restore section. SPEC 19 and changelog 1.16 mention the marker. Tests: failed migration then another deploy keeps the snapshot, clear-failed unblocks, main exits non-zero while blocked.
+
+2026-11-11 owner: restore drill (#4) to be run by Claude over SSH on a fresh VM the owner creates; Stage 1 check (#5) done as a guided walkthrough.
 <!-- SECTION:NOTES:END -->

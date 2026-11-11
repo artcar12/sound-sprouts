@@ -5,6 +5,7 @@ status: To Do
 assignee:
   - '@arthur'
 created_date: '2026-11-05 19:30'
+updated_date: '2026-11-11 14:54'
 labels:
   - open-item
 dependencies: []
@@ -23,3 +24,9 @@ SPEC.md section 22: "Name: domain and trademark check before going public."
 <!-- AC:BEGIN -->
 - [ ] #1 Domain availability and trademark conflicts checked for Sound Sprouts before going public
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-11 owner decision: not going public soon; this check waits for that decision.
+<!-- SECTION:NOTES:END -->
