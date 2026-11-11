@@ -77,6 +77,11 @@ export const plain = {
   "parent.confusion.analysis.noneLookedAt":
     "None of the mix-ups could be looked at: the app doesn't know how their words sound yet, or they look like a name or other private detail. The list below says which.",
   "parent.confusion.analysis.earlier": "Looking again didn't work. Below is the earlier result, from {when}.",
+  // After saving a mix-up, and the hint under the quick-add's intro (TASK-53).
+  "parent.confusion.savedCount": { one: "That's 1 mix-up logged so far.", other: "That's {count} mix-ups logged so far." },
+  "parent.confusion.savedCountMany": "That's {count} or more mix-ups logged so far.",
+  "parent.confusion.notYet": "This doesn't change practice yet. That happens when you look for patterns and make a goal from them.",
+  "parent.confusion.fewHint": "Log a few over several days before looking for patterns: one or two don't show much.",
 
   // Screen wording that names a clinical idea, so it has a clinical form too (TASK-34.3).
   "parent.goalReview.pairs": "Word pairs",

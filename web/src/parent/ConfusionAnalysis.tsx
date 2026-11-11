@@ -29,7 +29,15 @@ const NO_ANALYSIS = new Set(["analysis_llm_not_configured", "analysis_llm_unavai
  * "logged since" stays current; it is undefined while the log loads. With nothing logged the run
  * button is disabled with the reason, and a run that can't analyse links to the lists (TASK-56).
  */
-export function AnalysisPanel({ childId, logged }: { childId: number; logged: number | undefined }) {
+export function AnalysisPanel({
+  childId,
+  logged,
+  ready = true,
+}: {
+  childId: number;
+  logged: number | undefined;
+  ready?: boolean;
+}) {
   const { t } = useText();
   const [offerLists, setOfferLists] = useState(false);
   const path = { params: { path: { child_id: childId } } };
@@ -46,14 +54,18 @@ export function AnalysisPanel({ childId, logged }: { childId: number; logged: nu
   const empty = logged === 0;
   const emptyId = `${ANALYSIS_ANCHOR}-empty`;
   const a = analysis.data;
-  // Opened from the child page's link: bring the panel into view once it is on screen.
+  // Opened from the child page's link: bring the panel into view once, when what sits above it
+  // has loaded (`ready`), so it doesn't move down after the scroll (TASK-53).
   const section = useRef<HTMLElement>(null);
+  const scrolled = useRef(false);
   useEffect(() => {
+    if (!ready || scrolled.current) return;
+    scrolled.current = true;
     if (window.location.hash === `#${ANALYSIS_ANCHOR}`) section.current?.scrollIntoView?.({ block: "start" });
-  }, []);
+  }, [ready]);
 
   return (
-    <section ref={section} id={ANALYSIS_ANCHOR} aria-label={t("term.confusionAnalysis.title")} className="panel stack">
+    <section ref={section} id={ANALYSIS_ANCHOR} tabIndex={-1} aria-label={t("term.confusionAnalysis.title")} className="panel stack">
       <h2>{t("term.confusionAnalysis.title")}</h2>
       <p className="hint">{t("parent.confusion.analysis.intro")}</p>
       <ErrorBanner message={analysis.error ?? run.error} />
