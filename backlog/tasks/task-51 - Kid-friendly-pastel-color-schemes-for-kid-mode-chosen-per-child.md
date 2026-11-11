@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:25'
-updated_date: '2026-11-11 18:41'
+updated_date: '2026-11-11 19:17'
 labels:
   - frontend
   - kid-mode
@@ -54,4 +54,6 @@ Frontend: web/src/kid/colors.ts (KID_COLOR_IDS tied to the API type, kidColorsOf
 Contrast decision: the interest theme accents failed AA badly (stars white-on-gold 1.87:1, vehicles 2.14:1), so they were darkened in kid/themes.ts with the same hue until white text on the accent is 4.5:1 and the accent is 3:1 on its background; .kid's stars default follows. Visible change for every child on the default. Pastel scheme accents chosen to the same rule (4.9 to 5.7:1).
 Scoring buttons are parent-facing (household style tokens); the suite checks they read no scheme token and that ok/warn/info backgrounds are 40+ degrees apart in hue in every style.
 Tests: tests/api/test_kid_colors.py (8), migration up/down test, styles.test.ts kid scheme suite, web/src/kid/colors.test.tsx (10). make test: ruff and ruff format clean, pytest 1469 passed, tsc clean; vitest had to be rerun with fewer workers because the machine was overloaded (workers failed to start), all 40 files / 728 tests pass across the runs. SPEC 1.62 (6, 7, 3.2, 10 Colors, 20, changelog). No screenshots taken.
+
+Review round 1: merged main; migration b4d9e2a7c6f1 now revises TASK-50's b9d4e6a2c8f1 (alembic heads: one); migration test bases on b9d4e6a2c8f1. Conflicts: KidMode.tsx imports (kept both), SPEC version/changelog (main's 1.62 to 1.66 kept, TASK-51 entry renumbered 1.67). Reran ruff + format, tsc, pytest test_migrations/test_kid_colors/test_data_rights/test_audit_and_recording_switch (51 passed), vitest colors/kidmode/styles/text/data-rights/children with --maxWorkers=1 --testTimeout=60000 (427/428, the one failure the known flaky children.test.tsx number-field test, which passed 2/2 alone; no Errors line).
 <!-- SECTION:NOTES:END -->

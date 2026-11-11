@@ -21,13 +21,14 @@ import { SyncStatus } from "./SyncStatus";
 import { errorChoices, processNames } from "./errorTypes";
 import { GateDialog, TapButton, useHistoryGuard } from "./gate";
 import { kidColorProps, kidColorsOf } from "./colors";
+import { type StickerSchedule, stickerSchedule } from "./stickerSchedule";
 import { stickerFor, type Theme, themeFor } from "./themes";
 
 /**
  * Kid mode (SPEC 10): start screen -> rounds in plan order -> end-of-session reward -> start
  * screen. The start tap primes audio and starts the session. Every scored attempt goes into
- * the session's AttemptQueue; a small reward shows every `reward_every` attempts. Listening
- * exposures (result null, SPEC 9.3) go into the same queue but count toward neither the attempt
+ * the session's AttemptQueue; a small reward shows on average every `reward_every` attempts
+ * (a random schedule, stickerSchedule.ts). Listening exposures (result null, SPEC 9.3) go into the same queue but count toward neither the attempt
  * goal, the progress bar nor the stickers. The session ends at the plan's attempt goal, when
  * every round is done, at the time limit (the item in progress is finished first), or when a
  * parent ends it through the gate; the queue is drained before POST /sessions/{id}/end. When the
@@ -179,6 +180,8 @@ export function KidMode({ childId }: { childId: number }) {
   const [tally, setTally] = useState<Tally>(NO_TALLY);
   const [leaving, setLeaving] = useState(false);
   const queue = useRef<AttemptQueue | null>(null);
+  /** This session's sticker schedule and the reward_every it was made for (TASK-47). */
+  const schedule = useRef<{ every: number; due: StickerSchedule } | null>(null);
   const ending = useRef(false);
   // Set when the attempt goal or the time limit is reached; the session ends when the activity
   // finishes showing that item (feedback, or the minimal-pairs mismatch picture).
@@ -310,6 +313,7 @@ export function KidMode({ childId }: { childId: number }) {
     setRoundIndex(0);
     setCount(0);
     setStickers([]);
+    schedule.current = null;
     setSummary(null);
     setTally(NO_TALLY);
     setTimeUp(false);
@@ -342,7 +346,9 @@ export function KidMode({ childId }: { childId: number }) {
       endDue.current = true; // after this item's feedback or mismatch picture
       return;
     }
-    if (every > 0 && n % every === 0) {
+    // A variable schedule: random gaps that average reward_every (stickerSchedule.ts).
+    if (schedule.current?.every !== every) schedule.current = { every, due: stickerSchedule(every) };
+    if (schedule.current.due(n)) {
       const sticker = stickerFor(theme, stickers.length);
       setStickers([...stickers, sticker]);
       setReward(sticker);

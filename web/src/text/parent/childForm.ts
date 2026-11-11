@@ -39,7 +39,7 @@ export const childFormText = {
   "parent.childForm.minutesHi": "Longest session (minutes)",
   "parent.childForm.triesLo": "Fewest tries per session",
   "parent.childForm.triesHi": "Most tries per session",
-  "parent.childForm.reward": "Sticker every (tries)",
+  "parent.childForm.reward": "Sticker every (tries, on average)",
   "parent.childForm.showText": "Show the written word",
   "parent.childForm.no": "No",
   "parent.childForm.yes": "Yes",

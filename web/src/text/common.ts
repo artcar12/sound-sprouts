@@ -8,6 +8,7 @@ import { goalFromTextText } from "./parent/goalFromText";
 import { goalReviewText } from "./parent/goalReview";
 import { householdWordsText } from "./parent/householdWords";
 import { intelligibilityText } from "./parent/intelligibility";
+import { introText } from "./parent/intro";
 import { privacyPageText } from "./parent/privacyPage";
 import { progressText } from "./parent/progress";
 import { pwaText } from "./parent/pwa";
@@ -115,6 +116,9 @@ const parent = {
   "parent.settings.walkthrough": "Show getting-started tips",
   "parent.settings.walkthroughHint":
     "Short tips that say why each step is needed, from making a goal to scoring practice. Turning them on again also brings back the tips you have already seen.",
+  "parent.settings.intro": "Getting started",
+  "parent.settings.introHint": "A short tour of the app, the one shown when you first signed in. It also turns the getting-started tips back on.",
+  "parent.settings.introShow": "Show the intro again",
 
   "parent.children.title": "Children",
   "parent.children.add": "Add a child",
@@ -127,7 +131,7 @@ const parent = {
   "parent.settingsList.tries": "Tries per session",
   "parent.settingsList.triesValue": "{min} to {max}",
   "parent.settingsList.reward": "Sticker",
-  "parent.settingsList.rewardValue": "every {n} tries",
+  "parent.settingsList.rewardValue": "every {n} tries on average",
   "parent.settingsList.showText": "Show the written word",
   "parent.settingsList.look": "Screen style",
   "parent.settingsList.lookValue.simple": "simple",
@@ -254,6 +258,7 @@ export const commonParts: Record<string, Record<string, Entry>> = {
   privacyPageText,
   suggestionsText,
   walkthroughText,
+  introText,
   intelligibilityText,
   progressText,
   rateText,
@@ -276,6 +281,7 @@ export const common = {
   ...privacyPageText,
   ...suggestionsText,
   ...walkthroughText,
+  ...introText,
   ...pwaText,
   ...intelligibilityText,
   ...progressText,

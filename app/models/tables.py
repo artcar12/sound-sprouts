@@ -71,6 +71,11 @@ class User(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     email: str = Field(unique=True, index=True)  # stored lower-cased
     password_hash: str
+    # The app intro has been finished or skipped (SPEC 18, TASK-50). Per login, not per
+    # household or device: it shows once at this user's first sign-in, and Settings can reset it.
+    intro_seen: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, server_default=false())
+    )
 
 
 class AuditEvent(SQLModel, table=True):

@@ -1,7 +1,7 @@
 """child kid_colors
 
 Revision ID: b4d9e2a7c6f1
-Revises: a8c2e4f6b1d3
+Revises: b9d4e6a2c8f1
 Create Date: 2026-11-11 17:00:00.000000
 
 TASK-51 (SPEC 6, 10): the per-child kid-mode color scheme the parent picks. Every existing child
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b4d9e2a7c6f1"
-down_revision: str | None = "a8c2e4f6b1d3"
+down_revision: str | None = "b9d4e6a2c8f1"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

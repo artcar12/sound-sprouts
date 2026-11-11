@@ -6,6 +6,8 @@ export const me: Me = {
   id: 1,
   email: "parent@example.test",
   households: [{ id: 7, name: "Test Household", role: "owner" }],
+  // Seen, so screens open straight away; intro.test.tsx covers the first sign-in (TASK-50).
+  intro_seen: true,
 };
 
 const unreviewed = { status: "unreviewed" as const };

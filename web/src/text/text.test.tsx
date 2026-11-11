@@ -356,7 +356,7 @@ describe("swapping the dictionary at runtime (TASK-34.1 AC #3)", () => {
     expect(screen.getByText("§Great job!")).toBeTruthy();
     expect(screen.getByRole("button", { name: /§Correct/ })).toBeTruthy();
     expect(screen.getByText("§Session length")).toBeTruthy();
-    expect(screen.getByText("§every 5 tries")).toBeTruthy();
+    expect(screen.getByText("§every 5 tries on average")).toBeTruthy();
     expect(container.textContent).toContain("§Common at this age");
     expect(container.textContent).toContain("§Most children say it by §§3 years §6 months") // age is itself two marked entries;
   });

@@ -4,6 +4,7 @@ title: Forms show which fields are missing or wrong while submit is disabled
 status: To Do
 assignee: []
 created_date: '2026-11-11 16:14'
+updated_date: '2026-11-11 16:42'
 labels:
   - frontend
   - ux
@@ -25,4 +26,11 @@ Parent forms disable their submit button until the input is valid, but don't say
 - [ ] #3 Field messages are tied to their inputs for screen readers (aria-invalid and aria-describedby) and come from the text dictionary in both term sets
 - [ ] #4 A submit disabled only because a request is in flight shows no field errors
 - [ ] #5 Vitest covers at least the mix-up form, goal from lists and household words: blocked fields are named, and they clear once filled
+- [ ] #6 Example values are no longer placeholders inside inputs: inputs start empty and a visible 'Example: ...' hint sits under the label, tied with aria-describedby (ConfusionPage QuickAdd, ChildForm, WordsPage and any other form using example placeholders), with a one-line explainer above the mix-up pair
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-11: AC added from the UX review synthesis item 1 (example words read as filled values).
+<!-- SECTION:NOTES:END -->
