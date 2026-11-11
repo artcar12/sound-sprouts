@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-09 02:26'
-updated_date: '2026-11-11 16:03'
+updated_date: '2026-11-11 16:07'
 labels:
   - follow-up
 dependencies: []
@@ -222,5 +222,33 @@ Findings:
 12. Low (SPEC 15 never-child-facing). capture_tries is an auto-assist decision in the session start payload; naming it neutrally passes the key scan but changes what the rule means. Fix: SPEC 15 states explicitly that capture_tries is the one auto-assist-derived field kid mode receives and why it is not feedback, and the API test asserts it is a bare boolean. Also list the "mic blocked" note key in SPEC 18 "On the device".
 
 Verdict: FAIL, needs a revision round (finding 1 must be fixed in the plan; 2 to 7 change owner questions or copy).
+---
+
+author: @reviewer
+created: 2026-11-11 16:07
+---
+Plan review round 2 (AC2 try capture plan rev 1, commit dfdfdd9), reviewer session. Checked against the code, not the revision note.
+
+Round 1 findings, all fixed in the plan:
+1. High, server-side opt-in: fixed. The plan now gates upload_attempt_recording on record_attempts, auto_assist and assessor.ready (422 recording_disabled, checked first), and has a pytest per switch plus a mid-session switch-off. The "Current system" line that the route does not check auto_assist today is correct (app/api/sessions.py:406).
+2. Medium, D4: fixed. Neutral (a) or (b), the precondition change is stated, a format line and a build-order gate (step 3) are there. D12 covers fake on the home server; it is true that config has no dev/production flag and make_assessor accepts fake anywhere.
+3. Medium, D8: fixed. The loss case is stated, options a/b/c, a bounded 5 s wait before start, clips carry child_id so the wait can find them, and there is a vitest.
+4. Medium, mic prompt: fixed. A parent card with an Allow button before Let's play. ChildOut already has auto_assist and record_attempts (app/api/children.py:72,75). The re-prompt question goes into the spike and the owner device checks.
+5. Medium, overclaim: fixed in the copy, SPEC 15, COPPA and policy wording.
+6. Medium, D5: fixed. Recommends never, and gives the alternative's cost.
+7. Medium, consent reference: fixed. TASK-22 AC #8 is the consent record (moved from TASK-36 #5), and the plan adds a SPEC 18 release-gate bullet and a COPPA checklist line.
+8. Low, pending_clip: fixed. Cleared on failure, no wait without a live recorder, tested.
+9. Low, attach: fixed. AttemptQueue.setRecording updates memory and calls save(). The queue does keep items in memory and persist them (attemptQueue.ts), and drain() goes through flush() (line 387), so "upload step in flush" reaches outbox and recovery drains.
+10. Low, mic lifecycle: fixed. Ended or muted track ends capture with the parent note, no resume, tested.
+11. Low, D7/D11: fixed. D7 is split into a and b; D11 has no default and is not pre-answered.
+12. Low, never-child-facing: fixed. The SPEC 15 statement is added and the test checks a bare boolean; the mic keys are listed under SPEC 18.
+
+New, from the revision (all Low, none blocks the owner's read):
+A. Low (existing tests break under the new gate). tests/api/test_attempt_recordings.py, test_data_rights.py and test_audit_and_recording_switch.py upload to POST /sessions/{id}/recordings with the default none provider and auto_assist off (test_retention.py only partly sets up the fake assessor). Each will start getting 422 recording_disabled. Fix: build step 2 names a shared fixture that opts the child in and runs the fake assessor (with AUTO_ASSIST_FAKE_OK if D12 = refuse), so those tests keep testing what they test today.
+B. Low (readiness source left open). The start-screen card needs assessor.ready before the first session on a device. "From the last SessionStart" has no value on a fresh device and goes stale when the provider changes. Fix: decide now on one neutral boolean on the child read (the same three-way condition as capture_tries, a bare boolean, covered by the key scan), and drop the last-SessionStart option.
+C. Low (mic held open on the start screen). If Allow keeps the stream until Let's play, the mic stays open, with the browser indicator showing, for as long as the start screen is up. Fix: stop the tracks once permission is granted, and acquire again in the start tap (no prompt once granted); add a vitest that no track is live on the start screen after Allow.
+D. Low (D11 context). TASK-22's notes record that the 2025 COPPA Rule bars indefinite retention while the default is keep. D11 should say so, so the owner weighs (a) hint against (b) automatic 90 days knowing this, even though it only matters at go-public.
+
+Verdict: PASS. The plan is ready for the owner. A to D can be folded in at build time (A and C in steps 2 and 5, B in step 2, D as one sentence in D11) and do not need another review round.
 ---
 <!-- COMMENTS:END -->
