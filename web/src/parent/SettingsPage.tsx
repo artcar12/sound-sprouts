@@ -7,6 +7,7 @@ import { InstallHint } from "../pwa/InstallHint";
 import { STYLE_IDS, useHousehold } from "../session";
 import { useText } from "../text";
 import { ConfirmButton, ErrorBanner, Loading } from "../ui";
+import { useFieldSave } from "./SaveStatus";
 
 /**
  * Household settings: how parent mode looks (SPEC 6, display settings). The values live on the
@@ -16,6 +17,8 @@ import { ConfirmButton, ErrorBanner, Loading } from "../ui";
 export function SettingsPage() {
   const { display, updateDisplay } = useHousehold();
   const save = useAction(updateDisplay);
+  // Each choice saves at once; its own "Saved." or error shows next to it (TASK-59).
+  const field = useFieldSave(save);
   const { t } = useText();
 
   return (
@@ -29,7 +32,7 @@ export function SettingsPage() {
             type="checkbox"
             checked={display.show_review_badges}
             disabled={save.busy}
-            onChange={(e) => void save.run({ show_review_badges: e.target.checked })}
+            onChange={(e) => void field.save("badges", { show_review_badges: e.target.checked })}
           />
           <span>
             {t("parent.settings.badges")}
@@ -37,13 +40,16 @@ export function SettingsPage() {
             <span className="hint">{t("parent.settings.badgesHint")}</span>
           </span>
         </label>
+        {field.status("badges")}
         <label className="check">
           <input
             type="checkbox"
             checked={display.walkthrough}
             disabled={save.busy}
             // Turning tips back on also clears the one-time tips already seen (TASK-32).
-            onChange={(e) => void save.run(e.target.checked ? { walkthrough: true, walkthrough_seen: [] } : { walkthrough: false })}
+            onChange={(e) =>
+              void field.save("walkthrough", e.target.checked ? { walkthrough: true, walkthrough_seen: [] } : { walkthrough: false })
+            }
           />
           <span>
             {t("parent.settings.walkthrough")}
@@ -51,6 +57,7 @@ export function SettingsPage() {
             <span className="hint">{t("parent.settings.walkthroughHint")}</span>
           </span>
         </label>
+        {field.status("walkthrough")}
         <fieldset className="stack">
           <legend>{t("parent.settings.terms")}</legend>
           <p className="hint">{t("parent.settings.termsHint")}</p>
@@ -66,11 +73,12 @@ export function SettingsPage() {
                 value={terms}
                 checked={display.terms === terms}
                 disabled={save.busy}
-                onChange={() => void save.run({ terms })}
+                onChange={() => void field.save("terms", { terms })}
               />
               <span>{terms === "plain" ? t("parent.settings.termsPlain") : t("parent.settings.termsClinical")}</span>
             </label>
           ))}
+          {field.status("terms")}
         </fieldset>
         <fieldset className="stack">
           <legend>{t("parent.settings.style")}</legend>
@@ -83,7 +91,7 @@ export function SettingsPage() {
                 value={style}
                 checked={display.style === style}
                 disabled={save.busy}
-                onChange={() => void save.run({ style })}
+                onChange={() => void field.save("style", { style })}
               />
               <span>
                 {t(`parent.settings.styleName.${style}`)}
@@ -92,8 +100,8 @@ export function SettingsPage() {
               </span>
             </label>
           ))}
+          {field.status("style")}
         </fieldset>
-        <ErrorBanner message={save.error} onDismiss={save.clearError} />
       </section>
       <RetentionSection />
       <InstallHint />
@@ -146,10 +154,14 @@ function RetentionSection() {
     <section aria-labelledby="settings-retention" className="stack">
       <h2 id="settings-retention">{t("parent.dataRights.retentionTitle")}</h2>
       <p className="hint">{t("parent.dataRights.retentionHint")}</p>
+      {/* Unlike the display choices this one waits for Save, so say so up front (TASK-59). */}
+      <p className="hint" id="retention-needs-save">
+        {t("parent.dataRights.retentionNeedsSave")}
+      </p>
       <ErrorBanner message={current.error} />
       {current.loading && <Loading />}
       {current.data && (
-        <fieldset className="stack">
+        <fieldset className="stack" aria-describedby="retention-needs-save">
           <legend>{t("parent.dataRights.retentionTitle")}</legend>
           {RETENTION_IDS.map((id) => (
             <label key={id} className="check">
@@ -167,6 +179,11 @@ function RetentionSection() {
               <span>{label(id)}</span>
             </label>
           ))}
+          {choice !== saved && (
+            <p className="banner notice" data-testid="retention-unsaved">
+              {t("parent.dataRights.retentionUnsaved", { window: label(choice) })}
+            </p>
+          )}
           {choice !== saved &&
             (shorter ? (
               <ConfirmButton

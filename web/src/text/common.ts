@@ -115,6 +115,7 @@ const parent = {
   "parent.settings.walkthrough": "Show getting-started tips",
   "parent.settings.walkthroughHint":
     "Short tips that say why each step is needed, from making a goal to scoring practice. Turning them on again also brings back the tips you have already seen.",
+  "parent.settings.saved": "Saved.",
 
   "parent.children.title": "Children",
   "parent.children.add": "Add a child",
