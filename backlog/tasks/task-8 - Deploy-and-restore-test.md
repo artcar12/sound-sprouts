@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:29'
-updated_date: '2026-11-11 15:42'
+updated_date: '2026-11-11 16:01'
 labels: []
 milestone: m-0
 dependencies:
@@ -27,7 +27,7 @@ Puts Stage 1 on the Linode VM and proves backups restore before daily use starts
 - [x] #2 uvicorn runs under systemd behind Caddy; Cloudflare proxies DNS with Full (strict) TLS; .env on the server is readable only by the service user
 - [x] #3 Litestream replicates SQLite continuously to Linode Object Storage and rclone syncs media nightly
 - [ ] #4 A restore from Object Storage to a fresh VM is performed and documented, and the restored app serves the restored data
-- [ ] #5 A parent can set up the child, approve targets, and run a say-it or minimal pairs session on a phone or iPad with every attempt logged, on the deployed site (Stage 1 done when)
+- [x] #5 A parent can set up the child, approve targets, and run a say-it or minimal pairs session on a phone or iPad with every attempt logged, on the deployed site (Stage 1 done when)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -92,4 +92,6 @@ On the VM these need install.sh re-run (migrate unit, Caddyfile, restore.sh are 
 Review round 2, finding 8 (a half-applied migration leaves alembic_version at the old revision, so the next deploy's snapshot would overwrite the good copy with the broken DB). Coordinator decision, marker approach: app.migrate upgrade writes /var/lib/sound-sprouts/pre-migrate.db.failed (time, revision, error) when command.upgrade raises; while it exists snapshot and upgrade both refuse (SystemExit naming restore-snapshot and clear-failed), so the migrate unit fails and every deploy rolls back until an operator acts. restore-snapshot removes the marker after a successful restore; new 'clear-failed' subcommand removes it when the failed run changed nothing. restore.sh --force also removes the marker. DEPLOY.md 'A migration failed' rewritten for both paths and the layout table lists the marker; the .sound-sprouts.db-litestream path note (confirm with ls -a on the VM) is kept in the Restore section. SPEC 19 and changelog 1.16 mention the marker. Tests: failed migration then another deploy keeps the snapshot, clear-failed unblocks, main exits non-zero while blocked.
 
 2026-11-11 owner: restore drill (#4) to be run by Claude over SSH on a fresh VM the owner creates; Stage 1 check (#5) done as a guided walkthrough.
+
+2026-11-11 Stage 1 check (AC #5): on the deployed site the owner ran a say-it session on a phone against the approved goal; GET /api/children/1/sessions shows session 2 ended cleanly with attempt_count 20 (17 correct, 3 close), matching the owner's count, and a level_up suggestion (word to phrase) was created. Found during the walkthrough: the server has no LLM configured (POST confusion/analysis answers 503 analysis_llm_not_configured), see TASK-28.
 <!-- SECTION:NOTES:END -->

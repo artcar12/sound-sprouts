@@ -5,7 +5,7 @@ status: To Do
 assignee:
   - '@arthur'
 created_date: '2026-11-05 19:30'
-updated_date: '2026-11-11 14:52'
+updated_date: '2026-11-11 16:01'
 labels:
   - open-item
 milestone: m-0
@@ -32,4 +32,6 @@ SPEC.md section 22: "LLM model: pick the starting model on the Go plan from the 
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-11 owner decision: keep opencode_go/deepseek-v4-pro while only the owner's household uses the app; switch to a provider with acceptable data terms before signup opens (TASK-22 #5).
+
+2026-11-11: production has no LLM configured; mix-up pattern analysis answers 503 analysis_llm_not_configured. LLM_MODEL and LLM_API_KEY need setting in /etc/sound-sprouts/.env for the keep-DeepSeek decision to take effect.
 <!-- SECTION:NOTES:END -->
