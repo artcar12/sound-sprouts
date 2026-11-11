@@ -377,11 +377,11 @@ describe("confusion log quick-add", () => {
     // With only a few logged, logging another is the suggested step.
     expect(another.className).toBe("primary");
 
-    // Look for patterns brings the panel into view and focuses it.
+    // Go to patterns brings the panel into view and focuses it.
     const panel = screen.getByRole("region", { name: "Patterns in the mix-ups" });
     const scrolled = vi.fn();
     panel.scrollIntoView = scrolled;
-    const look = within(status.parentElement as HTMLElement).getByRole("button", { name: "Look for patterns" });
+    const look = within(status.parentElement as HTMLElement).getByRole("button", { name: "Go to patterns" });
     expect(look.className).toBe("secondary");
     fireEvent.click(look);
     expect(scrolled).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
@@ -403,7 +403,7 @@ describe("confusion log quick-add", () => {
     const status = await screen.findByRole("status");
     await waitFor(() => expect(status.textContent).toMatch(/That's 5 mix-ups logged so far\./));
     const next = within(status.parentElement as HTMLElement);
-    expect(next.getByRole("button", { name: "Look for patterns" }).className).toBe("primary");
+    expect(next.getByRole("button", { name: "Go to patterns" }).className).toBe("primary");
     expect(next.getByRole("button", { name: "Log another" }).className).toBe("secondary");
   });
 
@@ -438,6 +438,33 @@ describe("confusion log quick-add", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const status = await screen.findByRole("status");
     await waitFor(() => expect(status.textContent).toMatch(/2 entries logged\. Practice is unchanged until a goal is made from the analysis\./));
+  });
+
+  it("scrolls to the patterns panel from the #patterns link only after the list above it has loaded", async () => {
+    let answer: () => void = () => undefined;
+    const scrolled: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      renderAt(`${LOG}#patterns`, {
+        ...signedInRoutes(),
+        // The list is slow: it answers only when the test says so.
+        "GET /api/children/{child_id}/confusion": () =>
+          new Promise((resolve) => {
+            answer = () => resolve({ body: [entry({ id: 2, meant: "spoon", heard: "poon" }), entry()] });
+          }),
+      });
+      const panel = await screen.findByRole("region", { name: "Patterns in the mix-ups" });
+      expect(scrolled).toEqual([]);
+      await act(async () => answer());
+      const recent = screen.getByRole("region", { name: "Recent entries" });
+      await within(recent).findByText("“spoon” sounded like “poon”");
+      await waitFor(() => expect(scrolled).toEqual([panel]));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 
   it("uses the child from the path", async () => {

@@ -24,7 +24,7 @@ const PRESELECTED = 3;
  * goal screen like every other draft. `logged` changes when an entry is added or deleted, so
  * "logged since" stays current.
  */
-export function AnalysisPanel({ childId, logged }: { childId: number; logged: number }) {
+export function AnalysisPanel({ childId, logged, ready = true }: { childId: number; logged: number; ready?: boolean }) {
   const { t } = useText();
   const path = { params: { path: { child_id: childId } } };
   const analysis = useLoad(() => unwrap(api.GET("/api/children/{child_id}/confusion/analysis", path)), [childId, logged]);
@@ -32,11 +32,15 @@ export function AnalysisPanel({ childId, logged }: { childId: number; logged: nu
     analysis.setData(await unwrap(api.POST("/api/children/{child_id}/confusion/analysis", path)));
   });
   const a = analysis.data;
-  // Opened from the child page's link: bring the panel into view once it is on screen.
+  // Opened from the child page's link: bring the panel into view once, when what sits above it
+  // has loaded (`ready`), so it doesn't move down after the scroll (TASK-53).
   const section = useRef<HTMLElement>(null);
+  const scrolled = useRef(false);
   useEffect(() => {
+    if (!ready || scrolled.current) return;
+    scrolled.current = true;
     if (window.location.hash === `#${ANALYSIS_ANCHOR}`) section.current?.scrollIntoView?.({ block: "start" });
-  }, []);
+  }, [ready]);
 
   return (
     <section ref={section} id={ANALYSIS_ANCHOR} tabIndex={-1} aria-label={t("term.confusionAnalysis.title")} className="panel stack">

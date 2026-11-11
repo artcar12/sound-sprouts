@@ -45,7 +45,8 @@ export function ConfusionPage({ childId }: { childId: number }) {
           <EntryList entries={entries.data} onDeleted={entries.reload} />
         )}
       </section>
-      <AnalysisPanel childId={childId} logged={entries.data?.length ?? 0} />
+      {/* The list above it loads first, so the #patterns link scrolls once it has rendered. */}
+      <AnalysisPanel childId={childId} logged={entries.data?.length ?? 0} ready={!entries.loading} />
     </div>
   );
 }
@@ -185,7 +186,7 @@ function SavedNext({
           {t("parent.confusion.logAnother")}
         </button>
         <button type="button" className={enough ? "primary" : "secondary"} onClick={goToPatterns}>
-          {t("parent.confusion.analysis.run")}
+          {t("parent.confusion.goToPatterns")}
         </button>
       </div>
     </div>

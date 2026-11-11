@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:42'
-updated_date: '2026-11-11 17:17'
+updated_date: '2026-11-11 19:05'
 labels:
   - frontend
   - ux
@@ -43,5 +43,7 @@ Source: UX review synthesis 2026-11-11 (.agent-runs/REVIEW-ux-synthesis.md, item
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Implemented: Recent entries above the patterns panel; static few-over-several-days hint under the intro; after Save a status message (saved pair, count from the reloaded list once it contains the new entry, '100 or more' at the GET default limit, practice-not-changed line) with Log another (primary under 5 logged) and Look for patterns (primary from 5; scrollIntoView smooth + focus on the #patterns section). Focus moves to Log another after Save instead of the meant field (behaviour change; existing test updated). ConfusionAnalysis.tsx: only tabIndex={-1} on the section. Text: new keys only (confusion.ts logAnother; plain.ts/clinical.ts savedCount, savedCountMany, notYet, fewHint). SPEC 12 + changelog 1.62 (may collide with sibling version bumps at merge). Vitest: 5 new tests in confusion.test.tsx.
+Implemented: Recent entries above the patterns panel; static few-over-several-days hint under the intro; after Save a status message (saved pair, count from the reloaded list once it contains the new entry, '100 or more' at the GET default limit, practice-not-changed line) with Log another (primary under 5 logged) and Go to patterns (primary from 5; scrollIntoView smooth + focus on the #patterns section). Focus moves to Log another after Save instead of the meant field (behavior change; existing test updated). ConfusionAnalysis.tsx: tabIndex={-1} on the section, plus the ready prop below. Text: new keys only (confusion.ts logAnother, goToPatterns; plain.ts/clinical.ts savedCount, savedCountMany, notYet, fewHint). SPEC 12 + changelog 1.62 (may collide with sibling version bumps at merge). Vitest: new tests in confusion.test.tsx.
+
+Fix round 1 (review): the #patterns deep link scrolled on mount while the Recent list above the panel was still loading, so the panel moved down afterwards. AnalysisPanel gets an optional ready prop (default true); ConfusionPage passes !entries.loading and the hash scroll runs once when it turns true. New test: with a slow list GET, no scroll before it resolves, one scroll to the panel after. The next-step button has its own key, Go to patterns, instead of reusing the panel's Look for patterns.
 <!-- SECTION:NOTES:END -->
