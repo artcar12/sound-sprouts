@@ -1,11 +1,11 @@
 ---
 id: TASK-47
 title: Randomize when the reward sticker shows between tries
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-11 16:12'
-updated_date: '2026-11-11 17:13'
+updated_date: '2026-11-11 17:38'
 labels:
   - frontend
   - kid-mode
@@ -22,11 +22,11 @@ Kid mode shows a reward sticker on a fixed schedule (every reward_every tries, e
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Within a session the gap between stickers varies randomly around the child's reward_every setting (a variable schedule), instead of landing on every Nth try
-- [ ] #2 Over a session the number of stickers stays close to tries divided by reward_every, and no gap is shorter than 1 try or longer than twice reward_every
-- [ ] #3 reward_every of 0 (stickers off) still shows no stickers, and the done screen's sticker row still shows every sticker earned
-- [ ] #4 The Practice settings wording for the sticker rate says it is on average (text dictionary, both term sets)
-- [ ] #5 Vitest covers the schedule with a seeded or injected random source: gap bounds, average rate, stickers off
+- [x] #1 Within a session the gap between stickers varies randomly around the child's reward_every setting (a variable schedule), instead of landing on every Nth try
+- [x] #2 Over a session the number of stickers stays close to tries divided by reward_every, and no gap is shorter than 1 try or longer than twice reward_every
+- [x] #3 reward_every of 0 (stickers off) still shows no stickers, and the done screen's sticker row still shows every sticker earned
+- [x] #4 The Practice settings wording for the sticker rate says it is on average (text dictionary, both term sets)
+- [x] #5 Vitest covers the schedule with a seeded or injected random source: gap bounds, average rate, stickers off
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -47,3 +47,11 @@ Implemented web/src/kid/stickerSchedule.ts (one sticker on a random try per bloc
 
 Verification (machine load average near 200 from other sessions): ruff clean, pytest 1460 passed, tsc clean (after npm ci in this worktree), vitest 608 passed with 2 failures in untouched files (parent/settings.test.tsx 'are hidden by default' timed out at 5000 ms, parent/words.test.tsx could not find an article in time); rerun of those plus kidmode and stickerSchedule tests: 4 files, 49 tests passed. Default make web-test also hit 'Failed to start forks worker' under that load; vitest with --maxWorkers=2 ran.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Kid mode's reward sticker now comes on a variable schedule instead of every Nth try. New pure helper web/src/kid/stickerSchedule.ts (injectable random source) splits scored tries into blocks of reward_every and puts one sticker on a random try in each block: gaps run 1 to 2*reward_every-1 tries and average reward_every, and after n tries the count is floor(n/reward_every) or one more; reward_every 0 shows none. KidMode.tsx holds the schedule in a ref, reset per session and remade if reward_every changes; goal, time-limit ending and the done screen's sticker row are unchanged. Practice settings wording (common dictionary, shared by both term sets) says on average. SPEC 1.62 (10, 20, changelog).
+
+Verified: stickerSchedule.test.ts (seeded random: gap bounds, count within one of tries/reward_every at every try, long-run average, varying gaps, stickers off, every try at 1); kidmode.test.tsx sticker and done-screen tests with the schedule pinned to the old positions; children.test.tsx and text.test.tsx on the new wording. ruff clean, pytest 1460 passed, tsc clean, vitest 608 passed with 2 load timeouts in untouched files that passed on rerun. Reviewer session: PASS.
+<!-- SECTION:FINAL_SUMMARY:END -->
