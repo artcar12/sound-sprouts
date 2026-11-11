@@ -33,7 +33,7 @@ from app.children import (
 from app.db import ClockDep, DbDep
 from app.engine.activities import Round, get_activity
 from app.engine.inputs import AttemptResult, RecentAttempt
-from app.engine.planner import SessionPlan, build_rounds
+from app.engine.planner import SessionPlan, SkippedEntry, build_rounds
 from app.household_data import (
     HW_PREFIX,
     MODEL_PREFIX,
@@ -45,7 +45,13 @@ from app.messages import Problem
 from app.models import Attempt, Child, HouseholdWord, MediaFile, PracticeSession, Target
 from app.models.integrity import ERROR_TYPES
 from app.models.types import AttemptScorer
-from app.progress import evaluate_session, plan_for_child, session_suggestions
+from app.progress import (
+    evaluate_session,
+    plan_for_child,
+    practice_state,
+    scheduler_for,
+    session_suggestions,
+)
 from app.reference import Reference
 from app.reference.models import Level
 
@@ -67,6 +73,13 @@ class SessionDetail(BaseModel):
 
 class SessionStart(SessionDetail):
     """A new session: the plan and its rounds, tagged by activity_id."""
+
+
+class PracticeCheck(BaseModel):
+    """Whether Start practice would find something to practise now (TASK-63)."""
+
+    ready: bool
+    skipped: list[SkippedEntry]
 
 
 class ScoreCounts(BaseModel):
@@ -291,6 +304,21 @@ def start_session(child: ChildDep, db: DbDep, ref: ReferenceDep, clock: ClockDep
     db.commit()
     db.refresh(session)
     return _detail(SessionStart, session)  # type: ignore[return-value]
+
+
+@router.get("/children/{child_id}/practice-check", operation_id="checkPractice")
+def check_practice(child: ChildDep, db: DbDep, ref: ReferenceDep, clock: ClockDep) -> PracticeCheck:
+    """A read-only dry run of the plan Start would make (TASK-63, SPEC 10): `ready` is whether
+    it has any activity, `skipped` the planner's coded reasons. Nothing is stored: no session
+    is closed or opened and no scheduler state changes, so it can only predict Start, which
+    stays the authority (a 409 there still lists the reasons)."""
+    approach = ref.approaches.get(child.approach_id)
+    if approach is None:
+        return PracticeCheck(ready=False, skipped=[])
+    scheduler, cfg = scheduler_for(approach)
+    state = practice_state(db, ref, child, approach, clock.now().date(), with_bank=True)
+    plan = scheduler.plan_session(state, cfg).plan
+    return PracticeCheck(ready=bool(plan.activities), skipped=list(plan.skipped))
 
 
 @router.get("/children/{child_id}/sessions", operation_id="listSessions")

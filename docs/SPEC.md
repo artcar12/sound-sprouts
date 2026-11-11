@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.70, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.71, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -824,6 +824,8 @@ On average every `reward_every` attempts there's a small reward (a sticker or an
 
 A target whose level can't run (isolation or syllable with no recorded model, 9.2) is left out of the session plan with a reason in plain words: what to record and where, or which level to choose. The reason travels as a code with parameters and is worded from the dictionary in the active term set (3.1). The session runs with the other targets. If nothing is left, kid mode shows "Nothing to practise yet" with those reasons behind a "Why (for grown-ups)" toggle, never an engine error.
 
+**Before handing over (TASK-63).** `GET /api/children/{id}/practice-check` is a read-only dry run of the plan Start would make: `{ready, skipped}`, with the same coded skips, and nothing stored (no session closed or opened, no scheduler state saved). While practice can't run, the child page's primary action names the setup step instead of Start practice and links to it: make a goal (no active target), check the newest draft goal (drafts only), add a recording (a `needs_recording` skip, to the recorder in Words & pictures, preselected), or add pictures (a missing-picture skip, to Words & pictures). With practice ready, an unknown reason or no answer from the check, Start practice shows and Start decides. Start stays the authority: when kid mode still gets "Nothing to practise yet", a "Grown-ups: fix this" button opens the full parent gate and, once passed, goes straight to the place that fixes the first known reason (the child page for goals, whose next-step panel knows about drafts) instead of the parent menu.
+
 ### Session lifecycle
 
 Tabs get closed mid-session, so the server never relies on the client to end one. Starting a new session for a child closes any session still open, setting `ended_at` to its last attempt time and running `evaluate` then, before the new session is planned. `POST /sessions/{id}/end` does the same when it does arrive. Both paths are idempotent: a session is evaluated once, when it closes (the close is claimed with a conditional update on `ended_at`, so of two closes racing only one evaluates), and its summary (on every end call and in the session list) lists the suggestions its end raised. Attempt batches are idempotent through `client_id`; scored attempts that arrive after their session closed count toward later evaluations, not that session's.
@@ -1214,3 +1216,5 @@ The app installs to a phone's or iPad's home screen and keeps a session going wi
 - 1.69 (2026-11-11): TASK-66. One recorder control for parent mode (17): start, stop, preview, save, record again and remove, with a line saying whose voice it records. A failed upload keeps the clip and offers Try saving again. Mix-ups drop hold-to-record for it (12); word and sound models no longer save on Stop; listener checks (13) use the same control.
 
 - 1.70 (2026-11-11): TASK-61. The progress route answers `first_practice` (the day of the child's first logged try, in the request's zone); the progress screen opens on the last 4 weeks by day when that is recent or missing and on 12 weeks otherwise, and shows a one-line summary of this week's sessions and scored tries and the targets being practiced above the charts (14).
+
+- 1.71 (2026-11-11): TASK-63. `GET /api/children/{id}/practice-check` dry-runs the session plan without storing anything; the child page's primary action names the setup step that blocks practice (make a goal, check the draft, add a recording, add pictures) and links to it instead of Start practice, and kid mode's empty screen gains a "Grown-ups: fix this" button that leads through the parent gate straight to that place (10).
