@@ -151,11 +151,11 @@ function RateForm({
                 <fieldset className="stack tight">
                   <legend>{t("rate.word", { word: item.word })}</legend>
                   <div className="row wrap" role="radiogroup" aria-label={t("rate.wordAria", { n: i + 1, word: item.word })}>
-                    <label>
+                    <label className="check">
                       <input type="radio" name={`w${i}`} checked={a.understood === true} onChange={() => set(i, { understood: true })} />{" "}
                       {t("rate.understood")}
                     </label>
-                    <label>
+                    <label className="check">
                       <input type="radio" name={`w${i}`} checked={a.understood === false} onChange={() => set(i, { understood: false })} />{" "}
                       {t("rate.notUnderstood")}
                     </label>
