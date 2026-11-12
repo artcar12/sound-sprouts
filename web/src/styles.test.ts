@@ -627,6 +627,8 @@ describe("layout rules jsdom cannot see (TASK-43)", () => {
   it("a setting row lines its control up with the name on the first line, not the paragraph's middle (TASK-90)", () => {
     expect(declOf("label.check.setting", "align-items")).toBe("flex-start");
     expect(declOf("label.check.setting input", "margin-top")).toBe("calc((1.5rem - 24px) / 2)");
+    // The nudge's 1.5rem is the :root line-height; a change there must change the nudge too.
+    expect(declOf(":root", "line-height")).toBe("1.5");
     expect(declOf(".setting-text", "flex-direction")).toBe("column");
     expect(declOf(".setting-name", "font-weight")).toBe("600");
   });
