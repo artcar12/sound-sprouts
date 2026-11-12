@@ -280,7 +280,7 @@ function GoalBody({ goal, words, onChange }: { goal: Goal; words: Map<string, Wo
             label={t("parent.goalReview.archive.label")}
             question={t("parent.goalReview.archive.question")}
             confirmLabel={t("parent.goalReview.archive.confirm")}
-            danger
+            danger="quiet"
             onConfirm={() => void archive.run()}
           />
         </div>

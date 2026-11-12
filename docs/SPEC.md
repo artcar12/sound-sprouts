@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.86, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.87, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -1276,3 +1276,5 @@ The app installs to a phone's or iPad's home screen and keeps a session going wi
 - 1.85 (2026-11-11): TASK-86. The privacy list's Save the list is held back (TASK-49 pattern: `aria-disabled`, reason shown on a try or on focus) while what it would send, trimmed with blank rows dropped, matches the list as last loaded or saved; a blank new row says to type a name first and a try focuses it; an empty list says "add a name first". While the list is empty and unchanged, Add a name is the primary button and Save the secondary one; after removing every name, Save keeps the lead (37).
 
 - 1.86 (2026-11-11): TASK-89. The kid-mode parent menu during practice puts Finish and save practice first as the primary button, relabels leaving as Save and go to the parent area (it finishes and saves the session too), and makes Keep practicing the last, secondary button (10). Tests (20).
+
+- 1.87 (2026-11-11): TASK-84. Destructive buttons are quieter: the button that starts a per-row delete (a mix-up entry, a household word, a sound model or word recording, a listener check or answer), Throw away draft on goal review, the shorter-retention save and discarding refused sync items are a red outline (`ConfirmButton danger="quiet"`), not solid red, and no longer stretch full width. The confirm step is unchanged and its confirm button stays solid red. Remove child, and Delete everything in the privacy danger zone, keep the solid red start.
