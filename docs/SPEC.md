@@ -1268,4 +1268,4 @@ The app installs to a phone's or iPad's home screen and keeps a session going wi
 
 - 1.82 (2026-11-11): TASK-70. While the Grown-ups gate or the parent menu is open the session is paused: the time limit, the sticker, feedback, the "What did you hear?" timeout and the listening gap keep their time left and go on when the dialog closes, so time behind the gate does not count toward the session's length; playback is held and resumed, and an End now or leaving in between resumes nothing. The gate and the menu trap focus, close with Escape and return focus on close (10). Tests (20).
 
-- 1.83 (2026-11-11): TASK-85. A reference name followed by a hidden review label no longer leaves a space before the punctuation after it ("One sound at a time." rather than "One sound at a time ."); the space comes only with a shown label (5). Tests (20).
+- 1.83 (2026-11-11): TASK-85. A reference or target name followed by a hidden review label no longer leaves a space before the punctuation after it ("One sound at a time." rather than "One sound at a time .", and "k sound:" in the approach-change preview); the space comes only with a shown label (5). Tests (20).

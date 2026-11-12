@@ -20,7 +20,8 @@ export function TargetName({ reference, target }: { reference: Reference; target
   const { t, refName } = useText();
   return (
     <>
-      {targetTitle(t, refName, reference, target)} <ReviewBadge status={targetReview(reference, target)} />
+      {targetTitle(t, refName, reference, target)}
+      <ReviewBadge status={targetReview(reference, target)} spaced />
     </>
   );
 }

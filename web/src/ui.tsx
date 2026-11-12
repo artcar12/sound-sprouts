@@ -33,8 +33,7 @@ export function Loading({ what }: { what?: string }) {
  * AC4). Every norm, process, approach default and age-norm flag in parent mode passes its
  * review status through here. Shown only when the household turns review labels on in Settings
  * (off by default, TASK-31).
- */
-/**
+ *
  * `spaced` puts a space before the badge, inside the same condition, so a label followed by a
  * hidden badge leaves no stray space before the punctuation after it (TASK-85).
  */
