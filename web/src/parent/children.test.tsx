@@ -242,6 +242,43 @@ describe("approach change", () => {
     );
   });
 
+  // TASK-85: TargetName put a space before a hidden badge, so the kept list read "k sound : ...".
+  async function keptLine(extra: Parameters<typeof renderAt>[1]) {
+    const kept = {
+      id: 1, child_id: 3, goal_id: 1, kind: "sound" as const, level: "word" as const, status: "active" as const,
+      in_cluster: null, position: null, process: null, words: [],
+      phoneme: { id: "k", name: "/k/", plain_name: "k", review_status: "unreviewed" as const },
+    };
+    renderAt("/parent/children/3", {
+      ...signedInRoutes(),
+      ...extra,
+      "GET /api/children/{child_id}/approach-change": {
+        body: {
+          approach: { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs (key and tea)", review_status: "reviewed" },
+          kept: [kept],
+          level_moves: [],
+          unsupported: [],
+        },
+      },
+    });
+    const section = await screen.findByRole("region", { name: "Approach" });
+    fireEvent.change(within(section).getByLabelText("Switch to"), { target: { value: "minimal_pairs" } });
+    fireEvent.click(within(section).getByRole("button", { name: "Preview the change" }));
+    const preview = await screen.findByRole("region", { name: /what changes/i });
+    return within(preview).getAllByRole("listitem")[0]?.textContent ?? "";
+  }
+
+  it("kept target line has no space before the colon when the badge is hidden", async () => {
+    const line = await keptLine({});
+    expect(line).toMatch(/^\S.*\S: stays at/);
+    expect(line).not.toMatch(/ :/);
+  });
+
+  it("kept target line has one space before a shown badge", async () => {
+    const line = await keptLine(badgesOn());
+    expect(line).toMatch(/\S Unreviewed: stays at/);
+  });
+
   const MP = { id: "minimal_pairs", name: "Minimal pairs", plain_name: "Word pairs (key and tea)", review_status: "reviewed" as const };
   const movePreview = {
     approach: MP,

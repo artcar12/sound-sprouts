@@ -101,3 +101,22 @@ describe("review labels in dropdown options", () => {
     expect(await approachChangeOption(BOTH)).toBe("Traditional articulation (unreviewed)");
   });
 });
+
+/**
+ * TASK-85: RefLabel put a space before ReviewBadge even when the badge was hidden, so the goal
+ * page read "Approach: One sound at a time . It can practise". The space now comes with the badge.
+ */
+async function goalFromListsApproachLine(extra: Routes) {
+  renderAt("/parent/children/3/goals/new", { ...signedInRoutes(), ...extra });
+  const line = await screen.findByText((_, el) => el?.tagName === "P" && /^Approach:/.test(el.textContent ?? ""));
+  return line.textContent ?? "";
+}
+
+describe("reference label spacing", () => {
+  it("no space before the punctuation when the badge is hidden", async () => {
+    expect(await goalFromListsApproachLine({})).toMatch(/^Approach: One sound at a time\. It can practise/);
+  });
+  it("one space between the name and the badge when the badge shows", async () => {
+    expect(await goalFromListsApproachLine(badgesOn())).toMatch(/^Approach: One sound at a time Unreviewed\. It can practise/);
+  });
+});

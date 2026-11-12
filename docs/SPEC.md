@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.88, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.89, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -1281,3 +1281,5 @@ The app installs to a phone's or iPad's home screen and keeps a session going wi
 - 1.87 (2026-11-11): TASK-84. Destructive buttons are quieter: the button that starts a per-row delete (a mix-up entry, a household word, a sound model or word recording, a listener check or answer), Throw away draft on goal review, the shorter-retention save and discarding refused sync items are a red outline (`ConfirmButton danger="quiet"`), not solid red, and no longer stretch full width. The confirm step is unchanged and its confirm button stays solid red. Remove child, and Delete everything in the privacy danger zone, keep the solid red start.
 
 - 1.88 (2026-11-11): TASK-88. Disabled buttons use a neutral fill, a grey label and a dashed edge from new `--disabled-bg`, `--disabled-ink` and `--disabled-line` tokens instead of 50% opacity, which faded white-on-green below 3:1; the label passes 4.5:1 and the edge 3:1 in every style (plain's `--field-line` darkened to `#808a7d`), and `styles.test.ts` checks the state rule wins over every button variant (3.2).
+
+- 1.89 (2026-11-11): TASK-85. A reference or target name followed by a hidden review label no longer leaves a space before the punctuation after it ("One sound at a time." rather than "One sound at a time .", and "k sound:" in the approach-change preview); the space comes only with a shown label (5). Tests (20).
