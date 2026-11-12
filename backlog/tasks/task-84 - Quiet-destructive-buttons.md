@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 19:04'
-updated_date: '2026-11-12 01:33'
+updated_date: '2026-11-12 01:43'
 labels:
   - frontend
   - ux
@@ -47,4 +47,6 @@ ConfirmButton's boolean danger is now danger?: "quiet" | "solid". Quiet renders 
 Judgment call: PrivacyPage's Delete everything (household delete, its own two-step flow, not a ConfirmButton) keeps solid red as the Remove child analogue; noted in SPEC 1.83. RecordClip's red Stop is not destructive and is unchanged.
 Tests: new web/src/confirm-button.test.tsx (variants, solid confirm, cancel); class assertions in confusion, household-words, goals (Throw away draft quiet, Approve primary, confirm solid, cancel does not archive) and data-rights (Remove child solid).
 Checks: ruff check/format OK, tsc OK, 13 vitest files green with --maxWorkers=1 (goals, confusion, household-words, data-rights, intelligibility, sound-models, settings, words, children, text, session, kid/sync, confirm-button). Full make test was started in the background but died after ruff under load, so the full web suite and pytest were not run (no backend change).
+
+Correction: the background make test did finish (17 min pytest under load). Results: ruff OK, pytest 1482 passed, tsc OK, vitest 50 files / 847 tests passed with 2 Errors, both 'Failed to start forks worker' timeouts (kid/gate.test.tsx, practice-ready.test.tsx never ran). Rerun of those two with --maxWorkers=1: 2 files / 27 tests passed, no Errors.
 <!-- SECTION:NOTES:END -->
