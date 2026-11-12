@@ -198,7 +198,6 @@ const kid = {
   "kid.done.stickers": "Stickers",
   "kid.done.finish": "Back to the start",
   "kid.done.grownUps": "Grown-ups: tap “Grown-ups” in the corner three times to see how it went.",
-  "kid.reward.label": "Sticker! Tap to keep going",
   "kid.reward.text": "Sticker!",
   "kid.reward.prompt": "Tap to keep going",
   "kid.menu.title": "Parent menu",

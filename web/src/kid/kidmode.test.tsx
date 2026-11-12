@@ -179,7 +179,7 @@ describe("kid mode session flow (SPEC 10)", () => {
     expect(screen.queryByRole("button", { name: /sticker/i })).toBeNull();
     await score("Not yet");
     // reward_every = 2: a dinosaur sticker (interests: dinosaurs)
-    const reward = screen.getByRole("button", { name: /sticker/i });
+    const reward = screen.getByRole("button", { name: "Sticker! Tap to keep going" });
     expect(reward.textContent).toMatch(/🦕/);
     // The sticker, caption and a visible prompt sit together on the reward's card (TASK-87).
     const card = reward.querySelector(".reward-card") as HTMLElement;

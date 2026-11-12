@@ -626,6 +626,7 @@ describe("layout rules jsdom cannot see (TASK-43)", () => {
     expect(declOf(".reward", "opacity")).toBeUndefined();
     expect(declOf(".reward-card", "opacity")).toBeUndefined();
     expect(declOf(".reward-card", "flex-direction")).toBe("column");
+    expect(declOf(".reward-card", "overflow")).toBe("auto");
   });
 
   it("a fieldset's legend sits inside the panel, not on its top edge (SPEC 3.2)", () => {
