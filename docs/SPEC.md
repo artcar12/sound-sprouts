@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.82, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.83, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -1267,3 +1267,5 @@ The app installs to a phone's or iPad's home screen and keeps a session going wi
 - 1.81 (2026-11-11): TASK-68. The child page's make-a-goal prompt offers three plain-word ways in (written goals from a speech therapist, a sound the parent knows, not sure yet: the confusion log) instead of two equal buttons (8). Pick from lists shows the sound first, with what to practice, position, blends and level behind More specific options (8). Adding a child marks the first approach as suggested and asks the parent to check it instead of defaulting silently (7). Tests (20).
 
 - 1.82 (2026-11-11): TASK-70. While the Grown-ups gate or the parent menu is open the session is paused: the time limit, the sticker, feedback, the "What did you hear?" timeout and the listening gap keep their time left and go on when the dialog closes, so time behind the gate does not count toward the session's length; playback is held and resumed, and an End now or leaving in between resumes nothing. The gate and the menu trap focus, close with Escape and return focus on close (10). Tests (20).
+
+- 1.83 (2026-11-11): TASK-86. The privacy list's Save the list is held back (TASK-49 pattern: `aria-disabled`, reason shown on a try or on focus) while what it would send, trimmed with blank rows dropped, matches the list as last loaded or saved; a blank new row says to type a name first. While the list is empty, Add a name is the primary button and Save the secondary one (37).

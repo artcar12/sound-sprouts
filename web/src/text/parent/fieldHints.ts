@@ -30,5 +30,8 @@ export const fieldHintText = {
   "parent.fieldHint.wordsPage.isolation": "sss",
   "parent.fieldHint.wordsPage.syllable": "see",
 
+  "parent.fieldHint.privacyPage.unchanged": "Nothing new to save: add or change a name first.",
+  "parent.fieldHint.privacyPage.blank": "Type a name or word in the new row first.",
+
   "parent.fieldHint.childPage.confirmArchive": "Tick the box to say these targets may be archived.",
 } satisfies Record<string, Entry>;
