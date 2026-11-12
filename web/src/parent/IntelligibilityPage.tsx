@@ -89,7 +89,7 @@ function NewProbe({ childId, onCreated }: { childId: number; onCreated: (p: Prob
         <legend>{t("parent.intelligibility.kindLegend")}</legend>
         <div className="row wrap">
           {KINDS.map((k) => (
-            <label key={k}>
+            <label key={k} className="check">
               <input type="radio" name="probe-kind" checked={kind === k} onChange={() => setKind(k)} /> {t(`term.probeKind.${k}`)}
             </label>
           ))}

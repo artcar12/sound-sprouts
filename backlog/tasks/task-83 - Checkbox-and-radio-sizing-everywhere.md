@@ -1,9 +1,11 @@
 ---
 id: TASK-83
 title: Checkbox and radio sizing everywhere
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-11 19:04'
+updated_date: '2026-11-12 01:23'
 labels:
   - frontend
   - ux
@@ -27,3 +29,22 @@ Source: UX review round 2 synthesis 2026-11-11 (.agent-runs/REVIEW-ux2-synthesis
 - [ ] #3 No visual regression in other forms (checked on a 390px phone width)
 - [ ] #4 Tests cover the change; make test passes
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. styles.css: add one rule for input[type=checkbox] and input[type=radio] after the generic field rule (24px, width auto via fixed size, min-height 0, padding 0, flex none, accent-color var(--accent)), so every checkbox and radio gets the control size, not the text-field style.
+2. ConfusionAnalysis pattern rows: label.row -> label.check. IntelligibilityPage listener-check kind radios and RatePage understood/not radios: plain label -> label.check.
+3. Tests: styles.test.ts asserts the new rule; a source scan test asserts every checkbox/radio in web/src sits in a label.check or label.word-pick; component tests for the two parent screens check the row class.
+4. Check at 390px in the browser pane (Settings, child form, confusion analysis, intelligibility, rate page), SPEC changelog entry, ruff/tsc/vitest, commit.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Added one rule in styles.css after the generic input/select/textarea rule: input[type=checkbox], input[type=radio] get 24px square, min-height 0, padding 0, margin 0, flex none, accent-color var(--accent). The older label.check input / label.word-pick input rule is left as is (now redundant) to keep the diff away from label.check, which the separate Settings alignment item (review Tier 1 item 8) may touch.
+Pattern rows in ConfusionAnalysis moved from label.row to label.check; the listener check kind radios (IntelligibilityPage) and the rater page radios (RatePage, also listener-facing) got label.check.
+Tests: new web/src/check-rows.test.ts checks the CSS rule and its order after the field rule, and scans every non-test .tsx for a checkbox/radio whose nearest open label is not label.check or label.word-pick (confirmed it fails when IntelligibilityPage loses the class). confusion-analysis and intelligibility tests assert the row class.
+390px check: static harness with the real styles.css and the components' markup in the browser pane; every checkbox/radio measures 24x24 beside its text, text inputs, select and textarea still 44px tall and full width. Not checked against the live app (no backend running in this worktree).
+SPEC 3.2 bullet and changelog 1.83. ruff, tsc and the touched vitest files pass; full make test not run.
+<!-- SECTION:NOTES:END -->

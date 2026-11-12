@@ -105,6 +105,7 @@ describe("rater page", () => {
     expect(screen.getByText("2 words left to mark.")).toBeTruthy();
     const cat = screen.getByRole("radiogroup", { name: "Word 1: “cat”" });
     fireEvent.click(within(cat).getByLabelText("I understood it"));
+    for (const radio of within(cat).getAllByRole("radio")) expect(radio.closest("label")?.className).toBe("check"); // TASK-83
     const cup = screen.getByRole("radiogroup", { name: "Word 2: “cup”" });
     fireEvent.click(within(cup).getByLabelText("I didn't understand it"));
     fireEvent.change(screen.getByLabelText("What did you hear? (optional)"), { target: { value: " tup " } });
@@ -181,6 +182,8 @@ describe("intelligibility page", () => {
     });
     expect(await screen.findByRole("heading", { name: "How well others understand: Testy" })).toBeTruthy();
     expect(screen.getByText("No checks yet.")).toBeTruthy();
+    // Each kind is a check row: the radio beside its name (TASK-83).
+    for (const radio of screen.getAllByRole("radio")) expect(radio.closest("label")?.className).toBe("check");
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     const pictures = await screen.findByRole("list", { name: "Pictures to name" });
     expect(within(pictures).getAllByRole("listitem")).toHaveLength(2);

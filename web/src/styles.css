@@ -325,6 +325,18 @@ textarea {
   /* 16px+ keeps iOS Safari from zooming into fields. */
   font-size: max(16px, 1rem);
 }
+/* Checkboxes and radios are controls, not text fields (TASK-83): without this the field rule above
+   makes them full width and 44px tall, a big box centred above its text in a column label. */
+input[type="checkbox"],
+input[type="radio"] {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
 textarea {
   resize: vertical;
 }
