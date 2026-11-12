@@ -216,6 +216,11 @@ const TEXT_PAIRS: [string, string][] = [
   ["--muted", "--warn-bg"],
   ["--muted", "--error-bg"],
   ["--muted", "--info-bg"],
+  // Disabled buttons (TASK-88): the label on its own fill, and a disabled link on what it sits on.
+  ["--disabled-ink", "--disabled-bg"],
+  ["--disabled-ink", "--bg"],
+  ["--disabled-ink", "--panel"],
+  ["--disabled-ink", "--panel-tint"],
 ];
 const NON_TEXT_PAIRS: [string, string][] = [
   ["--field-line", "--field-bg"],
@@ -632,6 +637,102 @@ describe("layout rules jsdom cannot see (TASK-43)", () => {
   it("the Approved status pill uses the ok state colors in every style", () => {
     expect(declOf(".status.approved", "background")).toBe("var(--ok-bg)");
     expect(declOf(".status.approved", "color")).toBe("var(--ok-ink)");
+  });
+});
+
+/**
+ * Disabled buttons (TASK-88). One state rule draws every disabled button, whatever its variant, with
+ * the --disabled-* tokens: a neutral fill, a grey label (checked at 4.5:1 in every style through
+ * TEXT_PAIRS) and a dashed edge, never opacity, which faded white-on-green to unreadable. The
+ * cascade check below proves the state rule beats each variant's own fill, label and edge.
+ */
+const DISABLED_SELECTOR = 'button:disabled, button[aria-disabled="true"], .button[aria-disabled="true"]';
+const DISABLED_LINK_SELECTOR = 'button.link:disabled, button.link[aria-disabled="true"]';
+
+/** The declarations of the given props that win for the element, state rules included. */
+function winsWithState(e: El, state: string, props: string[]): Record<string, { selector: string; value: string }> {
+  const out: Record<string, { selector: string; value: string; spec: number; order: number }> = {};
+  RULES.forEach((r, order) => {
+    if (r.media !== null || r.selector === ":root" || STYLE_SELECTOR.test(r.selector)) return;
+    for (const part of r.selector.split(",").map((x) => x.trim())) {
+      const compound = part.split(/\s*[\s>+~]\s*/).pop() as string;
+      // Accept the element's own state, drop every other pseudo-class or attribute.
+      const bare = compound.replace(state, "");
+      if (/[:[]/.test(bare)) continue;
+      const tag = /^[a-z][\w-]*/i.exec(bare)?.[0];
+      const classes = (bare.match(/\.[\w-]+/g) ?? []).map((c) => c.slice(1));
+      if ((tag && tag !== e.tag) || !classes.every((c) => e.classes.includes(c))) continue;
+      if (part !== compound) continue; // descendant rules depend on context; none set button colors
+      const spec = specificity(part);
+      for (const d of r.decls)
+        for (const key of props)
+          if (covers(d.prop, key)) {
+            const cur = out[key];
+            if (!cur || spec > cur.spec || (spec === cur.spec && order >= cur.order)) out[key] = { selector: r.selector, value: d.value, spec, order };
+          }
+    }
+  });
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, { selector: v.selector, value: v.value }]));
+}
+
+const PAINT = ["background-color", "color", "border-top-color", "border-top-style"];
+
+describe("disabled buttons (TASK-88)", () => {
+  it("draws the disabled state with tokens, not opacity", () => {
+    const decls = RULES.find((r) => r.selector === DISABLED_SELECTOR && r.media === null)?.decls ?? [];
+    expect(decls).toContainEqual({ prop: "background", value: "var(--disabled-bg)" });
+    expect(decls).toContainEqual({ prop: "color", value: "var(--disabled-ink)" });
+    expect(decls).toContainEqual({ prop: "border-color", value: "var(--disabled-line)" });
+    expect(decls).toContainEqual({ prop: "border-style", value: "dashed" });
+    expect(RULES.filter((r) => /disabled/.test(r.selector) && r.decls.some((d) => d.prop === "opacity")).map((r) => r.selector)).toEqual([]);
+  });
+
+  // Every button variant, as a real button (:disabled, [aria-disabled]) and as a .button link.
+  const VARIANTS: El[] = [
+    el("button"),
+    el("button", "primary"),
+    el("button", "secondary"),
+    el("button", "danger"),
+    el("button", "primary", "small"),
+    el("button", "secondary", "small"),
+    el("button", "score", "score-correct"),
+    el("button", "score", "score-close"),
+    el("button", "score", "score-not_yet"),
+    el("a", "button", "primary"),
+    el("a", "button", "secondary"),
+  ];
+  it.each(VARIANTS.map((v) => [`${v.tag}.${v.classes.join(".")}`, v] as const))("%s takes the disabled fill, label and edge", (_n, v) => {
+    const states = v.tag === "a" ? ['[aria-disabled="true"]'] : [":disabled", '[aria-disabled="true"]'];
+    for (const state of states) {
+      const win = winsWithState(v, state, PAINT);
+      for (const key of PAINT) expect(win[key]?.selector, `${state} ${key}`).toBe(DISABLED_SELECTOR);
+    }
+  });
+
+  it.each([":disabled", '[aria-disabled="true"]'])("keeps a link button bare when %s: grey label, no fill, no edge", (state) => {
+    const win = winsWithState(el("button", "link"), state, PAINT);
+    expect(win.color?.value).toBe("var(--disabled-ink)");
+    expect(win["background-color"]).toEqual({ selector: DISABLED_LINK_SELECTOR, value: "none" });
+    expect(win["border-top-style"]).toEqual({ selector: DISABLED_LINK_SELECTOR, value: "none" });
+  });
+
+  describe.each(Object.entries(STYLES))("style %s", (_id, tokens) => {
+    it("still reads as unavailable: a grey label lighter than the text, on a fill that is not the accent", () => {
+      const ink = color(tokens, "--disabled-ink");
+      expect(ink).not.toEqual(color(tokens, "--ink"));
+      expect(luminance(ink)).toBeGreaterThan(luminance(color(tokens, "--ink")));
+      expect(color(tokens, "--disabled-bg")).not.toEqual(color(tokens, "--accent"));
+      expect(color(tokens, "--disabled-bg")).not.toEqual(color(tokens, "--error-ink"));
+    });
+  });
+
+  it("never disables a child-facing kid button, so kid themes never meet the disabled state", () => {
+    const childButtons = CHILD_FACING.filter((e) => e.tag === "button").map((e) => e.classes[0] as string);
+    for (const { file, text } of KID_SOURCES)
+      for (const m of text.matchAll(/<button\b[^>]*?className=(?:"([^"]*)"|\{`([^`]*)`\})[^>]*>/g)) {
+        const classes = (m[1] ?? m[2] ?? "").split(/\s+/);
+        if (classes.some((c) => childButtons.includes(c))) expect(m[0], file).not.toMatch(/\bdisabled\b|aria-disabled/);
+      }
   });
 });
 
