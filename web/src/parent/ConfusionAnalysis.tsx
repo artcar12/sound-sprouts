@@ -199,7 +199,7 @@ function AnalysisResult({ childId, analysis }: { childId: number; analysis: Conf
               const pairs = examples(s.process_id, counts?.entry_ids);
               return (
                 <li key={s.process_id} className="stack tight">
-                  <label className="row">
+                  <label className="check">
                     <input type="checkbox" checked={picked.has(s.process_id)} disabled={!s.pick} onChange={() => toggle(s.process_id)} />
                     <span>
                       <strong>{processName(s.process_id)}</strong>{" "}

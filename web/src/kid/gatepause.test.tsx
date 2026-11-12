@@ -111,7 +111,7 @@ describe("kid mode pauses behind the Grown-ups gate and menu (TASK-70, SPEC 10)"
     const menu = passGate();
     await wait(120_000);
     expect(screen.queryByText("Last one!")).toBeNull();
-    fireEvent.click(within(menu).getByRole("button", { name: "Keep practising" }));
+    fireEvent.click(within(menu).getByRole("button", { name: "Keep practicing" }));
 
     await wait(28_000);
     expect(screen.queryByText("Last one!")).toBeNull();
@@ -206,7 +206,7 @@ describe("kid mode pauses behind the Grown-ups gate and menu (TASK-70, SPEC 10)"
 
     const menu = passGate();
     expect(synth.pause).toHaveBeenCalledTimes(2);
-    fireEvent.click(within(menu).getByRole("button", { name: "End the session now" }));
+    fireEvent.click(within(menu).getByRole("button", { name: "Finish and save practice" }));
     expect(screen.getByRole("region", { name: "All done" })).toBeTruthy();
     expect(synth.resume).toHaveBeenCalledTimes(1);
     expect(synth.cancel).toHaveBeenCalled();
@@ -264,7 +264,7 @@ describe("the gate and the parent menu are real modals (TASK-70)", { timeout: 30
 
     const menu = passGate();
     expect(document.activeElement).toBe(menu);
-    const keep = within(menu).getByRole("button", { name: "Keep practising" });
+    const keep = within(menu).getByRole("button", { name: "Keep practicing" });
     fireEvent.keyDown(menu, { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(keep);
     fireEvent.keyDown(keep, { key: "Tab" });
