@@ -624,6 +624,13 @@ describe("layout rules jsdom cannot see (TASK-43)", () => {
     expect(declOf("legend + *", "clear")).toBe("both");
   });
 
+  it("a setting row lines its control up with the name on the first line, not the paragraph's middle (TASK-90)", () => {
+    expect(declOf("label.check.setting", "align-items")).toBe("flex-start");
+    expect(declOf("label.check.setting input", "margin-top")).toBe("calc((1.5rem - 24px) / 2)");
+    expect(declOf(".setting-text", "flex-direction")).toBe("column");
+    expect(declOf(".setting-name", "font-weight")).toBe("600");
+  });
+
   it("the parent nav wraps instead of scrolling, so no link is clipped on a phone (SPEC 3.2)", () => {
     expect(declOf(".topbar nav", "flex-wrap")).toBe("wrap");
     expect(declOf(".topbar nav", "overflow-x")).toBeUndefined();

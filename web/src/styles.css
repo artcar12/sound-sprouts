@@ -646,6 +646,23 @@ a.tap-link {
   color: var(--muted);
   font-weight: 400;
 }
+/* A setting with an explanation (TASK-90): the control lines up with the name on the first line,
+   not the middle of the paragraph. The nudge centres the 24px control on that line (root line
+   height 1.5rem). */
+label.check.setting {
+  align-items: flex-start;
+}
+label.check.setting input {
+  margin-top: calc((1.5rem - 24px) / 2);
+}
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.setting-name {
+  font-weight: 600;
+}
 .source.custom {
   color: var(--info-ink);
 }
