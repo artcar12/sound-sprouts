@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 19:05'
-updated_date: '2026-11-12 01:33'
+updated_date: '2026-11-12 01:38'
 labels:
   - frontend
   - ux
@@ -42,4 +42,6 @@ Source: UX review round 2 synthesis 2026-11-11 (.agent-runs/REVIEW-ux2-synthesis
 
 <!-- SECTION:NOTES:BEGIN -->
 ReviewBadge takes a spaced prop that renders the leading space inside its own show condition; RefLabel uses it instead of a literal space, so a hidden badge leaves no space before following punctuation (Approach: One sound at a time. It can practise...). Badge not spaced by default, so other ReviewBadge callers are unchanged. FlagView has the same literal-space pattern but it sits at the end of a block, where the trailing space is invisible, so it was left alone. Tests: two cases in web/src/parent/review-labels.test.tsx on the goal-from-lists Approach line, badge hidden and shown. SPEC 1.83. Checks: ruff check/format, tsc, vitest (review-labels, goals, children) green; a full make test was killed partway through pytest under load from parallel sessions (lint and the pytest part it reached had passed), so it was not completed.
+
+Correction: the full make test did finish (17 min). ruff and pytest (1482) passed, vitest 49 files / 835 tests passed, but 2 files (text.test.tsx, kid/gate.test.tsx) failed to start with a worker timeout under load; rerun on their own, both pass (34 tests).
 <!-- SECTION:NOTES:END -->
