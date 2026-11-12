@@ -1,9 +1,11 @@
 ---
 id: TASK-89
 title: 'Parent menu: end-session action first'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-11 19:06'
+updated_date: '2026-11-12 01:20'
 labels:
   - frontend
   - ux
@@ -28,3 +30,20 @@ Source: UX review round 2 synthesis 2026-11-11 (.agent-runs/REVIEW-ux2-synthesis
 - [ ] #3 Keep practicing is secondary
 - [ ] #4 Tests cover the change; make test passes
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. In the kid-mode parent menu during play, put the end action first as the primary button, labelled 'Finish and save practice' (kid.menu.finish).
+2. Relabel the leave button during play to say what it does. leave() finishes and saves the session before going to the child page, so it cannot say the session stays open; label it 'Save and go to the parent area' (kid.menu.saveAndLeave). After the session ended it keeps 'Back to the parent area'. Flag AC #2's wording for the owner.
+3. Keep practicing becomes the last, secondary button (kid.menu.keepPracticing, US spelling).
+4. Update kidmode/gatepause tests, add a test for order, classes and labels; SPEC 10 text and changelog.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Commit dbfb096. Menu during play: 'Finish and save practice' (primary, was 'End the session now' secondary), 'Save and go to the parent area' (secondary, was 'Back to the parent area'), 'Keep practicing' (secondary, last; was 'Keep practising' primary). After the session ended: 'Back to the parent area' and 'Close' unchanged. Keys: kid.menu.endNow -> kid.menu.finish, new kid.menu.saveAndLeave, kid.menu.keepPractising -> kid.menu.keepPracticing.
+AC #2 needs owner review: leave() during play calls finishSession before going to the child page, so the session is not left open. The label says it saves instead of claiming the session stays open; behavior unchanged. If the owner wants a true 'leave open' path, that is a behavior change (session left unfinished until the next Start) for a follow-up.
+Tests: two new kidmode tests (play order/classes/labels; post-end labels), updated kidmode and gatepause tests. tsc, ruff, vitest kidmode/gatepause/text pass (59 tests).
+<!-- SECTION:NOTES:END -->
