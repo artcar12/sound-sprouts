@@ -425,7 +425,9 @@ const CHILD_FACING: El[] = [
   el("span", "sticker"),
   el("button", "reward"),
   el("span", "reward-sticker"),
+  el("span", "reward-card"),
   el("span", "reward-text"),
+  el("span", "reward-prompt"),
   el("section", "activity", "say-it"),
   el("section", "activity", "minimal-pairs"),
   el("section", "activity", "listening"),
@@ -616,6 +618,14 @@ describe("layout rules jsdom cannot see (TASK-43)", () => {
     expect(declOf(".taps", "position")).toBe("relative");
     expect(corner).toBeGreaterThan(Number(declOf(".reward", "z-index")));
     expect(corner).toBeLessThan(Number(declOf(".gate-backdrop", "z-index")));
+  });
+
+  it("the sticker overlay is opaque: the kid background behind a solid card, nothing from the activity showing through (TASK-87)", () => {
+    expect(declOf(".reward", "background")).toBe("var(--theme-bg)");
+    expect(declOf(".reward-card", "background")).toBe("var(--kid-card)");
+    expect(declOf(".reward", "opacity")).toBeUndefined();
+    expect(declOf(".reward-card", "opacity")).toBeUndefined();
+    expect(declOf(".reward-card", "flex-direction")).toBe("column");
   });
 
   it("a fieldset's legend sits inside the panel, not on its top edge (SPEC 3.2)", () => {

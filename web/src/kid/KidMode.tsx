@@ -505,8 +505,11 @@ export function KidMode({ childId }: { childId: number }) {
 
       {reward && (
         <button type="button" className="reward" aria-label={t("kid.reward.label")} onClick={() => setReward(null)}>
-          <span className="reward-sticker" aria-hidden="true">{reward}</span>
-          <span className="reward-text">{t("kid.reward.text")}</span>
+          <span className="reward-card">
+            <span className="reward-sticker" aria-hidden="true">{reward}</span>
+            <span className="reward-text">{t("kid.reward.text")}</span>
+            <span className="reward-prompt">{t("kid.reward.prompt")}</span>
+          </span>
         </button>
       )}
 

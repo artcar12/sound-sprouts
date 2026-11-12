@@ -1249,20 +1249,40 @@ a.tap-link {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  padding: 24px 16px;
   border: none;
   border-radius: 0;
   color: var(--kid-ink);
-  background: color-mix(in srgb, var(--kid-card) 85%, transparent);
+  /* Opaque (TASK-87): nothing from the activity behind shows through. */
+  background: var(--theme-bg);
+}
+/* The sticker, caption and prompt sit on their own card, each in its own row. */
+.reward-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: min(420px, 100%);
+  max-height: 100%;
+  padding: 28px 24px;
+  border-radius: 32px;
+  background: var(--kid-card);
+  box-shadow: 0 8px 0 var(--kid-shadow-soft);
 }
 .reward-sticker {
-  font-size: clamp(120px, 30vh, 220px);
+  font-size: clamp(96px, 26vh, 200px);
   line-height: 1;
   animation: bounce 900ms ease-in-out infinite alternate;
 }
 .reward-text {
   font-size: 2rem;
   font-weight: 800;
+  line-height: 1.2;
+}
+.reward-prompt {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--kid-muted);
 }
 .end-trophy {
   font-size: clamp(96px, 22vh, 180px);

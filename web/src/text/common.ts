@@ -200,6 +200,7 @@ const kid = {
   "kid.done.grownUps": "Grown-ups: tap “Grown-ups” in the corner three times to see how it went.",
   "kid.reward.label": "Sticker! Tap to keep going",
   "kid.reward.text": "Sticker!",
+  "kid.reward.prompt": "Tap to keep going",
   "kid.menu.title": "Parent menu",
   "kid.menu.summary": "{attempts} tries: {correct} correct, {close} close, {notYet} not yet.",
   "kid.menu.heard": { one: "Heard {count} word in listening.", other: "Heard {count} words in listening." },

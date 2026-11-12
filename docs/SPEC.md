@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.82, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.83, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -839,7 +839,7 @@ While the gate or the parent menu is open, the session is paused (TASK-70). Ever
 
 ### Rewards
 
-On average every `reward_every` attempts there's a small reward (a sticker or animation themed by interests), plus a bigger end-of-session reward. The timing is random so the child can't predict the next sticker: scored tries are split into blocks of `reward_every` and each block gets one sticker on a random try in it, so the gap between stickers runs from 1 to 2 × `reward_every` − 1 tries, averages `reward_every`, and after n tries the count is n / `reward_every` rounded down, or one more (TASK-47). `reward_every` of 0 turns stickers off. Practice settings say the rate is on average (Sticker every (tries, on average); every n tries on average). The session ends at the attempt goal or the time limit, whichever comes first. Listening exposures count toward neither (9.3). When the goal or the time limit is reached in a scored round that a listening round for the same target follows (cycles' closing bombardment), the listening rounds for that target straight after it play before the session ends; the next target's opening listening round never plays then. At the time limit any other listening round stops after the word playing.
+On average every `reward_every` attempts there's a small reward (a sticker or animation themed by interests), plus a bigger end-of-session reward. The timing is random so the child can't predict the next sticker: scored tries are split into blocks of `reward_every` and each block gets one sticker on a random try in it, so the gap between stickers runs from 1 to 2 × `reward_every` − 1 tries, averages `reward_every`, and after n tries the count is n / `reward_every` rounded down, or one more (TASK-47). `reward_every` of 0 turns stickers off. The sticker shows full screen on the kid background, opaque so nothing from the activity shows through, on a white card with the sticker, Sticker! and a visible Tap to keep going line, each in its own row (TASK-87). Practice settings say the rate is on average (Sticker every (tries, on average); every n tries on average). The session ends at the attempt goal or the time limit, whichever comes first. Listening exposures count toward neither (9.3). When the goal or the time limit is reached in a scored round that a listening round for the same target follows (cycles' closing bombardment), the listening rounds for that target straight after it play before the session ends; the next target's opening listening round never plays then. At the time limit any other listening round stops after the word playing.
 
 ### Colors
 
@@ -1267,3 +1267,5 @@ The app installs to a phone's or iPad's home screen and keeps a session going wi
 - 1.81 (2026-11-11): TASK-68. The child page's make-a-goal prompt offers three plain-word ways in (written goals from a speech therapist, a sound the parent knows, not sure yet: the confusion log) instead of two equal buttons (8). Pick from lists shows the sound first, with what to practice, position, blends and level behind More specific options (8). Adding a child marks the first approach as suggested and asks the parent to check it instead of defaulting silently (7). Tests (20).
 
 - 1.82 (2026-11-11): TASK-70. While the Grown-ups gate or the parent menu is open the session is paused: the time limit, the sticker, feedback, the "What did you hear?" timeout and the listening gap keep their time left and go on when the dialog closes, so time behind the gate does not count toward the session's length; playback is held and resumed, and an End now or leaving in between resumes nothing. The gate and the menu trap focus, close with Escape and return focus on close (10). Tests (20).
+
+- 1.83 (2026-11-11): TASK-87. The sticker overlay is opaque: the kid background (`--theme-bg`, so a pastel scheme reaches it) instead of the translucent card color, so the speaker, model word and score buttons no longer show through. The sticker, Sticker! and a visible Tap to keep going line (before, only the button's accessible name) sit on a white card, each in its own row. `styles.test.ts` checks both backgrounds are opaque tokens; `kidmode.test.tsx` checks the visible prompt.
