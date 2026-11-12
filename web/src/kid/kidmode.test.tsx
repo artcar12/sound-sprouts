@@ -477,6 +477,10 @@ describe("parent gate (SPEC 10)", () => {
     const buttons = within(menu).getAllByRole("button");
     expect(buttons.map((b) => b.textContent)).toEqual(["Finish and save practice", "Save and go to the parent area", "Keep practicing"]);
     expect(buttons.map((b) => b.className)).toEqual(["primary", "secondary", "secondary"]);
+    // While leaving is saving, finishing here can't start a second end.
+    fireEvent.click(buttons[1]!);
+    expect(within(menu).getByRole("button", { name: "Saving…" })).toHaveProperty("disabled", true);
+    expect(within(menu).getByRole("button", { name: "Finish and save practice" })).toHaveProperty("disabled", true);
     expect(within(menu).queryByRole("button", { name: "Back to the parent area" })).toBeNull();
   });
 
@@ -498,11 +502,12 @@ describe("parent gate (SPEC 10)", () => {
     const { routes } = kidRoutes([words(4)]);
     window.history.replaceState(null, "", "/parent");
     window.history.pushState(null, "", "/kid/3");
-    renderAt("/kid/3", routes);
+    const { api } = renderAt("/kid/3", routes);
     await startSession();
     const menu = await passGate();
     fireEvent.click(within(menu).getByRole("button", { name: "Save and go to the parent area" }));
     await vi.waitFor(() => expect(window.location.pathname).toBe("/parent/children/3"));
+    expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1); // leaving ends it too (TASK-89)
     expect(screen.queryByRole("group", { name: /score/i })).toBeNull();
 
     await act(async () => {

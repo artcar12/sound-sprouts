@@ -569,7 +569,7 @@ export function KidMode({ childId }: { childId: number }) {
             {screen.kind === "play" ? (
               // The action the grown-up came for is first and primary; going on is the dismiss (TASK-89).
               <>
-                <button type="button" className="primary" onClick={() => { setMenu(false); endSession(); }}>
+                <button type="button" className="primary" disabled={leaving} onClick={() => { setMenu(false); endSession(); }}>
                   {t("kid.menu.finish")}
                 </button>
                 <button type="button" className="secondary" disabled={leaving} onClick={() => void leave()}>
