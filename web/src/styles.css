@@ -338,6 +338,18 @@ textarea {
   /* 16px+ keeps iOS Safari from zooming into fields. */
   font-size: max(16px, 1rem);
 }
+/* Checkboxes and radios are controls, not text fields (TASK-83): without this the field rule above
+   makes them full width and 44px tall, a big box centered above its text in a column label. */
+input[type="checkbox"],
+input[type="radio"] {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
 textarea {
   resize: vertical;
 }
@@ -658,6 +670,25 @@ a.tap-link {
 .hint {
   color: var(--muted);
   font-weight: 400;
+}
+/* A setting with an explanation (TASK-90): the control lines up with the name on the first line,
+   not the middle of the paragraph. The nudge centers the 24px control on that line, whose height
+   is the :root line-height (1.5) times the root font size, so 1.5rem; change both together. Not
+   1lh: on the input that is the input's own line-height (normal), not the text's. Sizing comes
+   from label.check input and TASK-83's checkbox and radio rule; this only sets margin-top. */
+label.check.setting {
+  align-items: flex-start;
+}
+label.check.setting input {
+  margin-top: calc((1.5rem - 24px) / 2);
+}
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.setting-name {
+  font-weight: 600;
 }
 .source.custom {
   color: var(--info-ink);

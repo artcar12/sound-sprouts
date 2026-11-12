@@ -441,7 +441,7 @@ describe("parent gate (SPEC 10)", () => {
     expect(within(dialog).getByText(/another one/)).toBeTruthy();
 
     const menu = await passGate(false);
-    fireEvent.click(within(menu).getByRole("button", { name: "End the session now" }));
+    fireEvent.click(within(menu).getByRole("button", { name: "Finish and save practice" }));
     expect(screen.getByRole("region", { name: "All done" })).toBeTruthy();
     await vi.waitFor(() => expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1));
     expect(api.callsTo("POST /api/sessions/{session_id}/attempts")).toHaveLength(1);
@@ -468,16 +468,46 @@ describe("parent gate (SPEC 10)", () => {
     expect(await passGate(false)).toBeTruthy();
   });
 
+  it("puts finishing first in the parent menu during play, and Keep practicing last (TASK-89)", async () => {
+    mockSpeech();
+    const { routes } = kidRoutes([words(4)]);
+    renderAt("/kid/3", routes);
+    await startSession();
+    const menu = await passGate();
+    const buttons = within(menu).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Finish and save practice", "Save and go to the parent area", "Keep practicing"]);
+    expect(buttons.map((b) => b.className)).toEqual(["primary", "secondary", "secondary"]);
+    // While leaving is saving, finishing here can't start a second end.
+    fireEvent.click(buttons[1]!);
+    expect(within(menu).getByRole("button", { name: "Saving…" })).toHaveProperty("disabled", true);
+    expect(within(menu).getByRole("button", { name: "Finish and save practice" })).toHaveProperty("disabled", true);
+    expect(within(menu).queryByRole("button", { name: "Back to the parent area" })).toBeNull();
+  });
+
+  it("after the session ended, the menu offers Back to the parent area and Close (TASK-89)", async () => {
+    mockSpeech();
+    const { routes } = kidRoutes([words(4)]);
+    renderAt("/kid/3", routes);
+    await startSession();
+    fireEvent.click(within(await passGate()).getByRole("button", { name: "Finish and save practice" }));
+    expect(screen.getByRole("region", { name: "All done" })).toBeTruthy();
+    const menu = await passGate();
+    const buttons = within(menu).getAllByRole("button").filter((b) => b.closest(".menu-suggestions") === null);
+    expect(buttons.map((b) => b.textContent)).toEqual(["Back to the parent area", "Close"]);
+    expect(within(menu).queryByRole("button", { name: "Finish and save practice" })).toBeNull();
+  });
+
   it("leaving through the gate replaces kid mode in history: Back from the parent area doesn't return to it", async () => {
     mockSpeech();
     const { routes } = kidRoutes([words(4)]);
     window.history.replaceState(null, "", "/parent");
     window.history.pushState(null, "", "/kid/3");
-    renderAt("/kid/3", routes);
+    const { api } = renderAt("/kid/3", routes);
     await startSession();
     const menu = await passGate();
-    fireEvent.click(within(menu).getByRole("button", { name: "Back to the parent area" }));
+    fireEvent.click(within(menu).getByRole("button", { name: "Save and go to the parent area" }));
     await vi.waitFor(() => expect(window.location.pathname).toBe("/parent/children/3"));
+    expect(api.callsTo("POST /api/sessions/{session_id}/end")).toHaveLength(1); // leaving ends it too (TASK-89)
     expect(screen.queryByRole("group", { name: /score/i })).toBeNull();
 
     await act(async () => {
