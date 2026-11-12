@@ -123,6 +123,60 @@ describe("settings say each change was saved (TASK-59)", () => {
   });
 });
 
+describe("setting rows (TASK-90)", () => {
+  /** The row's bold name and the explanation under it, read from the row the control sits in. */
+  const parts = (control: HTMLElement) => {
+    const row = control.closest("label") as HTMLElement;
+    const text = row.querySelector(".setting-text") as HTMLElement;
+    return { row, text, name: text.firstElementChild as HTMLElement, hint: text.lastElementChild as HTMLElement };
+  };
+
+  it("puts each checkbox beside its bold name, with the explanation under the name", async () => {
+    renderAt("/parent/settings", signedInRoutes());
+    for (const label of ["Show SLP review labels", "Show getting-started tips"]) {
+      // Named by the setting name alone, not the whole paragraph.
+      const box = await screen.findByRole("checkbox", { name: label });
+      const { row, text, name, hint } = parts(box);
+      expect(row.className).toBe("check setting");
+      expect(row.firstElementChild).toBe(box);
+      expect(text.children).toHaveLength(2);
+      expect(name.className).toBe("setting-name");
+      expect(name.textContent).toBe(label);
+      expect(hint.className).toBe("hint");
+      // The explanation is read as the description, after the name.
+      expect(box.getAttribute("aria-describedby")).toBe(hint.id);
+      expect(hint.textContent?.length).toBeGreaterThan(20);
+    }
+    expect(screen.getByRole("checkbox", { name: "Show SLP review labels" }).getAttribute("aria-describedby")).not.toBe(
+      screen.getByRole("checkbox", { name: "Show getting-started tips" }).getAttribute("aria-describedby"),
+    );
+  });
+
+  it("lays out the look choices the same way, still as one radio group", async () => {
+    renderAt("/parent/settings", signedInRoutes());
+    const look = await screen.findByRole("group", { name: "Look" });
+    const calm = within(look).getByRole("radio", { name: "Calm" }) as HTMLInputElement;
+    expect(calm.name).toBe("style");
+    expect(calm.value).toBe("calm");
+    const { row, name, hint } = parts(calm);
+    expect(row.className).toBe("check setting");
+    expect(name.textContent).toBe("Calm");
+    expect(hint.textContent).toMatch(/teal accent/);
+    expect(new Set(within(look).getAllByRole("radio").map((r) => (r as HTMLInputElement).name))).toEqual(new Set(["style"]));
+  });
+
+  it("still toggles from a tap on the explanation, since the whole row is the label", async () => {
+    const { api } = renderAt("/parent/settings", {
+      ...signedInRoutes(),
+      [PATCH]: ({ body }) => ({ body: { ...DEFAULT_DISPLAY, ...(body as object) } }),
+    });
+    const box = (await screen.findByRole("checkbox", { name: "Show SLP review labels" })) as HTMLInputElement;
+    fireEvent.click(parts(box).hint);
+    await waitFor(() => expect(box.checked).toBe(true));
+    expect(api.callsTo(PATCH)[0]?.body).toEqual({ show_review_badges: true });
+  });
+});
+
 describe("loading the display settings", () => {
   it("offers a retry when they can't be loaded", async () => {
     let fail = true;

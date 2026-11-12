@@ -331,6 +331,8 @@ describe("goal from the confusion log", () => {
     });
     const boxes = (await screen.findAllByRole("checkbox")) as HTMLInputElement[];
     expect(boxes.map((b) => b.checked)).toEqual([true, true]); // the top suggestions start ticked
+    // Each pattern is a check row: the box beside the pattern's name, not above it (TASK-83).
+    for (const b of boxes) expect(b.closest("label")?.className).toBe("check");
     fireEvent.click(boxes[1] as HTMLInputElement);
     await waitFor(() => expect((screen.getAllByRole("checkbox")[1] as HTMLInputElement).checked).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Make a draft goal (you check it first)" }));

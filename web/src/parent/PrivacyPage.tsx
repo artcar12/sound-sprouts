@@ -23,8 +23,26 @@ export function PrivacyPage() {
     if (terms.data) setRows(terms.data.map(({ kind, text }) => ({ kind, text })));
   }, [terms.data]);
 
+  // What Save would send: trimmed, blank rows dropped. Save is held back while that matches the
+  // list as last loaded or saved (TASK-86), with a reason in place of a bare disabled button.
+  const clean = rows.map((r) => ({ kind: r.kind, text: r.text.trim() })).filter((r) => r.text);
+  const stored = (terms.data ?? []).map(({ kind, text }) => ({ kind, text }));
+  const changed = JSON.stringify(clean) !== JSON.stringify(stored);
+  const blankRow = changed ? -1 : rows.findIndex((r) => !r.text.trim());
+  const hints = useFieldHints({
+    changes:
+      !changed &&
+      (blankRow >= 0
+        ? t("parent.fieldHint.privacyPage.blank")
+        : rows.length === 0
+          ? t("parent.fieldHint.privacyPage.unchangedEmpty")
+          : t("parent.fieldHint.privacyPage.unchanged")),
+  });
+  // Nothing listed and nothing to save: adding a name is the next step. Once the parent has
+  // removed every name, saving that empty list is the next step, so Save keeps the lead.
+  const empty = rows.length === 0 && !changed;
+
   const save = useAction(async () => {
-    const clean = rows.map((r) => ({ kind: r.kind, text: r.text.trim() })).filter((r) => r.text);
     terms.setData(await unwrap(api.PUT("/api/households/{household_id}/redaction-terms", { ...hh, body: { terms: clean } })));
     setSaved(true);
   });
@@ -60,7 +78,13 @@ export function PrivacyPage() {
                 </label>
                 <label>
                   {t("parent.privacyPage.nameOrWord")}
-                  <input value={r.text} maxLength={200} autoComplete="off" onChange={(e) => edit(i, { ...r, text: e.target.value })} />
+                  <input
+                    value={r.text}
+                    maxLength={200}
+                    autoComplete="off"
+                    onChange={(e) => edit(i, { ...r, text: e.target.value })}
+                    {...(i === blankRow ? hints.input("changes") : {})}
+                  />
                 </label>
                 <button
                   type="button"
@@ -79,7 +103,7 @@ export function PrivacyPage() {
           <div className="row wrap">
             <button
               type="button"
-              className="secondary"
+              className={empty ? "primary" : "secondary"}
               onClick={() => {
                 setRows((all) => [...all, { kind: all.length === 0 ? "other" : "slp", text: "" }]);
                 setSaved(false);
@@ -87,10 +111,16 @@ export function PrivacyPage() {
             >
               {t("parent.privacyPage.add")}
             </button>
-            <button type="button" className="primary" disabled={save.busy} onClick={() => void save.run()}>
+            <button
+              type="button"
+              className={empty ? "secondary" : "primary"}
+              {...hints.button(save.busy)}
+              onClick={hints.guard(() => void save.run())}
+            >
               {t("parent.privacyPage.save")}
             </button>
           </div>
+          {hints.error("changes")}
           <ErrorBanner message={save.error} />
           {saved && <p className="banner ok">{t("parent.privacyPage.saved")}</p>}
         </>
