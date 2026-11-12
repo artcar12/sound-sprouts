@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-11 19:06'
-updated_date: '2026-11-12 01:20'
+updated_date: '2026-11-12 01:29'
 labels:
   - frontend
   - ux
@@ -46,4 +46,6 @@ Source: UX review round 2 synthesis 2026-11-11 (.agent-runs/REVIEW-ux2-synthesis
 Commit dbfb096. Menu during play: 'Finish and save practice' (primary, was 'End the session now' secondary), 'Save and go to the parent area' (secondary, was 'Back to the parent area'), 'Keep practicing' (secondary, last; was 'Keep practising' primary). After the session ended: 'Back to the parent area' and 'Close' unchanged. Keys: kid.menu.endNow -> kid.menu.finish, new kid.menu.saveAndLeave, kid.menu.keepPractising -> kid.menu.keepPracticing.
 AC #2 needs owner review: leave() during play calls finishSession before going to the child page, so the session is not left open. The label says it saves instead of claiming the session stays open; behavior unchanged. If the owner wants a true 'leave open' path, that is a behavior change (session left unfinished until the next Start) for a follow-up.
 Tests: two new kidmode tests (play order/classes/labels; post-end labels), updated kidmode and gatepause tests. tsc, ruff, vitest kidmode/gatepause/text pass (59 tests).
+
+Review follow-up d7c4a03: Finish and save practice is disabled while leave() is in flight; the history test asserts leaving POSTs /end once. kidmode, gatepause, text vitest pass (59).
 <!-- SECTION:NOTES:END -->
