@@ -28,12 +28,19 @@ export function PrivacyPage() {
   const clean = rows.map((r) => ({ kind: r.kind, text: r.text.trim() })).filter((r) => r.text);
   const stored = (terms.data ?? []).map(({ kind, text }) => ({ kind, text }));
   const changed = JSON.stringify(clean) !== JSON.stringify(stored);
+  const blankRow = changed ? -1 : rows.findIndex((r) => !r.text.trim());
   const hints = useFieldHints({
     changes:
       !changed &&
-      (clean.length < rows.length ? t("parent.fieldHint.privacyPage.blank") : t("parent.fieldHint.privacyPage.unchanged")),
+      (blankRow >= 0
+        ? t("parent.fieldHint.privacyPage.blank")
+        : rows.length === 0
+          ? t("parent.fieldHint.privacyPage.unchangedEmpty")
+          : t("parent.fieldHint.privacyPage.unchanged")),
   });
-  const empty = rows.length === 0;
+  // Nothing listed and nothing to save: adding a name is the next step. Once the parent has
+  // removed every name, saving that empty list is the next step, so Save keeps the lead.
+  const empty = rows.length === 0 && !changed;
 
   const save = useAction(async () => {
     terms.setData(await unwrap(api.PUT("/api/households/{household_id}/redaction-terms", { ...hh, body: { terms: clean } })));
@@ -71,7 +78,13 @@ export function PrivacyPage() {
                 </label>
                 <label>
                   {t("parent.privacyPage.nameOrWord")}
-                  <input value={r.text} maxLength={200} autoComplete="off" onChange={(e) => edit(i, { ...r, text: e.target.value })} />
+                  <input
+                    value={r.text}
+                    maxLength={200}
+                    autoComplete="off"
+                    onChange={(e) => edit(i, { ...r, text: e.target.value })}
+                    {...(i === blankRow ? hints.input("changes") : {})}
+                  />
                 </label>
                 <button
                   type="button"
@@ -88,7 +101,6 @@ export function PrivacyPage() {
           </ul>
           {rows.length === 0 && <p>{t("parent.privacyPage.empty")}</p>}
           <div className="row wrap">
-            {/* With nothing listed, adding a name is the next step, so it leads (TASK-86). */}
             <button
               type="button"
               className={empty ? "primary" : "secondary"}

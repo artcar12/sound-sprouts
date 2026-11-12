@@ -28,7 +28,7 @@ describe("privacy list save", () => {
     // Quiet until tried; trying shows the reason and sends nothing.
     expect(reason()).toBeUndefined();
     fireEvent.click(saveButton());
-    expect(reason()).toBe("Nothing new to save: add or change a name first.");
+    expect(reason()).toBe("Nothing new to save: add a name first.");
     expect(api.callsTo(PUT)).toHaveLength(0);
 
     // A blank new row still has nothing to save, and says so.
@@ -37,6 +37,13 @@ describe("privacy list save", () => {
     expect(saveButton().className).toBe("primary");
     fireEvent.click(saveButton());
     expect(reason()).toBe("Type a name or word in the new row first.");
+    // The try moves to the blank row, which is marked and says what it needs.
+    const blank = screen.getByLabelText("Name or word");
+    expect(document.activeElement).toBe(blank);
+    expect(blank.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(blank.getAttribute("aria-describedby")!)?.textContent).toBe(
+      "Type a name or word in the new row first.",
+    );
     expect(api.callsTo(PUT)).toHaveLength(0);
 
     // Typing a name lets it save; once saved it is held back again.
@@ -69,7 +76,27 @@ describe("privacy list save", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(screen.getByText("The list is empty.")).toBeTruthy();
     expect(saveButton().getAttribute("aria-disabled")).toBeNull();
+    // Saving the now-empty list is the next step, so Save keeps the lead.
+    expect(saveButton().className).toBe("primary");
+    expect(addButton().className).toBe("secondary");
     fireEvent.click(saveButton());
     await waitFor(() => expect(api.callsTo(PUT)[0]?.body).toEqual({ terms: [] }));
+  });
+
+  it("keeps Save open after a failed save, so it can be tried again", async () => {
+    const { api } = renderAt("/parent/privacy", {
+      ...signedInRoutes(),
+      [PUT]: { status: 500, body: { detail: "boom", code: "server_error", params: {} } },
+    });
+    await screen.findByText("The list is empty.");
+    fireEvent.click(addButton());
+    fireEvent.change(screen.getByLabelText("Name or word"), { target: { value: "Sibling Example" } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(api.callsTo(PUT)).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+    expect(saveButton().getAttribute("aria-disabled")).toBeNull();
+    expect((saveButton() as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(api.callsTo(PUT)).toHaveLength(2));
   });
 });
