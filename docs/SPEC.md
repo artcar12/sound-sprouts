@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.83, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.84, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -1270,3 +1270,5 @@ The app installs to a phone's or iPad's home screen and keeps a session going wi
 - 1.82 (2026-11-11): TASK-70. While the Grown-ups gate or the parent menu is open the session is paused: the time limit, the sticker, feedback, the "What did you hear?" timeout and the listening gap keep their time left and go on when the dialog closes, so time behind the gate does not count toward the session's length; playback is held and resumed, and an End now or leaving in between resumes nothing. The gate and the menu trap focus, close with Escape and return focus on close (10). Tests (20).
 
 - 1.83 (2026-11-11): TASK-83. Checkboxes and radios render at 24px with the accent color beside their label on every screen: a shared rule in `styles.css` replaces the text-field size they had, and the confusion analysis pattern rows, the listener check kind radios and the rater page radios use the `label.check` row (3.2). Tests (20).
+
+- 1.84 (2026-11-11): TASK-90. A setting with an explanation (the review labels and getting-started tips checkboxes, the Look radios) is a row with the control beside the bold setting name on the first line and the explanation under the name, instead of the control centered against the whole paragraph. The control is named by the setting name and described by the explanation; the whole row stays the label, so tapping the text still toggles it.
