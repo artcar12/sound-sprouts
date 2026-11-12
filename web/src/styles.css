@@ -37,6 +37,11 @@
   --info-ink: #1f4068;
   --info-line: #6a8fbd;
   --neutral-bg: #efe9e0;
+  /* Disabled buttons (TASK-88): a neutral fill, a grey label and a dashed edge in this style's own
+     greys, instead of fading the button, so the label stays readable (4.5:1, styles.test.ts). */
+  --disabled-bg: var(--neutral-bg);
+  --disabled-ink: var(--muted);
+  --disabled-line: var(--field-line);
 
   /* Chart series (TASK-17): categorical, used in this order, checked for color-blind separation
      and 3:1 on the panel. "Other" folds what the five can't hold and follows each style's
@@ -130,7 +135,7 @@
   --ink: #1f2a1f;
   --muted: #5b6659;
   --line: #d9ded4;
-  --field-line: #858e82;
+  --field-line: #808a7d;
   --field-bg: #ffffff;
   --accent: #2f7d4f;
   --accent-soft: #edf5ef;
@@ -287,8 +292,16 @@ button.link {
 button:disabled,
 button[aria-disabled="true"],
 .button[aria-disabled="true"] {
-  opacity: 0.5;
+  background: var(--disabled-bg);
+  border-color: var(--disabled-line);
+  border-style: dashed;
+  color: var(--disabled-ink);
   cursor: not-allowed;
+}
+button.link:disabled,
+button.link[aria-disabled="true"] {
+  background: none;
+  border-style: none;
 }
 button:focus-visible,
 a:focus-visible,
