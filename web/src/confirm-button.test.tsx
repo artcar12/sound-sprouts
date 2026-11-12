@@ -38,6 +38,12 @@ describe("ConfirmButton variants", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
+  it("uses a primary confirm when danger is omitted", () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(within(screen.getByRole("group", { name: "Delete" })).getByRole("button", { name: "Delete it" }).className).toBe("primary");
+  });
+
   it("cancel goes back to the quiet button without acting", () => {
     const onConfirm = show("quiet");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
