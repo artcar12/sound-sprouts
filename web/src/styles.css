@@ -326,7 +326,7 @@ textarea {
   font-size: max(16px, 1rem);
 }
 /* Checkboxes and radios are controls, not text fields (TASK-83): without this the field rule above
-   makes them full width and 44px tall, a big box centred above its text in a column label. */
+   makes them full width and 44px tall, a big box centered above its text in a column label. */
 input[type="checkbox"],
 input[type="radio"] {
   width: 24px;

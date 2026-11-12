@@ -45,7 +45,7 @@ describe("checkbox and radio sizing (TASK-83)", () => {
     const loose: string[] = [];
     for (const file of sources(__dirname)) {
       const text = readFileSync(file, "utf8");
-      for (const m of text.matchAll(/<input\s+type="(checkbox|radio)"/g)) {
+      for (const m of text.matchAll(/<input\b[^>]*?\btype="(checkbox|radio)"/g)) {
         const before = text.slice(0, m.index);
         const open = before.lastIndexOf("<label");
         const tag = open === -1 ? "" : before.slice(open, before.indexOf(">", open) + 1);
