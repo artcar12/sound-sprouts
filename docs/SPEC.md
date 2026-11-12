@@ -1,6 +1,6 @@
 # Sound Sprouts: Product and Technical Spec
 
-Version 1.84, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
+Version 1.85, 2026-11-11. This is the agreed design before any code is written. Later changes go in the changelog at the bottom.
 
 ## 1. What it is
 
@@ -1272,3 +1272,5 @@ The app installs to a phone's or iPad's home screen and keeps a session going wi
 - 1.83 (2026-11-11): TASK-83. Checkboxes and radios render at 24px with the accent color beside their label on every screen: a shared rule in `styles.css` replaces the text-field size they had, and the confusion analysis pattern rows, the listener check kind radios and the rater page radios use the `label.check` row (3.2). Tests (20).
 
 - 1.84 (2026-11-11): TASK-90. A setting with an explanation (the review labels and getting-started tips checkboxes, the Look radios) is a row with the control beside the bold setting name on the first line and the explanation under the name, instead of the control centered against the whole paragraph. The control is named by the setting name and described by the explanation; the whole row stays the label, so tapping the text still toggles it.
+
+- 1.85 (2026-11-11): TASK-86. The privacy list's Save the list is held back (TASK-49 pattern: `aria-disabled`, reason shown on a try or on focus) while what it would send, trimmed with blank rows dropped, matches the list as last loaded or saved; a blank new row says to type a name first and a try focuses it; an empty list says "add a name first". While the list is empty and unchanged, Add a name is the primary button and Save the secondary one; after removing every name, Save keeps the lead (37).
