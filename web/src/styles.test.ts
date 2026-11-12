@@ -754,6 +754,7 @@ describe("disabled buttons (TASK-88)", () => {
     el("button", "primary"),
     el("button", "secondary"),
     el("button", "danger"),
+    el("button", "danger-quiet"),
     el("button", "primary", "small"),
     el("button", "secondary", "small"),
     el("button", "score", "score-correct"),
