@@ -34,7 +34,19 @@ export function Loading({ what }: { what?: string }) {
  * review status through here. Shown only when the household turns review labels on in Settings
  * (off by default, TASK-31).
  */
-export function ReviewBadge({ status, note }: { status: ReviewStatus; note?: string | null | undefined }) {
+/**
+ * `spaced` puts a space before the badge, inside the same condition, so a label followed by a
+ * hidden badge leaves no stray space before the punctuation after it (TASK-85).
+ */
+export function ReviewBadge({
+  status,
+  note,
+  spaced = false,
+}: {
+  status: ReviewStatus;
+  note?: string | null | undefined;
+  spaced?: boolean;
+}) {
   const { show_review_badges } = useDisplaySettings();
   const { t } = useText();
   if (!show_review_badges || status === "reviewed") return null;
@@ -44,11 +56,12 @@ export function ReviewBadge({ status, note }: { status: ReviewStatus; note?: str
     : note
       ? t("review.changedTitleNote", { note })
       : t("review.changedTitle");
-  return (
+  const badge = (
     <span className={`badge ${unreviewed ? "unreviewed" : "changed"}`} title={title}>
       {unreviewed ? t("review.unreviewed") : t("review.changed")}
     </span>
   );
+  return spaced ? <>{" "}{badge}</> : badge;
 }
 
 /**
@@ -68,7 +81,8 @@ export function RefLabel({ entry }: { entry: ReviewRef | null | undefined }) {
   if (!entry) return null;
   return (
     <span className="ref">
-      {refName(entry)} <ReviewBadge status={entry.review_status} />
+      {refName(entry)}
+      <ReviewBadge status={entry.review_status} spaced />
     </span>
   );
 }
