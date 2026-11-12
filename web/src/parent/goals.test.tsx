@@ -266,6 +266,19 @@ describe("goal review", () => {
     fireEvent.click(within(confirm).getByRole("button", { name: /continue/i }));
     await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/parent/children/3/goals/paste?replaces=11"));
   });
+
+  it("shows Throw away draft as a quiet button that still asks first (TASK-84)", async () => {
+    const { api } = renderAt("/parent/goals/11", { ...signedInRoutes(), "GET /api/goals/{goal_id}": { body: goal() } });
+    const start = await screen.findByRole("button", { name: "Throw away draft" });
+    expect(start.className).toBe("danger-quiet");
+    expect(screen.getByRole("button", { name: "Approve and add to practice" }).className).toBe("primary");
+    fireEvent.click(start);
+    const confirm = screen.getByRole("group", { name: "Throw away draft" });
+    expect(within(confirm).getByRole("button", { name: "Throw away" }).className).toBe("danger");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Throw away draft" })).toBeTruthy();
+    expect(api.callsTo("POST /api/goals/{goal_id}/archive")).toHaveLength(0);
+  });
 });
 
 describe("goal from lists", () => {

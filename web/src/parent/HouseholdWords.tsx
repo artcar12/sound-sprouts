@@ -484,7 +484,7 @@ function WordRow({ word, onChanged }: { word: HouseholdWord; onChanged: () => vo
               label={t("parent.householdWords.delete")}
               question={t("parent.householdWords.deleteQuestion", { word: word.word })}
               confirmLabel={t("parent.householdWords.delete")}
-              danger
+              danger="quiet"
               onConfirm={() => void remove.run()}
             />
           </div>

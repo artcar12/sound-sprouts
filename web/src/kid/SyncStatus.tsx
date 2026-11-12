@@ -58,7 +58,7 @@ export function SyncStatus({ where }: { where: "parent" | "kid" }) {
               question={t("sync.refusedDiscardConfirm", { count: s.refused })}
               confirmLabel={t("sync.refusedDiscard")}
               onConfirm={discardRefused}
-              danger
+              danger="quiet"
             />
           </div>
         </div>

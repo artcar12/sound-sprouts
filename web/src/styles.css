@@ -263,6 +263,14 @@ button.danger {
   border-color: var(--error-ink);
   color: var(--on-danger);
 }
+/* Quiet destructive start (TASK-84): an outline, never stretched full width in a column stack.
+   The confirm step behind it is the solid button.danger. */
+button.danger-quiet {
+  background: var(--panel);
+  border: 1.5px solid var(--error-ink);
+  color: var(--error-ink);
+  align-self: flex-start;
+}
 button.small,
 .button.small {
   padding: 6px 12px;

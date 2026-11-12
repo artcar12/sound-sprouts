@@ -219,7 +219,7 @@ function RetentionSection() {
                 label={t("parent.dataRights.retentionSave")}
                 question={t("parent.dataRights.retentionShorter", { window: label(choice) })}
                 confirmLabel={t("parent.dataRights.retentionShorterConfirm")}
-                danger
+                danger="quiet"
                 disabled={save.busy}
                 onConfirm={() => void save.run()}
               />

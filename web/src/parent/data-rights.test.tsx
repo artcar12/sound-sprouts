@@ -31,6 +31,8 @@ describe("child page data section", () => {
       expect(link.hasAttribute("download")).toBe(true);
       // Delete is still there, and asks first.
       const remove = screen.getByRole("region", { name: "Remove child" });
+      // TASK-84: Remove child keeps the solid red start.
+      expect(within(remove).getByRole("button", { name: "Remove Testy" }).className).toBe("danger");
       fireEvent.click(within(remove).getByRole("button", { name: "Remove Testy" }));
       expect(within(remove).getByText(/can't be undone/i)).toBeTruthy();
     },

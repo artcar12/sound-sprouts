@@ -230,8 +230,11 @@ describe("confusion log quick-add", () => {
     expect(items[0]?.querySelector("time")?.getAttribute("dateTime")).toBe("2026-11-05T12:00:00Z");
     expect(within(items[0] as HTMLElement).getByLabelText("Play “spoon”").getAttribute("src")).toBe(`/api/media/${"a".repeat(24)}`);
 
+    // TASK-84: the per-entry Delete is the quiet outline variant; the confirm is solid.
+    expect(within(items[0] as HTMLElement).getByRole("button", { name: "Delete" }).className).toBe("danger-quiet");
     fireEvent.click(within(items[0] as HTMLElement).getByRole("button", { name: "Delete" }));
     expect(within(items[0] as HTMLElement).getByText("Delete this entry and its recording?")).toBeTruthy();
+    expect(within(within(items[0] as HTMLElement).getByRole("group")).getByRole("button", { name: "Delete" }).className).toBe("danger");
     fireEvent.click(within(within(items[0] as HTMLElement).getByRole("group")).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(api.callsTo("DELETE /api/confusion/{entry_id}")).toHaveLength(1));
     expect(api.callsTo("DELETE /api/confusion/{entry_id}")[0]?.params.entry_id).toBe("2");

@@ -160,7 +160,7 @@ function ProbeCard({ probe, name, onChange, onDeleted }: { probe: Probe; name: s
         label={t("parent.intelligibility.deleteCheck")}
         question={t("parent.intelligibility.deleteQuestion")}
         confirmLabel={t("parent.intelligibility.deleteCheck")}
-        danger
+        danger="quiet"
         disabled={remove.busy}
         onConfirm={() => void remove.run()}
       />
@@ -344,7 +344,7 @@ function Ratings({ probe, onChange }: { probe: Probe; onChange: (p: Probe) => vo
                   label={t("parent.intelligibility.deleteAnswer")}
                   question={t("parent.intelligibility.deleteAnswerQuestion")}
                   confirmLabel={t("parent.intelligibility.deleteAnswer")}
-                  danger
+                  danger="quiet"
                   disabled={remove.busy}
                   onConfirm={() => void remove.run(r)}
                 />
