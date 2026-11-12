@@ -204,9 +204,12 @@ const kid = {
   "kid.menu.summary": "{attempts} tries: {correct} correct, {close} close, {notYet} not yet.",
   "kid.menu.heard": { one: "Heard {count} word in listening.", other: "Heard {count} words in listening." },
   "kid.menu.saving": "Saving the session…",
-  "kid.menu.endNow": "End the session now",
+  // During play the end action comes first (TASK-89). Leaving also finishes and saves the session,
+  // so its label says so; it only differs in where the grown-up lands.
+  "kid.menu.finish": "Finish and save practice",
+  "kid.menu.saveAndLeave": "Save and go to the parent area",
   "kid.menu.savingShort": "Saving…",
-  "kid.menu.keepPractising": "Keep practising",
+  "kid.menu.keepPracticing": "Keep practicing",
   "kid.menu.close": "Close",
 
   // The one-time scoring tips on the start screen (TASK-32.2), for the parent, not the child.
