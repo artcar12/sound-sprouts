@@ -37,6 +37,11 @@
   --info-ink: #1f4068;
   --info-line: #6a8fbd;
   --neutral-bg: #efe9e0;
+  /* Disabled buttons (TASK-88): a neutral fill, a grey label and a dashed edge in this style's own
+     greys, instead of fading the button, so the label stays readable (4.5:1, styles.test.ts). */
+  --disabled-bg: var(--neutral-bg);
+  --disabled-ink: var(--muted);
+  --disabled-line: var(--field-line);
 
   /* Chart series (TASK-17): categorical, used in this order, checked for color-blind separation
      and 3:1 on the panel. "Other" folds what the five can't hold and follows each style's
@@ -130,7 +135,7 @@
   --ink: #1f2a1f;
   --muted: #5b6659;
   --line: #d9ded4;
-  --field-line: #858e82;
+  --field-line: #808a7d;
   --field-bg: #ffffff;
   --accent: #2f7d4f;
   --accent-soft: #edf5ef;
@@ -263,6 +268,16 @@ button.danger {
   border-color: var(--error-ink);
   color: var(--on-danger);
 }
+/* Quiet destructive start (TASK-84): an outline. The confirm step behind it is the solid button.danger. */
+button.danger-quiet {
+  background: var(--panel);
+  border: 1.5px solid var(--error-ink);
+  color: var(--error-ink);
+}
+/* Not stretched full width in a column stack (the mix-up list). */
+.stack > button.danger-quiet {
+  align-self: flex-start;
+}
 button.small,
 .button.small {
   padding: 6px 12px;
@@ -277,8 +292,16 @@ button.link {
 button:disabled,
 button[aria-disabled="true"],
 .button[aria-disabled="true"] {
-  opacity: 0.5;
+  background: var(--disabled-bg);
+  border-color: var(--disabled-line);
+  border-style: dashed;
+  color: var(--disabled-ink);
   cursor: not-allowed;
+}
+button.link:disabled,
+button.link[aria-disabled="true"] {
+  background: none;
+  border-style: none;
 }
 button:focus-visible,
 a:focus-visible,
@@ -324,6 +347,18 @@ textarea {
   width: 100%;
   /* 16px+ keeps iOS Safari from zooming into fields. */
   font-size: max(16px, 1rem);
+}
+/* Checkboxes and radios are controls, not text fields (TASK-83): without this the field rule above
+   makes them full width and 44px tall, a big box centered above its text in a column label. */
+input[type="checkbox"],
+input[type="radio"] {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
 }
 textarea {
   resize: vertical;
@@ -645,6 +680,25 @@ a.tap-link {
 .hint {
   color: var(--muted);
   font-weight: 400;
+}
+/* A setting with an explanation (TASK-90): the control lines up with the name on the first line,
+   not the middle of the paragraph. The nudge centers the 24px control on that line, whose height
+   is the :root line-height (1.5) times the root font size, so 1.5rem; change both together. Not
+   1lh: on the input that is the input's own line-height (normal), not the text's. Sizing comes
+   from label.check input and TASK-83's checkbox and radio rule; this only sets margin-top. */
+label.check.setting {
+  align-items: flex-start;
+}
+label.check.setting input {
+  margin-top: calc((1.5rem - 24px) / 2);
+}
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.setting-name {
+  font-weight: 600;
 }
 .source.custom {
   color: var(--info-ink);

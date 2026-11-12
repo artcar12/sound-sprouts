@@ -243,7 +243,7 @@ export function EntryList({ entries, onDeleted }: { entries: ConfusionEntry[]; o
                 label={t("parent.confusion.delete")}
                 question={t("parent.confusion.deleteQuestion")}
                 confirmLabel={t("parent.confusion.delete")}
-                danger
+                danger="quiet"
                 disabled={remove.busy}
                 onConfirm={() => void remove.run(e.id)}
               />

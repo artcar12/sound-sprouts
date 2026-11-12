@@ -807,7 +807,7 @@ function DeleteChild({ child }: { child: Child }) {
         label={t("parent.childPage.removeButton", { name: child.name })}
         question={t("parent.childPage.removeQuestion", { name: child.name })}
         confirmLabel={t("parent.childPage.removeConfirm")}
-        danger
+        danger="solid"
         onConfirm={() => void del.run()}
         disabled={del.busy}
       />

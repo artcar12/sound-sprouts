@@ -134,7 +134,12 @@ export function PictureView({
   return <img className={`pic pic-${size}`} src={mediaUrl(picture.value)} alt={decorative ? "" : label} />;
 }
 
-/** A button that asks before doing something hard to undo (archive, regenerate, delete). */
+/**
+ * A button that asks before doing something hard to undo (archive, regenerate, delete).
+ * `danger` marks a destructive action: "quiet" is an outline button for per-row deletes and the
+ * like, "solid" a filled red one kept for the weightiest (Remove child). Either way the confirm
+ * step's own button is solid red (TASK-84).
+ */
 export function ConfirmButton({
   label,
   question,
@@ -148,13 +153,14 @@ export function ConfirmButton({
   confirmLabel?: string;
   onConfirm: () => void;
   disabled?: boolean;
-  danger?: boolean;
+  danger?: "quiet" | "solid";
 }) {
   const { t } = useText();
   const [asking, setAsking] = useState(false);
   if (!asking) {
+    const className = danger === "solid" ? "danger" : danger === "quiet" ? "danger-quiet" : "secondary";
     return (
-      <button type="button" className={danger ? "danger" : "secondary"} disabled={disabled} onClick={() => setAsking(true)}>
+      <button type="button" className={className} disabled={disabled} onClick={() => setAsking(true)}>
         {label}
       </button>
     );

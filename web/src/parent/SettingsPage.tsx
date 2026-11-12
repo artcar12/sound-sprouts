@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type InputHTMLAttributes, useId, useState } from "react";
 
 import { api } from "../api/client";
 import { unwrap, useAction, useLoad } from "../api/hooks";
@@ -27,36 +27,26 @@ export function SettingsPage() {
       <section aria-labelledby="settings-display" className="stack">
         <h2 id="settings-display">{t("parent.settings.display")}</h2>
         <p className="hint">{t("parent.settings.displayHint")}</p>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={display.show_review_badges}
-            disabled={save.busy}
-            onChange={(e) => void field.save("badges", { show_review_badges: e.target.checked })}
-          />
-          <span>
-            {t("parent.settings.badges")}
-            <br />
-            <span className="hint">{t("parent.settings.badgesHint")}</span>
-          </span>
-        </label>
+        <SettingRow
+          name={t("parent.settings.badges")}
+          hint={t("parent.settings.badgesHint")}
+          type="checkbox"
+          checked={display.show_review_badges}
+          disabled={save.busy}
+          onChange={(e) => void field.save("badges", { show_review_badges: e.target.checked })}
+        />
         {field.status("badges")}
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={display.walkthrough}
-            disabled={save.busy}
-            // Turning tips back on also clears the one-time tips already seen (TASK-32).
-            onChange={(e) =>
-              void field.save("walkthrough", e.target.checked ? { walkthrough: true, walkthrough_seen: [] } : { walkthrough: false })
-            }
-          />
-          <span>
-            {t("parent.settings.walkthrough")}
-            <br />
-            <span className="hint">{t("parent.settings.walkthroughHint")}</span>
-          </span>
-        </label>
+        <SettingRow
+          name={t("parent.settings.walkthrough")}
+          hint={t("parent.settings.walkthroughHint")}
+          type="checkbox"
+          checked={display.walkthrough}
+          disabled={save.busy}
+          // Turning tips back on also clears the one-time tips already seen (TASK-32).
+          onChange={(e) =>
+            void field.save("walkthrough", e.target.checked ? { walkthrough: true, walkthrough_seen: [] } : { walkthrough: false })
+          }
+        />
         {field.status("walkthrough")}
         <fieldset className="stack">
           <legend>{t("parent.settings.terms")}</legend>
@@ -84,21 +74,17 @@ export function SettingsPage() {
           <legend>{t("parent.settings.style")}</legend>
           <p className="hint">{t("parent.settings.styleIntro")}</p>
           {STYLE_IDS.map((style) => (
-            <label key={style} className="check">
-              <input
-                type="radio"
-                name="style"
-                value={style}
-                checked={display.style === style}
-                disabled={save.busy}
-                onChange={() => void field.save("style", { style })}
-              />
-              <span>
-                {t(`parent.settings.styleName.${style}`)}
-                <br />
-                <span className="hint">{t(`parent.settings.styleHint.${style}`)}</span>
-              </span>
-            </label>
+            <SettingRow
+              key={style}
+              name={t(`parent.settings.styleName.${style}`)}
+              hint={t(`parent.settings.styleHint.${style}`)}
+              type="radio"
+              group="style"
+              value={style}
+              checked={display.style === style}
+              disabled={save.busy}
+              onChange={() => void field.save("style", { style })}
+            />
           ))}
           {field.status("style")}
         </fieldset>
@@ -107,6 +93,38 @@ export function SettingsPage() {
       <RetentionSection />
       <InstallHint />
     </div>
+  );
+}
+
+type SettingRowProps = Omit<InputHTMLAttributes<HTMLInputElement>, "name"> & {
+  /** The setting's name, shown bold on the first line. */
+  name: string;
+  /** What the setting does, shown under the name. */
+  hint: string;
+  /** The radio group, for a radio row (`name` is the visible name here). */
+  group?: string;
+};
+
+/**
+ * One setting with an explanation (TASK-90): the control sits beside the bold name on the first
+ * line, and the explanation runs under the name rather than pulling the control down to the middle
+ * of the paragraph. The whole row stays the label, so tapping the text toggles it, but the control
+ * is named by the name alone and described by the explanation, so a screen reader reads them apart.
+ */
+function SettingRow({ name, hint, group, ...input }: SettingRowProps) {
+  const id = useId();
+  return (
+    <label className="check setting">
+      <input {...input} name={group} aria-labelledby={`${id}-name`} aria-describedby={`${id}-hint`} />
+      <span className="setting-text">
+        <span id={`${id}-name`} className="setting-name">
+          {name}
+        </span>
+        <span id={`${id}-hint`} className="hint">
+          {hint}
+        </span>
+      </span>
+    </label>
   );
 }
 
@@ -219,7 +237,7 @@ function RetentionSection() {
                 label={t("parent.dataRights.retentionSave")}
                 question={t("parent.dataRights.retentionShorter", { window: label(choice) })}
                 confirmLabel={t("parent.dataRights.retentionShorterConfirm")}
-                danger
+                danger="quiet"
                 disabled={save.busy}
                 onConfirm={() => void save.run()}
               />

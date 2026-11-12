@@ -89,7 +89,7 @@ function NewProbe({ childId, onCreated }: { childId: number; onCreated: (p: Prob
         <legend>{t("parent.intelligibility.kindLegend")}</legend>
         <div className="row wrap">
           {KINDS.map((k) => (
-            <label key={k}>
+            <label key={k} className="check">
               <input type="radio" name="probe-kind" checked={kind === k} onChange={() => setKind(k)} /> {t(`term.probeKind.${k}`)}
             </label>
           ))}
@@ -160,7 +160,7 @@ function ProbeCard({ probe, name, onChange, onDeleted }: { probe: Probe; name: s
         label={t("parent.intelligibility.deleteCheck")}
         question={t("parent.intelligibility.deleteQuestion")}
         confirmLabel={t("parent.intelligibility.deleteCheck")}
-        danger
+        danger="quiet"
         disabled={remove.busy}
         onConfirm={() => void remove.run()}
       />
@@ -344,7 +344,7 @@ function Ratings({ probe, onChange }: { probe: Probe; onChange: (p: Probe) => vo
                   label={t("parent.intelligibility.deleteAnswer")}
                   question={t("parent.intelligibility.deleteAnswerQuestion")}
                   confirmLabel={t("parent.intelligibility.deleteAnswer")}
-                  danger
+                  danger="quiet"
                   disabled={remove.busy}
                   onConfirm={() => void remove.run(r)}
                 />

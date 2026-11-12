@@ -338,6 +338,8 @@ describe("household words", () => {
     );
     const region = await panel();
     let row = await within(region).findByRole("listitem", { name: "Tar" });
+    // TASK-84: the per-word Delete is the quiet outline variant.
+    expect(within(row).getByRole("button", { name: "Delete" }).className).toBe("danger-quiet");
     fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
     expect(within(row).getByText("Delete Tar? Practice already done with it is kept.")).toBeTruthy();
     fireEvent.click(within(within(row).getByRole("group", { name: "Delete" })).getByRole("button", { name: "Delete" }));

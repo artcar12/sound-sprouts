@@ -232,7 +232,7 @@ function WordCard({
             label={t("parent.wordsPage.deleteRecording")}
             question={t("parent.wordsPage.deleteRecordingQuestion")}
             confirmLabel={t("parent.wordsPage.delete")}
-            danger
+            danger="quiet"
             onConfirm={() => void removeRecording.run(model.id)}
           />
         </div>
@@ -334,7 +334,7 @@ function SoundModels({ recordings, onRecordings }: { recordings: Recording[]; on
               label={t("parent.wordsPage.delete")}
               question={t("parent.wordsPage.deleteModelQuestion", { sound: phonemeInText(t, reference, m.sound, refName), how: t(`term.how.${m.level}`) })}
               confirmLabel={t("parent.wordsPage.delete")}
-              danger
+              danger="quiet"
               onConfirm={() => void remove.run(m.recording.id)}
             />
           </li>
