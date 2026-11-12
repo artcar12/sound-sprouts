@@ -233,6 +233,8 @@ const NON_TEXT_PAIRS: [string, string][] = [
   // Secondary buttons and the focus ring also sit on --panel-tint (nested sections, sticky bar).
   ["--accent", "--panel-tint"],
   ["--focus", "--panel-tint"],
+  // The dashed edge of a disabled button against its own fill (TASK-88).
+  ["--disabled-line", "--disabled-bg"],
   ["--ok-line", "--panel"],
   ["--warn-line", "--panel"],
   ["--error-line", "--panel"],
@@ -675,6 +677,56 @@ function winsWithState(e: El, state: string, props: string[]): Record<string, { 
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, { selector: v.selector, value: v.value }]));
 }
 
+/**
+ * Every opening tag of the given JSX element in the source, up to its real closing `>`: a `>` inside
+ * a {...} expression (an arrow function, a comparison) or inside a string does not end the tag.
+ */
+function jsxOpenTags(src: string, tag: string): string[] {
+  const out: string[] = [];
+  for (const m of src.matchAll(new RegExp(`<${tag}\\b`, "g"))) {
+    const start = m.index as number;
+    let depth = 0;
+    let quote: string | null = null;
+    for (let i = start + m[0].length; i < src.length; i++) {
+      const ch = src[i] as string;
+      if (quote) {
+        if (ch === "\\") i++;
+        else if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'" || ch === "`") {
+        // Outside braces only double and single quotes delimit attribute values; inside, any string.
+        if (depth > 0 || ch !== "`") quote = ch;
+      } else if (ch === "{") depth++;
+      else if (ch === "}") depth--;
+      else if (ch === ">" && depth === 0) {
+        out.push(src.slice(start, i + 1));
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/** Whether a JSX opening tag sets disabled or aria-disabled as an attribute (not inside a value). */
+function hasDisabled(tag: string): boolean {
+  // Blank out quoted values and {...} expressions, keeping only attribute names at the top level.
+  let top = "";
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = 0; i < tag.length; i++) {
+    const ch = tag[i] as string;
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || (ch === "`" && depth > 0)) quote = ch;
+    else if (ch === "{") depth++;
+    else if (ch === "}") depth--;
+    else if (depth === 0) top += ch;
+  }
+  return /\s(?:aria-)?disabled(?=[\s=/>]|$)/.test(top);
+}
+
 const PAINT = ["background-color", "color", "border-top-color", "border-top-style"];
 
 describe("disabled buttons (TASK-88)", () => {
@@ -726,13 +778,26 @@ describe("disabled buttons (TASK-88)", () => {
     });
   });
 
+  it("finds a JSX opening tag's real end, past arrow functions and strings in its attributes", () => {
+    const src = '<button className="big-start" onClick={() => go(a > b ? "}" : `>`)} disabled>Go</button>';
+    expect(jsxOpenTags(src, "button")).toEqual(['<button className="big-start" onClick={() => go(a > b ? "}" : `>`)} disabled>']);
+    expect(hasDisabled(jsxOpenTags(src, "button")[0] as string)).toBe(true);
+    expect(hasDisabled('<button className="not-disabled-look" onClick={() => x.disabled}>')).toBe(false);
+  });
+
   it("never disables a child-facing kid button, so kid themes never meet the disabled state", () => {
     const childButtons = CHILD_FACING.filter((e) => e.tag === "button").map((e) => e.classes[0] as string);
+    let seen = 0;
     for (const { file, text } of KID_SOURCES)
-      for (const m of text.matchAll(/<button\b[^>]*?className=(?:"([^"]*)"|\{`([^`]*)`\})[^>]*>/g)) {
-        const classes = (m[1] ?? m[2] ?? "").split(/\s+/);
-        if (classes.some((c) => childButtons.includes(c))) expect(m[0], file).not.toMatch(/\bdisabled\b|aria-disabled/);
+      for (const tag of jsxOpenTags(text, "button")) {
+        const m = /\sclassName=(?:"([^"]*)"|\{`([^`]*)`\})/.exec(tag);
+        const classes = (m?.[1] ?? m?.[2] ?? "").split(/\s+/);
+        if (!classes.some((c) => childButtons.includes(c))) continue;
+        seen++;
+        expect(hasDisabled(tag), `${file}: ${tag}`).toBe(false);
       }
+    // Every child-facing button class is rendered somewhere, so the check above is not vacuous.
+    expect(seen).toBeGreaterThanOrEqual(childButtons.length);
   });
 });
 
