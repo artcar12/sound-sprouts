@@ -1,4 +1,4 @@
-"""Settings from the environment and `.env` (SPEC.md sections 3 and 16)."""
+"""Settings from the environment and `.env` (SPEC sections 3 and 16)."""
 
 from functools import lru_cache
 from pathlib import Path

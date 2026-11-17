@@ -1,4 +1,4 @@
-# Confusion log analysis (SPEC.md 12). A product setting, not clinical data: no source or
+# Confusion log analysis (SPEC 12). A product setting, not clinical data: no source or
 # review block. Optional file; a missing key takes the default in app/reference/models.py.
 
 # Inconsistency check (SPEC 12 step 4): when one meant word has been logged with at least this

@@ -1,4 +1,4 @@
-# Hand-authored minimal pairs (SPEC.md 5.5). They override or add to pairs the engine derives
+# Hand-authored minimal pairs (SPEC 5.5). They override or add to pairs the engine derives
 # from the word bank. Empty for now. Entry shape:
 #
 # - id: key_tea

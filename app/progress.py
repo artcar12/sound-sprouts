@@ -1,4 +1,4 @@
-"""Running the child's scheduler against the database (SPEC.md sections 10 and 11).
+"""Running the child's scheduler against the database (SPEC sections 10 and 11).
 
 The engine's schedulers never touch the database; this module maps rows onto their inputs and
 writes their results back:

@@ -12,7 +12,7 @@
 #
 # Caddy only terminates TLS and proxies. The app owns 404s and Cache-Control for the built
 # frontend (hashed /assets/* immutable, index.html no-cache) and for /api/media (private), so
-# the behaviour is the same with or without Caddy (docs/DEPLOY.md, "What serves what").
+# the behaviour is the same with or without Caddy (Backlog doc-2, "What serves what").
 {
 	auto_https off
 	admin localhost:2019
@@ -71,7 +71,7 @@ https://__HOSTNAME__ {
 	# Rater links (SPEC 18): the token in /rate/<token> and /api/rate/<token>[/recording] is a
 	# key to a child's recording, and the journal keeps stderr longer than a link lives. The
 	# filter encoder rewrites the request URI before the console encoder writes the line, so
-	# the access log shows /rate/[token]. Required before any rater link is shared (DEPLOY.md).
+	# the access log shows /rate/[token]. Required before any rater link is shared (Backlog doc-2).
 	log {
 		output stderr
 		format filter {

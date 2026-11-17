@@ -75,7 +75,7 @@ export const policyText = {
   "policy.privacyTitle.children": "Children's privacy",
   "policy.privacyBody.children": [
     "The app collects information about children only from their parent or guardian, who sets the child up, decides what is recorded and can see, download or delete it at any time. We do not let children create accounts and do not contact children.",
-    "[Statement on parental consent and COPPA, after the owner's review (docs/COPPA.md).]",
+    "[Statement on parental consent and COPPA, after the owner's review (Backlog doc-3).]",
   ],
 
   "policy.privacyTitle.security": "Security",

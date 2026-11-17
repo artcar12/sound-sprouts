@@ -5,7 +5,7 @@
 # ExecStartPre copies the database to /var/lib/sound-sprouts/pre-migrate.db with VACUUM INTO,
 # overwriting the previous copy, when this release has a migration to apply: SQLite DDL is not
 # transactional here, so a migration that fails half way is not rolled back, and this copy is
-# how to undo it (docs/DEPLOY.md, "A migration failed"). A failed upgrade leaves
+# how to undo it (Backlog doc-2, "A migration failed"). A failed upgrade leaves
 # pre-migrate.db.failed, and both steps refuse while it exists. ExecStart skips the upgrade when the
 # database is at a revision this release does not know (a manual rollback to an older release).
 [Unit]

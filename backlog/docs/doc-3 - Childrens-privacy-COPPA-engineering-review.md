@@ -1,5 +1,10 @@
-# Children's privacy (COPPA): engineering review
-
+---
+id: doc-3
+title: 'Children''s privacy (COPPA): engineering review'
+type: other
+created_date: '2026-11-17 00:36'
+updated_date: '2026-11-17 00:38'
+---
 **Not legal advice.** This is a factual review, by the people building the app, of what Sound
 Sprouts stores and sends about children, set against the requirements of the US Children's
 Online Privacy Protection Rule (16 CFR Part 312). It is written to help the owner and a lawyer
@@ -148,7 +153,7 @@ confidential and secure, and written assurances from them since 2025.
   two-week age rule (SPEC 16, 18, 19).
 - Open: the 2025 Rule asks for a **written information security program** (a named person
   responsible, a yearly risk assessment, safeguards, testing, a review each year). Nothing like
-  it is written yet. `docs/DEPLOY.md` and the SPEC hold much of the material.
+  it is written yet. Backlog doc-2 (DEPLOY) and the SPEC hold much of the material.
 - Open: no encryption at rest beyond what the VM disk and Object Storage provide.
 - Done (TASK-36): an audit log of who exported or deleted what and who changed the retention
   window, and when (ids and times only), shown to the household's owner on the Privacy page.

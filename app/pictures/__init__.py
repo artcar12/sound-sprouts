@@ -1,4 +1,4 @@
-"""Picture providers (SPEC.md section 17).
+"""Picture providers (SPEC section 17).
 
 A word's `picture_key` is resolved by a `PictureProvider`. Stage 1 chains two: the household's
 parent uploads (TASK-4 implements that provider) and then emoji. A word neither resolves is

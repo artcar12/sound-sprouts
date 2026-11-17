@@ -1,4 +1,4 @@
-"""Progression schedulers (SPEC.md section 11). Importing this package registers every one."""
+"""Progression schedulers (SPEC section 11). Importing this package registers every one."""
 
 from app.engine.schedulers import accuracy, time_based
 from app.engine.schedulers.accuracy import AccuracyConfig, AccuracyScheduler

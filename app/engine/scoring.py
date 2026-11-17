@@ -1,4 +1,4 @@
-"""Weighted accuracy (SPEC.md 10 Scoring and 11), the one place it is computed.
+"""Weighted accuracy (SPEC 10 Scoring and 11), the one place it is computed.
 
 Only scored attempts count. Listening exposures (`result = None`, SPEC 9.3) are left out before
 anything else: they don't fill an accuracy window, they don't count as "tries" for the

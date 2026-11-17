@@ -107,7 +107,7 @@ def test_missing_dist_gives_clear_error(tmp_path: Path) -> None:
 
 
 # Production serving (TASK-8). The app owns 404s and cache headers for the built frontend;
-# Caddy only proxies (docs/DEPLOY.md, "What serves what").
+# Caddy only proxies (Backlog doc-2, "What serves what").
 
 
 @pytest.mark.parametrize("method", ["get", "head", "post"])

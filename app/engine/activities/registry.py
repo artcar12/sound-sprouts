@@ -1,4 +1,4 @@
-"""Activity registry, RoundBuilder and RoundContext (SPEC.md section 9).
+"""Activity registry, RoundBuilder and RoundContext (SPEC section 9).
 
 Each activity is a round builder registered under its id with `@register_activity`; the
 frontend has a component under the same id (TASK-6/7). Activities in approaches.yaml that are

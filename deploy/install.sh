@@ -7,7 +7,7 @@
 #
 # Idempotent: re-running updates packages to the pinned versions, units, configs, the Caddyfile
 # and sudoers, and leaves secrets, data and releases alone. It never starts the app (there is no
-# code until the first deploy) and never starts backups (see docs/DEPLOY.md: on a restore drill
+# code until the first deploy) and never starts backups (see Backlog doc-2: on a restore drill
 # VM they must stay off, or the drill would write into the production backup).
 #
 # Third-party binaries are pinned by version and sha256 (the GitHub release digests). Every
@@ -155,7 +155,7 @@ sed "s/__HOSTNAME__/$hostname/g" "$here/caddy/Caddyfile" >/etc/caddy/Caddyfile
 certs_ok=true
 for f in origin.pem origin.key cloudflare-origin-pull-ca.pem; do
   if [[ ! -s /etc/caddy/certs/$f ]]; then
-    echo "missing /etc/caddy/certs/$f (docs/DEPLOY.md, Cloudflare)"
+    echo "missing /etc/caddy/certs/$f (Backlog doc-2, Cloudflare)"
     certs_ok=false
   fi
 done
@@ -179,7 +179,7 @@ fi
 
 log "done"
 cat <<MSG
-Next (docs/DEPLOY.md):
+Next (Backlog doc-2):
   - fill $ETC_DIR/.env and $ETC_DIR/backup.env (sudo -u $SERVICE_USER nano <file>)
   - first deploy from GitHub Actions (or deploy/push.sh $DEPLOY_USER@<host>)
   - production only, once the database exists:

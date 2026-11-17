@@ -5,13 +5,13 @@ status: To Do
 assignee:
   - '@arthur'
 created_date: '2026-11-05 19:30'
-updated_date: '2026-11-11 16:01'
+updated_date: '2026-11-17 00:43'
 labels:
   - open-item
 milestone: m-0
 dependencies: []
-references:
-  - docs/SPEC.md
+documentation:
+  - doc-1
 ordinal: 25000
 ---
 
@@ -35,4 +35,6 @@ The real examples are entered in the running app, never committed to the repo.
 2026-11-11 owner: first targets come from the owner's own word examples, entered in the app during the Stage 1 walkthrough (TASK-8 #5).
 
 2026-11-11: owner's word examples entered in the app's mix-up log (not recorded here). They point to sound-pattern errors (first-sound deletion, a cluster swap) rather than a single-sound distortion; the say-it vs patterns decision (AC #2) is still open while the LLM pattern analysis is unavailable.
+
+TASK-109 (2026-11-16): docs/SPEC.md moved into Backlog as doc-1; "SPEC.md section n" above means doc-1 section n.
 <!-- SECTION:NOTES:END -->

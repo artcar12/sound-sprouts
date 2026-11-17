@@ -1,4 +1,4 @@
-"""Say it (SPEC.md 9.2): a picture and a model, the child says it, the parent scores it.
+"""Say it (SPEC 9.2): a picture and a model, the child says it, the parent scores it.
 
 Word level: the word. Phrase and sentence levels: the word in a carrier from carriers.yaml,
 skipping carriers that contain sounds competing with the target. Isolation and syllable levels

@@ -1,4 +1,4 @@
-"""Pydantic models for the reference data in content/ (SPEC.md section 5).
+"""Pydantic models for the reference data in content/ (SPEC section 5).
 
 Models are frozen and reject unknown fields. Lists from the spec are tuples here so a loaded
 Reference can't be mutated; they validate from YAML lists and serialize as JSON arrays.

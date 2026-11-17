@@ -1,4 +1,4 @@
-"""Load and cross-check the reference YAML in content/ (SPEC.md section 5).
+"""Load and cross-check the reference YAML in content/ (SPEC section 5).
 
 `load_reference(content_dir)` validates every file, then runs the cross-file checks, and raises
 one `ReferenceDataError` listing every problem as `<file>: <entry>: <message>`. The app factory

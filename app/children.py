@@ -1,4 +1,4 @@
-"""Child profiles (SPEC.md section 7) and the mapping from rows to engine inputs.
+"""Child profiles (SPEC section 7) and the mapping from rows to engine inputs.
 
 - Age is computed from DOB whenever it's needed; nothing stores it.
 - Settings are copied from the child's age band (`settings_source = age_default`). Editing any

@@ -1,4 +1,4 @@
-# Sound Sprouts dev tasks (SPEC.md section 20).
+# Sound Sprouts dev tasks (SPEC section 20).
 #
 # The machine's default Node is 18 on purpose; the frontend needs Node 22.12+ (Vitest 5).
 # NODE_BIN is prepended to PATH for every node/npm command when it exists. Override it

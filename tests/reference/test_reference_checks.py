@@ -1,4 +1,4 @@
-"""Reference cross-checks against obviously fake fixtures (SPEC.md sections 5 and 20, TASK-2).
+"""Reference cross-checks against obviously fake fixtures (SPEC sections 5 and 20, TASK-2).
 
 Each broken case copies the valid fake fixture in tests/fixtures/reference/minimal into a temp
 dir, breaks exactly one thing, and asserts that loading fails with a message naming the file and

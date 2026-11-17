@@ -1,4 +1,4 @@
-"""Print the clinical reference data as Markdown tables for the SLP to mark up (SPEC.md 20).
+"""Print the clinical reference data as Markdown tables for the SLP to mark up (SPEC 20).
 
 Each name shows in both forms: the clinical name and the plain name parents see by default
 (SPEC 5). Covers phoneme norms, phonological processes and approach defaults, each with its

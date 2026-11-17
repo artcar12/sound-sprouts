@@ -1,4 +1,4 @@
-"""Goals to draft targets, and age-norm flags (SPEC.md section 8).
+"""Goals to draft targets, and age-norm flags (SPEC section 8).
 
 Pick-from-lists path: the parent picks a process, a sound, or a sound + position; the engine
 builds draft targets with word lists (and pair sets) from the word bank, with no LLM. TASK-5

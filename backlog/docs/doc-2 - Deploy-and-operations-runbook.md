@@ -1,6 +1,11 @@
-# Deploy and operations runbook
-
-How Sound Sprouts runs in production (SPEC.md section 19): first install, routine deploys,
+---
+id: doc-2
+title: Deploy and operations runbook
+type: guide
+created_date: '2026-11-17 00:35'
+updated_date: '2026-11-17 00:38'
+---
+How Sound Sprouts runs in production (SPEC section 19): first install, routine deploys,
 secrets, backups and how to verify them, and the restore procedure with the record of the
 restore tests. Everything here is versioned in `deploy/` and `.github/workflows/ci.yml`.
 

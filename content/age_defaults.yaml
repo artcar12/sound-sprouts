@@ -1,4 +1,4 @@
-# Per-age-band child settings (SPEC.md 5.6). A product setting, not clinical data: no source or
+# Per-age-band child settings (SPEC 5.6). A product setting, not clinical data: no source or
 # review block. Copied into a child's settings at creation; editable per child.
 - max_age_months: 47        # under 4
   session_minutes: [3, 5]

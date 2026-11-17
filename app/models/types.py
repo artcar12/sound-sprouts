@@ -1,4 +1,4 @@
-"""Column types and the value sets of the data model (SPEC.md section 6).
+"""Column types and the value sets of the data model (SPEC section 6).
 
 `Literal` fields are stored with SQLAlchemy `Enum(native_enum=False)` (a VARCHAR, so Alembic
 handles them on SQLite); the API validates the values. Datetimes are stored as naive UTC and
