@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-11-16 23:37'
-updated_date: '2026-11-17 01:05'
+updated_date: '2026-11-17 01:13'
 labels: []
 dependencies: []
 ordinal: 117000
@@ -22,7 +22,7 @@ Bring this repo onto the unified workflow (claude-skills: skills/working-standar
 - [x] #1 CLAUDE.md, AGENTS.md, .gitignore and backlog config match the template
 - [x] #2 Any spec or plan is Backlog doc-1 and the file is gone; ADRs are decisions; no handoff file
 - [ ] #3 No load-bearing project rules left in Claude memory on either machine
-- [ ] #4 Gate green, merged and pushed
+- [x] #4 Gate green, merged and pushed
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -47,4 +47,8 @@ Claude memory, Mac (~/.claude/projects/-Users-arthurcarroll-Projects-sound-sprou
 Review round 1 (fresh-context subagent): no blocking defects. Fixed: notes on TASK-19, 23-29 mapping SPEC.md to doc-1; litestream.yml wording; CLAUDE.md now says CI apt-installs Pango for the PDF test and deploy needs DEPLOY_HOST. Not fixed: backlog/milestones/m-0..m-4 say 'SPEC.md section 21'; the CLI has no milestone edit and the files must not be hand-edited, CLAUDE.md's SPEC = doc-1 rule covers it.
 
 Gate (2026-11-16, Mac, load avg 40-90 from parallel sessions): ruff check + format clean; pytest 1482 passed; tsc clean; vitest 931/931 passed with --maxWorkers=2 (full-parallel runs hit one load timeout in kidmode.test.tsx and one worker-spawn timeout, both passing on rerun; no TS code changed); make types-check clean; make build OK.
+
+Merged to main (2e48d33, --no-ff) and pushed 2026-11-16. CI run 43992940026: ci job green. deploy job: release 20261117T011226Z-2e48d3358e4c switched, migrated, restarted and reported healthy, then failed pruning old release 20261111T200440Z-9db94fcb76ab (rm: Permission denied on __pycache__/*.pyc written by the service user; deploy/release.sh:99). Pre-existing release-script bug, not this change; every deploy will go red at the prune step until it is fixed (follow-up session proposed).
+Main checkout: an untracked AGENTS.md (a stale copy of the Backlog block) blocked the merge; moved to the session scratchpad, superseded by the tracked pointer.
+Still open: AC #3 Latitude half. Next session on the Latitude: check ~/.claude/projects/*sound-sprouts*/memory for project rules, move any into doc-1/CLAUDE.md, delete them, then check AC #3 and mark Done. Mac half done (no project rules there).
 <!-- SECTION:NOTES:END -->
