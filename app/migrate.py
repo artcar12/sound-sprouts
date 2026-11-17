@@ -82,8 +82,8 @@ def refuse_if_failed(database_url: str) -> None:
             f"a previous migration failed ({marker}: {marker.read_text().strip()}). "
             f"The snapshot is kept and nothing is migrated until an operator runs "
             f"'{RESTORE_CMD} restore-snapshot' (half-applied migration) or "
-            f"'{RESTORE_CMD} clear-failed' (the failed run changed nothing); deploy runbook (Backlog doc-2), "
-            "'A migration failed'."
+            f"'{RESTORE_CMD} clear-failed' (the failed run changed nothing); "
+            "deploy runbook (Backlog doc-2), 'A migration failed'."
         )
 
 

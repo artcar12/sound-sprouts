@@ -41,6 +41,7 @@ make types-check  # web/src/api/schema.d.ts and serverCodes.ts up to date
 make build        # vite build
 ```
 
+- CI also apt-installs Pango and HarfBuzz so the real-PDF test runs; without them locally (`brew install pango` on a Mac) that test is not covered.
 - Toolchain: Python 3.12 through `uv`; the frontend needs Node 22.12+ (Vitest 5). The Makefile puts `NODE_BIN` (default `~/.nvm/versions/node/v24.15.0/bin`) on `PATH` for every npm command; override it with `make test NODE_BIN=...` on a machine without that version.
-- A push to `main` deploys to production once CI passes (`.github/workflows/ci.yml`, deploy job). Migrations must stay compatible with the previous release for one deploy, and API changes must accept the previous shell's payloads for one deploy cycle (SPEC 19, doc-2).
+- A push to `main` deploys to production once CI passes and the `DEPLOY_HOST` repository variable is set (`.github/workflows/ci.yml`, deploy job). Migrations must stay compatible with the previous release for one deploy, and API changes must accept the previous shell's payloads for one deploy cycle (SPEC 19, doc-2).
 - A change to behaviour, data or design updates doc-1 (`backlog doc update doc-1`) in the same ticket, with a dated changelog entry at the bottom and the version line bumped.
