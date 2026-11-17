@@ -1,4 +1,4 @@
-"""Reference data: Pydantic models, YAML loader and cross-file checks (SPEC.md section 5)."""
+"""Reference data: Pydantic models, YAML loader and cross-file checks (SPEC section 5)."""
 
 from app.reference.loader import Reference, ReferenceDataError, load_reference
 

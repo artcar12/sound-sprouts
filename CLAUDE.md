@@ -22,3 +22,25 @@ Do not edit Backlog task, draft, document, decision, or milestone markdown files
 
 </CRITICAL_INSTRUCTION>
 <!-- BACKLOG.MD GUIDELINES END -->
+
+<!-- working-standard START -->
+## Working method
+
+Arthur's `working-standard` skill applies to every session in this project. It's manual-only, so read `~/.claude/skills/working-standard/SKILL.md` at session start (and `references/lifecycle.md` for phase work) unless he has run `/working-standard`.
+<!-- working-standard END -->
+
+## Project rules
+
+Sound Sprouts is a home speech-practice web app for children under 6 (FastAPI + SQLite backend in `app/`, Vite + React frontend in `web/`). Backlog doc-1 is the spec; "SPEC n" in code, comments and tickets means doc-1 section n. Other docs: doc-2 deploy and operations runbook, doc-3 COPPA engineering review, doc-4 kid-mode try capture plan (awaiting the owner).
+
+Gate (all must pass before a merge; the same steps as CI):
+
+```bash
+make test         # ruff check + format check, pytest, tsc, vitest
+make types-check  # web/src/api/schema.d.ts and serverCodes.ts up to date
+make build        # vite build
+```
+
+- Toolchain: Python 3.12 through `uv`; the frontend needs Node 22.12+ (Vitest 5). The Makefile puts `NODE_BIN` (default `~/.nvm/versions/node/v24.15.0/bin`) on `PATH` for every npm command; override it with `make test NODE_BIN=...` on a machine without that version.
+- A push to `main` deploys to production once CI passes (`.github/workflows/ci.yml`, deploy job). Migrations must stay compatible with the previous release for one deploy, and API changes must accept the previous shell's payloads for one deploy cycle (SPEC 19, doc-2).
+- A change to behaviour, data or design updates doc-1 (`backlog doc update doc-1`) in the same ticket, with a dated changelog entry at the bottom and the version line bumped.

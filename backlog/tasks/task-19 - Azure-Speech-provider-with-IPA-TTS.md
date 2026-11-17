@@ -4,11 +4,12 @@ title: Azure Speech provider with IPA TTS
 status: To Do
 assignee: []
 created_date: '2026-11-05 19:30'
+updated_date: '2026-11-17 00:39'
 labels: []
 milestone: m-3
 dependencies: []
-references:
-  - docs/SPEC.md
+documentation:
+  - doc-1
 ordinal: 19000
 ---
 

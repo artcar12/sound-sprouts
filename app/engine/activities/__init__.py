@@ -1,4 +1,4 @@
-"""Activities (SPEC.md section 9). Importing this package registers every built activity."""
+"""Activities (SPEC section 9). Importing this package registers every built activity."""
 
 from typing import Annotated
 

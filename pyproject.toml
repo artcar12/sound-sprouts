@@ -1,7 +1,7 @@
 [project]
 name = "sound-sprouts"
 version = "0.1.0"
-description = "Home speech-practice web app (see docs/SPEC.md)"
+description = "Home speech-practice web app (see Backlog doc-1)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic==1.20.0",

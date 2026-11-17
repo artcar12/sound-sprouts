@@ -1,4 +1,4 @@
-"""The reference data shipped in content/ (SPEC.md section 5, TASK-2 acceptance criteria)."""
+"""The reference data shipped in content/ (SPEC section 5, TASK-2 acceptance criteria)."""
 
 from collections import Counter
 
@@ -13,7 +13,7 @@ SHRIBERG = {
     "late": {"sh", "th_voiceless", "s", "z", "th_voiced", "l", "r", "zh"},
 }
 
-# SPEC.md 5.2, by id.
+# SPEC 5.2, by id.
 SPEC_PROCESSES = [
     "final_consonant_deletion",
     "initial_consonant_deletion",

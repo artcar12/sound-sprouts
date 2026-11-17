@@ -1,4 +1,4 @@
-"""SQLModel tables (SPEC.md section 6). Importing this package registers every table."""
+"""SQLModel tables (SPEC section 6). Importing this package registers every table."""
 
 from app.models.tables import (
     Attempt,

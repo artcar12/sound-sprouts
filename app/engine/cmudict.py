@@ -1,4 +1,4 @@
-"""ARPAbet (CMUdict) to phoneme ids, and syllabification (SPEC.md 5.4).
+"""ARPAbet (CMUdict) to phoneme ids, and syllabification (SPEC 5.4).
 
 CMUdict itself is not shipped. `transcribe` turns one CMUdict pronunciation (ARPAbet symbols with
 stress digits, e.g. "K AE1 T") into the syllabified phoneme-id transcription that

@@ -1,4 +1,4 @@
-"""Time-based scheduler (SPEC.md 11): Cycles.
+"""Time-based scheduler (SPEC 11): Cycles.
 
 The active targets the approach takes are practised one at a time, in turns of
 `rotate_every_sessions` sessions, whatever the accuracy. After the last target a new cycle

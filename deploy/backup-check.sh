@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installed as /usr/local/sbin/sound-sprouts-backup-check. Verifies the backups without
-# touching the live data (docs/DEPLOY.md, "Backup verification"):
+# touching the live data (Backlog doc-2, "Backup verification"):
 #   - Litestream and the media timer are running and the last media backup succeeded,
 #   - the latest database replica restores to a scratch file and passes integrity_check,
 #     with per-table row counts next to the live database's,

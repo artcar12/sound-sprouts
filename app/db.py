@@ -1,4 +1,4 @@
-"""Database engine and per-request sessions (SQLite via SQLModel/SQLAlchemy, SPEC.md 2 and 6)."""
+"""Database engine and per-request sessions (SQLite via SQLModel/SQLAlchemy, SPEC 2 and 6)."""
 
 from collections.abc import Iterator
 from datetime import UTC, datetime

@@ -1,4 +1,4 @@
-"""Listening, or auditory bombardment (SPEC.md 9.3): target words with pictures, played one
+"""Listening, or auditory bombardment (SPEC 9.3): target words with pictures, played one
 after another. No production and no scoring.
 
 The child only listens, so the round is the target's words at any level: a target practised at

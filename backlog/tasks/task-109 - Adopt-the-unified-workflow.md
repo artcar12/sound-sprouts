@@ -1,9 +1,11 @@
 ---
 id: TASK-109
 title: Adopt the unified workflow
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-16 23:37'
+updated_date: '2026-11-17 00:35'
 labels: []
 dependencies: []
 ordinal: 117000
@@ -22,3 +24,15 @@ Bring this repo onto the unified workflow (claude-skills: skills/working-standar
 - [ ] #3 No load-bearing project rules left in Claude memory on either machine
 - [ ] #4 Gate green, merged and pushed
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Backlog config already matches (statuses, remote_operations, check_active_branches); keep prefix task.
+2. Import docs/SPEC.md as doc-1, docs/DEPLOY.md as doc-2, docs/COPPA.md as doc-3, docs/plans/kid-mode-try-capture.md (still live: awaiting the owner) as doc-4, rewriting file-path cross-references to doc ids; add a SPEC 1.90 changelog entry. Delete docs/.
+3. Update path references in code, deploy scripts, CI and tests (docs/X.md to Backlog doc-N). Bare 'SPEC N' references stay: SPEC means doc-1, stated in CLAUDE.md.
+4. Open tickets: swap the docs/SPEC.md reference for doc-1 and note the moves on TASK-22 and TASK-39.
+5. CLAUDE.md: Backlog block, working-standard block, project rules (gate, Node, doc map). AGENTS.md pointer. .gitignore lines; drop the duplicate lines from .git/info/exclude.
+6. Claude memory (Mac): review; not project rules.
+7. Gate (CI steps), fresh-context review, merge --no-ff, push, CI green.
+<!-- SECTION:PLAN:END -->

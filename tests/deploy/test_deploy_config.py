@@ -199,7 +199,7 @@ def test_rsync_filter_ships_runtime_files_only(tmp_path: Path) -> None:
         "media/rec.webm": False,
         ".venv/bin/python": False,
         "app/__pycache__/main.cpython-312.pyc": False,
-        "docs/SPEC.md": False,
+        "docs/notes.md": False,
         "backlog/tasks/x.md": False,
         ".git/HEAD": False,
     }

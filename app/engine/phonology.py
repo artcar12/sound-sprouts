@@ -1,4 +1,4 @@
-"""Phoneme positions and minimal-pair derivation (SPEC.md 5.4, 5.5 and section 6 `Position`).
+"""Phoneme positions and minimal-pair derivation (SPEC 5.4, 5.5 and section 6 `Position`).
 
 Positions are computed from a word's syllabified transcription, nothing is hand-tagged:
 

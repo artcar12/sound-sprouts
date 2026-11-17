@@ -1,4 +1,4 @@
-# Phrase and sentence carriers (SPEC.md 5.4). The target word goes at "___".
+# Phrase and sentence carriers (SPEC 5.4). The target word goes at "___".
 #
 # `ipa` transcribes the carrier's own words (blank excluded), one list of phoneme ids per word,
 # from CMUdict and hand-checked, so the engine can skip carriers with sounds that compete with

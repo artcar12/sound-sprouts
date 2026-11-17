@@ -21,3 +21,8 @@ web/node_modules/
 
 # OS / editors
 .DS_Store
+
+# Delegate output (agy, opencode, Codex)
+.agent-runs/
+# Desktop session worktrees
+.claude/worktrees/

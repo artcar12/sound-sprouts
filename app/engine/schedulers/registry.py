@@ -1,4 +1,4 @@
-"""The progression scheduler interface and registry (SPEC.md section 11).
+"""The progression scheduler interface and registry (SPEC section 11).
 
 A scheduler is chosen by the child's approach (`Approach.scheduler = {id, config}`, SPEC 5.3) and
 does three things, all without touching the database (the app layer, `app/progress.py`, maps

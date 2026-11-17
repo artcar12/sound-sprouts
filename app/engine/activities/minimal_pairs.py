@@ -1,4 +1,4 @@
-"""Minimal pairs (SPEC.md 9.1): two pictures one sound apart; the parent taps what they heard.
+"""Minimal pairs (SPEC 9.1): two pictures one sound apart; the parent taps what they heard.
 
 Word level only (the Weiner method works on single words). The intended word is the pair's
 `word_a` (the word with the target sound); `word_b` is the word the error makes. The two

@@ -1,4 +1,4 @@
-# Seed word bank: places (SPEC.md 5.4). The file name is each word's first category.
+# Seed word bank: places (SPEC 5.4). The file name is each word's first category.
 # ipa: syllables of phoneme ids from content/phonemes.yaml. Transcribed by hand from
 # CMUdict (ARPAbet in the comment; AH0 -> ax, ER0 -> axr) and hand-checked, not pulled
 # programmatically; TASK-3's cmudict mapping should verify them.

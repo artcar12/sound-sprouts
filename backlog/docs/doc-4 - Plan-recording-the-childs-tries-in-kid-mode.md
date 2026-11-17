@@ -1,5 +1,10 @@
-# Plan: recording the child's tries in kid mode (TASK-39 AC #2)
-
+---
+id: doc-4
+title: 'Plan: recording the child''s tries in kid mode'
+type: other
+created_date: '2026-11-17 00:36'
+updated_date: '2026-11-17 00:38'
+---
 Status: **plan only, waiting for the owner's approval.** No capture code exists. Nothing here is
 built until the owner has made the privacy call below and TASK-19 (the Azure provider) is
 decided. SPEC 15 links here; when this is approved and built, its decisions move into SPEC 15,
@@ -16,7 +21,7 @@ This plan covers the missing client half.
 ## The privacy call (the owner decides)
 
 Recording a 4-year-old's voice on every try is new personal information under COPPA
-(`docs/COPPA.md`, SPEC 18). The app already stores the child's voice when a parent records a
+(Backlog doc-3, SPEC 18). The app already stores the child's voice when a parent records a
 confusion log entry or an intelligibility check, but those are single, deliberate recordings.
 This would be one recording per try, made while the child plays.
 

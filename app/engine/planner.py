@@ -1,4 +1,4 @@
-"""Session placement (SPEC.md sections 9.3, 10 and 11), shared by every scheduler.
+"""Session placement (SPEC sections 9.3, 10 and 11), shared by every scheduler.
 
 A scheduler (`app.engine.schedulers`) decides which targets a session practises; this module
 places them. It makes no level or rotation decisions. The accuracy scheduler passes every

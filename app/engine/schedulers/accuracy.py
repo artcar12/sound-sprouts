@@ -1,4 +1,4 @@
-"""Accuracy-based scheduler (SPEC.md 11): traditional articulation and minimal pairs.
+"""Accuracy-based scheduler (SPEC 11): traditional articulation and minimal pairs.
 
 Every active target is planned each session (the shared planner places them). When a session
 ends, each target practised in it is judged on its window: the newest `window_attempts` scored

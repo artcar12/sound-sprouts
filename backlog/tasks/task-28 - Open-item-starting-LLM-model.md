@@ -5,14 +5,14 @@ status: To Do
 assignee:
   - '@arthur'
 created_date: '2026-11-05 19:30'
-updated_date: '2026-11-11 16:01'
+updated_date: '2026-11-17 00:39'
 labels:
   - open-item
 milestone: m-0
 dependencies:
   - TASK-5
-references:
-  - docs/SPEC.md
+documentation:
+  - doc-1
 ordinal: 28000
 ---
 

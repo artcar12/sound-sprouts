@@ -11,7 +11,7 @@
 # health check fails, `current` goes back to the previous release and the service is restarted
 # on it. A migration that already ran is not undone: migrations must stay compatible with the
 # previous release's code for one deploy, and a half-applied one is undone from the
-# pre-migration snapshot by hand (docs/DEPLOY.md).
+# pre-migration snapshot by hand (Backlog doc-2).
 set -euo pipefail
 
 APP_ROOT=${APP_ROOT:-/opt/sound-sprouts}

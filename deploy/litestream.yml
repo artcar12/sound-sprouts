@@ -1,6 +1,6 @@
 # Litestream 0.5 config (SPEC 19). Installed to /etc/sound-sprouts/litestream.yml by install.sh.
 # ${...} values are expanded from /etc/sound-sprouts/backup.env (the units load it), so no
-# account details or keys live in the repo. Restore: deploy/restore.sh, docs/DEPLOY.md.
+# account details or keys live in the repo. Restore: deploy/restore.sh, Backlog doc-2 (DEPLOY).
 
 access-key-id: ${BACKUP_ACCESS_KEY_ID}
 secret-access-key: ${BACKUP_SECRET_ACCESS_KEY}

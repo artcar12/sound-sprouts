@@ -118,7 +118,7 @@ class ApproachChangeIn(BaseModel):
     # The ids the preview listed as unsupported (SPEC 7, TASK-40). When sent, the change goes
     # ahead only if the targets it would put away are exactly these; otherwise 409
     # approach_change_confirm again, so nothing the parent never saw is archived. Optional so
-    # the previous shell's payload still works for a deploy cycle (docs/DEPLOY.md).
+    # the previous shell's payload still works for a deploy cycle (Backlog doc-2).
     unsupported_ids: list[int] | None = None
 
 

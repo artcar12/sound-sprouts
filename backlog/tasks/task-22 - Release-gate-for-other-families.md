@@ -5,12 +5,14 @@ status: To Do
 assignee:
   - '@claude'
 created_date: '2026-11-05 19:30'
-updated_date: '2026-11-11 14:53'
+updated_date: '2026-11-17 00:39'
 labels: []
 milestone: m-4
 dependencies: []
-references:
-  - docs/SPEC.md
+documentation:
+  - doc-1
+  - doc-2
+  - doc-3
 ordinal: 22000
 ---
 
@@ -76,4 +78,6 @@ What remains for the owner:
 Verification: make test green (ruff, pytest 1339, tsc, vitest 524).
 
 2026-11-11 owner decision: not opening to other families soon. Parked in To Do until the owner decides to go public. LLM provider stays opencode_go/deepseek-v4-pro for now (TASK-28 notes). TASK-36 #5 (consent record) moved here as the last AC.
+
+TASK-109 (2026-11-16): the docs moved into Backlog. docs/SPEC.md is doc-1 ("SPEC n" means doc-1 section n), docs/DEPLOY.md is doc-2, docs/COPPA.md is doc-3, docs/plans/kid-mode-try-capture.md is doc-4. Paths to those files above refer to these docs.
 <!-- SECTION:NOTES:END -->

@@ -39,7 +39,7 @@ CSRF_HEADER = "X-Requested-With"
 
 
 def get_reference(request: Request) -> Reference:
-    """The reference data loaded at startup (SPEC.md section 5)."""
+    """The reference data loaded at startup (SPEC section 5)."""
     return request.app.state.reference
 
 

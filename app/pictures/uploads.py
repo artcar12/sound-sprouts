@@ -1,4 +1,4 @@
-"""Parent picture uploads (SPEC.md section 17): the first provider in the Stage 1 chain.
+"""Parent picture uploads (SPEC section 17): the first provider in the Stage 1 chain.
 
 A household's upload for a word (`PICTURE_UPLOAD`, looked up by `word_id`) replaces that word's
 own picture, so a seed word with no emoji, or a household word, becomes picturable. A picture

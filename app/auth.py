@@ -1,4 +1,4 @@
-"""Passwords and server-side login sessions (SPEC.md section 18).
+"""Passwords and server-side login sessions (SPEC section 18).
 
 Passwords are hashed with argon2 (argon2-cffi defaults). A login creates an `AuthSession` row
 keyed by the SHA-256 of a random token; the token travels only in the cookie, so a leaked

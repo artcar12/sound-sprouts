@@ -1,4 +1,4 @@
-# US English phonemes (SPEC.md 5.1). Every word and carrier transcription resolves to these ids.
+# US English phonemes (SPEC 5.1). Every word and carrier transcription resolves to these ids.
 #
 # Consonants: mastery_age_months is the age (in months) by which the Crowe & McLeod (2020) age
 # band is complete, i.e. the start of the next band. They report each consonant as acquired by

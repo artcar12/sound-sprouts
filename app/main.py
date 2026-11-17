@@ -33,7 +33,7 @@ ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 # Vite's build.assetsDir: every file in it has a content hash in its name, so it never changes
 # under the same URL and can be cached for a year. Everything else (index.html, favicons) is
 # revalidated on each load so a deploy shows up at once. The app owns these headers rather
-# than Caddy so they are the same behind Caddy, Cloudflare or a bare uvicorn (docs/DEPLOY.md).
+# than Caddy so they are the same behind Caddy, Cloudflare or a bare uvicorn (Backlog doc-2).
 ASSETS_DIR = "assets"
 CACHE_IMMUTABLE = "public, max-age=31536000, immutable"
 CACHE_REVALIDATE = "no-cache"

@@ -1,6 +1,6 @@
-# CI and deploy per SPEC.md section 19: lint and tests, OpenAPI types up to date, vite build,
+# CI and deploy per SPEC section 19: lint and tests, OpenAPI types up to date, vite build,
 # then (pushes to main only) rsync over SSH to the Linode VM, alembic upgrade head and
-# systemctl restart sound-sprouts (deploy/push.sh, deploy/release.sh, docs/DEPLOY.md).
+# systemctl restart sound-sprouts (deploy/push.sh, deploy/release.sh, Backlog doc-2).
 #
 # Every third-party action is pinned by full commit SHA, with its version in a comment.
 name: CI

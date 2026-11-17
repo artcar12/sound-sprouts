@@ -1,4 +1,4 @@
-"""SQLModel tables: every entity of SPEC.md section 6, plus three support tables.
+"""SQLModel tables: every entity of SPEC section 6, plus three support tables.
 
 Support tables the ER diagram leaves implicit (SPEC 1.9): `auth_session` (server-side login
 sessions, SPEC 18), `media_file` (every stored file and its owning household; the media

@@ -1,4 +1,4 @@
-"""Household-owned media files (SPEC.md sections 6, 17 and 18).
+"""Household-owned media files (SPEC sections 6, 17 and 18).
 
 Files live at MEDIA_DIR/<household_id>/<key>. Keys are random URL-safe tokens checked against
 `KEY_RE` before any path is built, so a key can't name another directory. Every file has a

@@ -4,11 +4,12 @@ title: Symbol set or AI picture source
 status: To Do
 assignee: []
 created_date: '2026-11-05 19:30'
+updated_date: '2026-11-17 00:39'
 labels: []
 milestone: m-4
 dependencies: []
-references:
-  - docs/SPEC.md
+documentation:
+  - doc-1
 ordinal: 23000
 ---
 

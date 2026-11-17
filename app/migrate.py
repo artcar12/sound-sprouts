@@ -1,4 +1,4 @@
-"""Production migrations with a pre-migration snapshot (SPEC 19, docs/DEPLOY.md).
+"""Production migrations with a pre-migration snapshot (SPEC 19, Backlog doc-2).
 
 sound-sprouts-migrate.service runs, as the service user from the release directory:
 
@@ -21,7 +21,7 @@ but only when this release has a migration to apply, so the file always holds th
 before the last migration that ran. `restore-snapshot` writes it back through SQLite's backup
 API, so the live file stays in WAL mode and Litestream sees ordinary writes.
 
-Why `upgrade` may skip: rolling back to an older release (docs/DEPLOY.md, manual rollback)
+Why `upgrade` may skip: rolling back to an older release (Backlog doc-2, manual rollback)
 starts this unit from that release, whose migrations do not include the newer revision the
 database is at. Alembic would fail with "Can't locate revision". Revisions are linear and every
 release ships all older ones, so a revision this release does not know is ahead of it; the
@@ -82,7 +82,7 @@ def refuse_if_failed(database_url: str) -> None:
             f"a previous migration failed ({marker}: {marker.read_text().strip()}). "
             f"The snapshot is kept and nothing is migrated until an operator runs "
             f"'{RESTORE_CMD} restore-snapshot' (half-applied migration) or "
-            f"'{RESTORE_CMD} clear-failed' (the failed run changed nothing); docs/DEPLOY.md, "
+            f"'{RESTORE_CMD} clear-failed' (the failed run changed nothing); deploy runbook (Backlog doc-2), "
             "'A migration failed'."
         )
 
